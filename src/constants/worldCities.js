@@ -1,0 +1,28 @@
+export const WORLD_CITIES = [
+  { id: 'mumbai', city: 'Mumbai', country: 'India', tz: 'Asia/Kolkata', region: 'Asia' },
+  { id: 'delhi', city: 'New Delhi', country: 'India', tz: 'Asia/Kolkata', region: 'Asia' },
+  { id: 'new_york', city: 'New York', country: 'USA', tz: 'America/New_York', region: 'Americas' },
+  { id: 'san_francisco', city: 'San Francisco', country: 'USA', tz: 'America/Los_Angeles', region: 'Americas' },
+  { id: 'chicago', city: 'Chicago', country: 'USA', tz: 'America/Chicago', region: 'Americas' },
+  { id: 'toronto', city: 'Toronto', country: 'Canada', tz: 'America/Toronto', region: 'Americas' },
+  { id: 'sao_paulo', city: 'Sao Paulo', country: 'Brazil', tz: 'America/Sao_Paulo', region: 'Americas' },
+  { id: 'london', city: 'London', country: 'United Kingdom', tz: 'Europe/London', region: 'Europe' },
+  { id: 'paris', city: 'Paris', country: 'France', tz: 'Europe/Paris', region: 'Europe' },
+  { id: 'berlin', city: 'Berlin', country: 'Germany', tz: 'Europe/Berlin', region: 'Europe' },
+  { id: 'zurich', city: 'Zurich', country: 'Switzerland', tz: 'Europe/Zurich', region: 'Europe' },
+  { id: 'dubai', city: 'Dubai', country: 'UAE', tz: 'Asia/Dubai', region: 'Middle East' },
+  { id: 'riyadh', city: 'Riyadh', country: 'Saudi Arabia', tz: 'Asia/Riyadh', region: 'Middle East' },
+  { id: 'singapore', city: 'Singapore', country: 'Singapore', tz: 'Asia/Singapore', region: 'Asia' },
+  { id: 'tokyo', city: 'Tokyo', country: 'Japan', tz: 'Asia/Tokyo', region: 'Asia' },
+  { id: 'seoul', city: 'Seoul', country: 'South Korea', tz: 'Asia/Seoul', region: 'Asia' },
+  { id: 'hong_kong', city: 'Hong Kong', country: 'China', tz: 'Asia/Hong_Kong', region: 'Asia' },
+  { id: 'bangkok', city: 'Bangkok', country: 'Thailand', tz: 'Asia/Bangkok', region: 'Asia' },
+  { id: 'sydney', city: 'Sydney', country: 'Australia', tz: 'Australia/Sydney', region: 'Oceania' },
+  { id: 'melbourne', city: 'Melbourne', country: 'Australia', tz: 'Australia/Melbourne', region: 'Oceania' },
+  { id: 'auckland', city: 'Auckland', country: 'New Zealand', tz: 'Pacific/Auckland', region: 'Oceania' },
+  { id: 'cairo', city: 'Cairo', country: 'Egypt', tz: 'Africa/Cairo', region: 'Africa' },
+  { id: 'johannesburg', city: 'Johannesburg', country: 'South Africa', tz: 'Africa/Johannesburg', region: 'Africa' },
+  { id: 'utc', city: 'UTC / GMT', country: 'Universal', tz: 'UTC', region: 'Global' },
+];
+
+export const DEFAULT_WORLD_CITY_IDS = ['new_york', 'london', 'dubai', 'tokyo', 'sydney'];

@@ -1,24 +1,54 @@
 {
   "expo": {
-    "name": "Simple Alarm App",
-    "slug": "simple-alarm-app",
-    "version": "1.0.0",
+    "name": "ByDrop Alarm",
+    "slug": "bydrop-alarm",
+    "version": "2.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "scheme": "simplealarmapp",
+    "scheme": "bydropalarm",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bydrop.alarm",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      }
     },
     "android": {
+      "package": "com.bydrop.alarm",
       "adaptiveIcon": {
-        "backgroundColor": "#111827"
-      }
+        "backgroundColor": "#07080D"
+      },
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.WAKE_LOCK",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "web": {
       "bundler": "metro"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#FF2E54",
+          "sounds": [
+            "./assets/sounds/alarm_radar.wav",
+            "./assets/sounds/alarm_sunrise.wav",
+            "./assets/sounds/alarm_cyber.wav",
+            "./assets/sounds/alarm_zen.wav",
+            "./assets/sounds/alarm_urgency.wav"
+          ]
+        }
+      ],
+      "./plugins/withAlarmCapabilities"
     ]
   }
 }
