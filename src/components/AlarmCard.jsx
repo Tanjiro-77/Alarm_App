@@ -13,10 +13,14 @@ import {
 
 const CHALLENGE_META = {
   none: null,
+  random: { icon: 'shuffle-outline', label: 'Random' },
+  shake30: { icon: 'flash-outline', label: '30s Move' },
+  reflex30: { icon: 'locate-outline', label: '30s Reflex' },
+  balance30: { icon: 'compass-outline', label: '30s Focus' },
   math: { icon: 'calculator-outline', label: 'Math' },
   shake: { icon: 'phone-portrait-outline', label: 'Shake' },
   memory: { icon: 'grid-outline', label: 'Memory' },
-  typing: { icon: 'text-outline', label: 'Type' },
+  typing: { icon: 'key-outline', label: 'Code' },
 };
 
 export default function AlarmCard({

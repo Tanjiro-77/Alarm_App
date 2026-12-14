@@ -23,11 +23,14 @@ const VIBRATION_MODES = ['pulse', 'heartbeat', 'sos', 'intense'];
 const SNOOZE_MINS = [5, 10, 15, 20];
 const MAX_SNOOZES = [1, 3, 5, 99];
 const MISSIONS = [
-  { id: 'none', label: 'Slide Only', icon: 'arrow-forward-circle-outline' },
-  { id: 'math', label: 'Math', icon: 'calculator-outline' },
-  { id: 'shake', label: 'Shake', icon: 'phone-portrait-outline' },
-  { id: 'memory', label: 'Memory', icon: 'grid-outline' },
-  { id: 'typing', label: 'Type Phrase', icon: 'text-outline' },
+  { id: 'random', label: 'Random Mix (New Each Time)', icon: 'shuffle-outline' },
+  { id: 'shake30', label: '30s Active Move', icon: 'flash-outline' },
+  { id: 'reflex30', label: '30s Reflex Targets', icon: 'locate-outline' },
+  { id: 'balance30', label: '30s Focus Balance', icon: 'compass-outline' },
+  { id: 'math', label: 'Math Sprint', icon: 'calculator-outline' },
+  { id: 'memory', label: 'Memory Path', icon: 'grid-outline' },
+  { id: 'typing', label: 'Random Code', icon: 'key-outline' },
+  { id: 'none', label: 'Instant Stop', icon: 'arrow-forward-circle-outline' },
 ];
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
@@ -61,8 +64,8 @@ export default function SetAlarmScreen() {
   const [flipToSnooze, setFlipToSnooze] = useState(existing?.flipToSnooze ?? true);
   const [snoozeMinutes, setSnoozeMinutes] = useState(existing?.snoozeMinutes ?? settings.defaultSnooze ?? 5);
   const [maxSnoozes, setMaxSnoozes] = useState(existing?.maxSnoozes ?? 3);
-  const [missionType, setMissionType] = useState(existing?.challenge?.type ?? 'none');
-  const [difficulty, setDifficulty] = useState(existing?.challenge?.difficulty ?? 'easy');
+  const [missionType, setMissionType] = useState(existing?.challenge?.type ?? 'random');
+  const [difficulty, setDifficulty] = useState(existing?.challenge?.difficulty ?? 'medium');
   const [previewingId, setPreviewingId] = useState(null);
 
   useEffect(() => {

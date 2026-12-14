@@ -91,6 +91,24 @@ class AlarmAudioEngine {
     }
   }
 
+  setAlarmVolume(volume) {
+    const safe = Math.max(0.05, Math.min(1, volume));
+    if (this.activePlayer) {
+      try {
+        this.activePlayer.volume = safe;
+      } catch {
+        // ignore
+      }
+    }
+    if (this.webFallbackAudio) {
+      try {
+        this.webFallbackAudio.volume = safe;
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   async stopAlarmSound() {
     if (this.crescendoTimer) {
       clearInterval(this.crescendoTimer);

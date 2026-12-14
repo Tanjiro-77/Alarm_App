@@ -69,7 +69,7 @@ export const DEFAULT_ALARMS = [
     snoozeMinutes: 5,
     maxSnoozes: 3,
     flipToSnooze: true,
-    challenge: { type: 'math', difficulty: 'easy' },
+    challenge: { type: 'random', difficulty: 'medium' },
     createdAt: 1700000001000,
   },
   {
@@ -90,7 +90,7 @@ export const DEFAULT_ALARMS = [
     snoozeMinutes: 5,
     maxSnoozes: 2,
     flipToSnooze: false,
-    challenge: { type: 'none', difficulty: 'easy' },
+    challenge: { type: 'random', difficulty: 'medium' },
     createdAt: 1700000002000,
   },
   {
@@ -111,7 +111,7 @@ export const DEFAULT_ALARMS = [
     snoozeMinutes: 5,
     maxSnoozes: 1,
     flipToSnooze: false,
-    challenge: { type: 'shake', difficulty: 'medium' },
+    challenge: { type: 'shake30', difficulty: 'medium' },
     createdAt: 1700000003000,
   },
   {
@@ -132,7 +132,7 @@ export const DEFAULT_ALARMS = [
     snoozeMinutes: 10,
     maxSnoozes: 3,
     flipToSnooze: true,
-    challenge: { type: 'none', difficulty: 'easy' },
+    challenge: { type: 'reflex30', difficulty: 'easy' },
     createdAt: 1700000004000,
   },
 ];

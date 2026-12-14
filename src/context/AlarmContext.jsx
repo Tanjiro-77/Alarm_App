@@ -115,7 +115,7 @@ export function AlarmProvider({ children }) {
               hour: new Date().getHours(),
               minute: new Date().getMinutes(),
               label: 'ByDrop Alarm',
-              soundId: 'radar',
+              soundId: 'morning_clock',
               volume: 0.9,
               crescendo: true,
               vibrate: true,
@@ -124,7 +124,7 @@ export function AlarmProvider({ children }) {
               snoozeMinutes: 5,
               maxSnoozes: 3,
               flipToSnooze: true,
-              challenge: { type: 'none', difficulty: 'easy' },
+              challenge: { type: 'random', difficulty: 'medium' },
             }
           : alarmOrId;
 
@@ -296,7 +296,7 @@ export function AlarmProvider({ children }) {
         snoozeMinutes: alarmInput.snoozeMinutes ?? settings.defaultSnooze ?? 5,
         maxSnoozes: alarmInput.maxSnoozes ?? 3,
         flipToSnooze: alarmInput.flipToSnooze ?? true,
-        challenge: alarmInput.challenge || { type: 'none', difficulty: 'easy' },
+        challenge: alarmInput.challenge || { type: 'random', difficulty: 'medium' },
         createdAt: Date.now(),
       };
       const next = [newAlarm, ...alarmsRef.current];
@@ -374,7 +374,7 @@ export function AlarmProvider({ children }) {
         soundId: 'sunrise',
         crescendo: true,
         sunriseGlow: true,
-        challenge: { type: 'none', difficulty: 'easy' },
+        challenge: { type: 'random', difficulty: 'easy' },
       });
     },
     [addAlarm, haptic]
