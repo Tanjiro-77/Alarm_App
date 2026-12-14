@@ -161,8 +161,10 @@ export default function AlarmRingingScreen() {
     try {
       Accelerometer.setUpdateInterval(250);
       sub = Accelerometer.addListener(({ z }) => {
-        if (z > 0.6) faceUpSeen = true;
-        if (faceUpSeen && z < -0.82) {
+        // Expo accelerometer returns values in m/s², gravity ≈ 9.8
+        // Face up: z ≈ +9.8, Face down: z ≈ -9.8
+        if (z > 7) faceUpSeen = true;       // Clearly face up
+        if (faceUpSeen && z < -7) {         // Flipped to face down
           snoozeActiveAlarm(alarm, snoozeMins).then(() => {
             if (router.canGoBack()) router.back();
             else router.replace('/(tabs)/alarms');
