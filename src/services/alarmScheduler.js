@@ -76,13 +76,13 @@ if (TaskManager?.defineTask && Notifications?.registerTaskAsync && Platform.OS !
         if (!contentData.alarmId) return;
 
         if (actionId === 'SNOOZE') {
-          const mins = Number(contentData.snoozeMinutes) || 5;
+          const mins = Number(contentData.snoozeMinutes) || 3;
           await cancelAlarmBackupNotifications(contentData.alarmId);
           await scheduleSnoozeNotification(
             {
               id: contentData.alarmId,
               label: contentData.label || 'Alarm',
-              soundId: contentData.soundId || 'radar',
+              soundId: contentData.soundId || 'morning_clock',
               snoozeMinutes: mins,
             },
             mins
@@ -153,12 +153,12 @@ export async function initializeAlarmScheduler() {
     await Notifications.setNotificationCategoryAsync(ALARM_CATEGORY_ID, [
       {
         identifier: 'SNOOZE',
-        buttonTitle: 'Snooze',
+        buttonTitle: 'Snooze 3m',
         options: { opensAppToForeground: false },
       },
       {
         identifier: 'DISMISS',
-        buttonTitle: 'Dismiss',
+        buttonTitle: 'Turn Off',
         options: { opensAppToForeground: true, isDestructive: true },
       },
     ]);
@@ -205,6 +205,20 @@ export async function cancelAlarmNotifications(alarmId) {
     for (const item of scheduled) {
       const data = item?.content?.data || {};
       if (data.alarmId === alarmId && (data.kind === 'alarm' || data.kind === 'snooze')) {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function cancelSnoozeNotifications() {
+  if (Platform.OS === 'web' || !Notifications) return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of scheduled) {
+      if (item?.content?.data?.kind === 'snooze') {
         await Notifications.cancelScheduledNotificationAsync(item.identifier);
       }
     }
@@ -288,7 +302,7 @@ export async function syncAllAlarms(alarms) {
               alarmId: alarm.id,
               label: alarm.label,
               soundId: alarm.soundId,
-              snoozeMinutes: alarm.snoozeMinutes || 5,
+              snoozeMinutes: alarm.snoozeMinutes || 3,
               isBackup: false,
             },
           },
@@ -312,7 +326,7 @@ export async function syncAllAlarms(alarms) {
                 alarmId: alarm.id,
                 label: alarm.label,
                 soundId: alarm.soundId,
-                snoozeMinutes: alarm.snoozeMinutes || 5,
+                snoozeMinutes: alarm.snoozeMinutes || 3,
                 isBackup: true,
               },
             },
@@ -329,7 +343,7 @@ export async function syncAllAlarms(alarms) {
   }
 }
 
-export async function scheduleSnoozeNotification(alarm, snoozeMinutes = 5) {
+export async function scheduleSnoozeNotification(alarm, snoozeMinutes = 3) {
   if (Platform.OS === 'web' || !Notifications) return null;
   await initializeAlarmScheduler();
 

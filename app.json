@@ -4,11 +4,18 @@
     "slug": "bydrop-alarm",
     "version": "2.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
     "scheme": "bydropalarm",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#090B10"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bydrop.alarm",
+      "buildNumber": "1",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
@@ -17,8 +24,10 @@
     },
     "android": {
       "package": "com.bydrop.alarm",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#07080D"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#090B10"
       },
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM",
@@ -38,7 +47,8 @@
       [
         "expo-notifications",
         {
-          "color": "#FF2E54",
+          "icon": "./assets/notification-icon.png",
+          "color": "#FF3B5C",
           "sounds": [
             "./assets/sounds/mixkit_morning_clock_alarm_1003.wav",
             "./assets/sounds/mixkit_classic_alarm_995.wav",

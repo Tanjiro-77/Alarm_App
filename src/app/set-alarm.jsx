@@ -19,36 +19,13 @@ import { audioEngine } from '../services/audioEngine';
 import { WEEKDAYS, formatRepeatDays } from '../utils/time';
 
 const VIBRATION_MODES = ['pulse', 'heartbeat', 'sos', 'intense'];
-const SNOOZE_MINS = [5, 10, 15, 20];
-const MAX_SNOOZES = [1, 3, 5, 99];
-const MISSIONS = [
-  { id: 'random', label: 'Random Mix', sub: 'New challenge each ring', icon: 'shuffle-outline' },
-  { id: 'math', label: 'Math Sprint', sub: 'Dynamic equations', icon: 'calculator-outline' },
-  { id: 'stroop', label: 'Color Match', sub: 'Stroop brain check', icon: 'color-palette-outline' },
-  { id: 'order', label: '1→9 Order', sub: 'Ascending numbers', icon: 'apps-outline' },
-  { id: 'memory', label: 'Memory Path', sub: 'Ordered tile sequence', icon: 'grid-outline' },
-  { id: 'shake30', label: '30s Motion', sub: 'Active shake timer', icon: 'flash-outline' },
-  { id: 'reflex30', label: '30s Reflex', sub: 'Moving target blitz', icon: 'locate-outline' },
-  { id: 'balance30', label: '30s Balance', sub: 'Hold orb in ring', icon: 'compass-outline' },
-  { id: 'steps', label: 'Walk Steps', sub: 'Step counter out of bed', icon: 'walk-outline' },
-  { id: 'typing', label: 'Wake Code', sub: 'Random code input', icon: 'key-outline' },
-  { id: 'none', label: 'Off', sub: 'Instant stop', icon: 'close-circle-outline' },
-];
-const DIFFICULTIES = ['easy', 'medium', 'hard'];
+const SNOOZE_MINS = [3, 5, 10, 15];
 
 export default function SetAlarmScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams();
-  const {
-    alarms,
-    settings,
-    theme,
-    haptic,
-    addAlarm,
-    updateAlarm,
-    deleteAlarm,
-  } = useAlarmStore();
+  const { alarms, settings, theme, haptic, addAlarm, updateAlarm, deleteAlarm } = useAlarmStore();
 
   const existing = id ? alarms.find((a) => a.id === String(id)) : null;
 
@@ -63,11 +40,10 @@ export default function SetAlarmScreen() {
   const [vibrationPattern, setVibrationPattern] = useState(existing?.vibrationPattern ?? 'pulse');
   const [sunriseGlow, setSunriseGlow] = useState(existing?.sunriseGlow ?? true);
   const [flipToSnooze, setFlipToSnooze] = useState(existing?.flipToSnooze ?? true);
-  const [snoozeMinutes, setSnoozeMinutes] = useState(existing?.snoozeMinutes ?? settings.defaultSnooze ?? 5);
-  const [maxSnoozes, setMaxSnoozes] = useState(existing?.maxSnoozes ?? 3);
-  const [missionType, setMissionType] = useState(existing?.challenge?.type ?? 'random');
-  const [difficulty, setDifficulty] = useState(existing?.challenge?.difficulty ?? 'medium');
+  const [snoozeOnStop, setSnoozeOnStop] = useState(existing?.snoozeOnStop ?? settings.snoozeOnStop ?? true);
+  const [snoozeMinutes, setSnoozeMinutes] = useState(existing?.snoozeMinutes ?? settings.defaultSnooze ?? 3);
 
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
   const [previewingId, setPreviewingId] = useState(null);
 
@@ -113,9 +89,9 @@ export default function SetAlarmScreen() {
       vibrationPattern,
       sunriseGlow,
       flipToSnooze,
+      snoozeOnStop,
       snoozeMinutes,
-      maxSnoozes,
-      challenge: { type: missionType, difficulty },
+      maxSnoozes: 5,
     };
 
     if (existing) {
@@ -137,7 +113,6 @@ export default function SetAlarmScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Clean Header */}
       <View
         style={[
           styles.header,
@@ -172,11 +147,10 @@ export default function SetAlarmScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(insets.bottom, 20) + 28 },
+          { paddingBottom: Math.max(insets.bottom, 20) + 24 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Smooth Snapping Wheel Picker */}
         <TimeWheelPicker
           hour={hour}
           minute={minute}
@@ -189,7 +163,7 @@ export default function SetAlarmScreen() {
           }}
         />
 
-        {/* Repeat Days */}
+        {/* Repeat Row */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={styles.rowBetween}>
             <Text style={[styles.sectionLabel, { color: theme.text }]}>Repeat</Text>
@@ -207,9 +181,7 @@ export default function SetAlarmScreen() {
                   onPress={() => toggleDay(wd.index)}
                   style={[
                     styles.dayBtn,
-                    {
-                      backgroundColor: active ? theme.accent : theme.cardElevated,
-                    },
+                    { backgroundColor: active ? theme.accent : theme.cardElevated },
                   ]}
                 >
                   <Text style={[styles.dayBtnText, { color: active ? '#FFFFFF' : theme.textSecondary }]}>
@@ -221,91 +193,7 @@ export default function SetAlarmScreen() {
           </View>
         </View>
 
-        {/* Wake-Up Mission Selector */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.sectionLabel, { color: theme.text }]}>Mission on Stop</Text>
-          <Text style={[styles.sectionHint, { color: theme.textSecondary }]}>
-            Challenge triggered when pressing Stop
-          </Text>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.missionRow}
-          >
-            {MISSIONS.map((m) => {
-              const active = missionType === m.id;
-              return (
-                <Pressable
-                  key={m.id}
-                  onPress={() => {
-                    haptic('light');
-                    setMissionType(m.id);
-                  }}
-                  style={[
-                    styles.missionTile,
-                    {
-                      backgroundColor: active ? theme.accentSoft : theme.cardElevated,
-                      borderColor: active ? theme.accent : theme.cardBorder,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={m.icon}
-                    size={20}
-                    color={active ? theme.accent : theme.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.missionName,
-                      { color: active ? theme.text : theme.textSecondary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {m.label}
-                  </Text>
-                  <Text style={[styles.missionSub, { color: theme.textMuted }]} numberOfLines={1}>
-                    {m.sub}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          {missionType !== 'none' && (
-            <View style={styles.diffRow}>
-              {DIFFICULTIES.map((d) => {
-                const active = difficulty === d;
-                return (
-                  <Pressable
-                    key={d}
-                    onPress={() => {
-                      haptic('light');
-                      setDifficulty(d);
-                    }}
-                    style={[
-                      styles.diffBtn,
-                      {
-                        backgroundColor: active ? theme.accent : theme.cardElevated,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.diffText,
-                        { color: active ? '#FFFFFF' : theme.textSecondary },
-                      ]}
-                    >
-                      {d}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-        </View>
-
-        {/* Grouped Settings List (Label, Sound, Volume, Audio/Behavior, Snooze) */}
+        {/* Core Options Group */}
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.rowTitle, { color: theme.text }]}>Label</Text>
@@ -331,127 +219,126 @@ export default function SetAlarmScreen() {
           </Pressable>
 
           <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Volume</Text>
-            <View style={styles.segRow}>
-              {[0.4, 0.7, 0.9, 1.0].map((v) => (
-                <Pressable
-                  key={v}
-                  onPress={() => setVolume(v)}
-                  style={[
-                    styles.segChip,
-                    { backgroundColor: volume === v ? theme.accent : theme.cardElevated },
-                  ]}
-                >
-                  <Text style={[styles.segText, { color: volume === v ? '#FFF' : theme.textSecondary }]}>
-                    {Math.round(v * 100)}%
-                  </Text>
-                </Pressable>
-              ))}
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>3-Min Snooze on Stop</Text>
+              <Text style={[styles.rowHint, { color: theme.textMuted }]}>
+                Pressing Stop arms a {snoozeMinutes}m safety repeat
+              </Text>
             </View>
-          </View>
-
-          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-            <View>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>Volume Fade-In</Text>
-              <Text style={[styles.rowHint, { color: theme.textMuted }]}>Gradual 25s crescendo</Text>
-            </View>
-            <GlowSwitch value={crescendo} onValueChange={() => setCrescendo((v) => !v)} theme={theme} />
-          </View>
-
-          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-            <View>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>Sunrise Screen Glow</Text>
-              <Text style={[styles.rowHint, { color: theme.textMuted }]}>Warm dawn illumination</Text>
-            </View>
-            <GlowSwitch value={sunriseGlow} onValueChange={() => setSunriseGlow((v) => !v)} theme={theme} />
-          </View>
-
-          <View style={[styles.listRow, { borderBottomColor: vibrate ? theme.cardBorder : 'transparent' }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Vibration</Text>
-            <GlowSwitch value={vibrate} onValueChange={() => setVibrate((v) => !v)} theme={theme} />
-          </View>
-
-          {vibrate && (
-            <View style={[styles.subSegRow, { borderBottomColor: theme.cardBorder }]}>
-              {VIBRATION_MODES.map((m) => (
-                <Pressable
-                  key={m}
-                  onPress={() => setVibrationPattern(m)}
-                  style={[
-                    styles.segChip,
-                    {
-                      flex: 1,
-                      backgroundColor: vibrationPattern === m ? theme.accentSoft : theme.cardElevated,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segText,
-                      {
-                        color: vibrationPattern === m ? theme.accent : theme.textSecondary,
-                        textTransform: 'capitalize',
-                      },
-                    ]}
-                  >
-                    {m}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
-
-        {/* Snooze Group */}
-        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Snooze</Text>
-            <View style={styles.segRow}>
-              {SNOOZE_MINS.map((m) => (
-                <Pressable
-                  key={m}
-                  onPress={() => setSnoozeMinutes(m)}
-                  style={[
-                    styles.segChip,
-                    { backgroundColor: snoozeMinutes === m ? theme.accent : theme.cardElevated },
-                  ]}
-                >
-                  <Text style={[styles.segText, { color: snoozeMinutes === m ? '#FFF' : theme.textSecondary }]}>
-                    {m}m
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-
-          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Max Snoozes</Text>
-            <View style={styles.segRow}>
-              {MAX_SNOOZES.map((n) => (
-                <Pressable
-                  key={n}
-                  onPress={() => setMaxSnoozes(n)}
-                  style={[
-                    styles.segChip,
-                    { backgroundColor: maxSnoozes === n ? theme.accent : theme.cardElevated },
-                  ]}
-                >
-                  <Text style={[styles.segText, { color: maxSnoozes === n ? '#FFF' : theme.textSecondary }]}>
-                    {n === 99 ? '∞' : `${n}x`}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-
-          <View style={[styles.listRow, { borderBottomWidth: 0 }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Flip to Snooze</Text>
             <GlowSwitch
-              value={flipToSnooze}
-              onValueChange={() => setFlipToSnooze((v) => !v)}
+              value={snoozeOnStop}
+              onValueChange={() => setSnoozeOnStop((v) => !v)}
               theme={theme}
             />
           </View>
+
+          <Pressable
+            onPress={() => setShowAdvanced((v) => !v)}
+            style={[styles.listRow, { borderBottomWidth: showAdvanced ? StyleSheet.hairlineWidth : 0, borderBottomColor: theme.cardBorder }]}
+          >
+            <Text style={[styles.rowTitle, { color: theme.textSecondary }]}>
+              More Options (Volume, Sunrise, Vibration)
+            </Text>
+            <Ionicons
+              name={showAdvanced ? 'chevron-up' : 'chevron-down'}
+              size={16}
+              color={theme.textMuted}
+            />
+          </Pressable>
+
+          {showAdvanced && (
+            <>
+              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Volume</Text>
+                <View style={styles.segRow}>
+                  {[0.4, 0.7, 0.9, 1.0].map((v) => (
+                    <Pressable
+                      key={v}
+                      onPress={() => setVolume(v)}
+                      style={[
+                        styles.segChip,
+                        { backgroundColor: volume === v ? theme.accent : theme.cardElevated },
+                      ]}
+                    >
+                      <Text style={[styles.segText, { color: volume === v ? '#FFF' : theme.textSecondary }]}>
+                        {Math.round(v * 100)}%
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Snooze Duration</Text>
+                <View style={styles.segRow}>
+                  {SNOOZE_MINS.map((m) => (
+                    <Pressable
+                      key={m}
+                      onPress={() => setSnoozeMinutes(m)}
+                      style={[
+                        styles.segChip,
+                        { backgroundColor: snoozeMinutes === m ? theme.accent : theme.cardElevated },
+                      ]}
+                    >
+                      <Text style={[styles.segText, { color: snoozeMinutes === m ? '#FFF' : theme.textSecondary }]}>
+                        {m}m
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Volume Fade-In</Text>
+                <GlowSwitch value={crescendo} onValueChange={() => setCrescendo((v) => !v)} theme={theme} />
+              </View>
+
+              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Sunrise Screen Glow</Text>
+                <GlowSwitch value={sunriseGlow} onValueChange={() => setSunriseGlow((v) => !v)} theme={theme} />
+              </View>
+
+              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Flip Phone to Snooze</Text>
+                <GlowSwitch value={flipToSnooze} onValueChange={() => setFlipToSnooze((v) => !v)} theme={theme} />
+              </View>
+
+              <View style={[styles.listRow, { borderBottomColor: vibrate ? theme.cardBorder : 'transparent' }]}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Vibration</Text>
+                <GlowSwitch value={vibrate} onValueChange={() => setVibrate((v) => !v)} theme={theme} />
+              </View>
+
+              {vibrate && (
+                <View style={styles.subSegRow}>
+                  {VIBRATION_MODES.map((m) => (
+                    <Pressable
+                      key={m}
+                      onPress={() => setVibrationPattern(m)}
+                      style={[
+                        styles.segChip,
+                        {
+                          flex: 1,
+                          backgroundColor: vibrationPattern === m ? theme.accentSoft : theme.cardElevated,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.segText,
+                          {
+                            color: vibrationPattern === m ? theme.accent : theme.textSecondary,
+                            textTransform: 'capitalize',
+                          },
+                        ]}
+                      >
+                        {m}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
         </View>
 
         {existing && (
@@ -590,12 +477,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 13,
   },
-  sectionHint: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 2,
-    marginBottom: 12,
-  },
   daysGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -612,42 +493,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 13,
   },
-  missionRow: {
-    gap: 8,
-    paddingBottom: 4,
-  },
-  missionTile: {
-    width: 112,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 11,
-    gap: 4,
-  },
-  missionName: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-    marginTop: 4,
-  },
-  missionSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 10,
-  },
-  diffRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
-  },
-  diffBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  diffText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    textTransform: 'capitalize',
-  },
   groupCard: {
     borderRadius: 18,
     borderWidth: 1,
@@ -662,7 +507,7 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
   },
   rowHint: {
     fontFamily: 'Ubuntu_400Regular',
@@ -692,8 +537,7 @@ const styles = StyleSheet.create({
   subSegRow: {
     flexDirection: 'row',
     gap: 6,
-    paddingBottom: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
   },
   segChip: {
     paddingHorizontal: 10,

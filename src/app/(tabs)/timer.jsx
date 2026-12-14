@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,12 +16,12 @@ import { formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
 
 const PRESETS = [
-  { label: '1m HIIT', secs: 60 },
-  { label: '3m Tea', secs: 180 },
-  { label: '5m Boil', secs: 300 },
-  { label: '10m Stretch', secs: 600 },
-  { label: '25m Focus', secs: 1500 },
-  { label: '45m Deep Work', secs: 2700 },
+  { label: '1m', secs: 60 },
+  { label: '3m', secs: 180 },
+  { label: '5m', secs: 300 },
+  { label: '10m', secs: 600 },
+  { label: '25m', secs: 1500 },
+  { label: '45m', secs: 2700 },
 ];
 
 export default function TimerTabScreen() {
@@ -37,14 +38,14 @@ export default function TimerTabScreen() {
   } = useAlarmStore();
 
   const [selectedId, setSelectedId] = useState(timers[0]?.id || null);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
   const [customMins, setCustomMins] = useState('15');
   const [customLabel, setCustomLabel] = useState('');
 
-  const activeTimer =
-    timers.find((t) => t.id === selectedId) || timers[0] || null;
+  const activeTimer = timers.find((t) => t.id === selectedId) || timers[0] || null;
 
-  const size = 216;
-  const stroke = 10;
+  const size = 228;
+  const stroke = 9;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const progress =
@@ -57,6 +58,7 @@ export default function TimerTabScreen() {
     const mins = Math.max(1, Math.min(360, parseInt(customMins, 10) || 5));
     await addTimer(customLabel.trim() || `${mins}m Timer`, mins * 60);
     setCustomLabel('');
+    setCustomModalOpen(false);
   };
 
   return (
@@ -64,47 +66,50 @@ export default function TimerTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 14) + 10, paddingBottom: 32 },
+          { paddingTop: Math.max(insets.top, 12) + 12, paddingBottom: 32 },
         ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerRow}>
-          <View>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>Focus & Timers</Text>
-            <Text style={[styles.pageSub, { color: theme.textSecondary }]}>
-              Multi-timer engine with background completion alerts
-            </Text>
+          <Text style={[styles.pageTitle, { color: theme.text }]}>Timer</Text>
+          <View style={styles.headerBtns}>
+            <Pressable
+              onPress={() => audioEngine.stopAlarmSound()}
+              style={[styles.iconBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+            >
+              <Ionicons name="volume-mute-outline" size={18} color={theme.text} />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                setCustomModalOpen(true);
+              }}
+              style={[styles.addBtn, { backgroundColor: theme.accent }]}
+            >
+              <Ionicons name="add" size={20} color="#FFFFFF" />
+            </Pressable>
           </View>
-          <Pressable
-            onPress={() => audioEngine.stopAlarmSound()}
-            style={[styles.muteBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
-          >
-            <Ionicons name="volume-mute-outline" size={18} color={theme.text} />
-          </Pressable>
         </View>
 
-        {/* Featured Circular Ring */}
-        {activeTimer && (
-          <View
-            style={[
-              styles.ringCard,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-            ]}
-          >
+        {/* Focused Hero Ring */}
+        <View style={[styles.ringCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          {activeTimer && (
             <Text style={[styles.activeLabel, { color: theme.textSecondary }]}>
               {activeTimer.label}
             </Text>
+          )}
 
-            <View style={styles.ringWrap}>
-              <Svg width={size} height={size}>
-                <Circle
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={radius}
-                  stroke={theme.cardElevated}
-                  strokeWidth={stroke}
-                  fill="none"
-                />
+          <View style={styles.ringWrap}>
+            <Svg width={size} height={size}>
+              <Circle
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                stroke={theme.cardElevated}
+                strokeWidth={stroke}
+                fill="none"
+              />
+              {activeTimer && (
                 <Circle
                   cx={size / 2}
                   cy={size / 2}
@@ -117,27 +122,31 @@ export default function TimerTabScreen() {
                   strokeLinecap="round"
                   transform={`rotate(-90 ${size / 2} ${size / 2})`}
                 />
-              </Svg>
-              <View style={styles.ringCenter}>
-                <Text style={[styles.ringDigits, { color: theme.text }]}>
-                  {formatTimerRemaining(activeTimer.remainingSeconds)}
-                </Text>
-                <Text style={[styles.ringStatus, { color: theme.accent }]}>
-                  {activeTimer.completed
-                    ? 'Done!'
+              )}
+            </Svg>
+            <View style={styles.ringCenter}>
+              <Text style={[styles.ringDigits, { color: activeTimer ? theme.text : theme.textMuted }]}>
+                {activeTimer ? formatTimerRemaining(activeTimer.remainingSeconds) : '00:00'}
+              </Text>
+              <Text style={[styles.ringStatus, { color: activeTimer ? theme.accent : theme.textMuted }]}>
+                {activeTimer
+                  ? activeTimer.completed
+                    ? 'Completed'
                     : activeTimer.running
                     ? 'Running'
-                    : 'Paused'}
-                </Text>
-              </View>
+                    : 'Paused'
+                  : 'Select preset'}
+              </Text>
             </View>
+          </View>
 
+          {activeTimer && (
             <View style={styles.ringActions}>
               <Pressable
                 onPress={() => resetTimer(activeTimer.id)}
                 style={[styles.circleBtn, { backgroundColor: theme.cardElevated }]}
               >
-                <Ionicons name="refresh" size={20} color={theme.text} />
+                <Ionicons name="refresh" size={19} color={theme.text} />
               </Pressable>
 
               <Pressable
@@ -146,7 +155,7 @@ export default function TimerTabScreen() {
               >
                 <Ionicons
                   name={activeTimer.running ? 'pause' : 'play'}
-                  size={24}
+                  size={22}
                   color="#FFFFFF"
                 />
                 <Text style={styles.mainPlayText}>
@@ -161,11 +170,10 @@ export default function TimerTabScreen() {
                 <Text style={[styles.plusOneText, { color: theme.text }]}>+1m</Text>
               </Pressable>
             </View>
-          </View>
-        )}
+          )}
+        </View>
 
-        {/* Quick Presets */}
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Quick Presets</Text>
+        {/* Compact Quick Presets */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -174,160 +182,159 @@ export default function TimerTabScreen() {
           {PRESETS.map((p) => (
             <Pressable
               key={p.label}
-              onPress={() => addTimer(p.label, p.secs)}
+              onPress={() => addTimer(`${p.label} Timer`, p.secs)}
               style={[
                 styles.presetChip,
                 { backgroundColor: theme.card, borderColor: theme.cardBorder },
               ]}
             >
-              <Ionicons name="add-circle-outline" size={15} color={theme.accent} />
-              <Text style={[styles.presetText, { color: theme.text }]}>{p.label}</Text>
+              <Text style={[styles.presetText, { color: theme.text }]}>+ {p.label}</Text>
             </Pressable>
           ))}
         </ScrollView>
 
-        {/* Custom Timer Builder */}
-        <View
-          style={[
-            styles.customCard,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 10 }]}>
-            New Custom Timer
-          </Text>
-          <View style={styles.customRow}>
-            <TextInput
-              value={customLabel}
-              onChangeText={setCustomLabel}
-              placeholder="Label (e.g. Workout)"
-              placeholderTextColor={theme.textMuted}
-              style={[
-                styles.labelInput,
-                {
-                  backgroundColor: theme.cardElevated,
-                  color: theme.text,
-                  borderColor: theme.cardBorder,
-                },
-              ]}
-            />
-            <TextInput
-              value={customMins}
-              onChangeText={setCustomMins}
-              keyboardType="number-pad"
-              placeholder="Min"
-              placeholderTextColor={theme.textMuted}
-              style={[
-                styles.minInput,
-                {
-                  backgroundColor: theme.cardElevated,
-                  color: theme.text,
-                  borderColor: theme.cardBorder,
-                },
-              ]}
-            />
+        {/* Saved Timers (only if user has created timers) */}
+        {timers.length > 0 && (
+          <View style={[styles.listCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+            {timers.map((t, idx) => {
+              const isSelected = activeTimer?.id === t.id;
+              const isLast = idx === timers.length - 1;
+              return (
+                <Pressable
+                  key={t.id}
+                  onPress={() => {
+                    haptic('light');
+                    setSelectedId(t.id);
+                  }}
+                  style={[
+                    styles.timerRow,
+                    !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.cardBorder },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.timerName, { color: isSelected ? theme.accent : theme.text }]}>
+                      {t.label}
+                    </Text>
+                    <Text style={[styles.timerRemain, { color: theme.textSecondary }]}>
+                      {formatTimerRemaining(t.remainingSeconds)}
+                    </Text>
+                  </View>
+                  <View style={styles.timerRowBtns}>
+                    <Pressable
+                      onPress={() => toggleTimer(t.id)}
+                      style={[styles.smallBtn, { backgroundColor: theme.cardElevated }]}
+                    >
+                      <Ionicons
+                        name={t.running ? 'pause' : 'play'}
+                        size={15}
+                        color={t.running ? theme.accent : theme.text}
+                      />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => deleteTimer(t.id)}
+                      style={[styles.smallBtn, { backgroundColor: theme.cardElevated }]}
+                    >
+                      <Ionicons name="trash-outline" size={15} color={theme.danger} />
+                    </Pressable>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Custom Timer Modal Sheet */}
+      <Modal
+        visible={customModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCustomModalOpen(false)}
+      >
+        <Pressable style={styles.backdrop} onPress={() => setCustomModalOpen(false)}>
+          <Pressable
+            onPress={() => {}}
+            style={[styles.sheet, { backgroundColor: theme.bgSecondary }]}
+          >
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>New Custom Timer</Text>
+            <View style={styles.customInputs}>
+              <TextInput
+                value={customLabel}
+                onChangeText={setCustomLabel}
+                placeholder="Label (optional)"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.labelInput,
+                  { backgroundColor: theme.card, color: theme.text, borderColor: theme.cardBorder },
+                ]}
+              />
+              <TextInput
+                value={customMins}
+                onChangeText={setCustomMins}
+                keyboardType="number-pad"
+                placeholder="Min"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.minInput,
+                  { backgroundColor: theme.card, color: theme.text, borderColor: theme.cardBorder },
+                ]}
+              />
+            </View>
             <Pressable
               onPress={createCustom}
               style={[styles.createBtn, { backgroundColor: theme.accent }]}
             >
-              <Ionicons name="add" size={22} color="#FFFFFF" />
+              <Text style={styles.createBtnText}>Create Timer</Text>
             </Pressable>
-          </View>
-        </View>
-
-        {/* All Timers List */}
-        <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 10 }]}>
-          All Timers ({timers.length})
-        </Text>
-        {timers.map((t) => {
-          const isSelected = activeTimer?.id === t.id;
-          return (
-            <Pressable
-              key={t.id}
-              onPress={() => {
-                haptic('light');
-                setSelectedId(t.id);
-              }}
-              style={[
-                styles.timerRow,
-                {
-                  backgroundColor: theme.card,
-                  borderColor: isSelected ? theme.accent : theme.cardBorder,
-                },
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.timerName, { color: theme.text }]}>{t.label}</Text>
-                <Text style={[styles.timerRemain, { color: theme.accent }]}>
-                  {formatTimerRemaining(t.remainingSeconds)}
-                </Text>
-              </View>
-              <View style={styles.timerRowBtns}>
-                <Pressable
-                  onPress={() => toggleTimer(t.id)}
-                  style={[
-                    styles.smallIconBtn,
-                    { backgroundColor: t.running ? theme.accentSoft : theme.cardElevated },
-                  ]}
-                >
-                  <Ionicons
-                    name={t.running ? 'pause' : 'play'}
-                    size={16}
-                    color={t.running ? theme.accent : theme.text}
-                  />
-                </Pressable>
-                <Pressable
-                  onPress={() => deleteTimer(t.id)}
-                  style={[styles.smallIconBtn, { backgroundColor: theme.cardElevated }]}
-                >
-                  <Ionicons name="trash-outline" size={16} color={theme.danger} />
-                </Pressable>
-              </View>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 18 },
+  content: { paddingHorizontal: 18, gap: 14 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: 4,
   },
   pageTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 26,
-    letterSpacing: -0.4,
+    fontSize: 30,
+    letterSpacing: -0.6,
   },
-  pageSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    marginTop: 4,
+  headerBtns: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  muteBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ringCard: {
-    borderRadius: 28,
-    borderWidth: 1,
-    padding: 20,
+  addBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
-    marginBottom: 18,
+    justifyContent: 'center',
+  },
+  ringCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
   },
   activeLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
     marginBottom: 14,
   },
   ringWrap: {
@@ -341,7 +348,7 @@ const styles = StyleSheet.create({
   },
   ringDigits: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 40,
+    fontSize: 44,
     fontVariant: ['tabular-nums'],
   },
   ringStatus: {
@@ -353,105 +360,63 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    marginTop: 18,
+    marginTop: 22,
   },
   circleBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   plusOneText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontSize: 12,
   },
   mainPlayBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 28,
-    height: 52,
-    borderRadius: 26,
+    height: 50,
+    borderRadius: 25,
   },
   mainPlayText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-  sectionTitle: {
-    fontFamily: 'Ubuntu_500Medium',
     fontSize: 15,
-    marginBottom: 8,
+    color: '#FFFFFF',
   },
   presetRow: {
     gap: 8,
-    paddingBottom: 16,
   },
   presetChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
   },
   presetText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 13,
   },
-  customCard: {
-    borderRadius: 22,
+  listCard: {
+    borderRadius: 20,
     borderWidth: 1,
-    padding: 16,
-    marginBottom: 18,
-  },
-  customRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  labelInput: {
-    flex: 1,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
-  },
-  minInput: {
-    width: 68,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    textAlign: 'center',
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-  },
-  createBtn: {
-    width: 46,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 16,
   },
   timerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 15,
-    marginBottom: 10,
+    paddingVertical: 14,
   },
   timerName: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
   },
   timerRemain: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 20,
+    fontSize: 18,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
@@ -459,11 +424,60 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
-  smallIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+  smallBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 34,
+    gap: 14,
+  },
+  sheetTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 18,
+  },
+  customInputs: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  labelInput: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
+  },
+  minInput: {
+    width: 78,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    textAlign: 'center',
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15,
+  },
+  createBtn: {
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  createBtnText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15,
+    color: '#FFFFFF',
   },
 });

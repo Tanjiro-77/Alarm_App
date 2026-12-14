@@ -21,6 +21,7 @@ import {
 import {
   cancelAlarmBackupNotifications,
   cancelAlarmNotifications,
+  cancelSnoozeNotifications,
   cancelTimerNotification,
   initializeAlarmScheduler,
   requestAlarmPermissions,
@@ -51,11 +52,14 @@ export function AlarmProvider({ children }) {
   const [timers, setTimers] = useState(DEFAULT_TIMERS);
   const [now, setNow] = useState(() => new Date());
   const [activeRingingAlarm, setActiveRingingAlarm] = useState(null);
+  const [activeSnooze, setActiveSnooze] = useState(null); // { alarm, targetAt }
   const [snoozeTracker, setSnoozeTracker] = useState({}); // { [alarmId]: snoozeCount }
 
   const lastFiredMinuteRef = useRef('');
   const activeRingingRef = useRef(null);
   activeRingingRef.current = activeRingingAlarm;
+  const activeSnoozeRef = useRef(null);
+  activeSnoozeRef.current = activeSnooze;
   const alarmsRef = useRef(alarms);
   alarmsRef.current = alarms;
 
@@ -121,10 +125,10 @@ export function AlarmProvider({ children }) {
               vibrate: true,
               vibrationPattern: 'pulse',
               sunriseGlow: true,
-              snoozeMinutes: 5,
-              maxSnoozes: 3,
+              snoozeMinutes: 3,
+              snoozeOnStop: true,
+              maxSnoozes: 5,
               flipToSnooze: true,
-              challenge: { type: 'random', difficulty: 'medium' },
             }
           : alarmOrId;
 
@@ -140,6 +144,15 @@ export function AlarmProvider({ children }) {
     const interval = setInterval(() => {
       const current = new Date();
       setNow(current);
+
+      // Check pending 3-minute snooze completion while foregrounded
+      if (!activeRingingRef.current && activeSnoozeRef.current) {
+        if (current.getTime() >= activeSnoozeRef.current.targetAt) {
+          const snoozedAlarm = activeSnoozeRef.current.alarm;
+          setActiveSnooze(null);
+          triggerRinging(snoozedAlarm);
+        }
+      }
 
       // Foreground alarm match check (once per minute key)
       if (!activeRingingRef.current) {
@@ -293,10 +306,10 @@ export function AlarmProvider({ children }) {
         vibrate: alarmInput.vibrate ?? true,
         vibrationPattern: alarmInput.vibrationPattern || 'pulse',
         sunriseGlow: alarmInput.sunriseGlow ?? true,
-        snoozeMinutes: alarmInput.snoozeMinutes ?? settings.defaultSnooze ?? 5,
-        maxSnoozes: alarmInput.maxSnoozes ?? 3,
+        snoozeMinutes: alarmInput.snoozeMinutes ?? settings.defaultSnooze ?? 3,
+        snoozeOnStop: alarmInput.snoozeOnStop ?? settings.snoozeOnStop ?? true,
+        maxSnoozes: alarmInput.maxSnoozes ?? 5,
         flipToSnooze: alarmInput.flipToSnooze ?? true,
-        challenge: alarmInput.challenge || { type: 'random', difficulty: 'medium' },
         createdAt: Date.now(),
       };
       const next = [newAlarm, ...alarmsRef.current];
@@ -374,7 +387,8 @@ export function AlarmProvider({ children }) {
         soundId: 'sunrise',
         crescendo: true,
         sunriseGlow: true,
-        challenge: { type: 'random', difficulty: 'easy' },
+        snoozeMinutes: 3,
+        snoozeOnStop: true,
       });
     },
     [addAlarm, haptic]
@@ -383,6 +397,8 @@ export function AlarmProvider({ children }) {
   const dismissActiveAlarm = useCallback(
     async (alarm) => {
       await audioEngine.stopAlarmSound();
+      await cancelSnoozeNotifications();
+      setActiveSnooze(null);
       if (alarm?.id) {
         await cancelAlarmBackupNotifications(alarm.id);
         const count = snoozeTracker[alarm.id] || 0;
@@ -392,7 +408,6 @@ export function AlarmProvider({ children }) {
           label: alarm.label || 'Alarm',
           dismissedAt: Date.now(),
           snoozeCount: count,
-          challengeType: alarm.challenge?.type || 'none',
           onTime: count === 0,
         };
         const nextHistory = [entry, ...history].slice(0, 50);
@@ -412,10 +427,10 @@ export function AlarmProvider({ children }) {
   );
 
   const snoozeActiveAlarm = useCallback(
-    async (alarm) => {
+    async (alarm, customMinutes) => {
       await audioEngine.stopAlarmSound();
       if (!alarm) return;
-      const mins = alarm.snoozeMinutes || settings.defaultSnooze || 5;
+      const mins = customMinutes || alarm.snoozeMinutes || settings.defaultSnooze || 3;
       if (alarm.id) {
         await cancelAlarmBackupNotifications(alarm.id);
         setSnoozeTracker((prev) => ({
@@ -423,11 +438,19 @@ export function AlarmProvider({ children }) {
           [alarm.id]: (prev[alarm.id] || 0) + 1,
         }));
       }
+      const targetAt = Date.now() + mins * 60 * 1000;
+      setActiveSnooze({ alarm, targetAt });
       await scheduleSnoozeNotification(alarm, mins);
       setActiveRingingAlarm(null);
     },
     [settings.defaultSnooze]
   );
+
+  const cancelSnooze = useCallback(async () => {
+    haptic('light');
+    await cancelSnoozeNotifications();
+    setActiveSnooze(null);
+  }, [haptic]);
 
   const updateSettings = useCallback(
     async (partial) => {
@@ -576,6 +599,7 @@ export function AlarmProvider({ children }) {
       worldCityIds,
       timers,
       activeRingingAlarm,
+      activeSnooze,
       snoozeTracker,
       haptic,
       addAlarm,
@@ -588,6 +612,7 @@ export function AlarmProvider({ children }) {
       triggerRinging,
       dismissActiveAlarm,
       snoozeActiveAlarm,
+      cancelSnooze,
       updateSettings,
       toggleWorldCity,
       addTimer,
@@ -606,6 +631,7 @@ export function AlarmProvider({ children }) {
       worldCityIds,
       timers,
       activeRingingAlarm,
+      activeSnooze,
       snoozeTracker,
       haptic,
       addAlarm,
@@ -618,6 +644,7 @@ export function AlarmProvider({ children }) {
       triggerRinging,
       dismissActiveAlarm,
       snoozeActiveAlarm,
+      cancelSnooze,
       updateSettings,
       toggleWorldCity,
       addTimer,

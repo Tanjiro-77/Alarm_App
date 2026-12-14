@@ -4,25 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import GlowSwitch from './GlowSwitch';
 import { getAlarmSound } from '../constants/sounds';
 import {
+  WEEKDAYS,
   formatCountdown,
-  formatRepeatDays,
   formatTimeParts,
   getNextOccurrence,
 } from '../utils/time';
-
-const CHALLENGE_META = {
-  none: null,
-  random: { icon: 'shuffle-outline', label: 'Random Mission' },
-  shake30: { icon: 'flash-outline', label: '30s Motion' },
-  reflex30: { icon: 'locate-outline', label: '30s Reflex' },
-  balance30: { icon: 'compass-outline', label: '30s Balance' },
-  math: { icon: 'calculator-outline', label: 'Math' },
-  stroop: { icon: 'color-palette-outline', label: 'Color Match' },
-  order: { icon: 'apps-outline', label: '1→9 Order' },
-  steps: { icon: 'walk-outline', label: 'Steps' },
-  memory: { icon: 'grid-outline', label: 'Memory' },
-  typing: { icon: 'key-outline', label: 'Wake Code' },
-};
 
 export default function AlarmCard({
   alarm,
@@ -37,8 +23,8 @@ export default function AlarmCard({
   const nextOcc = alarm.enabled ? getNextOccurrence(alarm, now) : null;
   const countdown = alarm.enabled ? formatCountdown(nextOcc, now) : '';
   const soundDef = getAlarmSound(alarm.soundId);
-  const challengeMeta = CHALLENGE_META[alarm.challenge?.type || 'none'];
-  const repeatText = formatRepeatDays(alarm.repeatDays);
+  const repeatDays = Array.isArray(alarm.repeatDays) ? alarm.repeatDays : [];
+  const snoozeMins = alarm.snoozeMinutes || 3;
 
   return (
     <Pressable
@@ -48,33 +34,36 @@ export default function AlarmCard({
         styles.card,
         {
           backgroundColor: theme.card,
-          borderColor: alarm.enabled ? `${theme.accent}35` : theme.cardBorder,
-          opacity: alarm.enabled ? 1 : 0.62,
+          borderColor: alarm.enabled ? `${theme.accent}3D` : theme.cardBorder,
+          opacity: alarm.enabled ? 1 : 0.6,
         },
       ]}
     >
-      {/* Subtle Top Line */}
+      {/* Top Line: Label + Quick Status + More */}
       <View style={styles.topRow}>
-        <Text style={[styles.labelText, { color: theme.textSecondary }]} numberOfLines={1}>
-          {alarm.label || 'Alarm'}
-        </Text>
-
-        <View style={styles.rightMeta}>
-          {challengeMeta && (
-            <View style={[styles.missionTag, { backgroundColor: theme.cardElevated }]}>
-              <Ionicons name={challengeMeta.icon} size={11} color={theme.accent} />
-              <Text style={[styles.missionText, { color: theme.textSecondary }]}>
-                {challengeMeta.label}
-              </Text>
+        <View style={styles.labelGroup}>
+          {alarm.enabled && <View style={[styles.liveDot, { backgroundColor: theme.accent }]} />}
+          <Text style={[styles.labelText, { color: theme.textSecondary }]} numberOfLines={1}>
+            {alarm.label || 'Alarm'}
+          </Text>
+          {alarm.skipNext && alarm.enabled && (
+            <View style={[styles.skipBadge, { backgroundColor: theme.secondarySoft }]}>
+              <Text style={[styles.skipBadgeText, { color: theme.secondary }]}>Skip 1x</Text>
             </View>
           )}
-          <Pressable onPress={onMore} hitSlop={10} style={styles.moreBtn}>
+        </View>
+
+        <View style={styles.topRight}>
+          {!!countdown && (
+            <Text style={[styles.countdownText, { color: theme.accent }]}>{countdown}</Text>
+          )}
+          <Pressable onPress={onMore} hitSlop={12} style={styles.moreBtn}>
             <Ionicons name="ellipsis-horizontal" size={16} color={theme.textMuted} />
           </Pressable>
         </View>
       </View>
 
-      {/* Main Time & Toggle */}
+      {/* Main Row: Big Crisp Time + Switch */}
       <View style={styles.mainRow}>
         <View style={styles.timeLine}>
           <Text style={[styles.timeText, { color: theme.text }]}>{parts.time}</Text>
@@ -88,17 +77,51 @@ export default function AlarmCard({
         <GlowSwitch value={alarm.enabled} onValueChange={onToggle} theme={theme} />
       </View>
 
-      {/* Clean Bottom Row */}
+      {/* Bottom Row: Crisp 7-Day Indicators + Sound & Snooze */}
       <View style={styles.bottomRow}>
-        <Text style={[styles.metaText, { color: theme.textMuted }]} numberOfLines={1}>
-          {repeatText}
-          {soundDef.name ? ` • ${soundDef.name}` : ''}
-          {alarm.skipNext && alarm.enabled ? ' • Skipping next' : ''}
-        </Text>
-
-        {!!countdown && (
-          <Text style={[styles.countdownText, { color: theme.accent }]}>{countdown}</Text>
+        {repeatDays.length === 0 ? (
+          <View style={[styles.oncePill, { backgroundColor: theme.cardElevated }]}>
+            <Text style={[styles.onceText, { color: theme.textSecondary }]}>One-time</Text>
+          </View>
+        ) : (
+          <View style={styles.daysRow}>
+            {WEEKDAYS.map((wd) => {
+              const active = repeatDays.includes(wd.index);
+              return (
+                <View
+                  key={wd.index}
+                  style={[
+                    styles.dayChip,
+                    {
+                      backgroundColor: active ? theme.accentSoft : 'transparent',
+                      borderColor: active ? `${theme.accent}66` : 'transparent',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dayText,
+                      { color: active ? theme.accent : theme.textMuted },
+                    ]}
+                  >
+                    {wd.short}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
         )}
+
+        <View style={styles.soundMeta}>
+          <Ionicons
+            name={alarm.soundId === 'silent' ? 'volume-mute-outline' : 'musical-note-outline'}
+            size={12}
+            color={theme.textMuted}
+          />
+          <Text style={[styles.soundText, { color: theme.textMuted }]} numberOfLines={1}>
+            {soundDef.name} • {snoozeMins}m
+          </Text>
+        </View>
       </View>
     </Pressable>
   );
@@ -106,11 +129,11 @@ export default function AlarmCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     paddingHorizontal: 18,
     paddingVertical: 15,
-    marginBottom: 10,
+    marginBottom: 11,
   },
   topRow: {
     flexDirection: 'row',
@@ -118,28 +141,40 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 4,
   },
-  labelText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+  labelGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
     flex: 1,
     paddingRight: 8,
   },
-  rightMeta: {
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  labelText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+    flexShrink: 1,
+  },
+  skipBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  skipBadgeText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 10,
+  },
+  topRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  missionTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  missionText: {
+  countdownText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
+    fontSize: 12,
   },
   moreBtn: {
     padding: 2,
@@ -157,8 +192,8 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 42,
-    letterSpacing: -1,
+    fontSize: 44,
+    letterSpacing: -1.2,
     fontVariant: ['tabular-nums'],
   },
   periodText: {
@@ -169,16 +204,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 6,
+    marginTop: 8,
   },
-  metaText: {
+  oncePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  onceText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    flex: 1,
-    paddingRight: 8,
+    fontSize: 11,
   },
-  countdownText: {
+  daysRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  dayChip: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
+    fontSize: 10,
+  },
+  soundMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: '46%',
+  },
+  soundText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
   },
 });

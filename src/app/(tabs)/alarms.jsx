@@ -16,7 +16,9 @@ import NightstandModal from '../../components/NightstandModal';
 import {
   formatCountdown,
   formatTimeParts,
+  formatTimerRemaining,
   getNextEnabledAlarm,
+  pad2,
 } from '../../utils/time';
 
 const NAP_PRESETS = [15, 25, 30, 45, 60];
@@ -28,6 +30,7 @@ export default function AlarmsTabScreen() {
     now,
     alarms,
     settings,
+    activeSnooze,
     theme,
     haptic,
     toggleAlarm,
@@ -36,6 +39,7 @@ export default function AlarmsTabScreen() {
     deleteAlarm,
     createQuickNap,
     triggerRinging,
+    cancelSnooze,
   } = useAlarmStore();
 
   const [nightstandOpen, setNightstandOpen] = useState(false);
@@ -49,15 +53,22 @@ export default function AlarmsTabScreen() {
     [alarms]
   );
 
+  const liveClock = formatTimeParts(now.getHours(), now.getMinutes(), settings.use24Hour);
+  const liveSecs = pad2(now.getSeconds());
+
   const nextSubtitle = useMemo(() => {
-    if (!nextAlarmInfo) return 'All alarms are off';
+    if (!nextAlarmInfo) return 'No active alarms';
     const p = formatTimeParts(
       nextAlarmInfo.alarm.hour,
       nextAlarmInfo.alarm.minute,
       settings.use24Hour
     );
-    return `Rings ${formatCountdown(nextAlarmInfo.nextDate, now)} • ${p.time} ${p.period}`.trim();
+    return `Next ring ${formatCountdown(nextAlarmInfo.nextDate, now)} • ${p.time} ${p.period}`.trim();
   }, [nextAlarmInfo, now, settings.use24Hour]);
+
+  const snoozeRemainingSecs = activeSnooze
+    ? Math.max(0, Math.ceil((activeSnooze.targetAt - now.getTime()) / 1000))
+    : 0;
 
   const handleQuickNap = async (mins) => {
     setNapModalOpen(false);
@@ -73,10 +84,17 @@ export default function AlarmsTabScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Clean Header */}
+        {/* Flagship Editorial Header */}
         <View style={styles.header}>
           <View style={{ flex: 1, paddingRight: 12 }}>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>Alarm</Text>
+            <View style={styles.titleRow}>
+              <Text style={[styles.pageTitle, { color: theme.text }]}>Alarm</Text>
+              <View style={[styles.liveClockChip, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                <Text style={[styles.liveClockText, { color: theme.textSecondary }]}>
+                  {liveClock.time}:{liveSecs} {liveClock.period}
+                </Text>
+              </View>
+            </View>
             <Text
               style={[
                 styles.nextSub,
@@ -128,6 +146,35 @@ export default function AlarmsTabScreen() {
           </View>
         </View>
 
+        {/* Active 3-Minute Snooze Live Strip */}
+        {activeSnooze && snoozeRemainingSecs > 0 && (
+          <View
+            style={[
+              styles.snoozeBanner,
+              { backgroundColor: theme.accentSoft, borderColor: `${theme.accent}66` },
+            ]}
+          >
+            <View style={styles.snoozeBannerLeft}>
+              <Ionicons name="bed-outline" size={18} color={theme.accent} />
+              <View>
+                <Text style={[styles.snoozeBannerTitle, { color: theme.text }]}>
+                  Snoozed • {activeSnooze.alarm?.label || 'Alarm'}
+                </Text>
+                <Text style={[styles.snoozeBannerSub, { color: theme.accent }]}>
+                  Ringing again in {formatTimerRemaining(snoozeRemainingSecs)}
+                </Text>
+              </View>
+            </View>
+
+            <Pressable
+              onPress={cancelSnooze}
+              style={[styles.dismissSnoozeBtn, { backgroundColor: theme.card }]}
+            >
+              <Text style={[styles.dismissSnoozeText, { color: theme.text }]}>Turn Off</Text>
+            </Pressable>
+          </View>
+        )}
+
         {/* Alarm List */}
         {sortedAlarms.length === 0 ? (
           <View
@@ -141,7 +188,7 @@ export default function AlarmsTabScreen() {
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>No alarms scheduled</Text>
             <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
-              Create an alarm with custom sounds, closed-app reliability, and dynamic wake-up challenges.
+              Add an alarm with custom ringtones, gradual volume fade-in, and 3-minute safety snooze.
             </Text>
             <Pressable
               onPress={() => router.push('/set-alarm')}
@@ -206,7 +253,7 @@ export default function AlarmsTabScreen() {
           >
             <Text style={[styles.sheetTitle, { color: theme.text }]}>Quick Power Nap</Text>
             <Text style={[styles.sheetSub, { color: theme.textSecondary }]}>
-              Schedules a one-time alarm starting immediately
+              Schedules a one-time alarm starting now
             </Text>
             <View style={styles.napGrid}>
               {NAP_PRESETS.map((m) => (
@@ -344,17 +391,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 18,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   pageTitle: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 30,
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
+  },
+  liveClockChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  liveClockText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   nextSub: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 13,
-    marginTop: 4,
+    marginTop: 5,
   },
   headerActions: {
     flexDirection: 'row',
@@ -367,6 +430,42 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  snoozeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  snoozeBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    paddingRight: 8,
+  },
+  snoozeBannerTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+  },
+  snoozeBannerSub: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  dismissSnoozeBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  dismissSnoozeText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
   },
   emptyCard: {
     marginTop: 28,

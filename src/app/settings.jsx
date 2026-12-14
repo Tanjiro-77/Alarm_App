@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,8 +13,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
 import GlowSwitch from '../components/GlowSwitch';
-import { THEME_LIST } from '../constants/themes';
-import { ALARM_SOUNDS } from '../constants/sounds';
+import { THEMES, THEME_LIST } from '../constants/themes';
 import {
   getSchedulerDiagnostics,
   requestAlarmPermissions,
@@ -27,12 +27,12 @@ export default function SettingsScreen() {
   const { alarms, settings, history, theme, haptic, updateSettings } = useAlarmStore();
 
   const [diag, setDiag] = useState({
-    platform: 'unknown',
-    isDevice: true,
-    isExpoGo: false,
     permissionStatus: 'checking',
     scheduledCount: 0,
+    isExpoGo: false,
   });
+  const [themeModalOpen, setThemeModalOpen] = useState(false);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
 
   const refreshDiagnostics = useCallback(async () => {
     const info = await getSchedulerDiagnostics();
@@ -54,27 +54,19 @@ export default function SettingsScreen() {
 
   const handleTestBackgroundAlarm = async () => {
     haptic('success');
-    const id = await scheduleTestAlarmInSeconds(5, settings.defaultSound || 'radar');
+    const id = await scheduleTestAlarmInSeconds(5, settings.defaultSound || 'morning_clock');
     await refreshDiagnostics();
     if (id) {
       Alert.alert(
-        '5-Second Background Alarm Armed',
-        'Lock your screen or close/minimize the app now — the alarm notification will fire in 5 seconds!'
+        '5-Second Alarm Test Armed',
+        'Lock your screen or close the app now — the alarm notification will fire in 5 seconds.'
       );
     } else {
-      Alert.alert(
-        'Permission Needed',
-        'Notification permission is required on mobile devices to trigger alarms while closed.'
-      );
+      Alert.alert('Permission Needed', 'Please allow notifications first.');
     }
   };
 
-  const stats = useMemo(() => {
-    const total = history.length;
-    const onTimeCount = history.filter((h) => h.onTime).length;
-    const rate = total > 0 ? Math.round((onTimeCount / total) * 100) : 100;
-    return { total, onTimeCount, rate };
-  }, [history]);
+  const activeThemeName = (THEMES[settings.themeId] || THEMES.obsidian).name;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -82,7 +74,7 @@ export default function SettingsScreen() {
         style={[
           styles.header,
           {
-            paddingTop: Math.max(insets.top, 14) + 6,
+            paddingTop: Math.max(insets.top, 12) + 8,
             borderBottomColor: theme.cardBorder,
           },
         ]}
@@ -93,9 +85,7 @@ export default function SettingsScreen() {
         >
           <Ionicons name="chevron-back" size={20} color={theme.text} />
         </Pressable>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>
-          Settings & Alarm Engine
-        </Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Settings</Text>
         <View style={{ width: 38 }} />
       </View>
 
@@ -106,95 +96,122 @@ export default function SettingsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Closed-App Alarm Reliability Center */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
-        >
-          <View style={styles.titleRow}>
-            <Ionicons name="shield-checkmark" size={20} color={theme.success} />
-            <Text style={[styles.cardTitle, { color: theme.text }]}>
-              Closed-App Alarm Engine
-            </Text>
-          </View>
-          <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-            Alarms are registered with the OS scheduler so they ring even when ByDrop is closed or your screen is locked.
-          </Text>
-
-          <View style={styles.diagGrid}>
-            <View style={[styles.diagBox, { backgroundColor: theme.cardElevated }]}>
-              <Text style={[styles.diagLabel, { color: theme.textMuted }]}>Permissions</Text>
-              <Text
-                style={[
-                  styles.diagValue,
-                  {
-                    color:
-                      diag.permissionStatus === 'granted' ? theme.success : theme.secondary,
-                  },
-                ]}
-              >
-                {diag.permissionStatus}
+        {/* Group 1: Background Reliability */}
+        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>ALARM ENGINE</Text>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
+            <View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Closed-App Alarms</Text>
+              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                {diag.scheduledCount} triggers • {diag.permissionStatus}
               </Text>
             </View>
-            <View style={[styles.diagBox, { backgroundColor: theme.cardElevated }]}>
-              <Text style={[styles.diagLabel, { color: theme.textMuted }]}>OS Scheduled</Text>
-              <Text style={[styles.diagValue, { color: theme.text }]}>
-                {diag.scheduledCount} triggers
-              </Text>
-            </View>
-            <View style={[styles.diagBox, { backgroundColor: theme.cardElevated }]}>
-              <Text style={[styles.diagLabel, { color: theme.textMuted }]}>Runtime</Text>
-              <Text style={[styles.diagValue, { color: theme.text }]}>
-                {diag.isExpoGo ? 'Expo Go' : 'Native Build'}
-              </Text>
-            </View>
-          </View>
-
-          {diag.isExpoGo && (
-            <View style={[styles.infoBanner, { backgroundColor: theme.secondarySoft }]}>
-              <Ionicons name="information-circle" size={16} color={theme.secondary} />
-              <Text style={[styles.infoText, { color: theme.textSecondary }]}>
-                Expo Go uses standard notification sound when closed. For custom `.wav` channel sounds & Android lock-screen wake override, build with `npx expo run:android`.
-              </Text>
-            </View>
-          )}
-
-          <View style={styles.btnRow}>
-            {diag.permissionStatus !== 'granted' && (
+            {diag.permissionStatus !== 'granted' ? (
               <Pressable
                 onPress={handleGrantPerms}
-                style={[styles.secondaryBtn, { backgroundColor: theme.cardElevated }]}
+                style={[styles.pillAction, { backgroundColor: theme.accentSoft }]}
               >
-                <Text style={[styles.secondaryBtnText, { color: theme.text }]}>
-                  Grant Permissions
-                </Text>
+                <Text style={[styles.pillActionText, { color: theme.accent }]}>Allow</Text>
               </Pressable>
+            ) : (
+              <Ionicons name="checkmark-circle" size={20} color={theme.success} />
             )}
-            <Pressable
-              onPress={handleTestBackgroundAlarm}
-              style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
-            >
-              <Ionicons name="flash" size={16} color="#FFFFFF" />
-              <Text style={styles.primaryBtnText}>Test Closed-App Ring (5s)</Text>
-            </Pressable>
+          </View>
+
+          <Pressable onPress={handleTestBackgroundAlarm} style={[styles.row, { borderBottomWidth: 0 }]}>
+            <View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Test Alarm in 5 Seconds</Text>
+              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                Verify ring when screen is locked or app closed
+              </Text>
+            </View>
+            <Ionicons name="flash-outline" size={18} color={theme.accent} />
+          </Pressable>
+        </View>
+
+        {/* Group 2: Preferences */}
+        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>GENERAL</Text>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Pressable
+            onPress={() => setThemeModalOpen(true)}
+            style={[styles.row, { borderBottomColor: theme.cardBorder }]}
+          >
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Theme</Text>
+            <View style={styles.rowRight}>
+              <Text style={[styles.rowVal, { color: theme.accent }]}>{activeThemeName}</Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+            </View>
+          </Pressable>
+
+          <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>24-Hour Clock</Text>
+            <GlowSwitch
+              value={settings.use24Hour}
+              onValueChange={() => updateSettings({ use24Hour: !settings.use24Hour })}
+              theme={theme}
+            />
+          </View>
+
+          <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>3-Min Snooze on Stop</Text>
+            <GlowSwitch
+              value={settings.snoozeOnStop !== false}
+              onValueChange={() =>
+                updateSettings({ snoozeOnStop: !(settings.snoozeOnStop !== false) })
+              }
+              theme={theme}
+            />
+          </View>
+
+          <View style={[styles.row, { borderBottomWidth: 0 }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Haptic Feedback</Text>
+            <GlowSwitch
+              value={settings.hapticsEnabled}
+              onValueChange={() => updateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
+              theme={theme}
+            />
           </View>
         </View>
 
-        {/* Theme Switcher */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
-        >
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Visual Theme</Text>
-          <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-            Choose your studio clock aesthetic
-          </Text>
+        {/* Group 3: History & Privacy */}
+        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>INFO & LOGS</Text>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Pressable
+            onPress={() => setHistoryModalOpen(true)}
+            style={[styles.row, { borderBottomColor: theme.cardBorder }]}
+          >
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Wake-Up History</Text>
+            <View style={styles.rowRight}>
+              <Text style={[styles.rowVal, { color: theme.textSecondary }]}>{history.length}</Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+            </View>
+          </Pressable>
 
-          <View style={{ marginTop: 12, gap: 8 }}>
+          <View style={[styles.row, { borderBottomWidth: 0 }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>100% Offline & Private</Text>
+              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                Zero data collected • v2.0.0
+              </Text>
+            </View>
+            <Ionicons name="lock-closed-outline" size={18} color={theme.textMuted} />
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Theme Picker Modal */}
+      <Modal
+        visible={themeModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setThemeModalOpen(false)}
+      >
+        <Pressable style={styles.backdrop} onPress={() => setThemeModalOpen(false)}>
+          <Pressable
+            onPress={() => {}}
+            style={[styles.sheet, { backgroundColor: theme.bgSecondary }]}
+          >
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>Select Theme</Text>
             {THEME_LIST.map((t) => {
               const active = settings.themeId === t.id;
               return (
@@ -203,170 +220,81 @@ export default function SettingsScreen() {
                   onPress={() => {
                     haptic('medium');
                     updateSettings({ themeId: t.id });
+                    setThemeModalOpen(false);
                   }}
                   style={[
                     styles.themeRow,
                     {
-                      backgroundColor: active ? theme.accentSoft : theme.cardElevated,
+                      backgroundColor: active ? theme.accentSoft : theme.card,
                       borderColor: active ? theme.accent : theme.cardBorder,
                     },
                   ]}
                 >
-                  <View style={styles.swatchGroup}>
+                  <View style={styles.swatchRow}>
                     <View style={[styles.swatch, { backgroundColor: t.bg }]} />
                     <View style={[styles.swatch, { backgroundColor: t.accent }]} />
-                    <View style={[styles.swatch, { backgroundColor: t.secondary }]} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.themeName, { color: theme.text }]}>{t.name}</Text>
-                    <Text style={[styles.themeDesc, { color: theme.textSecondary }]}>
-                      {t.description}
-                    </Text>
+                    <Text style={[styles.rowTitle, { color: theme.text }]}>{t.name}</Text>
+                    <Text style={[styles.rowSub, { color: theme.textSecondary }]}>{t.description}</Text>
                   </View>
                   {active && <Ionicons name="checkmark-circle" size={20} color={theme.accent} />}
                 </Pressable>
               );
             })}
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
-        {/* Clock & Behavior */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
-        >
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Preferences</Text>
-
-          <View style={[styles.toggleRow, { borderTopColor: theme.cardBorder }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.toggleTitle, { color: theme.text }]}>24-Hour Clock</Text>
-              <Text style={[styles.toggleSub, { color: theme.textSecondary }]}>
-                Display military / international 24h time
+      {/* Wake History Modal */}
+      <Modal
+        visible={historyModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setHistoryModalOpen(false)}
+      >
+        <View style={styles.backdrop}>
+          <View style={[styles.tallSheet, { backgroundColor: theme.bgSecondary }]}>
+            <View style={[styles.sheetHeader, { borderBottomColor: theme.cardBorder }]}>
+              <Text style={[styles.sheetTitle, { color: theme.text, marginBottom: 0 }]}>
+                Wake-Up History
               </Text>
+              <Pressable onPress={() => setHistoryModalOpen(false)}>
+                <Ionicons name="close" size={22} color={theme.text} />
+              </Pressable>
             </View>
-            <GlowSwitch
-              value={settings.use24Hour}
-              onValueChange={() => updateSettings({ use24Hour: !settings.use24Hour })}
-              theme={theme}
-            />
-          </View>
-
-          <View style={[styles.toggleRow, { borderTopColor: theme.cardBorder }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.toggleTitle, { color: theme.text }]}>Haptic Feedback</Text>
-              <Text style={[styles.toggleSub, { color: theme.textSecondary }]}>
-                Tactile micro-vibrations on controls
-              </Text>
-            </View>
-            <GlowSwitch
-              value={settings.hapticsEnabled}
-              onValueChange={() =>
-                updateSettings({ hapticsEnabled: !settings.hapticsEnabled })
-              }
-              theme={theme}
-            />
-          </View>
-
-          <View style={[styles.toggleRow, { borderTopColor: theme.cardBorder }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.toggleTitle, { color: theme.text }]}>
-                Default Gradual Crescendo
-              </Text>
-              <Text style={[styles.toggleSub, { color: theme.textSecondary }]}>
-                Fade new alarms in smoothly
-              </Text>
-            </View>
-            <GlowSwitch
-              value={settings.defaultCrescendo}
-              onValueChange={() =>
-                updateSettings({ defaultCrescendo: !settings.defaultCrescendo })
-              }
-              theme={theme}
-            />
-          </View>
-
-          <Text style={[styles.subLabel, { color: theme.textMuted }]}>Default Ringtone</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {ALARM_SOUNDS.map((s) => {
-              const active = settings.defaultSound === s.id;
-              return (
-                <Pressable
-                  key={s.id}
-                  onPress={() => updateSettings({ defaultSound: s.id })}
-                  style={[
-                    styles.soundChip,
-                    {
-                      backgroundColor: active ? theme.accentSoft : theme.cardElevated,
-                      borderColor: active ? theme.accent : theme.cardBorder,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.soundChipText,
-                      { color: active ? theme.accent : theme.textSecondary },
-                    ]}
+            <ScrollView contentContainerStyle={{ padding: 20, gap: 10 }}>
+              {history.length === 0 ? (
+                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                  No dismissed alarms recorded yet.
+                </Text>
+              ) : (
+                history.map((h) => (
+                  <View
+                    key={h.id}
+                    style={[styles.histRow, { borderBottomColor: theme.cardBorder }]}
                   >
-                    {s.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Wake-Up Analytics */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
-        >
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Wake-Up Analytics</Text>
-          <View style={styles.diagGrid}>
-            <View style={[styles.diagBox, { backgroundColor: theme.cardElevated }]}>
-              <Text style={[styles.diagLabel, { color: theme.textMuted }]}>Total Wakes</Text>
-              <Text style={[styles.diagValue, { color: theme.text }]}>{stats.total}</Text>
-            </View>
-            <View style={[styles.diagBox, { backgroundColor: theme.cardElevated }]}>
-              <Text style={[styles.diagLabel, { color: theme.textMuted }]}>No-Snooze Rate</Text>
-              <Text style={[styles.diagValue, { color: theme.success }]}>{stats.rate}%</Text>
-            </View>
-          </View>
-
-          {history.length === 0 ? (
-            <Text style={[styles.emptyHist, { color: theme.textMuted }]}>
-              Dismiss an alarm to start tracking your morning consistency.
-            </Text>
-          ) : (
-            <View style={{ marginTop: 10, gap: 8 }}>
-              {history.slice(0, 5).map((h) => (
-                <View
-                  key={h.id}
-                  style={[styles.histRow, { borderBottomColor: theme.cardBorder }]}
-                >
-                  <View>
-                    <Text style={[styles.histLabel, { color: theme.text }]}>{h.label}</Text>
-                    <Text style={[styles.histSub, { color: theme.textMuted }]}>
-                      {new Date(h.dismissedAt).toLocaleString()}
+                    <View>
+                      <Text style={[styles.rowTitle, { color: theme.text }]}>{h.label}</Text>
+                      <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                        {new Date(h.dismissedAt).toLocaleString()}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.rowVal,
+                        { color: h.onTime ? theme.success : theme.secondary },
+                      ]}
+                    >
+                      {h.onTime ? 'On Time' : `${h.snoozeCount}x Snoozed`}
                     </Text>
                   </View>
-                  <Text
-                    style={[
-                      styles.histBadge,
-                      { color: h.onTime ? theme.success : theme.secondary },
-                    ]}
-                  >
-                    {h.onTime ? 'On Time' : `${h.snoozeCount}x Snoozed`}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
+                ))
+              )}
+            </ScrollView>
+          </View>
         </View>
-      </ScrollView>
+      </Modal>
     </View>
   );
 }
@@ -379,7 +307,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingBottom: 12,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   backBtn: {
     width: 38,
@@ -394,173 +322,106 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 18,
-    gap: 14,
   },
-  card: {
-    borderRadius: 24,
+  groupLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+    letterSpacing: 0.8,
+    marginTop: 14,
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  groupCard: {
+    borderRadius: 18,
     borderWidth: 1,
-    padding: 16,
+    paddingHorizontal: 16,
   },
-  titleRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    paddingVertical: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  cardTitle: {
+  rowTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
+    fontSize: 15,
   },
-  cardSub: {
+  rowSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    marginTop: 4,
-    lineHeight: 18,
+    marginTop: 2,
   },
-  diagGrid: {
+  rowRight: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
-  },
-  diagBox: {
-    flex: 1,
-    borderRadius: 14,
-    padding: 10,
-  },
-  diagLabel: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-  },
-  diagValue: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-    marginTop: 3,
-    textTransform: 'capitalize',
-  },
-  infoBanner: {
-    flexDirection: 'row',
-    gap: 8,
-    padding: 11,
-    borderRadius: 14,
-    marginTop: 12,
-  },
-  infoText: {
-    flex: 1,
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  btnRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
-  },
-  secondaryBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 14,
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-  },
-  primaryBtn: {
-    flex: 1.4,
-    flexDirection: 'row',
     gap: 6,
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  primaryBtnText: {
+  rowVal: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-    color: '#FFFFFF',
+    fontSize: 14,
+  },
+  pillAction: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  pillActionText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 34,
+    gap: 10,
+  },
+  tallSheet: {
+    height: '68%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sheetTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 18,
+    marginBottom: 6,
   },
   themeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 12,
-    borderRadius: 16,
+    padding: 13,
+    borderRadius: 14,
     borderWidth: 1,
   },
-  swatchGroup: {
+  swatchRow: {
     flexDirection: 'row',
     gap: 4,
   },
   swatch: {
     width: 14,
-    height: 28,
+    height: 26,
     borderRadius: 6,
-  },
-  themeName: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-  },
-  themeDesc: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    marginTop: 2,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-  },
-  toggleTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-  },
-  toggleSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  subLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    marginTop: 14,
-    marginBottom: 8,
-  },
-  soundChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  soundChipText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-  },
-  emptyHist: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 10,
   },
   histRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-  },
-  histLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-  },
-  histSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    marginTop: 2,
-  },
-  histBadge: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
 });

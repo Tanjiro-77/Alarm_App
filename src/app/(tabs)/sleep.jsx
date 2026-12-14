@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,27 +20,16 @@ import {
   getNextEnabledAlarm,
 } from '../../utils/time';
 
-const SLEEP_DURATIONS = [15, 30, 45, 60];
-
 export default function SleepTabScreen() {
   const insets = useSafeAreaInsets();
-  const {
-    now,
-    alarms,
-    settings,
-    theme,
-    haptic,
-    addAlarm,
-    updateSettings,
-  } = useAlarmStore();
+  const { now, alarms, settings, theme, haptic, addAlarm, updateSettings } = useAlarmStore();
 
   const [nightstandOpen, setNightstandOpen] = useState(false);
+  const [cyclesOpen, setCyclesOpen] = useState(false);
   const [rainPlaying, setRainPlaying] = useState(false);
   const [rainMins, setRainMins] = useState(30);
-  const [rainVol, setRainVol] = useState(0.5);
 
   const nextAlarmInfo = useMemo(() => getNextEnabledAlarm(alarms, now), [alarms, now]);
-
   const wakeParts = formatTimeParts(
     settings.wakeTargetHour,
     settings.wakeTargetMinute,
@@ -81,34 +71,32 @@ export default function SleepTabScreen() {
     });
   };
 
-  const scheduleWakeFromCalculator = async () => {
-    haptic('success');
-    await addAlarm({
-      hour: settings.wakeTargetHour,
-      minute: settings.wakeTargetMinute,
-      label: 'Optimal Sleep Wake-Up',
-      category: 'Sleep',
-      repeatDays: [1, 2, 3, 4, 5],
-      soundId: 'sunrise',
-      crescendo: true,
-      sunriseGlow: true,
-      challenge: { type: 'random', difficulty: 'medium' },
-    });
-    Alert.alert(
-      'Sleep Wake Alarm Created',
-      `Scheduled for ${wakeParts.time} ${wakeParts.period}`.trim()
-    );
-  };
-
   const toggleRain = async () => {
     haptic('medium');
     if (rainPlaying) {
       await audioEngine.stopSleepAmbience();
       setRainPlaying(false);
     } else {
-      await audioEngine.startSleepAmbience(rainVol, rainMins);
+      await audioEngine.startSleepAmbience(0.5, rainMins);
       setRainPlaying(true);
     }
+  };
+
+  const createWakeAlarm = async () => {
+    setCyclesOpen(false);
+    haptic('success');
+    await addAlarm({
+      hour: settings.wakeTargetHour,
+      minute: settings.wakeTargetMinute,
+      label: 'Morning Wake',
+      repeatDays: [1, 2, 3, 4, 5],
+      soundId: 'sunrise',
+      crescendo: true,
+      sunriseGlow: true,
+      snoozeMinutes: 3,
+      snoozeOnStop: true,
+    });
+    Alert.alert('Alarm Created', `Scheduled for ${wakeParts.time} ${wakeParts.period}`.trim());
   };
 
   return (
@@ -116,136 +104,58 @@ export default function SleepTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 14) + 10, paddingBottom: 32 },
+          { paddingTop: Math.max(insets.top, 12) + 12, paddingBottom: 32 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={[styles.pageTitle, { color: theme.text }]}>Sleep & Bedside</Text>
-        <Text style={[styles.pageSub, { color: theme.textSecondary }]}>
-          90-minute REM cycle calculator, rain ambience & OLED nightstand
-        </Text>
-
-        {/* Launch OLED Nightstand Mode */}
-        <Pressable onPress={() => setNightstandOpen(true)}>
-          <View
-            style={[
-              styles.nightstandCard,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-            ]}
-          >
-            <View style={[styles.moonCircle, { backgroundColor: theme.accentSoft }]}>
-              <Ionicons name="moon" size={26} color={theme.accent} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.cardTitle, { color: theme.text }]}>
-                OLED Nightstand Clock
-              </Text>
-              <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-                True-black bedside display with brightness dimmer & keep-awake
-              </Text>
-            </View>
-            <Ionicons name="enter-outline" size={22} color={theme.accent} />
-          </View>
-        </Pressable>
-
-        {/* Sleep Cycle Calculator */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
-        >
-          <View style={styles.rowBetween}>
-            <View>
-              <Text style={[styles.cardTitle, { color: theme.text }]}>
-                Sleep Cycle Calculator
-              </Text>
-              <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-                Target Wake-Up Time
-              </Text>
-            </View>
-            <View style={styles.stepperRow}>
-              <Pressable
-                onPress={() => stepWakeTarget(-15)}
-                style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
-              >
-                <Ionicons name="remove" size={18} color={theme.text} />
-              </Pressable>
-              <Text style={[styles.targetTime, { color: theme.accent }]}>
-                {wakeParts.time} {wakeParts.period}
-              </Text>
-              <Pressable
-                onPress={() => stepWakeTarget(15)}
-                style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
-              >
-                <Ionicons name="add" size={18} color={theme.text} />
-              </Pressable>
-            </View>
-          </View>
-
-          <Text style={[styles.cycleHint, { color: theme.textMuted }]}>
-            Includes 15m average time to fall asleep. Best bedtimes to wake refreshed:
-          </Text>
-
-          <View style={styles.cyclesGrid}>
-            {cycles.map((c) => (
-              <Pressable
-                key={c.cycles}
-                onPress={() => {
-                  haptic('light');
-                  updateSettings({
-                    bedtimeHour: c.bedHour,
-                    bedtimeMinute: c.bedMinute,
-                    bedtimeReminderEnabled: true,
-                  });
-                }}
-                style={[
-                  styles.cycleChip,
-                  {
-                    backgroundColor: theme.cardElevated,
-                    borderColor:
-                      c.quality === 'Optimal' ? `${theme.success}66` : theme.cardBorder,
-                  },
-                ]}
-              >
-                <Text style={[styles.cycleTime, { color: theme.text }]}>{c.label}</Text>
-                <Text
-                  style={[
-                    styles.cycleMeta,
-                    { color: c.quality === 'Optimal' ? theme.success : theme.textSecondary },
-                  ]}
-                >
-                  {c.cycles} cycles • {c.sleepHours}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Pressable
-            onPress={scheduleWakeFromCalculator}
-            style={[styles.ctaBtn, { backgroundColor: theme.accent }]}
-          >
-            <Ionicons name="alarm-outline" size={17} color="#FFFFFF" />
-            <Text style={styles.ctaText}>
-              Create {wakeParts.time} {wakeParts.period} Wake Alarm
+        {/* Clean Header */}
+        <View style={styles.header}>
+          <View>
+            <Text style={[styles.pageTitle, { color: theme.text }]}>Sleep</Text>
+            <Text style={[styles.pageSub, { color: theme.textSecondary }]}>
+              Bedside clock & wind-down
             </Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              setCyclesOpen(true);
+            }}
+            style={[styles.pillBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+          >
+            <Ionicons name="analytics-outline" size={16} color={theme.accent} />
+            <Text style={[styles.pillBtnText, { color: theme.text }]}>Sleep Cycles</Text>
           </Pressable>
         </View>
 
-        {/* Bedtime Reminder */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
+        {/* Primary Card 1: OLED Nightstand Mode */}
+        <Pressable
+          onPress={() => setNightstandOpen(true)}
+          style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
         >
           <View style={styles.rowBetween}>
+            <View style={styles.leftRow}>
+              <View style={[styles.iconCircle, { backgroundColor: theme.accentSoft }]}>
+                <Ionicons name="moon" size={22} color={theme.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.cardTitle, { color: theme.text }]}>Nightstand Clock</Text>
+                <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
+                  Pure black dimmable bedside display
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+          </View>
+        </Pressable>
+
+        {/* Primary Card 2: Bedtime Schedule & Rain Ambience */}
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.groupRow, { borderBottomColor: theme.cardBorder }]}>
             <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={[styles.cardTitle, { color: theme.text }]}>
-                Daily Bedtime Reminder
-              </Text>
+              <Text style={[styles.cardTitle, { color: theme.text }]}>Bedtime Reminder</Text>
               <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-                Sends a gentle wind-down notification at {bedParts.time} {bedParts.period}
+                Daily wind-down alert at {bedParts.time} {bedParts.period}
               </Text>
             </View>
             <GlowSwitch
@@ -258,116 +168,141 @@ export default function SleepTabScreen() {
             />
           </View>
 
-          <View style={[styles.stepperRow, { marginTop: 14, justifyContent: 'flex-start' }]}>
-            <Pressable
-              onPress={() => stepBedtime(-15)}
-              style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
-            >
-              <Text style={[styles.stepLabel, { color: theme.text }]}>-15m</Text>
-            </Pressable>
-            <Text style={[styles.targetTime, { color: theme.text }]}>
-              {bedParts.time} {bedParts.period}
-            </Text>
-            <Pressable
-              onPress={() => stepBedtime(15)}
-              style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
-            >
-              <Text style={[styles.stepLabel, { color: theme.text }]}>+15m</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Sleep Soundscape Player */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
-        >
-          <View style={styles.rowBetween}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.cardTitle, { color: theme.text }]}>
-                Midnight Rain & Pink Noise
+          <View style={[styles.groupRow, { borderBottomColor: theme.cardBorder }]}>
+            <Text style={[styles.rowLabel, { color: theme.textSecondary }]}>Adjust Bedtime</Text>
+            <View style={styles.stepRow}>
+              <Pressable
+                onPress={() => stepBedtime(-15)}
+                style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
+              >
+                <Text style={[styles.stepText, { color: theme.text }]}>-15m</Text>
+              </Pressable>
+              <Text style={[styles.timeVal, { color: theme.text }]}>
+                {bedParts.time} {bedParts.period}
               </Text>
+              <Pressable
+                onPress={() => stepBedtime(15)}
+                style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
+              >
+                <Text style={[styles.stepText, { color: theme.text }]}>+15m</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={[styles.groupRow, { borderBottomWidth: 0 }]}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={[styles.cardTitle, { color: theme.text }]}>Rain Ambience</Text>
               <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-                Offline ambient loop with auto shutoff timer
+                {rainPlaying ? `Playing (${rainMins}m timer)` : 'Filtered pink & rain noise'}
               </Text>
             </View>
-            <Pressable
-              onPress={toggleRain}
-              style={[
-                styles.playCircle,
-                { backgroundColor: rainPlaying ? theme.accent : theme.cardElevated },
-              ]}
-            >
-              <Ionicons
-                name={rainPlaying ? 'pause' : 'play'}
-                size={20}
-                color={rainPlaying ? '#FFFFFF' : theme.text}
-              />
-            </Pressable>
-          </View>
 
-          <Text style={[styles.subHeading, { color: theme.textMuted }]}>Auto-Stop Timer</Text>
-          <View style={styles.pillRow}>
-            {SLEEP_DURATIONS.map((m) => (
+            <View style={styles.rainControls}>
               <Pressable
-                key={m}
-                onPress={() => {
-                  haptic('light');
-                  setRainMins(m);
-                }}
+                onPress={() => setRainMins((m) => (m === 30 ? 45 : m === 45 ? 60 : 30))}
+                style={[styles.minTag, { backgroundColor: theme.cardElevated }]}
+              >
+                <Text style={[styles.minTagText, { color: theme.textSecondary }]}>{rainMins}m</Text>
+              </Pressable>
+              <Pressable
+                onPress={toggleRain}
                 style={[
-                  styles.smallChip,
-                  {
-                    backgroundColor: rainMins === m ? theme.accentSoft : theme.cardElevated,
-                    borderColor: rainMins === m ? theme.accent : theme.cardBorder,
-                  },
+                  styles.playCircle,
+                  { backgroundColor: rainPlaying ? theme.accent : theme.cardElevated },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.smallChipText,
-                    { color: rainMins === m ? theme.accent : theme.textSecondary },
-                  ]}
-                >
-                  {m}m
-                </Text>
+                <Ionicons
+                  name={rainPlaying ? 'pause' : 'play'}
+                  size={18}
+                  color={rainPlaying ? '#FFFFFF' : theme.text}
+                />
               </Pressable>
-            ))}
-          </View>
-
-          <Text style={[styles.subHeading, { color: theme.textMuted }]}>Volume</Text>
-          <View style={styles.pillRow}>
-            {[0.25, 0.5, 0.8].map((v) => (
-              <Pressable
-                key={v}
-                onPress={() => {
-                  haptic('light');
-                  setRainVol(v);
-                  audioEngine.setSleepAmbienceVolume(v);
-                }}
-                style={[
-                  styles.smallChip,
-                  {
-                    backgroundColor: rainVol === v ? theme.accentSoft : theme.cardElevated,
-                    borderColor: rainVol === v ? theme.accent : theme.cardBorder,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.smallChipText,
-                    { color: rainVol === v ? theme.accent : theme.textSecondary },
-                  ]}
-                >
-                  {Math.round(v * 100)}%
-                </Text>
-              </Pressable>
-            ))}
+            </View>
           </View>
         </View>
       </ScrollView>
+
+      {/* Sleep Cycle Calculator Modal Sheet */}
+      <Modal
+        visible={cyclesOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCyclesOpen(false)}
+      >
+        <View style={styles.backdrop}>
+          <View style={[styles.sheet, { backgroundColor: theme.bgSecondary }]}>
+            <View style={[styles.sheetHeader, { borderBottomColor: theme.cardBorder }]}>
+              <Text style={[styles.sheetTitle, { color: theme.text }]}>90-Min Cycle Calculator</Text>
+              <Pressable onPress={() => setCyclesOpen(false)}>
+                <Ionicons name="close" size={22} color={theme.text} />
+              </Pressable>
+            </View>
+
+            <View style={styles.sheetBody}>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.cardSub, { color: theme.textSecondary }]}>Wake Target</Text>
+                <View style={styles.stepRow}>
+                  <Pressable
+                    onPress={() => stepWakeTarget(-15)}
+                    style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
+                  >
+                    <Ionicons name="remove" size={16} color={theme.text} />
+                  </Pressable>
+                  <Text style={[styles.timeVal, { color: theme.accent }]}>
+                    {wakeParts.time} {wakeParts.period}
+                  </Text>
+                  <Pressable
+                    onPress={() => stepWakeTarget(15)}
+                    style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
+                  >
+                    <Ionicons name="add" size={16} color={theme.text} />
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={styles.cyclesGrid}>
+                {cycles.map((c) => (
+                  <Pressable
+                    key={c.cycles}
+                    onPress={() => {
+                      haptic('light');
+                      updateSettings({
+                        bedtimeHour: c.bedHour,
+                        bedtimeMinute: c.bedMinute,
+                        bedtimeReminderEnabled: true,
+                      });
+                      setCyclesOpen(false);
+                    }}
+                    style={[
+                      styles.cycleChip,
+                      { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                    ]}
+                  >
+                    <Text style={[styles.cycleTime, { color: theme.text }]}>{c.label}</Text>
+                    <Text
+                      style={[
+                        styles.cycleMeta,
+                        { color: c.quality === 'Optimal' ? theme.success : theme.textSecondary },
+                      ]}
+                    >
+                      {c.cycles} cycles • {c.sleepHours}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <Pressable
+                onPress={createWakeAlarm}
+                style={[styles.ctaBtn, { backgroundColor: theme.accent }]}
+              >
+                <Text style={styles.ctaText}>
+                  Set {wakeParts.time} {wakeParts.period} Wake Alarm
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <NightstandModal
         visible={nightstandOpen}
@@ -383,80 +318,149 @@ export default function SleepTabScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 18 },
+  content: { paddingHorizontal: 18, gap: 14 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
   pageTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 26,
-    letterSpacing: -0.4,
+    fontSize: 30,
+    letterSpacing: -0.6,
   },
   pageSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    marginTop: 4,
-    marginBottom: 16,
+    marginTop: 3,
   },
-  nightstandCard: {
+  pillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    padding: 18,
-    borderRadius: 24,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
     borderWidth: 1,
-    marginBottom: 14,
   },
-  moonCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
+  pillBtnText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
   },
   card: {
-    borderRadius: 24,
+    borderRadius: 20,
     borderWidth: 1,
-    padding: 18,
-    marginBottom: 14,
+    padding: 16,
   },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  leftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    flex: 1,
+  },
+  iconCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   cardTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
+    fontSize: 15,
   },
   cardSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    marginTop: 3,
+    marginTop: 2,
   },
-  stepperRow: {
+  groupCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+  },
+  groupRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    paddingVertical: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  rowLabel: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   stepBtn: {
     paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  stepText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
+  timeVal: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 16,
+    fontVariant: ['tabular-nums'],
+  },
+  rainControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  minTag: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  minTagText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
+  playCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
   },
-  targetTime: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
-    fontVariant: ['tabular-nums'],
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingBottom: 30,
   },
-  cycleHint: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 12,
-    marginBottom: 10,
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sheetTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 17,
+  },
+  sheetBody: {
+    padding: 20,
+    gap: 16,
   },
   cyclesGrid: {
     flexDirection: 'row',
@@ -465,8 +469,8 @@ const styles = StyleSheet.create({
   },
   cycleChip: {
     width: '48.5%',
-    padding: 12,
-    borderRadius: 16,
+    padding: 13,
+    borderRadius: 14,
     borderWidth: 1,
   },
   cycleTime: {
@@ -476,48 +480,16 @@ const styles = StyleSheet.create({
   cycleMeta: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    marginTop: 3,
+    marginTop: 2,
   },
   ctaBtn: {
-    marginTop: 14,
-    borderRadius: 16,
-    paddingVertical: 13,
-    flexDirection: 'row',
+    borderRadius: 14,
+    paddingVertical: 14,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
   },
   ctaText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 15,
     color: '#FFFFFF',
-  },
-  playCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  subHeading: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    marginTop: 14,
-    marginBottom: 8,
-  },
-  pillRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  smallChip: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  smallChipText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
   },
 });
