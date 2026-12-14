@@ -1,7 +1,6 @@
 import React from 'react';
-import SketchScreen from '../sketch/SketchScreen';
+import { Redirect } from 'expo-router';
 
-// alarms - "Alarms" artboard (324x648) from the Sketch design.
-export default function AlarmsScreen() {
-  return <SketchScreen slug="alarms" />;
+export default function LegacyAlarmsRedirect() {
+  return <Redirect href="/(tabs)/alarms" />;
 }
