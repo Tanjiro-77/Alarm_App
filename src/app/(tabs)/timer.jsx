@@ -55,12 +55,17 @@ export default function TimerTabScreen() {
       : 0;
   const strokeDashoffset = circumference * (1 - progress);
 
-  // Handle timer completion - stop sound and clear completed state
-  const handleTimerComplete = useCallback((timer) => {
-    setCompletedTimer(timer);
-  }, []);
+  // Watch for timer completion in the timers array (set by AlarmContext)
+  useEffect(() => {
+    const justCompleted = timers.find(
+      (t) => t.completed && t.id === selectedId
+    );
+    if (justCompleted && !completedTimer) {
+      setCompletedTimer(justCompleted);
+    }
+  }, [timers, selectedId, completedTimer]);
 
-  // Auto-stop sound when modal dismissed
+  // Play sound when completedTimer is set (foreground only - background handled by AlarmContext)
   useEffect(() => {
     if (completedTimer) {
       audioEngine.startAlarmSound({

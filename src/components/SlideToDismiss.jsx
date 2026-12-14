@@ -1,15 +1,20 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }) {
-  const [trackWidth, setTrackWidth] = useState(290);
+  const [trackWidth, setTrackWidth] = useState(0);
   const thumbWidth = 66;
-  const maxSlide = Math.max(100, trackWidth - thumbWidth - 10);
-  const maxSlideRef = useRef(maxSlide);
-  maxSlideRef.current = maxSlide;
+  const maxSlideRef = useRef(0);
 
   const panX = useRef(new Animated.Value(0)).current;
+
+  // Update maxSlideRef when trackWidth changes
+  useEffect(() => {
+    if (trackWidth > 0) {
+      maxSlideRef.current = Math.max(100, trackWidth - thumbWidth - 10);
+    }
+  }, [trackWidth]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -42,7 +47,7 @@ export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }
   ).current;
 
   const labelOpacity = panX.interpolate({
-    inputRange: [0, maxSlide * 0.5],
+    inputRange: [0, maxSlideRef.current * 0.5 || 150],
     outputRange: [1, 0.15],
     extrapolate: 'clamp',
   });

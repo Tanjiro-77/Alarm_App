@@ -32,7 +32,7 @@ export default function SetAlarmScreen() {
   const [hour, setHour] = useState(existing?.hour ?? 7);
   const [minute, setMinute] = useState(existing?.minute ?? 0);
   const [label, setLabel] = useState(existing?.label ?? '');
-  const [repeatDays, setRepeatDays] = useState(existing?.repeatDays ?? [1, 2, 3, 4, 5]);
+  const [repeatDays, setRepeatDays] = useState(existing?.repeatDays ?? []);
   const [soundId, setSoundId] = useState(existing?.soundId ?? settings.defaultSound ?? 'morning_clock');
   const [volume, setVolume] = useState(existing?.volume ?? 0.9);
   const [crescendo, setCrescendo] = useState(existing?.crescendo ?? settings.defaultCrescendo);

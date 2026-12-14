@@ -3,6 +3,7 @@ import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { formatCountdown, formatTimeParts, pad2 } from '../utils/time';
 import { audioEngine } from '../services/audioEngine';
+import { getItem, setItem } from '../services/storage';
 
 let KeepAwake = null;
 try {
@@ -18,6 +19,8 @@ try {
   Brightness = null;
 }
 
+const NIGHTSTAND_KEY = '@bydrop_nightstand_v1';
+
 export default function NightstandModal({
   visible,
   onClose,
@@ -28,6 +31,32 @@ export default function NightstandModal({
 }) {
   const [dimLevel, setDimLevel] = useState(0.7); // 0.2 to 1.0
   const [rainActive, setRainActive] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  // Load persisted settings on mount
+  useEffect(() => {
+    let mounted = true;
+    getItem(NIGHTSTAND_KEY).then((raw) => {
+      if (!mounted) return;
+      try {
+        const parsed = raw ? JSON.parse(raw) : {};
+        if (parsed.dimLevel !== undefined) setDimLevel(parsed.dimLevel);
+        if (parsed.rainActive !== undefined) setRainActive(parsed.rainActive);
+      } catch {
+        // ignore parse errors
+      } finally {
+        setLoaded(true);
+      }
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  // Persist settings when they change
+  useEffect(() => {
+    if (loaded) {
+      setItem(NIGHTSTAND_KEY, JSON.stringify({ dimLevel, rainActive }));
+    }
+  }, [loaded, dimLevel, rainActive]);
 
   useEffect(() => {
     if (!visible) {

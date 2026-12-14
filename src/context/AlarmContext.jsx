@@ -42,6 +42,9 @@ try {
 
 const AlarmContext = createContext(null);
 
+// Track alarms that have been triggered by notification in the current minute to avoid duplicate foreground triggering
+const triggeredByNotificationRef = { current: new Set() };
+
 export function AlarmProvider({ children }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -54,6 +57,7 @@ export function AlarmProvider({ children }) {
   const [activeRingingAlarm, setActiveRingingAlarm] = useState(null);
   const [activeSnooze, setActiveSnooze] = useState(null); // { alarm, targetAt }
   const [snoozeTracker, setSnoozeTracker] = useState({}); // { [alarmId]: snoozeCount }
+  const [appForeground, setAppForeground] = useState(true);
 
   const lastFiredMinuteRef = useRef('');
   const activeRingingRef = useRef(null);
@@ -74,6 +78,20 @@ export function AlarmProvider({ children }) {
     },
     [settings.hapticsEnabled]
   );
+
+  // Track app foreground state
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      const isActive = state === 'active';
+      setAppForeground(isActive);
+      if (isActive) {
+        // Clear the notification-triggered set when app comes to foreground
+        triggeredByNotificationRef.current.clear();
+        syncAllAlarms(alarmsRef.current);
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   // Initial load from AsyncStorage + scheduler setup
   useEffect(() => {
@@ -155,9 +173,11 @@ export function AlarmProvider({ children }) {
       }
 
       // Foreground alarm match check (once per minute key)
-      if (!activeRingingRef.current) {
+      // Only run if app is in foreground and no alarm is currently ringing
+      if (appForeground && !activeRingingRef.current) {
         const minuteKey = `${current.getFullYear()}-${current.getMonth()}-${current.getDate()}-${current.getHours()}:${current.getMinutes()}`;
-        if (current.getSeconds() <= 2 && lastFiredMinuteRef.current !== minuteKey) {
+        // Check within first 3 seconds of the minute to catch the alarm time
+        if (current.getSeconds() <= 3 && lastFiredMinuteRef.current !== minuteKey) {
           const day = current.getDay();
           const matched = alarmsRef.current.find((a) => {
             if (!a.enabled) return false;
@@ -168,17 +188,26 @@ export function AlarmProvider({ children }) {
           });
 
           if (matched) {
-            lastFiredMinuteRef.current = minuteKey;
-            if (matched.skipNext) {
-              // Consume skipNext without ringing
-              const nextAlarms = alarmsRef.current.map((item) =>
-                item.id === matched.id ? { ...item, skipNext: false } : item
-              );
-              setAlarms(nextAlarms);
-              saveAlarms(nextAlarms);
-              syncAllAlarms(nextAlarms);
+            // Check if this alarm was already triggered by a notification in this minute
+            const notificationKey = `${matched.id}-${minuteKey}`;
+            if (!triggeredByNotificationRef.current.has(notificationKey)) {
+              lastFiredMinuteRef.current = minuteKey;
+              if (matched.skipNext) {
+                // Consume skipNext without ringing
+                const nextAlarms = alarmsRef.current.map((item) =>
+                  item.id === matched.id ? { ...item, skipNext: false } : item
+                );
+                setAlarms(nextAlarms);
+                saveAlarms(nextAlarms);
+                syncAllAlarms(nextAlarms);
+              } else {
+                triggerRinging(matched);
+              }
             } else {
-              triggerRinging(matched);
+              // Alarm was already triggered by notification, just mark the minute as processed
+              lastFiredMinuteRef.current = minuteKey;
+              // Clean up the set for this alarm
+              triggeredByNotificationRef.current.delete(notificationKey);
             }
           }
         }
@@ -193,15 +222,18 @@ export function AlarmProvider({ children }) {
           if (rem !== t.remainingSeconds) changed = true;
           if (rem <= 0) {
             changed = true;
-            // Timer completed while foregrounded
-            audioEngine.startAlarmSound({
-              soundId: 'radar',
-              volume: 0.85,
-              crescendo: false,
-              vibrate: true,
-              vibrationPattern: 'pulse',
-              loop: true,
-            });
+            // Timer completed - mark as completed, stop running
+            // Only play sound if app is in background (TimerTabScreen handles foreground)
+            if (!appForeground) {
+              audioEngine.startAlarmSound({
+                soundId: 'radar',
+                volume: 0.85,
+                crescendo: false,
+                vibrate: true,
+                vibrationPattern: 'pulse',
+                loop: true,
+              });
+            }
             return { ...t, remainingSeconds: 0, running: false, endAt: null, completed: true };
           }
           return { ...t, remainingSeconds: rem };
@@ -211,7 +243,7 @@ export function AlarmProvider({ children }) {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [triggerRinging]);
+  }, [triggerRinging, appForeground]);
 
   // Notification listeners for foreground, background tap, and cold launch from closed app
   useEffect(() => {
@@ -257,6 +289,10 @@ export function AlarmProvider({ children }) {
         data.alarmId &&
         !activeRingingRef.current
       ) {
+        // Mark this alarm as triggered by notification to avoid duplicate foreground triggering
+        const now = new Date();
+        const minuteKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}:${now.getMinutes()}`;
+        triggeredByNotificationRef.current.add(`${data.alarmId}-${minuteKey}`);
         triggerRinging(data.alarmId);
       }
     });
@@ -270,16 +306,9 @@ export function AlarmProvider({ children }) {
       if (resp) handleNotificationResponse(resp);
     });
 
-    const appSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        syncAllAlarms(alarmsRef.current);
-      }
-    });
-
     return () => {
       subReceive?.remove?.();
       subResponse?.remove?.();
-      appSub?.remove?.();
     };
   }, [triggerRinging]);
 
