@@ -194,9 +194,17 @@ export function AlarmProvider({ children }) {
               lastFiredMinuteRef.current = minuteKey;
               if (matched.skipNext) {
                 // Consume skipNext without ringing
-                const nextAlarms = alarmsRef.current.map((item) =>
-                  item.id === matched.id ? { ...item, skipNext: false } : item
-                );
+                const nextAlarms = alarmsRef.current.map((item) => {
+                  if (item.id === matched.id) {
+                    const updated = { ...item, skipNext: false };
+                    // For one-time alarms, disable after skipNext is consumed
+                    if (!updated.repeatDays || updated.repeatDays.length === 0) {
+                      updated.enabled = false;
+                    }
+                    return updated;
+                  }
+                  return item;
+                });
                 setAlarms(nextAlarms);
                 saveAlarms(nextAlarms);
                 syncAllAlarms(nextAlarms);
