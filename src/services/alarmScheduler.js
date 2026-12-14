@@ -138,7 +138,7 @@ export async function initializeAlarmScheduler() {
         lockscreenVisibility: publicVis,
         enableVibrate: true,
         vibrationPattern: [0, 400, 200, 400],
-        sound: 'alarm_radar.wav',
+        sound: 'mixkit_morning_clock_alarm_1003.wav',
       });
 
       await Notifications.setNotificationChannelAsync(BEDTIME_CHANNEL_ID, {
@@ -411,7 +411,7 @@ export async function scheduleTimerNotification(timerId, label, secondsRemaining
       content: {
         title: `⏱️ Timer Finished • ${label || 'Countdown'}`,
         body: 'Your countdown timer has completed.',
-        sound: isExpoGoRuntime() ? true : 'alarm_radar.wav',
+        sound: isExpoGoRuntime() ? true : 'mixkit_morning_clock_alarm_1003.wav',
         priority: Notifications.AndroidNotificationPriority?.MAX ?? 'max',
         data: { kind: 'timer', timerId },
       },

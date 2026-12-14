@@ -40,11 +40,21 @@
         {
           "color": "#FF2E54",
           "sounds": [
+            "./assets/sounds/mixkit_morning_clock_alarm_1003.wav",
+            "./assets/sounds/mixkit_classic_alarm_995.wav",
+            "./assets/sounds/mixkit_digital_clock_digital_alarm_buzzer_992.wav",
+            "./assets/sounds/mixkit_rooster_crowing_in_the_morning_2462.wav",
+            "./assets/sounds/mixkit_alert_alarm_1005.wav",
+            "./assets/sounds/mixkit_warning_alarm_buzzer_991.wav",
+            "./assets/sounds/mixkit_city_alert_siren_loop_1008.wav",
+            "./assets/sounds/mixkit_facility_alarm_sound_999.wav",
+            "./assets/sounds/mixkit_security_facility_breach_alarm_994.wav",
+            "./assets/sounds/mixkit_retro_game_emergency_alarm_1000.wav",
+            "./assets/sounds/mixkit_sound_alert_in_hall_1006.wav",
+            "./assets/sounds/your_phone_ringing_china.mp3",
             "./assets/sounds/alarm_radar.wav",
             "./assets/sounds/alarm_sunrise.wav",
-            "./assets/sounds/alarm_cyber.wav",
-            "./assets/sounds/alarm_zen.wav",
-            "./assets/sounds/alarm_urgency.wav"
+            "./assets/sounds/alarm_zen.wav"
           ]
         }
       ],
