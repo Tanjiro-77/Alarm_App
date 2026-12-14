@@ -52,22 +52,14 @@ export default function AlarmRingingScreen() {
     snoozeActiveAlarm,
   } = useAlarmStore();
 
-  const alarm = activeRingingAlarm || alarms[0] || {
-    id: 'demo_ring',
-    hour: now.getHours(),
-    minute: now.getMinutes(),
-    label: 'Alarm',
-    soundId: 'morning_clock',
-    volume: 0.9,
-    crescendo: true,
-    vibrate: true,
-    vibrationPattern: 'pulse',
-    sunriseGlow: true,
-    snoozeMinutes: 3,
-    snoozeOnStop: true,
-    maxSnoozes: 5,
-    flipToSnooze: true,
-  };
+  // Must have an active ringing alarm - if not, navigate back
+  const alarm = activeRingingAlarm;
+  
+  // Early return if no alarm is ringing (shouldn't happen but guard anyway)
+  if (!alarm) {
+    // This will be handled by the effect cleanup, but we render nothing to avoid flash
+    return null;
+  }
 
   const [sunriseProgress, setSunriseProgress] = useState(0);
   const usedSnoozes = snoozeTracker[alarm.id] || 0;

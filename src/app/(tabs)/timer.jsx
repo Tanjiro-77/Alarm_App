@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Modal,
   Pressable,
@@ -41,6 +41,7 @@ export default function TimerTabScreen() {
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [customMins, setCustomMins] = useState('15');
   const [customLabel, setCustomLabel] = useState('');
+  const [completedTimer, setCompletedTimer] = useState(null);
 
   const activeTimer = timers.find((t) => t.id === selectedId) || timers[0] || null;
 
@@ -53,6 +54,36 @@ export default function TimerTabScreen() {
       ? Math.max(0, Math.min(1, activeTimer.remainingSeconds / activeTimer.totalSeconds))
       : 0;
   const strokeDashoffset = circumference * (1 - progress);
+
+  // Handle timer completion - stop sound and clear completed state
+  const handleTimerComplete = useCallback((timer) => {
+    setCompletedTimer(timer);
+  }, []);
+
+  // Auto-stop sound when modal dismissed
+  useEffect(() => {
+    if (completedTimer) {
+      audioEngine.startAlarmSound({
+        soundId: 'radar',
+        volume: 0.85,
+        crescendo: false,
+        vibrate: true,
+        vibrationPattern: 'pulse',
+        loop: true,
+      });
+    }
+    return () => {
+      if (completedTimer) {
+        audioEngine.stopAlarmSound();
+      }
+    };
+  }, [completedTimer]);
+
+  const dismissCompletedTimer = async () => {
+    await audioEngine.stopAlarmSound();
+    await resetTimer(completedTimer.id);
+    setCompletedTimer(null);
+  };
 
   const createCustom = async () => {
     const mins = Math.max(1, Math.min(360, parseInt(customMins, 10) || 5));
@@ -243,6 +274,35 @@ export default function TimerTabScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Timer Completed Modal */}
+      <Modal
+        visible={!!completedTimer}
+        transparent
+        animationType="fade"
+        onRequestClose={dismissCompletedTimer}
+      >
+        <Pressable style={styles.backdrop} onPress={dismissCompletedTimer}>
+          <Pressable
+            onPress={() => {}}
+            style={[styles.completeSheet, { backgroundColor: theme.bgSecondary }]}
+          >
+            <View style={styles.completeHeader}>
+              <Ionicons name="checkmark-circle" size={32} color={theme.success} />
+              <Text style={[styles.completeTitle, { color: theme.text }]}>Timer Finished</Text>
+              <Text style={[styles.completeSubtitle, { color: theme.textSecondary }]}>
+                {completedTimer?.label || 'Timer'} completed
+              </Text>
+            </View>
+            <Pressable
+              onPress={dismissCompletedTimer}
+              style={[styles.dismissBtn, { backgroundColor: theme.accent }]}
+            >
+              <Text style={styles.dismissBtnText}>Dismiss</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Custom Timer Modal Sheet */}
       <Modal
@@ -478,6 +538,39 @@ const styles = StyleSheet.create({
   createBtnText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 15,
+    color: '#FFFFFF',
+  },
+  completeSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingBottom: 34,
+    alignItems: 'center',
+  },
+  completeHeader: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  completeTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 20,
+    marginTop: 10,
+  },
+  completeSubtitle: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
+    marginTop: 4,
+  },
+  dismissBtn: {
+    width: '100%',
+    paddingVertical: 16,
+    borderRadius: 14,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  dismissBtnText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 16,
     color: '#FFFFFF',
   },
 });

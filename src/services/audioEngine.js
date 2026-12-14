@@ -1,4 +1,4 @@
-import { Platform, Vibration } from 'react-native';
+import { Platform, Vibration, Asset } from 'react-native';
 import { getAlarmSound, SLEEP_AMBIENCE } from '../constants/sounds';
 
 let ExpoAudio = null;
@@ -21,6 +21,27 @@ const VIBRATION_PATTERNS = {
   sos: [0, 180, 120, 180, 120, 180, 300, 450, 180, 450, 180, 450, 500],
   intense: [0, 800, 200, 800, 200],
 };
+
+// Cache resolved URIs for sound assets
+const soundUriCache = new Map();
+
+async function getSoundUri(soundDef) {
+  if (!soundDef?.asset) return null;
+  const cached = soundUriCache.get(soundDef.id);
+  if (cached) return cached;
+  
+  try {
+    // For expo-audio, we need a URI. Asset.fromModule returns the resolved URI.
+    const asset = Asset.fromModule(soundDef.asset);
+    await asset.downloadAsync();
+    const uri = asset.localUri || asset.uri;
+    soundUriCache.set(soundDef.id, uri);
+    return uri;
+  } catch {
+    // Fallback to the raw module reference (works in some Expo versions)
+    return soundDef.asset;
+  }
+}
 
 class AlarmAudioEngine {
   constructor() {
@@ -133,6 +154,7 @@ class AlarmAudioEngine {
     if (this.webFallbackAudio) {
       try {
         this.webFallbackAudio.pause();
+        this.webFallbackAudio.currentTime = 0;
         this.webFallbackAudio = null;
       } catch {
         // ignore
@@ -165,7 +187,8 @@ class AlarmAudioEngine {
 
     if (ExpoAudio?.createAudioPlayer) {
       try {
-        const player = ExpoAudio.createAudioPlayer(soundDef.asset);
+        const uri = await getSoundUri(soundDef);
+        const player = ExpoAudio.createAudioPlayer(uri);
         player.loop = loop;
         player.volume = initialVolume;
         player.play();
@@ -200,7 +223,8 @@ class AlarmAudioEngine {
     // Web audio fallback
     if (Platform.OS === 'web' && typeof Audio !== 'undefined') {
       try {
-        const audio = new Audio(soundDef.asset);
+        const uri = await getSoundUri(soundDef);
+        const audio = new Audio(uri);
         audio.loop = loop;
         audio.volume = targetVolume;
         audio.play().catch(() => {});
@@ -230,7 +254,8 @@ class AlarmAudioEngine {
 
     if (ExpoAudio?.createAudioPlayer) {
       try {
-        const player = ExpoAudio.createAudioPlayer(SLEEP_AMBIENCE.asset);
+        const uri = await getSoundUri(SLEEP_AMBIENCE);
+        const player = ExpoAudio.createAudioPlayer(uri);
         player.loop = true;
         player.volume = Math.max(0.05, Math.min(1, volume));
         player.play();
