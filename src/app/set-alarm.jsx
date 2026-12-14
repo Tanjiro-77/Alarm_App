@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -7,30 +8,31 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
 import TimeWheelPicker from '../components/TimeWheelPicker';
 import GlowSwitch from '../components/GlowSwitch';
-import { ALARM_SOUNDS } from '../constants/sounds';
+import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
 import { audioEngine } from '../services/audioEngine';
-import { WEEKDAYS, formatTimeParts } from '../utils/time';
+import { WEEKDAYS, formatRepeatDays } from '../utils/time';
 
-const CATEGORIES = ['Schedule', 'Meetings', 'Fitness', 'Nap', 'Sleep', 'Custom'];
 const VIBRATION_MODES = ['pulse', 'heartbeat', 'sos', 'intense'];
 const SNOOZE_MINS = [5, 10, 15, 20];
 const MAX_SNOOZES = [1, 3, 5, 99];
 const MISSIONS = [
-  { id: 'random', label: 'Random Mix (New Each Time)', icon: 'shuffle-outline' },
-  { id: 'shake30', label: '30s Active Move', icon: 'flash-outline' },
-  { id: 'reflex30', label: '30s Reflex Targets', icon: 'locate-outline' },
-  { id: 'balance30', label: '30s Focus Balance', icon: 'compass-outline' },
-  { id: 'math', label: 'Math Sprint', icon: 'calculator-outline' },
-  { id: 'memory', label: 'Memory Path', icon: 'grid-outline' },
-  { id: 'typing', label: 'Random Code', icon: 'key-outline' },
-  { id: 'none', label: 'Instant Stop', icon: 'arrow-forward-circle-outline' },
+  { id: 'random', label: 'Random Mix', sub: 'New challenge each ring', icon: 'shuffle-outline' },
+  { id: 'math', label: 'Math Sprint', sub: 'Dynamic equations', icon: 'calculator-outline' },
+  { id: 'stroop', label: 'Color Match', sub: 'Stroop brain check', icon: 'color-palette-outline' },
+  { id: 'order', label: '1→9 Order', sub: 'Ascending numbers', icon: 'apps-outline' },
+  { id: 'memory', label: 'Memory Path', sub: 'Ordered tile sequence', icon: 'grid-outline' },
+  { id: 'shake30', label: '30s Motion', sub: 'Active shake timer', icon: 'flash-outline' },
+  { id: 'reflex30', label: '30s Reflex', sub: 'Moving target blitz', icon: 'locate-outline' },
+  { id: 'balance30', label: '30s Balance', sub: 'Hold orb in ring', icon: 'compass-outline' },
+  { id: 'steps', label: 'Walk Steps', sub: 'Step counter out of bed', icon: 'walk-outline' },
+  { id: 'typing', label: 'Wake Code', sub: 'Random code input', icon: 'key-outline' },
+  { id: 'none', label: 'Off', sub: 'Instant stop', icon: 'close-circle-outline' },
 ];
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
@@ -53,9 +55,8 @@ export default function SetAlarmScreen() {
   const [hour, setHour] = useState(existing?.hour ?? 7);
   const [minute, setMinute] = useState(existing?.minute ?? 0);
   const [label, setLabel] = useState(existing?.label ?? '');
-  const [category, setCategory] = useState(existing?.category ?? 'Schedule');
   const [repeatDays, setRepeatDays] = useState(existing?.repeatDays ?? [1, 2, 3, 4, 5]);
-  const [soundId, setSoundId] = useState(existing?.soundId ?? settings.defaultSound ?? 'radar');
+  const [soundId, setSoundId] = useState(existing?.soundId ?? settings.defaultSound ?? 'morning_clock');
   const [volume, setVolume] = useState(existing?.volume ?? 0.9);
   const [crescendo, setCrescendo] = useState(existing?.crescendo ?? settings.defaultCrescendo);
   const [vibrate, setVibrate] = useState(existing?.vibrate ?? true);
@@ -66,6 +67,8 @@ export default function SetAlarmScreen() {
   const [maxSnoozes, setMaxSnoozes] = useState(existing?.maxSnoozes ?? 3);
   const [missionType, setMissionType] = useState(existing?.challenge?.type ?? 'random');
   const [difficulty, setDifficulty] = useState(existing?.challenge?.difficulty ?? 'medium');
+
+  const [soundSheetOpen, setSoundSheetOpen] = useState(false);
   const [previewingId, setPreviewingId] = useState(null);
 
   useEffect(() => {
@@ -79,14 +82,6 @@ export default function SetAlarmScreen() {
     setRepeatDays((prev) =>
       prev.includes(idx) ? prev.filter((d) => d !== idx) : [...prev, idx].sort((a, b) => a - b)
     );
-  };
-
-  const applyQuickOffset = (minsFromNow) => {
-    haptic('light');
-    const target = new Date(Date.now() + minsFromNow * 60 * 1000);
-    setHour(target.getHours());
-    setMinute(target.getMinutes());
-    setRepeatDays([]);
   };
 
   const handlePreviewSound = async (sId) => {
@@ -106,8 +101,8 @@ export default function SetAlarmScreen() {
     const payload = {
       hour,
       minute,
-      label: label.trim() || `${category} Alarm`,
-      category,
+      label: label.trim() || 'Alarm',
+      category: 'Schedule',
       enabled: true,
       skipNext: false,
       repeatDays,
@@ -138,16 +133,16 @@ export default function SetAlarmScreen() {
     router.back();
   };
 
-  const timeParts = formatTimeParts(hour, minute, settings.use24Hour);
+  const selectedSound = getAlarmSound(soundId);
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Header */}
+      {/* Clean Header */}
       <View
         style={[
           styles.header,
           {
-            paddingTop: Math.max(insets.top, 14) + 6,
+            paddingTop: Math.max(insets.top, 12) + 8,
             borderBottomColor: theme.cardBorder,
           },
         ]}
@@ -157,25 +152,20 @@ export default function SetAlarmScreen() {
             audioEngine.stopAlarmSound();
             router.back();
           }}
-          style={[styles.headerBtn, { backgroundColor: theme.card }]}
+          hitSlop={10}
         >
-          <Ionicons name="close" size={20} color={theme.text} />
+          <Text style={[styles.cancelText, { color: theme.textSecondary }]}>Cancel</Text>
         </Pressable>
 
-        <View style={{ alignItems: 'center' }}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>
-            {existing ? 'Edit Alarm' : 'New Alarm'}
-          </Text>
-          <Text style={[styles.headerSub, { color: theme.accent }]}>
-            {timeParts.time} {timeParts.period}
-          </Text>
-        </View>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>
+          {existing ? 'Edit Alarm' : 'Add Alarm'}
+        </Text>
 
         <Pressable
           onPress={handleSave}
-          style={[styles.saveHeaderBtn, { backgroundColor: theme.accent }]}
+          style={[styles.saveBtn, { backgroundColor: theme.accent }]}
         >
-          <Text style={styles.saveHeaderText}>Save</Text>
+          <Text style={styles.saveText}>Save</Text>
         </Pressable>
       </View>
 
@@ -186,7 +176,7 @@ export default function SetAlarmScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Time Picker */}
+        {/* Smooth Snapping Wheel Picker */}
         <TimeWheelPicker
           hour={hour}
           minute={minute}
@@ -199,112 +189,13 @@ export default function SetAlarmScreen() {
           }}
         />
 
-        {/* Quick Time Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.quickRow}
-        >
-          <Pressable
-            onPress={() => applyQuickOffset(1)}
-            style={[styles.quickChip, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
-          >
-            <Text style={[styles.quickText, { color: theme.accent }]}>+1m Test</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => applyQuickOffset(15)}
-            style={[styles.quickChip, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
-          >
-            <Text style={[styles.quickText, { color: theme.text }]}>+15m</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => applyQuickOffset(30)}
-            style={[styles.quickChip, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
-          >
-            <Text style={[styles.quickText, { color: theme.text }]}>+30m</Text>
-          </Pressable>
-          {[
-            { label: '6:00 AM', h: 6, m: 0 },
-            { label: '7:00 AM', h: 7, m: 0 },
-            { label: '8:00 AM', h: 8, m: 0 },
-          ].map((q) => (
-            <Pressable
-              key={q.label}
-              onPress={() => {
-                haptic('light');
-                setHour(q.h);
-                setMinute(q.m);
-              }}
-              style={[styles.quickChip, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
-            >
-              <Text style={[styles.quickText, { color: theme.text }]}>{q.label}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        {/* Label & Category */}
-        <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.labelTitle, { color: theme.textSecondary }]}>Alarm Label</Text>
-          <TextInput
-            value={label}
-            onChangeText={setLabel}
-            placeholder="e.g. Morning Workout, Standup Meeting..."
-            placeholderTextColor={theme.textMuted}
-            style={[
-              styles.textInput,
-              {
-                backgroundColor: theme.cardElevated,
-                color: theme.text,
-                borderColor: theme.cardBorder,
-              },
-            ]}
-          />
-
-          <Text style={[styles.labelTitle, { color: theme.textSecondary, marginTop: 14 }]}>
-            Category
-          </Text>
-          <View style={styles.wrapRow}>
-            {CATEGORIES.map((c) => {
-              const active = category === c;
-              return (
-                <Pressable
-                  key={c}
-                  onPress={() => {
-                    haptic('light');
-                    setCategory(c);
-                  }}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? theme.accentSoft : theme.cardElevated,
-                      borderColor: active ? theme.accent : theme.cardBorder,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.chipText, { color: active ? theme.accent : theme.textSecondary }]}>
-                    {c}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
         {/* Repeat Days */}
-        <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={styles.rowBetween}>
-            <Text style={[styles.cardTitle, { color: theme.text }]}>Repeat Schedule</Text>
-            <View style={styles.miniPresetRow}>
-              <Pressable onPress={() => setRepeatDays([1, 2, 3, 4, 5])}>
-                <Text style={[styles.miniLink, { color: theme.accent }]}>Weekdays</Text>
-              </Pressable>
-              <Pressable onPress={() => setRepeatDays([0, 1, 2, 3, 4, 5, 6])}>
-                <Text style={[styles.miniLink, { color: theme.accent }]}>Daily</Text>
-              </Pressable>
-              <Pressable onPress={() => setRepeatDays([])}>
-                <Text style={[styles.miniLink, { color: theme.textMuted }]}>Once</Text>
-              </Pressable>
-            </View>
+            <Text style={[styles.sectionLabel, { color: theme.text }]}>Repeat</Text>
+            <Text style={[styles.sectionValue, { color: theme.accent }]}>
+              {formatRepeatDays(repeatDays)}
+            </Text>
           </View>
 
           <View style={styles.daysGrid}>
@@ -318,7 +209,6 @@ export default function SetAlarmScreen() {
                     styles.dayBtn,
                     {
                       backgroundColor: active ? theme.accent : theme.cardElevated,
-                      borderColor: active ? theme.accent : theme.cardBorder,
                     },
                   ]}
                 >
@@ -331,14 +221,18 @@ export default function SetAlarmScreen() {
           </View>
         </View>
 
-        {/* Wake-Up Mission */}
-        <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Wake-Up Mission</Text>
-          <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-            Require a brain or movement challenge before dismissing
+        {/* Wake-Up Mission Selector */}
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Text style={[styles.sectionLabel, { color: theme.text }]}>Mission on Stop</Text>
+          <Text style={[styles.sectionHint, { color: theme.textSecondary }]}>
+            Challenge triggered when pressing Stop
           </Text>
 
-          <View style={[styles.wrapRow, { marginTop: 12 }]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.missionRow}
+          >
             {MISSIONS.map((m) => {
               const active = missionType === m.id;
               return (
@@ -349,7 +243,7 @@ export default function SetAlarmScreen() {
                     setMissionType(m.id);
                   }}
                   style={[
-                    styles.missionChip,
+                    styles.missionTile,
                     {
                       backgroundColor: active ? theme.accentSoft : theme.cardElevated,
                       borderColor: active ? theme.accent : theme.cardBorder,
@@ -358,180 +252,149 @@ export default function SetAlarmScreen() {
                 >
                   <Ionicons
                     name={m.icon}
-                    size={15}
+                    size={20}
                     color={active ? theme.accent : theme.textSecondary}
                   />
-                  <Text style={[styles.chipText, { color: active ? theme.accent : theme.textSecondary }]}>
+                  <Text
+                    style={[
+                      styles.missionName,
+                      { color: active ? theme.text : theme.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
                     {m.label}
+                  </Text>
+                  <Text style={[styles.missionSub, { color: theme.textMuted }]} numberOfLines={1}>
+                    {m.sub}
                   </Text>
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
 
           {missionType !== 'none' && (
-            <View style={{ marginTop: 12 }}>
-              <Text style={[styles.labelTitle, { color: theme.textSecondary }]}>Difficulty</Text>
-              <View style={styles.pillRow}>
-                {DIFFICULTIES.map((d) => {
-                  const active = difficulty === d;
-                  return (
-                    <Pressable
-                      key={d}
-                      onPress={() => {
-                        haptic('light');
-                        setDifficulty(d);
-                      }}
+            <View style={styles.diffRow}>
+              {DIFFICULTIES.map((d) => {
+                const active = difficulty === d;
+                return (
+                  <Pressable
+                    key={d}
+                    onPress={() => {
+                      haptic('light');
+                      setDifficulty(d);
+                    }}
+                    style={[
+                      styles.diffBtn,
+                      {
+                        backgroundColor: active ? theme.accent : theme.cardElevated,
+                      },
+                    ]}
+                  >
+                    <Text
                       style={[
-                        styles.flexChip,
-                        {
-                          backgroundColor: active ? theme.secondarySoft : theme.cardElevated,
-                          borderColor: active ? theme.secondary : theme.cardBorder,
-                        },
+                        styles.diffText,
+                        { color: active ? '#FFFFFF' : theme.textSecondary },
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          { color: active ? theme.secondary : theme.textSecondary, textTransform: 'capitalize' },
-                        ]}
-                      >
-                        {d}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                      {d}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           )}
         </View>
 
-        {/* Ringtone & Audio */}
-        <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Ringtone & Sound</Text>
-          <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-            Tap any sound to select • tap play to preview
-          </Text>
+        {/* Grouped Settings List (Label, Sound, Volume, Audio/Behavior, Snooze) */}
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Label</Text>
+            <TextInput
+              value={label}
+              onChangeText={setLabel}
+              placeholder="Alarm name"
+              placeholderTextColor={theme.textMuted}
+              style={[styles.inlineInput, { color: theme.text }]}
+              textAlign="right"
+            />
+          </View>
 
-          <View style={{ marginTop: 12, gap: 8 }}>
-            {ALARM_SOUNDS.map((s) => {
-              const selected = soundId === s.id;
-              const isPreview = previewingId === s.id;
-              return (
+          <Pressable
+            onPress={() => setSoundSheetOpen(true)}
+            style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}
+          >
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Sound</Text>
+            <View style={styles.rowRight}>
+              <Text style={[styles.rowVal, { color: theme.accent }]}>{selectedSound.name}</Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+            </View>
+          </Pressable>
+
+          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Volume</Text>
+            <View style={styles.segRow}>
+              {[0.4, 0.7, 0.9, 1.0].map((v) => (
                 <Pressable
-                  key={s.id}
-                  onPress={() => {
-                    haptic('light');
-                    setSoundId(s.id);
-                  }}
+                  key={v}
+                  onPress={() => setVolume(v)}
                   style={[
-                    styles.soundItem,
-                    {
-                      backgroundColor: selected ? theme.accentSoft : theme.cardElevated,
-                      borderColor: selected ? theme.accent : theme.cardBorder,
-                    },
+                    styles.segChip,
+                    { backgroundColor: volume === v ? theme.accent : theme.cardElevated },
                   ]}
                 >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.soundName, { color: theme.text }]}>{s.name}</Text>
-                    <Text style={[styles.soundMeta, { color: theme.textSecondary }]}>
-                      {s.tag} • {s.intensity}
-                    </Text>
-                  </View>
-                  {s.asset && (
-                    <Pressable
-                      onPress={() => handlePreviewSound(s.id)}
-                      style={[styles.previewBtn, { backgroundColor: theme.card }]}
-                    >
-                      <Ionicons
-                        name={isPreview ? 'stop' : 'play'}
-                        size={15}
-                        color={theme.accent}
-                      />
-                    </Pressable>
-                  )}
+                  <Text style={[styles.segText, { color: volume === v ? '#FFF' : theme.textSecondary }]}>
+                    {Math.round(v * 100)}%
+                  </Text>
                 </Pressable>
-              );
-            })}
+              ))}
+            </View>
           </View>
 
-          <Text style={[styles.labelTitle, { color: theme.textSecondary, marginTop: 14 }]}>
-            Alarm Volume
-          </Text>
-          <View style={styles.pillRow}>
-            {[0.4, 0.7, 0.9, 1.0].map((v) => (
-              <Pressable
-                key={v}
-                onPress={() => setVolume(v)}
-                style={[
-                  styles.flexChip,
-                  {
-                    backgroundColor: volume === v ? theme.accentSoft : theme.cardElevated,
-                    borderColor: volume === v ? theme.accent : theme.cardBorder,
-                  },
-                ]}
-              >
-                <Text style={[styles.chipText, { color: volume === v ? theme.accent : theme.textSecondary }]}>
-                  {Math.round(v * 100)}%
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={[styles.toggleRow, { borderTopColor: theme.cardBorder }]}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={[styles.toggleTitle, { color: theme.text }]}>Gradual Crescendo</Text>
-              <Text style={[styles.toggleSub, { color: theme.textSecondary }]}>
-                Slowly fade volume in over 25 seconds
-              </Text>
+          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+            <View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Volume Fade-In</Text>
+              <Text style={[styles.rowHint, { color: theme.textMuted }]}>Gradual 25s crescendo</Text>
             </View>
             <GlowSwitch value={crescendo} onValueChange={() => setCrescendo((v) => !v)} theme={theme} />
           </View>
 
-          <View style={[styles.toggleRow, { borderTopColor: theme.cardBorder }]}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={[styles.toggleTitle, { color: theme.text }]}>Sunrise Screen Glow</Text>
-              <Text style={[styles.toggleSub, { color: theme.textSecondary }]}>
-                Gradually illuminate screen with warm dawn light
-              </Text>
+          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+            <View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Sunrise Screen Glow</Text>
+              <Text style={[styles.rowHint, { color: theme.textMuted }]}>Warm dawn illumination</Text>
             </View>
             <GlowSwitch value={sunriseGlow} onValueChange={() => setSunriseGlow((v) => !v)} theme={theme} />
           </View>
 
-          <View style={[styles.toggleRow, { borderTopColor: theme.cardBorder }]}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={[styles.toggleTitle, { color: theme.text }]}>Vibration Pattern</Text>
-              <Text style={[styles.toggleSub, { color: theme.textSecondary }]}>
-                Tactile motor pulse alongside ringtone
-              </Text>
-            </View>
+          <View style={[styles.listRow, { borderBottomColor: vibrate ? theme.cardBorder : 'transparent' }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Vibration</Text>
             <GlowSwitch value={vibrate} onValueChange={() => setVibrate((v) => !v)} theme={theme} />
           </View>
 
           {vibrate && (
-            <View style={[styles.pillRow, { marginTop: 8 }]}>
-              {VIBRATION_MODES.map((mode) => (
+            <View style={[styles.subSegRow, { borderBottomColor: theme.cardBorder }]}>
+              {VIBRATION_MODES.map((m) => (
                 <Pressable
-                  key={mode}
-                  onPress={() => setVibrationPattern(mode)}
+                  key={m}
+                  onPress={() => setVibrationPattern(m)}
                   style={[
-                    styles.flexChip,
+                    styles.segChip,
                     {
-                      backgroundColor: vibrationPattern === mode ? theme.accentSoft : theme.cardElevated,
-                      borderColor: vibrationPattern === mode ? theme.accent : theme.cardBorder,
+                      flex: 1,
+                      backgroundColor: vibrationPattern === m ? theme.accentSoft : theme.cardElevated,
                     },
                   ]}
                 >
                   <Text
                     style={[
-                      styles.chipText,
+                      styles.segText,
                       {
-                        color: vibrationPattern === mode ? theme.accent : theme.textSecondary,
+                        color: vibrationPattern === m ? theme.accent : theme.textSecondary,
                         textTransform: 'capitalize',
                       },
                     ]}
                   >
-                    {mode}
+                    {m}
                   </Text>
                 </Pressable>
               ))}
@@ -539,63 +402,50 @@ export default function SetAlarmScreen() {
           )}
         </View>
 
-        {/* Snooze Settings */}
-        <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Snooze Rules</Text>
-
-          <Text style={[styles.labelTitle, { color: theme.textSecondary, marginTop: 10 }]}>
-            Snooze Duration
-          </Text>
-          <View style={styles.pillRow}>
-            {SNOOZE_MINS.map((m) => (
-              <Pressable
-                key={m}
-                onPress={() => setSnoozeMinutes(m)}
-                style={[
-                  styles.flexChip,
-                  {
-                    backgroundColor: snoozeMinutes === m ? theme.accentSoft : theme.cardElevated,
-                    borderColor: snoozeMinutes === m ? theme.accent : theme.cardBorder,
-                  },
-                ]}
-              >
-                <Text style={[styles.chipText, { color: snoozeMinutes === m ? theme.accent : theme.textSecondary }]}>
-                  {m}m
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text style={[styles.labelTitle, { color: theme.textSecondary, marginTop: 12 }]}>
-            Max Snoozes Allowed
-          </Text>
-          <View style={styles.pillRow}>
-            {MAX_SNOOZES.map((n) => (
-              <Pressable
-                key={n}
-                onPress={() => setMaxSnoozes(n)}
-                style={[
-                  styles.flexChip,
-                  {
-                    backgroundColor: maxSnoozes === n ? theme.accentSoft : theme.cardElevated,
-                    borderColor: maxSnoozes === n ? theme.accent : theme.cardBorder,
-                  },
-                ]}
-              >
-                <Text style={[styles.chipText, { color: maxSnoozes === n ? theme.accent : theme.textSecondary }]}>
-                  {n === 99 ? 'Unlimited' : `${n}x`}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={[styles.toggleRow, { borderTopColor: theme.cardBorder }]}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={[styles.toggleTitle, { color: theme.text }]}>Flip Phone to Snooze</Text>
-              <Text style={[styles.toggleSub, { color: theme.textSecondary }]}>
-                Turn phone face-down while ringing to snooze
-              </Text>
+        {/* Snooze Group */}
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Snooze</Text>
+            <View style={styles.segRow}>
+              {SNOOZE_MINS.map((m) => (
+                <Pressable
+                  key={m}
+                  onPress={() => setSnoozeMinutes(m)}
+                  style={[
+                    styles.segChip,
+                    { backgroundColor: snoozeMinutes === m ? theme.accent : theme.cardElevated },
+                  ]}
+                >
+                  <Text style={[styles.segText, { color: snoozeMinutes === m ? '#FFF' : theme.textSecondary }]}>
+                    {m}m
+                  </Text>
+                </Pressable>
+              ))}
             </View>
+          </View>
+
+          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Max Snoozes</Text>
+            <View style={styles.segRow}>
+              {MAX_SNOOZES.map((n) => (
+                <Pressable
+                  key={n}
+                  onPress={() => setMaxSnoozes(n)}
+                  style={[
+                    styles.segChip,
+                    { backgroundColor: maxSnoozes === n ? theme.accent : theme.cardElevated },
+                  ]}
+                >
+                  <Text style={[styles.segText, { color: maxSnoozes === n ? '#FFF' : theme.textSecondary }]}>
+                    {n === 99 ? '∞' : `${n}x`}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          <View style={[styles.listRow, { borderBottomWidth: 0 }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Flip to Snooze</Text>
             <GlowSwitch
               value={flipToSnooze}
               onValueChange={() => setFlipToSnooze((v) => !v)}
@@ -604,31 +454,88 @@ export default function SetAlarmScreen() {
           </View>
         </View>
 
-        {/* Bottom CTA Buttons */}
-        <Pressable onPress={handleSave}>
-          <LinearGradient
-            colors={[theme.accent, theme.secondary]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.bigSaveBtn}
-          >
-            <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
-            <Text style={styles.bigSaveText}>
-              {existing ? 'Update Alarm' : 'Save & Schedule Alarm'}
-            </Text>
-          </LinearGradient>
-        </Pressable>
-
         {existing && (
           <Pressable
             onPress={handleDelete}
-            style={[styles.deleteBtn, { borderColor: `${theme.danger}55` }]}
+            style={[styles.deleteBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
           >
-            <Ionicons name="trash-outline" size={18} color={theme.danger} />
             <Text style={[styles.deleteText, { color: theme.danger }]}>Delete Alarm</Text>
           </Pressable>
         )}
       </ScrollView>
+
+      {/* Dedicated Sound Picker Modal Sheet */}
+      <Modal
+        visible={soundSheetOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => {
+          audioEngine.stopAlarmSound();
+          setPreviewingId(null);
+          setSoundSheetOpen(false);
+        }}
+      >
+        <View style={styles.backdrop}>
+          <View style={[styles.soundSheet, { backgroundColor: theme.bgSecondary }]}>
+            <View style={[styles.soundHeader, { borderBottomColor: theme.cardBorder }]}>
+              <Text style={[styles.soundSheetTitle, { color: theme.text }]}>Alarm Ringtone</Text>
+              <Pressable
+                onPress={() => {
+                  audioEngine.stopAlarmSound();
+                  setPreviewingId(null);
+                  setSoundSheetOpen(false);
+                }}
+              >
+                <Text style={[styles.doneText, { color: theme.accent }]}>Done</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, gap: 8 }}>
+              {ALARM_SOUNDS.map((s) => {
+                const selected = soundId === s.id;
+                const isPreview = previewingId === s.id;
+                return (
+                  <Pressable
+                    key={s.id}
+                    onPress={() => {
+                      haptic('light');
+                      setSoundId(s.id);
+                    }}
+                    style={[
+                      styles.soundItem,
+                      {
+                        backgroundColor: selected ? theme.accentSoft : theme.card,
+                        borderColor: selected ? theme.accent : theme.cardBorder,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={20}
+                      color={selected ? theme.accent : theme.textMuted}
+                      style={{ marginRight: 10 }}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.soundName, { color: theme.text }]}>{s.name}</Text>
+                      <Text style={[styles.soundMeta, { color: theme.textSecondary }]}>
+                        {s.tag} • {s.intensity}
+                      </Text>
+                    </View>
+                    {s.asset && (
+                      <Pressable
+                        onPress={() => handlePreviewSound(s.id)}
+                        style={[styles.previewBtn, { backgroundColor: theme.cardElevated }]}
+                      >
+                        <Ionicons name={isPreview ? 'stop' : 'play'} size={15} color={theme.accent} />
+                      </Pressable>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -641,148 +548,204 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingBottom: 12,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+  cancelText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15,
   },
   headerTitle: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 16,
   },
-  headerSub: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    marginTop: 1,
-  },
-  saveHeaderBtn: {
+  saveBtn: {
     paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
   },
-  saveHeaderText: {
+  saveText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
     color: '#FFFFFF',
   },
   content: {
-    padding: 18,
-    gap: 14,
+    padding: 16,
+    gap: 12,
   },
-  quickRow: {
-    gap: 8,
-  },
-  quickChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  quickText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-  },
-  sectionCard: {
-    borderRadius: 24,
+  card: {
+    borderRadius: 18,
     borderWidth: 1,
     padding: 16,
-  },
-  cardTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-  },
-  cardSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  labelTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    marginBottom: 8,
-  },
-  textInput: {
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 15,
-  },
-  wrapRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  missionChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  chipText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
   },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  miniPresetRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  miniLink: {
+  sectionLabel: {
     fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15,
+  },
+  sectionValue: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+  },
+  sectionHint: {
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
+    marginTop: 2,
+    marginBottom: 12,
   },
   daysGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 14,
+    marginTop: 12,
   },
   dayBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 13,
   },
-  pillRow: {
+  missionRow: {
+    gap: 8,
+    paddingBottom: 4,
+  },
+  missionTile: {
+    width: 112,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 11,
+    gap: 4,
+  },
+  missionName: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+    marginTop: 4,
+  },
+  missionSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 10,
+  },
+  diffRow: {
     flexDirection: 'row',
     gap: 8,
+    marginTop: 12,
   },
-  flexChip: {
+  diffBtn: {
     flex: 1,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
     alignItems: 'center',
+  },
+  diffText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+    textTransform: 'capitalize',
+  },
+  groupCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  rowTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15,
+  },
+  rowHint: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  inlineInput: {
+    flex: 1,
+    marginLeft: 16,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 15,
+    paddingVertical: 2,
+  },
+  rowRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rowVal: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 14,
+  },
+  segRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  subSegRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  segChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  segText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
+  deleteBtn: {
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 15,
+    alignItems: 'center',
+  },
+  deleteText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+  soundSheet: {
+    height: '76%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
+  soundHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  soundSheetTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 17,
+  },
+  doneText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15,
   },
   soundItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 16,
+    padding: 13,
+    borderRadius: 14,
     borderWidth: 1,
   },
   soundName: {
@@ -800,48 +763,5 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1,
-  },
-  toggleTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-  },
-  toggleSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  bigSaveBtn: {
-    borderRadius: 18,
-    paddingVertical: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  bigSaveText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-  deleteBtn: {
-    borderRadius: 18,
-    paddingVertical: 14,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  deleteText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
   },
 });

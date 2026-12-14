@@ -67,7 +67,7 @@ export default function WorldTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 14) + 10, paddingBottom: 112 },
+          { paddingTop: Math.max(insets.top, 14) + 10, paddingBottom: 32 },
         ]}
         showsVerticalScrollIndicator={false}
       >

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { useAlarmStore } from '../../context/AlarmContext';
 export default function TabsLayout() {
   const { theme, haptic } = useAlarmStore();
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, 10);
+  const bottomPad = Math.max(insets.bottom, 8);
 
   return (
     <Tabs
@@ -19,26 +19,16 @@ export default function TabsLayout() {
         tabBarLabelStyle: {
           fontFamily: 'Ubuntu_500Medium',
           fontSize: 11,
-          marginTop: -2,
+          marginBottom: 2,
         },
         tabBarStyle: {
-          position: 'absolute',
-          left: 14,
-          right: 14,
-          bottom: bottomPad,
-          height: 66,
-          paddingBottom: Platform.OS === 'ios' ? 8 : 8,
-          paddingTop: 8,
-          borderRadius: 24,
           backgroundColor: theme.tabBar,
-          borderTopWidth: 1,
-          borderWidth: 1,
-          borderColor: theme.cardBorder,
-          shadowColor: '#000',
-          shadowOpacity: theme.isDark ? 0.45 : 0.12,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: 12,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: theme.cardBorder,
+          height: 58 + bottomPad,
+          paddingTop: 6,
+          paddingBottom: bottomPad,
+          elevation: Platform.OS === 'android' ? 8 : 0,
         },
       }}
       screenListeners={{
@@ -48,11 +38,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="alarms"
         options={{
-          title: 'Alarms',
+          title: 'Alarm',
           tabBarIcon: ({ color, focused }) => (
-            <View style={focused ? [styles.activePill, { backgroundColor: theme.accentSoft }] : null}>
-              <Ionicons name={focused ? 'alarm' : 'alarm-outline'} size={21} color={color} />
-            </View>
+            <Ionicons name={focused ? 'alarm' : 'alarm-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -61,9 +49,7 @@ export default function TabsLayout() {
         options={{
           title: 'Sleep',
           tabBarIcon: ({ color, focused }) => (
-            <View style={focused ? [styles.activePill, { backgroundColor: theme.accentSoft }] : null}>
-              <Ionicons name={focused ? 'moon' : 'moon-outline'} size={20} color={color} />
-            </View>
+            <Ionicons name={focused ? 'moon' : 'moon-outline'} size={21} color={color} />
           ),
         }}
       />
@@ -72,9 +58,7 @@ export default function TabsLayout() {
         options={{
           title: 'World',
           tabBarIcon: ({ color, focused }) => (
-            <View style={focused ? [styles.activePill, { backgroundColor: theme.accentSoft }] : null}>
-              <Ionicons name={focused ? 'globe' : 'globe-outline'} size={21} color={color} />
-            </View>
+            <Ionicons name={focused ? 'globe' : 'globe-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -83,9 +67,7 @@ export default function TabsLayout() {
         options={{
           title: 'Timer',
           tabBarIcon: ({ color, focused }) => (
-            <View style={focused ? [styles.activePill, { backgroundColor: theme.accentSoft }] : null}>
-              <Ionicons name={focused ? 'hourglass' : 'hourglass-outline'} size={20} color={color} />
-            </View>
+            <Ionicons name={focused ? 'hourglass' : 'hourglass-outline'} size={21} color={color} />
           ),
         }}
       />
@@ -94,20 +76,10 @@ export default function TabsLayout() {
         options={{
           title: 'Stopwatch',
           tabBarIcon: ({ color, focused }) => (
-            <View style={focused ? [styles.activePill, { backgroundColor: theme.accentSoft }] : null}>
-              <Ionicons name={focused ? 'stopwatch' : 'stopwatch-outline'} size={21} color={color} />
-            </View>
+            <Ionicons name={focused ? 'stopwatch' : 'stopwatch-outline'} size={22} color={color} />
           ),
         }}
       />
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  activePill: {
-    paddingHorizontal: 12,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-});

@@ -1,7 +1,91 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { pad2 } from '../utils/time';
+
+const ITEM_HEIGHT = 50;
+const VISIBLE_COUNT = 3;
+
+function WheelColumn({ items, selectedIndex, onSelect, theme, width = 88 }) {
+  const scrollRef = useRef(null);
+  const isUserScrolling = useRef(false);
+
+  useEffect(() => {
+    if (!isUserScrolling.current && scrollRef.current) {
+      scrollRef.current.scrollTo({ y: selectedIndex * ITEM_HEIGHT, animated: false });
+    }
+  }, [selectedIndex]);
+
+  const commitOffset = (y) => {
+    isUserScrolling.current = false;
+    const idx = Math.max(0, Math.min(items.length - 1, Math.round(y / ITEM_HEIGHT)));
+    if (idx !== selectedIndex) {
+      onSelect(idx);
+    }
+  };
+
+  return (
+    <View style={[styles.colWrap, { width, height: ITEM_HEIGHT * VISIBLE_COUNT }]}>
+      <View
+        pointerEvents="none"
+        style={[
+          styles.centerBand,
+          {
+            top: ITEM_HEIGHT,
+            height: ITEM_HEIGHT,
+            backgroundColor: theme.cardElevated,
+            borderColor: theme.cardBorder,
+          },
+        ]}
+      />
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={ITEM_HEIGHT}
+        decelerationRate="fast"
+        nestedScrollEnabled
+        contentContainerStyle={{ paddingVertical: ITEM_HEIGHT }}
+        onScrollBeginDrag={() => {
+          isUserScrolling.current = true;
+        }}
+        onMomentumScrollEnd={(e) => commitOffset(e.nativeEvent.contentOffset.y)}
+        onScrollEndDrag={(e) => {
+          // On web or slow drags without momentum, commit after short settle
+          const y = e.nativeEvent.contentOffset.y;
+          setTimeout(() => {
+            if (isUserScrolling.current) commitOffset(y);
+          }, 80);
+        }}
+      >
+        {items.map((item, idx) => {
+          const active = idx === selectedIndex;
+          return (
+            <Pressable
+              key={`${item}-${idx}`}
+              onPress={() => {
+                scrollRef.current?.scrollTo({ y: idx * ITEM_HEIGHT, animated: true });
+                onSelect(idx);
+              }}
+              style={styles.wheelItem}
+            >
+              <Text
+                style={[
+                  styles.wheelText,
+                  {
+                    color: active ? theme.text : theme.textMuted,
+                    fontSize: active ? 34 : 20,
+                    opacity: active ? 1 : 0.45,
+                  },
+                ]}
+              >
+                {item}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
 
 export default function TimeWheelPicker({
   hour,
@@ -12,87 +96,61 @@ export default function TimeWheelPicker({
   onTick,
 }) {
   const isPM = hour >= 12;
-  const displayHour = use24Hour ? hour : hour % 12 === 0 ? 12 : hour % 12;
+  const hourItems = use24Hour
+    ? Array.from({ length: 24 }, (_, i) => pad2(i))
+    : Array.from({ length: 12 }, (_, i) => pad2(i === 0 ? 12 : i));
 
-  const stepHour = (delta) => {
+  const minuteItems = Array.from({ length: 60 }, (_, i) => pad2(i));
+
+  const selectedHourIdx = use24Hour ? hour : hour % 12;
+  const selectedMinuteIdx = minute;
+
+  const handleHourSelect = (idx) => {
     onTick?.();
-    const nextHour = (hour + delta + 24) % 24;
-    onChange(nextHour, minute);
+    if (use24Hour) {
+      onChange(idx, minute);
+    } else {
+      const nextHour = isPM ? idx + 12 : idx;
+      onChange(nextHour, minute);
+    }
   };
 
-  const stepMinute = (delta) => {
+  const handleMinuteSelect = (idx) => {
     onTick?.();
-    const nextMin = (minute + delta + 60) % 60;
-    onChange(hour, nextMin);
+    onChange(hour, idx);
   };
 
   const setPeriod = (pm) => {
     if (pm === isPM) return;
     onTick?.();
-    const nextHour = pm ? (hour % 12) + 12 : hour % 12;
-    onChange(nextHour, minute);
+    onChange(pm ? (hour % 12) + 12 : hour % 12, minute);
   };
-
-  const prevHour = use24Hour
-    ? (hour + 23) % 24
-    : (displayHour + 10) % 12 + 1;
-  const nextHourDisp = use24Hour
-    ? (hour + 1) % 24
-    : (displayHour % 12) + 1;
-  const prevMin = (minute + 59) % 60;
-  const nextMin = (minute + 1) % 60;
 
   return (
     <View
       style={[
         styles.container,
-        {
-          backgroundColor: theme.card,
-          borderColor: theme.cardBorder,
-        },
+        { backgroundColor: theme.card, borderColor: theme.cardBorder },
       ]}
     >
-      {/* Hour Column */}
-      <View style={styles.col}>
-        <Pressable onPress={() => stepHour(-1)} style={styles.arrowBtn} hitSlop={10}>
-          <Ionicons name="chevron-up" size={22} color={theme.textSecondary} />
-        </Pressable>
-        <Pressable onPress={() => stepHour(-1)}>
-          <Text style={[styles.fadedNum, { color: theme.textMuted }]}>{pad2(prevHour)}</Text>
-        </Pressable>
-        <View style={[styles.activeBox, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
-          <Text style={[styles.activeNum, { color: theme.text }]}>{pad2(displayHour)}</Text>
-        </View>
-        <Pressable onPress={() => stepHour(1)}>
-          <Text style={[styles.fadedNum, { color: theme.textMuted }]}>{pad2(nextHourDisp)}</Text>
-        </Pressable>
-        <Pressable onPress={() => stepHour(1)} style={styles.arrowBtn} hitSlop={10}>
-          <Ionicons name="chevron-down" size={22} color={theme.textSecondary} />
-        </Pressable>
-      </View>
+      <WheelColumn
+        items={hourItems}
+        selectedIndex={selectedHourIdx}
+        onSelect={handleHourSelect}
+        theme={theme}
+        width={88}
+      />
 
-      <Text style={[styles.colon, { color: theme.accent }]}>:</Text>
+      <Text style={[styles.colon, { color: theme.textSecondary }]}>:</Text>
 
-      {/* Minute Column */}
-      <View style={styles.col}>
-        <Pressable onPress={() => stepMinute(-1)} style={styles.arrowBtn} hitSlop={10}>
-          <Ionicons name="chevron-up" size={22} color={theme.textSecondary} />
-        </Pressable>
-        <Pressable onPress={() => stepMinute(-1)}>
-          <Text style={[styles.fadedNum, { color: theme.textMuted }]}>{pad2(prevMin)}</Text>
-        </Pressable>
-        <View style={[styles.activeBox, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
-          <Text style={[styles.activeNum, { color: theme.text }]}>{pad2(minute)}</Text>
-        </View>
-        <Pressable onPress={() => stepMinute(1)}>
-          <Text style={[styles.fadedNum, { color: theme.textMuted }]}>{pad2(nextMin)}</Text>
-        </Pressable>
-        <Pressable onPress={() => stepMinute(1)} style={styles.arrowBtn} hitSlop={10}>
-          <Ionicons name="chevron-down" size={22} color={theme.textSecondary} />
-        </Pressable>
-      </View>
+      <WheelColumn
+        items={minuteItems}
+        selectedIndex={selectedMinuteIdx}
+        onSelect={handleMinuteSelect}
+        theme={theme}
+        width={88}
+      />
 
-      {/* AM / PM Column */}
       {!use24Hour && (
         <View style={styles.periodCol}>
           <Pressable
@@ -101,7 +159,6 @@ export default function TimeWheelPicker({
               styles.periodBtn,
               {
                 backgroundColor: !isPM ? theme.accent : theme.cardElevated,
-                borderColor: !isPM ? theme.accent : theme.cardBorder,
               },
             ]}
           >
@@ -115,7 +172,6 @@ export default function TimeWheelPicker({
               styles.periodBtn,
               {
                 backgroundColor: isPM ? theme.accent : theme.cardElevated,
-                borderColor: isPM ? theme.accent : theme.cardBorder,
               },
             ]}
           >
@@ -134,60 +190,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 24,
+    borderRadius: 20,
     borderWidth: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    gap: 8,
   },
-  col: {
-    alignItems: 'center',
-    width: 92,
+  colWrap: {
+    position: 'relative',
+    overflow: 'hidden',
   },
-  arrowBtn: {
-    padding: 4,
+  centerBand: {
+    position: 'absolute',
+    left: 2,
+    right: 2,
+    borderRadius: 12,
+    borderWidth: 1,
   },
-  fadedNum: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 20,
-    opacity: 0.55,
-    marginVertical: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  activeBox: {
-    width: 86,
-    height: 68,
-    borderRadius: 18,
-    borderWidth: 1.5,
+  wheelItem: {
+    height: ITEM_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 4,
   },
-  activeNum: {
+  wheelText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 42,
     fontVariant: ['tabular-nums'],
   },
   colon: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 38,
+    fontSize: 30,
     marginBottom: 4,
   },
   periodCol: {
-    marginLeft: 6,
-    gap: 10,
+    marginLeft: 8,
+    gap: 8,
   },
   periodBtn: {
-    width: 58,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
+    width: 54,
+    height: 42,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   periodText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
-    letterSpacing: 0.6,
+    fontSize: 14,
   },
 });

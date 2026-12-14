@@ -39,103 +39,18 @@ async function setItem(key, value) {
 }
 
 const KEYS = {
-  ALARMS: '@bydrop_alarms_v2',
-  SETTINGS: '@bydrop_settings_v2',
-  HISTORY: '@bydrop_history_v2',
-  WORLD_CITIES: '@bydrop_world_cities_v2',
-  TIMERS: '@bydrop_timers_v2',
+  ALARMS: '@bydrop_alarms_v3',
+  SETTINGS: '@bydrop_settings_v3',
+  HISTORY: '@bydrop_history_v3',
+  WORLD_CITIES: '@bydrop_world_cities_v3',
+  TIMERS: '@bydrop_timers_v3',
 };
 
 export function generateId(prefix = 'alm') {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export const DEFAULT_ALARMS = [
-  {
-    id: 'alm_morning_daily',
-    hour: 7,
-    minute: 0,
-    label: 'Daily Start • Rise & Shine',
-    category: 'Schedule',
-    enabled: true,
-    repeatDays: [1, 2, 3, 4, 5],
-    skipNext: false,
-    soundId: 'morning_clock',
-    volume: 0.9,
-    crescendo: true,
-    vibrate: true,
-    vibrationPattern: 'pulse',
-    sunriseGlow: true,
-    snoozeMinutes: 5,
-    maxSnoozes: 3,
-    flipToSnooze: true,
-    challenge: { type: 'random', difficulty: 'medium' },
-    createdAt: 1700000001000,
-  },
-  {
-    id: 'alm_standup_meet',
-    hour: 16,
-    minute: 32,
-    label: 'Evening Deep Work Sync',
-    category: 'Meetings',
-    enabled: true,
-    repeatDays: [1, 2, 3, 4, 5],
-    skipNext: false,
-    soundId: 'radar',
-    volume: 0.85,
-    crescendo: false,
-    vibrate: true,
-    vibrationPattern: 'heartbeat',
-    sunriseGlow: false,
-    snoozeMinutes: 5,
-    maxSnoozes: 2,
-    flipToSnooze: false,
-    challenge: { type: 'random', difficulty: 'medium' },
-    createdAt: 1700000002000,
-  },
-  {
-    id: 'alm_run_early',
-    hour: 6,
-    minute: 30,
-    label: 'Morning Run & Cold Shower',
-    category: 'Fitness',
-    enabled: false,
-    repeatDays: [0, 6],
-    skipNext: false,
-    soundId: 'cyber',
-    volume: 1.0,
-    crescendo: true,
-    vibrate: true,
-    vibrationPattern: 'intense',
-    sunriseGlow: true,
-    snoozeMinutes: 5,
-    maxSnoozes: 1,
-    flipToSnooze: false,
-    challenge: { type: 'shake30', difficulty: 'medium' },
-    createdAt: 1700000003000,
-  },
-  {
-    id: 'alm_lunch_break',
-    hour: 13,
-    minute: 20,
-    label: 'Lunch & Hydration Break',
-    category: 'Schedule',
-    enabled: true,
-    repeatDays: [0, 1, 2, 3, 4, 5, 6],
-    skipNext: false,
-    soundId: 'zen',
-    volume: 0.75,
-    crescendo: true,
-    vibrate: true,
-    vibrationPattern: 'pulse',
-    sunriseGlow: false,
-    snoozeMinutes: 10,
-    maxSnoozes: 3,
-    flipToSnooze: true,
-    challenge: { type: 'reflex30', difficulty: 'easy' },
-    createdAt: 1700000004000,
-  },
-];
+export const DEFAULT_ALARMS = [];
 
 export const DEFAULT_SETTINGS = {
   themeId: 'obsidian',
@@ -152,36 +67,16 @@ export const DEFAULT_SETTINGS = {
   sleepGoalHours: 8,
 };
 
-export const DEFAULT_TIMERS = [
-  {
-    id: 'tmr_pomodoro',
-    label: 'Deep Focus (Pomodoro)',
-    totalSeconds: 25 * 60,
-    remainingSeconds: 25 * 60,
-    running: false,
-    endAt: null,
-  },
-  {
-    id: 'tmr_tea',
-    label: 'Tea Steep',
-    totalSeconds: 3 * 60,
-    remainingSeconds: 3 * 60,
-    running: false,
-    endAt: null,
-  },
-];
+export const DEFAULT_TIMERS = [];
 
 export async function loadAlarms() {
   const raw = await getItem(KEYS.ALARMS);
-  if (!raw) {
-    await setItem(KEYS.ALARMS, JSON.stringify(DEFAULT_ALARMS));
-    return DEFAULT_ALARMS;
-  }
+  if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : DEFAULT_ALARMS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEFAULT_ALARMS;
+    return [];
   }
 }
 
@@ -223,7 +118,7 @@ export async function loadWorldCityIds() {
   if (!raw) return DEFAULT_WORLD_CITY_IDS;
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_WORLD_CITY_IDS;
+    return Array.isArray(parsed) ? parsed : DEFAULT_WORLD_CITY_IDS;
   } catch {
     return DEFAULT_WORLD_CITY_IDS;
   }
@@ -235,12 +130,12 @@ export async function saveWorldCityIds(ids) {
 
 export async function loadTimers() {
   const raw = await getItem(KEYS.TIMERS);
-  if (!raw) return DEFAULT_TIMERS;
+  if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_TIMERS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEFAULT_TIMERS;
+    return [];
   }
 }
 

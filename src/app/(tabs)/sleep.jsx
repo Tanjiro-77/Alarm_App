@@ -7,7 +7,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
@@ -93,7 +92,7 @@ export default function SleepTabScreen() {
       soundId: 'sunrise',
       crescendo: true,
       sunriseGlow: true,
-      challenge: { type: 'math', difficulty: 'easy' },
+      challenge: { type: 'random', difficulty: 'medium' },
     });
     Alert.alert(
       'Sleep Wake Alarm Created',
@@ -117,7 +116,7 @@ export default function SleepTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 14) + 10, paddingBottom: 112 },
+          { paddingTop: Math.max(insets.top, 14) + 10, paddingBottom: 32 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -128,11 +127,11 @@ export default function SleepTabScreen() {
 
         {/* Launch OLED Nightstand Mode */}
         <Pressable onPress={() => setNightstandOpen(true)}>
-          <LinearGradient
-            colors={theme.heroGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.nightstandCard, { borderColor: theme.cardBorder }]}
+          <View
+            style={[
+              styles.nightstandCard,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            ]}
           >
             <View style={[styles.moonCircle, { backgroundColor: theme.accentSoft }]}>
               <Ionicons name="moon" size={26} color={theme.accent} />
@@ -146,7 +145,7 @@ export default function SleepTabScreen() {
               </Text>
             </View>
             <Ionicons name="enter-outline" size={22} color={theme.accent} />
-          </LinearGradient>
+          </View>
         </Pressable>
 
         {/* Sleep Cycle Calculator */}

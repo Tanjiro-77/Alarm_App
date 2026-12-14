@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import GlowSwitch from './GlowSwitch';
 import { getAlarmSound } from '../constants/sounds';
 import {
-  WEEKDAYS,
   formatCountdown,
   formatRepeatDays,
   formatTimeParts,
@@ -13,14 +12,16 @@ import {
 
 const CHALLENGE_META = {
   none: null,
-  random: { icon: 'shuffle-outline', label: 'Random' },
-  shake30: { icon: 'flash-outline', label: '30s Move' },
+  random: { icon: 'shuffle-outline', label: 'Random Mission' },
+  shake30: { icon: 'flash-outline', label: '30s Motion' },
   reflex30: { icon: 'locate-outline', label: '30s Reflex' },
-  balance30: { icon: 'compass-outline', label: '30s Focus' },
+  balance30: { icon: 'compass-outline', label: '30s Balance' },
   math: { icon: 'calculator-outline', label: 'Math' },
-  shake: { icon: 'phone-portrait-outline', label: 'Shake' },
+  stroop: { icon: 'color-palette-outline', label: 'Color Match' },
+  order: { icon: 'apps-outline', label: '1→9 Order' },
+  steps: { icon: 'walk-outline', label: 'Steps' },
   memory: { icon: 'grid-outline', label: 'Memory' },
-  typing: { icon: 'key-outline', label: 'Code' },
+  typing: { icon: 'key-outline', label: 'Wake Code' },
 };
 
 export default function AlarmCard({
@@ -30,239 +31,124 @@ export default function AlarmCard({
   theme,
   onToggle,
   onEdit,
-  onSkipNext,
-  onDuplicate,
-  onTestRing,
-  onDelete,
+  onMore,
 }) {
-  const [expanded, setExpanded] = useState(false);
-
   const parts = formatTimeParts(alarm.hour, alarm.minute, use24Hour);
   const nextOcc = alarm.enabled ? getNextOccurrence(alarm, now) : null;
-  const countdown = alarm.enabled ? formatCountdown(nextOcc, now) : 'Paused';
+  const countdown = alarm.enabled ? formatCountdown(nextOcc, now) : '';
   const soundDef = getAlarmSound(alarm.soundId);
   const challengeMeta = CHALLENGE_META[alarm.challenge?.type || 'none'];
-  const repeatDays = Array.isArray(alarm.repeatDays) ? alarm.repeatDays : [];
+  const repeatText = formatRepeatDays(alarm.repeatDays);
 
   return (
     <Pressable
-      onPress={() => setExpanded((v) => !v)}
+      onPress={onEdit}
+      onLongPress={onMore}
       style={[
         styles.card,
         {
           backgroundColor: theme.card,
-          borderColor: alarm.enabled ? `${theme.accent}44` : theme.cardBorder,
-          opacity: alarm.enabled ? 1 : 0.72,
+          borderColor: alarm.enabled ? `${theme.accent}35` : theme.cardBorder,
+          opacity: alarm.enabled ? 1 : 0.62,
         },
       ]}
     >
-      {/* Top Row: Category + Countdown + Sound */}
+      {/* Subtle Top Line */}
       <View style={styles.topRow}>
-        <View style={styles.badgesRow}>
-          <View style={[styles.catBadge, { backgroundColor: theme.accentSoft }]}>
-            <Text style={[styles.catText, { color: theme.accent }]}>
-              {alarm.category || 'Schedule'}
-            </Text>
-          </View>
+        <Text style={[styles.labelText, { color: theme.textSecondary }]} numberOfLines={1}>
+          {alarm.label || 'Alarm'}
+        </Text>
 
+        <View style={styles.rightMeta}>
           {challengeMeta && (
-            <View style={[styles.metaBadge, { backgroundColor: theme.secondarySoft }]}>
-              <Ionicons name={challengeMeta.icon} size={11} color={theme.secondary} />
-              <Text style={[styles.metaText, { color: theme.secondary }]}>
+            <View style={[styles.missionTag, { backgroundColor: theme.cardElevated }]}>
+              <Ionicons name={challengeMeta.icon} size={11} color={theme.accent} />
+              <Text style={[styles.missionText, { color: theme.textSecondary }]}>
                 {challengeMeta.label}
               </Text>
             </View>
           )}
-
-          {alarm.skipNext && alarm.enabled && (
-            <View style={[styles.metaBadge, { backgroundColor: 'rgba(239, 68, 68, 0.16)' }]}>
-              <Ionicons name="play-skip-forward" size={11} color={theme.danger} />
-              <Text style={[styles.metaText, { color: theme.danger }]}>Skipping next</Text>
-            </View>
-          )}
+          <Pressable onPress={onMore} hitSlop={10} style={styles.moreBtn}>
+            <Ionicons name="ellipsis-horizontal" size={16} color={theme.textMuted} />
+          </Pressable>
         </View>
-
-        <Text
-          style={[
-            styles.countdownText,
-            { color: alarm.enabled ? theme.accent : theme.textMuted },
-          ]}
-        >
-          {countdown}
-        </Text>
       </View>
 
-      {/* Main Row: Big Time + Label + Switch */}
+      {/* Main Time & Toggle */}
       <View style={styles.mainRow}>
-        <Pressable onPress={onEdit} style={styles.timeBlock}>
-          <View style={styles.timeLine}>
-            <Text style={[styles.timeText, { color: theme.text }]}>{parts.time}</Text>
-            {!!parts.period && (
-              <Text style={[styles.periodText, { color: theme.textSecondary }]}>
-                {parts.period}
-              </Text>
-            )}
-          </View>
-          <Text style={[styles.labelText, { color: theme.textSecondary }]} numberOfLines={1}>
-            {alarm.label || 'Alarm'}
-          </Text>
-        </Pressable>
+        <View style={styles.timeLine}>
+          <Text style={[styles.timeText, { color: theme.text }]}>{parts.time}</Text>
+          {!!parts.period && (
+            <Text style={[styles.periodText, { color: theme.textSecondary }]}>
+              {parts.period}
+            </Text>
+          )}
+        </View>
 
         <GlowSwitch value={alarm.enabled} onValueChange={onToggle} theme={theme} />
       </View>
 
-      {/* Bottom Row: Day Pills + Sound info */}
+      {/* Clean Bottom Row */}
       <View style={styles.bottomRow}>
-        <View style={styles.daysRow}>
-          {repeatDays.length === 0 ? (
-            <Text style={[styles.repeatSummary, { color: theme.textMuted }]}>
-              {formatRepeatDays(repeatDays)}
-            </Text>
-          ) : (
-            WEEKDAYS.map((wd) => {
-              const active = repeatDays.includes(wd.index);
-              return (
-                <View
-                  key={wd.index}
-                  style={[
-                    styles.dayDot,
-                    {
-                      backgroundColor: active ? theme.accentSoft : 'transparent',
-                      borderColor: active ? theme.accent : theme.cardBorder,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.dayDotText,
-                      { color: active ? theme.accent : theme.textMuted },
-                    ]}
-                  >
-                    {wd.short}
-                  </Text>
-                </View>
-              );
-            })
-          )}
-        </View>
+        <Text style={[styles.metaText, { color: theme.textMuted }]} numberOfLines={1}>
+          {repeatText}
+          {soundDef.name ? ` • ${soundDef.name}` : ''}
+          {alarm.skipNext && alarm.enabled ? ' • Skipping next' : ''}
+        </Text>
 
-        <View style={styles.soundRow}>
-          <Ionicons
-            name={alarm.soundId === 'silent' ? 'volume-mute-outline' : 'musical-notes-outline'}
-            size={12}
-            color={theme.textMuted}
-          />
-          <Text style={[styles.soundText, { color: theme.textMuted }]}>{soundDef.name}</Text>
-          <Ionicons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={14}
-            color={theme.textMuted}
-            style={{ marginLeft: 4 }}
-          />
-        </View>
+        {!!countdown && (
+          <Text style={[styles.countdownText, { color: theme.accent }]}>{countdown}</Text>
+        )}
       </View>
-
-      {/* Expandable Action Tray */}
-      {expanded && (
-        <View style={[styles.actionTray, { borderTopColor: theme.cardBorder }]}>
-          <Pressable onPress={onEdit} style={styles.actionBtn}>
-            <Ionicons name="create-outline" size={16} color={theme.text} />
-            <Text style={[styles.actionText, { color: theme.text }]}>Edit</Text>
-          </Pressable>
-
-          {repeatDays.length > 0 && alarm.enabled && (
-            <Pressable onPress={onSkipNext} style={styles.actionBtn}>
-              <Ionicons
-                name="play-skip-forward-outline"
-                size={16}
-                color={alarm.skipNext ? theme.secondary : theme.text}
-              />
-              <Text
-                style={[
-                  styles.actionText,
-                  { color: alarm.skipNext ? theme.secondary : theme.text },
-                ]}
-              >
-                {alarm.skipNext ? 'Unskip' : 'Skip 1x'}
-              </Text>
-            </Pressable>
-          )}
-
-          <Pressable onPress={onTestRing} style={styles.actionBtn}>
-            <Ionicons name="notifications-outline" size={16} color={theme.accent} />
-            <Text style={[styles.actionText, { color: theme.accent }]}>Ring Now</Text>
-          </Pressable>
-
-          <Pressable onPress={onDuplicate} style={styles.actionBtn}>
-            <Ionicons name="copy-outline" size={16} color={theme.text} />
-            <Text style={[styles.actionText, { color: theme.text }]}>Copy</Text>
-          </Pressable>
-
-          <Pressable onPress={onDelete} style={styles.actionBtn}>
-            <Ionicons name="trash-outline" size={16} color={theme.danger} />
-            <Text style={[styles.actionText, { color: theme.danger }]}>Delete</Text>
-          </Pressable>
-        </View>
-      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 24,
+    borderRadius: 18,
     borderWidth: 1,
     paddingHorizontal: 18,
     paddingVertical: 15,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 4,
   },
-  badgesRow: {
+  labelText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+    flex: 1,
+    paddingRight: 8,
+  },
+  rightMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-    flex: 1,
+    gap: 8,
   },
-  catBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  catText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-  },
-  metaBadge: {
+  missionTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 999,
+    borderRadius: 8,
   },
-  metaText: {
+  missionText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
   },
-  countdownText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    marginLeft: 8,
+  moreBtn: {
+    padding: 2,
   },
   mainRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  timeBlock: {
-    flex: 1,
-    paddingRight: 12,
+    marginVertical: 2,
   },
   timeLine: {
     flexDirection: 'row',
@@ -271,70 +157,27 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 40,
-    letterSpacing: -0.8,
+    fontSize: 42,
+    letterSpacing: -1,
     fontVariant: ['tabular-nums'],
   },
   periodText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-  },
-  labelText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
-    marginTop: 2,
+    fontSize: 15,
   },
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
+    marginTop: 6,
   },
-  daysRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  repeatSummary: {
+  metaText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
+    flex: 1,
+    paddingRight: 8,
   },
-  dayDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayDotText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 10,
-  },
-  soundRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  soundText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-  },
-  actionTray: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-  },
-  actionText: {
+  countdownText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 12,
   },

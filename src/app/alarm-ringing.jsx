@@ -9,12 +9,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
-import SlideToDismiss from '../components/SlideToDismiss';
 import WakeChallenges, { pickDynamicChallengeType } from '../components/WakeChallenges';
 import { audioEngine } from '../services/audioEngine';
 import { formatTimeParts } from '../utils/time';
@@ -41,12 +39,15 @@ try {
 }
 
 const CHALLENGE_LABELS = {
-  math: 'Dynamic Math Sprint',
+  math: 'Math Sprint',
+  stroop: 'Color Match',
+  order: '1 → 9 Order',
+  memory: 'Memory Path',
   shake30: '30s Active Motion',
   reflex30: '30s Target Reflex',
   balance30: '30s Focus Balance',
-  memory: 'Ordered Memory Path',
-  typing: 'Random Wake Code',
+  steps: 'Walk Steps',
+  typing: 'Wake Code',
 };
 
 export default function AlarmRingingScreen() {
@@ -68,7 +69,7 @@ export default function AlarmRingingScreen() {
     id: 'demo_ring',
     hour: now.getHours(),
     minute: now.getMinutes(),
-    label: 'Wake Up!',
+    label: 'Alarm',
     soundId: 'morning_clock',
     volume: 0.9,
     crescendo: true,
@@ -92,32 +93,19 @@ export default function AlarmRingingScreen() {
   const snoozeMins = alarm.snoozeMinutes || 5;
 
   const pulseAnim = useRef(new Animated.Value(0)).current;
-  const bellShake = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const pulseLoop = Animated.loop(
+    const loop = Animated.loop(
       Animated.timing(pulseAnim, {
         toValue: 1,
-        duration: 1800,
+        duration: 1900,
         easing: Easing.out(Easing.ease),
         useNativeDriver: true,
       })
     );
-    const bellLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(bellShake, { toValue: 1, duration: 90, useNativeDriver: true }),
-        Animated.timing(bellShake, { toValue: -1, duration: 90, useNativeDriver: true }),
-        Animated.timing(bellShake, { toValue: 1, duration: 90, useNativeDriver: true }),
-        Animated.timing(bellShake, { toValue: 0, duration: 350, useNativeDriver: true }),
-      ])
-    );
-    pulseLoop.start();
-    bellLoop.start();
-    return () => {
-      pulseLoop.stop();
-      bellLoop.stop();
-    };
-  }, [bellShake, pulseAnim]);
+    loop.start();
+    return () => loop.stop();
+  }, [pulseAnim]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
@@ -172,8 +160,7 @@ export default function AlarmRingingScreen() {
     const picked = pickDynamicChallengeType(configuredType);
     setActiveChallengeType(picked);
     setStage('challenge');
-    // Lower sound slightly while user completes the challenge, keep nagging until finished
-    audioEngine.setAlarmVolume(0.38);
+    audioEngine.setAlarmVolume(0.35);
   }, [configuredType, handleFinalDismiss, haptic]);
 
   const handleSnooze = useCallback(async () => {
@@ -197,45 +184,37 @@ export default function AlarmRingingScreen() {
         }
       });
     } catch {
-      // ignore if unsupported
+      // ignore
     }
     return () => sub?.remove?.();
   }, [alarm.flipToSnooze, canSnooze, handleSnooze, stage]);
 
   const timeParts = formatTimeParts(now.getHours(), now.getMinutes(), settings.use24Hour);
+  const ringScale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.5] });
+  const ringOpacity = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] });
 
-  const ring1Scale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.55] });
-  const ring1Opacity = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
-  const bellRotate = bellShake.interpolate({
-    inputRange: [-1, 0, 1],
-    outputRange: ['-14deg', '0deg', '14deg'],
+  const dateStr = now.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
   });
 
-  const challengeHeadline = useMemo(() => {
+  const statusText = useMemo(() => {
     if (stage === 'challenge' && activeChallengeType) {
-      return `Challenge: ${CHALLENGE_LABELS[activeChallengeType] || 'Wake Check'}`;
+      return `Complete ${CHALLENGE_LABELS[activeChallengeType] || 'Challenge'} to Silence`;
     }
-    if (configuredType === 'none') return 'Instant Stop Enabled';
-    if (configuredType === 'random') return 'Press Stop → Fresh Random Challenge';
-    return 'Press Stop → Complete Challenge to Silence';
+    if (configuredType === 'none') return 'Alarm Ringing';
+    return 'Press Stop for Wake-Up Mission';
   }, [activeChallengeType, configuredType, stage]);
 
   return (
-    <LinearGradient
-      colors={theme.ringingGradient}
-      start={{ x: 0.2, y: 0 }}
-      end={{ x: 0.8, y: 1 }}
-      style={styles.root}
-    >
+    <View style={[styles.root, { backgroundColor: theme.ringingBg || '#14080D' }]}>
       {alarm.sunriseGlow && (
         <View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            {
-              backgroundColor: '#F59E0B',
-              opacity: sunriseProgress * 0.26,
-            },
+            { backgroundColor: '#F59E0B', opacity: sunriseProgress * 0.16 },
           ]}
         />
       )}
@@ -244,83 +223,70 @@ export default function AlarmRingingScreen() {
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 20) + 18,
-            paddingBottom: Math.max(insets.bottom, 20) + 20,
+            paddingTop: Math.max(insets.top, 20) + 20,
+            paddingBottom: Math.max(insets.bottom, 20) + 24,
           },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topPill}>
-          <Ionicons name="radio" size={14} color="#FDE68A" />
-          <Text style={styles.topPillText}>{challengeHeadline}</Text>
-        </View>
+        <Text style={styles.statusText}>{statusText}</Text>
 
         {stage === 'ringing' ? (
           <>
-            <View style={styles.bellStage}>
-              <Animated.View
-                style={[
-                  styles.pulseRing,
-                  {
-                    transform: [{ scale: ring1Scale }],
-                    opacity: ring1Opacity,
-                  },
-                ]}
-              />
-              <View style={styles.innerCircle}>
-                <Animated.View style={{ transform: [{ rotate: bellRotate }] }}>
-                  <Ionicons name="notifications" size={56} color="#FFFFFF" />
-                </Animated.View>
+            <View style={styles.centerHero}>
+              <View style={styles.haloWrap}>
+                <Animated.View
+                  style={[
+                    styles.haloRing,
+                    {
+                      borderColor: theme.accent,
+                      transform: [{ scale: ringScale }],
+                      opacity: ringOpacity,
+                    },
+                  ]}
+                />
+                <View style={[styles.bellCore, { backgroundColor: theme.accent }]}>
+                  <Ionicons name="alarm" size={44} color="#FFFFFF" />
+                </View>
               </View>
-            </View>
 
-            <View style={styles.timeBlock}>
+              <Text style={styles.dateStr}>{dateStr}</Text>
               <View style={styles.timeRow}>
                 <Text style={styles.hugeTime}>{timeParts.time}</Text>
                 {!!timeParts.period && <Text style={styles.period}>{timeParts.period}</Text>}
               </View>
-              <Text style={styles.alarmLabel}>{alarm.label || 'Wake Up!'}</Text>
+              <Text style={styles.alarmLabel}>{alarm.label || 'Alarm'}</Text>
             </View>
 
-            <View style={styles.actionArea}>
-              <Pressable onPress={handlePressStop} style={styles.stopButton}>
-                <Ionicons name="stop-circle" size={26} color="#7F1D2E" />
-                <Text style={styles.stopButtonText}>
-                  {configuredType === 'none' ? 'Stop Alarm' : 'Stop Alarm (Start Challenge)'}
+            <View style={styles.actions}>
+              <Pressable
+                onPress={handlePressStop}
+                style={[styles.stopBtn, { backgroundColor: theme.accent }]}
+              >
+                <Text style={styles.stopBtnText}>
+                  {configuredType === 'none' ? 'Stop Alarm' : 'Stop'}
                 </Text>
               </Pressable>
 
-              <SlideToDismiss
-                onDismiss={handlePressStop}
-                label={configuredType === 'none' ? 'Or Slide to Stop' : 'Or Slide to Start Challenge'}
-              />
-
               {canSnooze ? (
                 <Pressable onPress={handleSnooze} style={styles.snoozeBtn}>
-                  <Ionicons name="bed-outline" size={18} color="#FDE68A" />
                   <Text style={styles.snoozeText}>
                     Snooze {snoozeMins} min
                     {maxSnoozes !== 99 ? ` (${maxSnoozes - usedSnoozes} left)` : ''}
                   </Text>
                 </Pressable>
               ) : (
-                <Text style={styles.noSnoozeText}>
-                  Max snoozes reached — press Stop and complete challenge!
-                </Text>
-              )}
-
-              {alarm.flipToSnooze && canSnooze && (
-                <Text style={styles.tipText}>Tip: Flip phone face-down to snooze</Text>
+                <Text style={styles.noSnoozeText}>No snoozes remaining</Text>
               )}
             </View>
           </>
         ) : (
-          <View style={styles.challengeStage}>
-            <View style={styles.miniClockHeader}>
+          <View style={styles.challengeWrap}>
+            <View style={styles.miniHeader}>
               <Text style={styles.miniTime}>
                 {timeParts.time} {timeParts.period}
               </Text>
-              <Text style={styles.miniLabel}>{alarm.label || 'Wake Up!'}</Text>
+              <Text style={styles.miniLabel}>{alarm.label || 'Alarm'}</Text>
             </View>
 
             <WakeChallenges
@@ -331,16 +297,13 @@ export default function AlarmRingingScreen() {
 
             {canSnooze && (
               <Pressable onPress={handleSnooze} style={styles.snoozeBtn}>
-                <Ionicons name="bed-outline" size={18} color="#FDE68A" />
-                <Text style={styles.snoozeText}>
-                  Snooze {snoozeMins} min ({maxSnoozes === 99 ? '∞' : `${maxSnoozes - usedSnoozes} left`})
-                </Text>
+                <Text style={styles.snoozeText}>Snooze {snoozeMins} min</Text>
               </Pressable>
             )}
           </View>
         )}
       </ScrollView>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -352,51 +315,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  topPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-  },
-  topPillText: {
+  statusText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    color: '#FDE68A',
+    fontSize: 13,
+    color: '#F8FAFC',
+    opacity: 0.78,
+    letterSpacing: 0.4,
   },
-  bellStage: {
-    width: 180,
-    height: 180,
+  centerHero: {
+    alignItems: 'center',
+    marginVertical: 16,
+  },
+  haloWrap: {
+    width: 150,
+    height: 150,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 10,
+    marginBottom: 18,
   },
-  pulseRing: {
+  haloRing: {
     position: 'absolute',
-    width: 144,
-    height: 144,
-    borderRadius: 72,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.55)',
-    backgroundColor: 'rgba(255,255,255,0.12)',
   },
-  innerCircle: {
-    width: 118,
-    height: 118,
-    borderRadius: 59,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.35)',
+  bellCore: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  timeBlock: {
-    alignItems: 'center',
-    marginBottom: 12,
+  dateStr: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
+    color: '#94A3B8',
+    marginBottom: 4,
   },
   timeRow: {
     flexDirection: 'row',
@@ -405,7 +360,7 @@ const styles = StyleSheet.create({
   },
   hugeTime: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 64,
+    fontSize: 68,
     color: '#FFFFFF',
     letterSpacing: -1.5,
     fontVariant: ['tabular-nums'],
@@ -413,86 +368,71 @@ const styles = StyleSheet.create({
   period: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 22,
-    color: 'rgba(255,255,255,0.85)',
+    color: '#CBD5E1',
   },
   alarmLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 20,
-    color: '#FFFFFF',
-    textAlign: 'center',
-    marginTop: 4,
+    fontSize: 18,
+    color: '#F8FAFC',
+    marginTop: 6,
   },
-  actionArea: {
+  actions: {
     width: '100%',
-    alignItems: 'center',
     gap: 12,
+    alignItems: 'center',
   },
-  stopButton: {
+  stopBtn: {
     width: '100%',
     height: 60,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    flexDirection: 'row',
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 6,
   },
-  stopButtonText: {
+  stopBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-    color: '#7F1D2E',
+    fontSize: 18,
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
   },
   snoozeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.32)',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.10)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   snoozeText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
-    color: '#FFFFFF',
+    color: '#F8FAFC',
   },
   noSnoozeText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    color: '#FDE68A',
-    textAlign: 'center',
-  },
-  tipText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    color: 'rgba(255,255,255,0.65)',
+    color: '#94A3B8',
   },
-  challengeStage: {
+  challengeWrap: {
     width: '100%',
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 16,
-    marginTop: 18,
+    gap: 18,
+    marginTop: 12,
   },
-  miniClockHeader: {
+  miniHeader: {
     alignItems: 'center',
   },
   miniTime: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 34,
+    fontSize: 32,
     color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   miniLabel: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.8)',
+    fontSize: 13,
+    color: '#94A3B8',
+    marginTop: 2,
   },
 });
