@@ -131,34 +131,42 @@ class AlarmAudioEngine {
   }
 
   async stopAlarmSound() {
-    if (this.crescendoTimer) {
-      clearInterval(this.crescendoTimer);
-      this.crescendoTimer = null;
-    }
-    if (this.previewTimeout) {
-      clearTimeout(this.previewTimeout);
-      this.previewTimeout = null;
-    }
-    this.stopVibration();
+    // Prevent multiple simultaneous calls from causing issues
+    if (this._stopping) return;
+    this._stopping = true;
 
-    if (this.activePlayer) {
-      try {
-        this.activePlayer.pause?.();
-        this.activePlayer.remove?.();
-      } catch {
-        // ignore
+    try {
+      if (this.crescendoTimer) {
+        clearInterval(this.crescendoTimer);
+        this.crescendoTimer = null;
       }
-      this.activePlayer = null;
-    }
+      if (this.previewTimeout) {
+        clearTimeout(this.previewTimeout);
+        this.previewTimeout = null;
+      }
+      this.stopVibration();
 
-    if (this.webFallbackAudio) {
-      try {
-        this.webFallbackAudio.pause();
-        this.webFallbackAudio.currentTime = 0;
-        this.webFallbackAudio = null;
-      } catch {
-        // ignore
+      if (this.activePlayer) {
+        try {
+          this.activePlayer.pause?.();
+          this.activePlayer.remove?.();
+        } catch {
+          // ignore
+        }
+        this.activePlayer = null;
       }
+
+      if (this.webFallbackAudio) {
+        try {
+          this.webFallbackAudio.pause();
+          this.webFallbackAudio.currentTime = 0;
+          this.webFallbackAudio = null;
+        } catch {
+          // ignore
+        }
+      }
+    } finally {
+      this._stopping = false;
     }
   }
 
@@ -169,6 +177,7 @@ class AlarmAudioEngine {
     vibrate = true,
     vibrationPattern = 'pulse',
     loop = true,
+    customUri = null,
   } = {}) {
     await this.stopAlarmSound();
     await this.configureAudioSession();
@@ -177,9 +186,15 @@ class AlarmAudioEngine {
       this.startVibration(vibrationPattern);
     }
 
-    const soundDef = getAlarmSound(soundId);
-    if (!soundDef.asset || soundDef.id === 'silent') {
-      return;
+    // Handle custom sounds (imported by user)
+    const isCustomSound = soundId.startsWith('custom_');
+    let soundDef = null;
+    
+    if (!isCustomSound) {
+      soundDef = getAlarmSound(soundId);
+      if (!soundDef.asset || soundDef.id === 'silent') {
+        return;
+      }
     }
 
     const targetVolume = Math.max(0.1, Math.min(1.0, volume));
@@ -187,7 +202,24 @@ class AlarmAudioEngine {
 
     if (ExpoAudio?.createAudioPlayer) {
       try {
-        const uri = await getSoundUri(soundDef);
+        let uri;
+        if (isCustomSound && customUri) {
+          uri = customUri;
+        } else if (isCustomSound) {
+          // Try to find the custom sound in storage
+          const { getItem } = require('../services/storage');
+          const raw = await getItem('@bydrop_custom_sounds_v1');
+          if (raw) {
+            const customSounds = JSON.parse(raw);
+            const customSound = customSounds.find((s) => s.id === soundId);
+            if (customSound) uri = customSound.uri;
+          }
+        } else {
+          uri = await getSoundUri(soundDef);
+        }
+        
+        if (!uri) return;
+        
         const player = ExpoAudio.createAudioPlayer(uri);
         player.loop = loop;
         player.volume = initialVolume;
@@ -223,7 +255,23 @@ class AlarmAudioEngine {
     // Web audio fallback
     if (Platform.OS === 'web' && typeof Audio !== 'undefined') {
       try {
-        const uri = await getSoundUri(soundDef);
+        let uri;
+        if (isCustomSound && customUri) {
+          uri = customUri;
+        } else if (isCustomSound) {
+          const { getItem } = require('../services/storage');
+          const raw = await getItem('@bydrop_custom_sounds_v1');
+          if (raw) {
+            const customSounds = JSON.parse(raw);
+            const customSound = customSounds.find((s) => s.id === soundId);
+            if (customSound) uri = customSound.uri;
+          }
+        } else {
+          uri = await getSoundUri(soundDef);
+        }
+        
+        if (!uri) return;
+        
         const audio = new Audio(uri);
         audio.loop = loop;
         audio.volume = targetVolume;
@@ -248,18 +296,22 @@ class AlarmAudioEngine {
     }, 3500);
   }
 
-  async startSleepAmbience(volume = 0.5, durationMinutes = 30) {
+  async startSleepAmbience(soundId = 'sleep_rain', volume = 0.5, durationMinutes = 30) {
     await this.stopSleepAmbience();
     await this.configureAudioSession();
 
+    const { getSleepSound } = require('../constants/sounds');
+    const soundDef = getSleepSound(soundId);
+
     if (ExpoAudio?.createAudioPlayer) {
       try {
-        const uri = await getSoundUri(SLEEP_AMBIENCE);
+        const uri = await getSoundUri(soundDef);
         const player = ExpoAudio.createAudioPlayer(uri);
         player.loop = true;
         player.volume = Math.max(0.05, Math.min(1, volume));
         player.play();
         this.sleepPlayer = player;
+        this.currentSleepSoundId = soundId;
       } catch {
         // ignore
       }

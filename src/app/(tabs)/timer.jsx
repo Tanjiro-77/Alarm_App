@@ -67,7 +67,8 @@ export default function TimerTabScreen() {
 
   // Play sound when completedTimer is set (foreground only - background handled by AlarmContext)
   useEffect(() => {
-    if (completedTimer) {
+    let mounted = true;
+    if (completedTimer && mounted) {
       audioEngine.startAlarmSound({
         soundId: 'radar',
         volume: 0.85,
@@ -78,6 +79,7 @@ export default function TimerTabScreen() {
       });
     }
     return () => {
+      mounted = false;
       if (completedTimer) {
         audioEngine.stopAlarmSound();
       }

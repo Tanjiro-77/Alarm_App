@@ -153,6 +153,93 @@ export const SLEEP_AMBIENCE = {
   description: 'Filtered pink & brown rain ambience to mask sudden noises',
 };
 
+export const SLEEP_SOUNDS = [
+  {
+    id: 'sleep_rain',
+    name: 'Midnight Rain & Pink Noise',
+    category: 'Nature',
+    fileName: 'sleep_rain.wav',
+    asset: require('../../assets/sounds/sleep_rain.wav'),
+    description: 'Filtered pink & brown rain ambience to mask sudden noises',
+  },
+  {
+    id: 'white_noise',
+    name: 'White Noise',
+    category: 'Noise',
+    fileName: 'white_noise.wav',
+    asset: require('../../assets/sounds/white_noise.wav'),
+    description: 'Pure white noise for consistent sound masking',
+  },
+  {
+    id: 'brown_noise',
+    name: 'Brown Noise (Deep)',
+    category: 'Noise',
+    fileName: 'brown_noise.wav',
+    asset: require('../../assets/sounds/brown_noise.wav'),
+    description: 'Deep, rumbling brown noise for deep relaxation',
+  },
+  {
+    id: 'pink_noise',
+    name: 'Pink Noise (Balanced)',
+    category: 'Noise',
+    fileName: 'pink_noise.wav',
+    asset: require('../../assets/sounds/pink_noise.wav'),
+    description: 'Balanced pink noise - optimal for sleep quality',
+  },
+  {
+    id: 'ocean_waves',
+    name: 'Ocean Waves',
+    category: 'Nature',
+    fileName: 'ocean_waves.wav',
+    asset: require('../../assets/sounds/ocean_waves.wav'),
+    description: 'Gentle ocean waves lapping on shore',
+  },
+  {
+    id: 'forest_ambience',
+    name: 'Forest Night',
+    category: 'Nature',
+    fileName: 'forest_ambience.wav',
+    asset: require('../../assets/sounds/forest_ambience.wav'),
+    description: 'Crickets, owls, and gentle forest breeze',
+  },
+  {
+    id: 'fireplace',
+    name: 'Crackling Fireplace',
+    category: 'Cozy',
+    fileName: 'fireplace.wav',
+    asset: require('../../assets/sounds/fireplace.wav'),
+    description: 'Warm fireplace crackle for cozy evenings',
+  },
+  {
+    id: 'wind_chimes',
+    name: 'Wind Chimes',
+    category: 'Melodic',
+    fileName: 'wind_chimes.wav',
+    asset: require('../../assets/sounds/wind_chimes.wav'),
+    description: 'Soft melodic chimes in a gentle breeze',
+  },
+  {
+    id: 'train_rhythm',
+    name: 'Night Train',
+    category: 'Rhythmic',
+    fileName: 'train_rhythm.wav',
+    asset: require('../../assets/sounds/train_rhythm.wav'),
+    description: 'Hypnotic train rhythm on tracks',
+  },
+  {
+    id: 'heartbeat',
+    name: 'Slow Heartbeat',
+    category: 'Bio',
+    fileName: 'heartbeat.wav',
+    asset: require('../../assets/sounds/heartbeat.wav'),
+    description: 'Calming slow heartbeat rhythm (60 BPM)',
+  },
+];
+
+export function getSleepSound(soundId) {
+  return SLEEP_SOUNDS.find((s) => s.id === soundId) || SLEEP_SOUNDS[0];
+}
+
 export function getAlarmSound(soundId) {
   return ALARM_SOUNDS.find((s) => s.id === soundId) || ALARM_SOUNDS[0];
 }

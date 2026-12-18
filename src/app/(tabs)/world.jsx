@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
+import WeatherCard from '../../components/WeatherCard';
 import { WORLD_CITIES } from '../../constants/worldCities';
 import { getCityTimeInfo } from '../../utils/time';
 
@@ -115,37 +116,47 @@ export default function WorldTabScreen() {
             const info = getCityTimeInfo(city.tz, previewDate, settings.use24Hour);
             const isLast = idx === selectedCities.length - 1;
             return (
-              <Pressable
+              <View
                 key={city.id}
-                onLongPress={() => toggleWorldCity(city.id)}
                 style={[
                   styles.cityRow,
                   !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.cardBorder },
                 ]}
               >
-                <View style={styles.cityLeft}>
-                  <View style={styles.cityNameRow}>
-                    <Ionicons
-                      name={info.isDaytime ? 'sunny-outline' : 'moon-outline'}
-                      size={14}
-                      color={info.isDaytime ? theme.secondary : theme.textMuted}
-                    />
-                    <Text style={[styles.cityName, { color: theme.text }]}>{city.city}</Text>
-                  </View>
-                  <Text style={[styles.cityMeta, { color: theme.textMuted }]}>
-                    {info.dayLabel} • {info.offsetLabel}
-                  </Text>
-                </View>
-
-                <View style={styles.cityRight}>
-                  <Text style={[styles.cityTime, { color: theme.text }]}>{info.time}</Text>
-                  {!!info.period && (
-                    <Text style={[styles.cityPeriod, { color: theme.textSecondary }]}>
-                      {info.period}
+                <Pressable
+                  onLongPress={() => toggleWorldCity(city.id)}
+                  style={styles.cityMainContent}
+                >
+                  <View style={styles.cityLeft}>
+                    <View style={styles.cityNameRow}>
+                      <Ionicons
+                        name={info.isDaytime ? 'sunny-outline' : 'moon-outline'}
+                        size={14}
+                        color={info.isDaytime ? theme.secondary : theme.textMuted}
+                      />
+                      <Text style={[styles.cityName, { color: theme.text }]}>{city.city}</Text>
+                    </View>
+                    <Text style={[styles.cityMeta, { color: theme.textMuted }]}>
+                      {info.dayLabel} • {info.offsetLabel}
                     </Text>
-                  )}
-                </View>
-              </Pressable>
+                  </View>
+
+                  <View style={styles.cityRight}>
+                    <Text style={[styles.cityTime, { color: theme.text }]}>{info.time}</Text>
+                    {!!info.period && (
+                      <Text style={[styles.cityPeriod, { color: theme.textSecondary }]}>
+                        {info.period}
+                      </Text>
+                    )}
+                  </View>
+                </Pressable>
+
+                <WeatherCard
+                  location={{ city: city.city }}
+                  theme={theme}
+                  compact={true}
+                />
+              </View>
             );
           })}
         </View>
@@ -308,6 +319,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 16,
+    gap: 12,
+  },
+  cityMainContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   cityLeft: {
     flex: 1,

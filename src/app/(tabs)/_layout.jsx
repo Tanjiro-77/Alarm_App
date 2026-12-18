@@ -45,6 +45,15 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="focus"
+        options={{
+          title: 'Focus',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'timer' : 'timer-outline'} size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="sleep"
         options={{
           title: 'Sleep',
@@ -77,6 +86,15 @@ export default function TabsLayout() {
           title: 'Stopwatch',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'stopwatch' : 'stopwatch-outline'} size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="stats"
+        options={{
+          title: 'Stats',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'analytics' : 'analytics-outline'} size={22} color={color} />
           ),
         }}
       />

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -6,6 +6,8 @@ import { useFonts } from 'expo-font';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FONTS } from '../constants/fonts';
 import { AlarmProvider, useAlarmStore } from '../context/AlarmContext';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import OnboardingFlow, { hasCompletedOnboarding } from '../components/OnboardingFlow';
 
 function RootNavigator() {
   const { theme } = useAlarmStore();
@@ -47,17 +49,46 @@ function RootNavigator() {
   );
 }
 
-export default function RootLayout() {
+function RootContent() {
   const [loaded, error] = useFonts(FONTS);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [checkedOnboarding, setCheckedOnboarding] = useState(false);
+
+  useEffect(() => {
+    hasCompletedOnboarding().then((completed) => {
+      setShowOnboarding(!completed);
+      setCheckedOnboarding(true);
+    });
+  }, []);
+
   if (!loaded && !error) {
     return <View style={{ flex: 1, backgroundColor: '#06070C' }} />;
+  }
+
+  if (!checkedOnboarding) {
+    return <View style={{ flex: 1, backgroundColor: '#090B10' }} />;
   }
 
   return (
     <SafeAreaProvider>
       <AlarmProvider>
-        <RootNavigator />
+        {showOnboarding ? (
+          <OnboardingFlow 
+            onComplete={() => setShowOnboarding(false)} 
+            visible={showOnboarding}
+          />
+        ) : (
+          <RootNavigator />
+        )}
       </AlarmProvider>
     </SafeAreaProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <ErrorBoundary>
+      <RootContent />
+    </ErrorBoundary>
   );
 }

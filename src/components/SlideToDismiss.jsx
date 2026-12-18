@@ -1,6 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, StyleSheet, Text, View, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }) {
   const [trackWidth, setTrackWidth] = useState(0);
@@ -30,7 +32,7 @@ export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }
           Animated.timing(panX, {
             toValue: maxSlideRef.current,
             duration: 140,
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }).start(() => {
             onDismiss?.();
           });
@@ -39,7 +41,7 @@ export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }
             toValue: 0,
             friction: 6,
             tension: 70,
-            useNativeDriver: true,
+            useNativeDriver: USE_NATIVE_DRIVER,
           }).start();
         }
       },

@@ -85,9 +85,13 @@ export default function NightstandModal({
     day: 'numeric',
   });
 
-  // Gentle anti-burn-in drift every minute
-  const driftX = ((now.getMinutes() % 5) - 2) * 3;
-  const driftY = ((now.getMinutes() % 3) - 1) * 4;
+  // Gentle anti-burn-in drift - smooth per-second movement within a small radius
+  // Uses seconds for smooth animation, with a pseudo-random but deterministic pattern
+  const totalSeconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  const driftAngle = (totalSeconds % 300) / 300 * Math.PI * 2; // 5-minute cycle
+  const driftRadius = 4; // max 4px drift
+  const driftX = Math.sin(driftAngle) * driftRadius;
+  const driftY = Math.cos(driftAngle * 1.3) * driftRadius; // Different frequency for Y
 
   const toggleRain = async () => {
     if (rainActive) {

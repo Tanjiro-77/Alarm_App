@@ -347,6 +347,8 @@ export function AlarmProvider({ children }) {
         snoozeOnStop: alarmInput.snoozeOnStop ?? settings.snoozeOnStop ?? true,
         maxSnoozes: alarmInput.maxSnoozes ?? 5,
         flipToSnooze: alarmInput.flipToSnooze ?? true,
+        challengeId: alarmInput.challengeId ?? 'none',
+        challengeDifficulty: alarmInput.challengeDifficulty ?? null,
         createdAt: Date.now(),
       };
       const next = [newAlarm, ...alarmsRef.current];
@@ -426,6 +428,8 @@ export function AlarmProvider({ children }) {
         sunriseGlow: true,
         snoozeMinutes: 3,
         snoozeOnStop: true,
+        challengeId: 'none',
+        challengeDifficulty: null,
       });
     },
     [addAlarm, haptic]

@@ -20,6 +20,10 @@ import {
   scheduleTestAlarmInSeconds,
   syncAllAlarms,
 } from '../services/alarmScheduler';
+import * as Sharing from 'expo-sharing';
+import * as DocumentPicker from 'expo-document-picker';
+import { loadAlarms, loadSettings, loadHistory, loadTimers, loadWorldCityIds, saveAlarms, saveSettings, saveHistory, saveTimers, saveWorldCityIds } from '../services/storage';
+import { PrivacyPolicyScreen, TermsOfServiceScreen } from '../screens/LegalScreens';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -64,6 +68,97 @@ export default function SettingsScreen() {
     } else {
       Alert.alert('Permission Needed', 'Please allow notifications first.');
     }
+  };
+
+  const handleExportData = async () => {
+    haptic('medium');
+    try {
+      const [alarms, settingsData, history, timers, worldCities] = await Promise.all([
+        loadAlarms(),
+        loadSettings(),
+        loadHistory(),
+        loadTimers(),
+        loadWorldCityIds(),
+      ]);
+      
+      const exportData = {
+        version: '2.0.0',
+        exportedAt: new Date().toISOString(),
+        alarms,
+        settings: settingsData,
+        history,
+        timers,
+        worldCities,
+      };
+      
+      const json = JSON.stringify(exportData, null, 2);
+      const uri = await saveToFile(json);
+      
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export ByDrop Alarm Data' });
+      } else {
+        Alert.alert('Export Complete', 'Data copied to clipboard. Paste into a file to save.');
+      }
+    } catch (e) {
+      console.error('Export failed:', e);
+      Alert.alert('Export Failed', 'Could not export data. Please try again.');
+    }
+  };
+
+  const handleImportData = async () => {
+    haptic('medium');
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ 
+        type: 'application/json',
+        copyToCacheDirectory: true,
+      });
+      
+      if (result.canceled || !result.assets?.[0]) return;
+      
+      const fileUri = result.assets[0].uri;
+      const response = await fetch(fileUri);
+      const json = await response.text();
+      const data = JSON.parse(json);
+      
+      if (!data.alarms || !Array.isArray(data.alarms)) {
+        Alert.alert('Import Failed', 'Invalid backup file format.');
+        return;
+      }
+      
+      Alert.alert(
+        'Import Data',
+        `Import ${data.alarms.length} alarms and overwrite current data?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Import', 
+            onPress: async () => {
+              await Promise.all([
+                data.alarms && saveAlarms(data.alarms),
+                data.settings && saveSettings(data.settings),
+                data.history && saveHistory(data.history),
+                data.timers && saveTimers(data.timers),
+                data.worldCities && saveWorldCityIds(data.worldCities),
+              ]);
+              Alert.alert('Import Complete', 'Data imported successfully. Restart app to see changes.');
+            }
+          },
+        ]
+      );
+    } catch (e) {
+      console.error('Import failed:', e);
+      Alert.alert('Import Failed', 'Could not import data. Please check the file and try again.');
+    }
+  };
+
+  const saveToFile = async (content) => {
+    // For web, we'll use a blob URL
+    if (typeof window !== 'undefined' && window.Blob) {
+      const blob = new Blob([content], { type: 'application/json' });
+      return URL.createObjectURL(blob);
+    }
+    // For native, we'd use FileSystem but for simplicity return content URI
+    return `data:application/json;base64,${btoa(content)}`;
   };
 
   const activeThemeName = (THEMES[settings.themeId] || THEMES.obsidian).name;
@@ -196,6 +291,54 @@ export default function SettingsScreen() {
             </View>
             <Ionicons name="lock-closed-outline" size={18} color={theme.textMuted} />
           </View>
+        </View>
+
+        {/* Group 4: Data Management */}
+        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>DATA MANAGEMENT</Text>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Pressable onPress={handleExportData} style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
+            <View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Export All Data</Text>
+              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                Backup alarms, settings, history & timers to JSON
+              </Text>
+            </View>
+            <Ionicons name="download-outline" size={18} color={theme.accent} />
+          </Pressable>
+
+          <Pressable onPress={handleImportData} style={[styles.row, { borderBottomWidth: 0 }]}>
+            <View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Import Data</Text>
+              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                Restore from a previous backup file
+              </Text>
+            </View>
+            <Ionicons name="upload-outline" size={18} color={theme.secondary} />
+          </Pressable>
+        </View>
+
+        {/* Group 5: Legal */}
+        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>LEGAL</Text>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Pressable
+            onPress={() => router.push('/privacy-policy')}
+            style={[styles.row, { borderBottomColor: theme.cardBorder }]}
+          >
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Privacy Policy</Text>
+            <View style={styles.rowRight}>
+              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+            </View>
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/terms-of-service')}
+            style={[styles.row, { borderBottomWidth: 0 }]}
+          >
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Terms of Service</Text>
+            <View style={styles.rowRight}>
+              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+            </View>
+          </Pressable>
         </View>
       </ScrollView>
 

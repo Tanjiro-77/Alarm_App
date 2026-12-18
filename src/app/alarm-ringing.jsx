@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
 import SlideToDismiss from '../components/SlideToDismiss';
+import ChallengeScreen from '../components/challenges/ChallengeScreen';
 import { audioEngine } from '../services/audioEngine';
 import { formatTimeParts } from '../utils/time';
 
@@ -57,16 +58,17 @@ export default function AlarmRingingScreen() {
   
   // Early return if no alarm is ringing (shouldn't happen but guard anyway)
   if (!alarm) {
-    // This will be handled by the effect cleanup, but we render nothing to avoid flash
     return null;
   }
 
   const [sunriseProgress, setSunriseProgress] = useState(0);
+  const [challengeCompleted, setChallengeCompleted] = useState(false);
   const usedSnoozes = snoozeTracker[alarm.id] || 0;
   const maxSnoozes = alarm.maxSnoozes ?? 5;
   const canSnooze = maxSnoozes === 99 || usedSnoozes < maxSnoozes;
   const snoozeMins = alarm.snoozeMinutes || 3;
   const snoozeOnStop = alarm.snoozeOnStop !== false;
+  const hasChallenge = alarm.challengeId && alarm.challengeId !== 'none';
 
   const wave1 = useRef(new Animated.Value(0)).current;
   const wave2 = useRef(new Animated.Value(0)).current;
@@ -136,6 +138,14 @@ export default function AlarmRingingScreen() {
     };
   }, [alarm]);
 
+  const handleChallengeComplete = useCallback(async () => {
+    haptic('success');
+    setChallengeCompleted(true);
+    await dismissActiveAlarm(alarm);
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/alarms');
+  }, [alarm, dismissActiveAlarm, haptic, router]);
+
   const handleTurnOffCompletely = useCallback(async () => {
     haptic('success');
     await dismissActiveAlarm(alarm);
@@ -161,10 +171,8 @@ export default function AlarmRingingScreen() {
     try {
       Accelerometer.setUpdateInterval(250);
       sub = Accelerometer.addListener(({ z }) => {
-        // Expo accelerometer returns values in m/s², gravity ≈ 9.8
-        // Face up: z ≈ +9.8, Face down: z ≈ -9.8
-        if (z > 7) faceUpSeen = true;       // Clearly face up
-        if (faceUpSeen && z < -7) {         // Flipped to face down
+        if (z > 7) faceUpSeen = true;
+        if (faceUpSeen && z < -7) {
           snoozeActiveAlarm(alarm, snoozeMins).then(() => {
             if (router.canGoBack()) router.back();
             else router.replace('/(tabs)/alarms');
@@ -214,7 +222,9 @@ export default function AlarmRingingScreen() {
       <View style={styles.statusPill}>
         <View style={[styles.statusDot, { backgroundColor: theme.accent }]} />
         <Text style={styles.statusText}>
-          {snoozeOnStop && canSnooze
+          {hasChallenge && !challengeCompleted
+            ? 'Complete challenge to dismiss'
+            : snoozeOnStop && canSnooze
             ? `Stop sets ${snoozeMins}-min safety snooze`
             : 'Alarm Ringing'}
         </Text>
@@ -256,6 +266,17 @@ export default function AlarmRingingScreen() {
         <Text style={styles.alarmLabel}>{alarm.label || 'Alarm'}</Text>
       </View>
 
+      {/* Challenge Screen (if configured and not completed) */}
+      {hasChallenge && !challengeCompleted && (
+        <ChallengeScreen
+          challengeId={alarm.challengeId}
+          difficulty={alarm.challengeDifficulty}
+          onComplete={handleChallengeComplete}
+          theme={theme}
+          onTick={() => haptic('light')}
+        />
+      )}
+
       {/* Bottom Controls: Stop (3m Snooze) + Slide to Turn Off Completely */}
       <View style={styles.actions}>
         <Pressable
@@ -268,10 +289,12 @@ export default function AlarmRingingScreen() {
           )}
         </Pressable>
 
-        <SlideToDismiss
-          onDismiss={handleTurnOffCompletely}
-          label="Slide to Turn Off Completely"
-        />
+        {!hasChallenge && (
+          <SlideToDismiss
+            onDismiss={handleTurnOffCompletely}
+            label="Slide to Turn Off Completely"
+          />
+        )}
       </View>
     </View>
   );

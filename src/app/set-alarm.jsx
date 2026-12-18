@@ -14,6 +14,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
 import TimeWheelPicker from '../components/TimeWheelPicker';
 import GlowSwitch from '../components/GlowSwitch';
+import ChallengeSelector from '../components/challenges/ChallengeSelector';
+import SmartAlarmSettings from '../components/SmartAlarmSettings';
+import CustomSoundImporter from '../components/CustomSoundImporter';
 import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
 import { audioEngine } from '../services/audioEngine';
 import { WEEKDAYS, formatRepeatDays } from '../utils/time';
@@ -42,6 +45,8 @@ export default function SetAlarmScreen() {
   const [flipToSnooze, setFlipToSnooze] = useState(existing?.flipToSnooze ?? true);
   const [snoozeOnStop, setSnoozeOnStop] = useState(existing?.snoozeOnStop ?? settings.snoozeOnStop ?? true);
   const [snoozeMinutes, setSnoozeMinutes] = useState(existing?.snoozeMinutes ?? settings.defaultSnooze ?? 3);
+  const [challengeId, setChallengeId] = useState(existing?.challengeId ?? 'none');
+  const [challengeDifficulty, setChallengeDifficulty] = useState(existing?.challengeDifficulty ?? null);
 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
@@ -92,6 +97,8 @@ export default function SetAlarmScreen() {
       snoozeOnStop,
       snoozeMinutes,
       maxSnoozes: 5,
+      challengeId,
+      challengeDifficulty,
     };
 
     if (existing) {
@@ -337,6 +344,30 @@ export default function SetAlarmScreen() {
                   ))}
                 </View>
               )}
+
+              {/* Wake-Up Challenge */}
+              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+                <ChallengeSelector
+                  challengeId={challengeId}
+                  difficulty={challengeDifficulty}
+                  onChange={setChallengeId}
+                  onDifficultyChange={setChallengeDifficulty}
+                  theme={theme}
+                />
+              </View>
+
+              {/* Smart Alarm / Sleep Phase Detection */}
+              <View style={[styles.listRow, { borderBottomWidth: 0 }]}>
+                <SmartAlarmSettings
+                  alarm={{ 
+                    id: existing?.id || 'new', 
+                    smartAlarm: existing?.smartAlarm 
+                  }}
+                  onUpdate={updateAlarm}
+                  theme={theme}
+                  haptic={haptic}
+                />
+              </View>
             </>
           )}
         </View>
@@ -420,6 +451,17 @@ export default function SetAlarmScreen() {
                 );
               })}
             </ScrollView>
+            
+            {/* Custom Sound Importer */}
+            <CustomSoundImporter
+              theme={theme}
+              haptic={haptic}
+              onSoundImported={(sound) => {
+                setSoundId(sound.id);
+                setSoundSheetOpen(false);
+              }}
+            />
+            
           </View>
         </View>
       </Modal>

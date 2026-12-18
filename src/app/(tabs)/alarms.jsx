@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import AlarmCard from '../../components/AlarmCard';
 import NightstandModal from '../../components/NightstandModal';
+import AlarmProfileSelector from '../../components/AlarmProfileSelector';
 import {
   formatCountdown,
   formatTimeParts,
@@ -45,6 +46,7 @@ export default function AlarmsTabScreen() {
   const [nightstandOpen, setNightstandOpen] = useState(false);
   const [napModalOpen, setNapModalOpen] = useState(false);
   const [actionAlarm, setActionAlarm] = useState(null);
+  const [activeProfile, setActiveProfile] = useState('work');
 
   const nextAlarmInfo = useMemo(() => getNextEnabledAlarm(alarms, now), [alarms, now]);
 
@@ -145,6 +147,13 @@ export default function AlarmsTabScreen() {
             </Pressable>
           </View>
         </View>
+
+        {/* Alarm Profile Selector */}
+        <AlarmProfileSelector
+          profile={activeProfile}
+          onProfileChange={setActiveProfile}
+          theme={theme}
+        />
 
         {/* Active 3-Minute Snooze Live Strip */}
         {activeSnooze && snoozeRemainingSecs > 0 && (

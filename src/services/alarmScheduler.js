@@ -265,10 +265,11 @@ export async function syncAllAlarms(alarms) {
     const perms = await Notifications.getPermissionsAsync();
     if (!perms.granted) return { scheduledCount: 0 };
 
-    // Cancel all existing alarm triggers (keep active timers & snoozes intact)
+    // Cancel only alarm notifications (keep timers, snoozes, bedtime intact)
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     for (const item of scheduled) {
-      if (item?.content?.data?.kind === 'alarm') {
+      const data = item?.content?.data || {};
+      if (data.kind === 'alarm' || data.kind === 'test-alarm') {
         await Notifications.cancelScheduledNotificationAsync(item.identifier);
       }
     }
