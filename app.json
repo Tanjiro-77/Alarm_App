@@ -152,7 +152,7 @@
     },
     "plugins": [
       "expo-router",
-      "expo-widget",
+      ["expo-widget", {}],
       [
         "expo-notifications",
         {
