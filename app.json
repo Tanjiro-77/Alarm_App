@@ -38,7 +38,11 @@
           "name": "NextAlarmWidget",
           "label": "Next Alarm",
           "description": "Shows your next upcoming alarm",
-          "sizes": ["small", "medium", "large"],
+          "sizes": [
+            "small",
+            "medium",
+            "large"
+          ],
           "kind": "static",
           "updateInterval": 30
         },
@@ -46,7 +50,10 @@
           "name": "TimerWidget",
           "label": "Timer",
           "description": "Quick access to timer presets and active timer",
-          "sizes": ["small", "medium"],
+          "sizes": [
+            "small",
+            "medium"
+          ],
           "kind": "static",
           "updateInterval": 1
         },
@@ -54,7 +61,10 @@
           "name": "FocusWidget",
           "label": "Focus Timer",
           "description": "Pomodoro session control and stats",
-          "sizes": ["medium", "large"],
+          "sizes": [
+            "medium",
+            "large"
+          ],
           "kind": "static",
           "updateInterval": 1
         }
@@ -89,10 +99,16 @@
           "name": "NextAlarmComplication",
           "label": "Next Alarm",
           "description": "Shows next alarm time",
-          "families": ["circularSmall", "rectangularSmall", "inline", "graphicCorner", "graphicRectangular", "graphicBezel"]
+          "families": [
+            "circularSmall",
+            "rectangularSmall",
+            "inline",
+            "graphicCorner",
+            "graphicRectangular",
+            "graphicBezel"
+          ]
         }
-      ],
-      "buildNumber": "1"
+      ]
     },
     "android": {
       "package": "com.bydrop.alarm",
@@ -121,7 +137,11 @@
           "name": "NextAlarmWidget",
           "label": "Next Alarm",
           "description": "Shows your next upcoming alarm",
-          "sizes": ["1x1", "2x1", "2x2"],
+          "sizes": [
+            "1x1",
+            "2x1",
+            "2x2"
+          ],
           "updateInterval": 30,
           "previewImage": "@drawable/widget_next_alarm_preview",
           "configureActivity": "com.bydrop.alarm.widget.NextAlarmWidgetConfigure"
@@ -130,7 +150,11 @@
           "name": "TimerWidget",
           "label": "Timer",
           "description": "Quick access to timer presets and active timer",
-          "sizes": ["1x1", "2x1", "2x2"],
+          "sizes": [
+            "1x1",
+            "2x1",
+            "2x2"
+          ],
           "updateInterval": 1,
           "previewImage": "@drawable/widget_timer_preview",
           "configureActivity": "com.bydrop.alarm.widget.TimerWidgetConfigure"
@@ -139,7 +163,10 @@
           "name": "FocusWidget",
           "label": "Focus Timer",
           "description": "Pomodoro session control and stats",
-          "sizes": ["2x2", "3x2"],
+          "sizes": [
+            "2x2",
+            "3x2"
+          ],
           "updateInterval": 1,
           "previewImage": "@drawable/widget_focus_preview",
           "configureActivity": "com.bydrop.alarm.widget.FocusWidgetConfigure"
@@ -152,7 +179,10 @@
     },
     "plugins": [
       "expo-router",
-      ["expo-widget", {}],
+      [
+        "expo-widget",
+        {}
+      ],
       [
         "expo-notifications",
         {
@@ -186,9 +216,13 @@
       [
         "expo-document-picker",
         {
-          "androidPermissions": ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.READ_MEDIA_AUDIO"]
+          "androidPermissions": [
+            "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.READ_MEDIA_AUDIO"
+          ]
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "updates": {
       "enabled": true,

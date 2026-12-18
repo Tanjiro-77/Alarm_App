@@ -37,7 +37,7 @@
 - [x] Accessibility (a11y) audit & fixes (hooks, components, live regions)
 - [x] Responsive layouts (tablet, landscape, foldable - hooks created)
 - [x] Micro-interactions (Toast, Skeleton, PressableScale)
-- [ ] Visual polish (glassmorphism, gradients, motion)
+- [ ] Visual polish (glassmorphism, gradients,   motion)
 - [ ] Empty/Error states (partial - ErrorBoundary added)
 
 ---
