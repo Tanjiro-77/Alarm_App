@@ -50,7 +50,7 @@ export default function QRCodeChallenge({
 
   const loadSavedQrCodes = async () => {
     try {
-      const storage = require('../../services/storage').getItem;
+      const storage = require('../../services/storage');
       const raw = await storage('@bydrop_qr_codes_v1');
       if (raw) {
         setSavedQrCodes(JSON.parse(raw));

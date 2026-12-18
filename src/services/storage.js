@@ -9,7 +9,7 @@ try {
 
 const MEMORY_STORE = {};
 
-async function getItem(key) {
+export async function getItem(key) {
   try {
     if (AsyncStorage) {
       return await AsyncStorage.getItem(key);
@@ -23,7 +23,7 @@ async function getItem(key) {
   return MEMORY_STORE[key] ?? null;
 }
 
-async function setItem(key, value) {
+export async function setItem(key, value) {
   MEMORY_STORE[key] = value;
   try {
     if (AsyncStorage) {

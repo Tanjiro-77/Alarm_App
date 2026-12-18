@@ -78,7 +78,7 @@ export default function NFCChallenge({
 
   const loadSavedTags = async () => {
     try {
-      const storage = require('../../services/storage').getItem;
+      const storage = require('../../services/storage');
       const raw = await storage('@bydrop_nfc_tags_v1');
       if (raw) {
         setSavedTags(JSON.parse(raw));

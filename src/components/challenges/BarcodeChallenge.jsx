@@ -65,7 +65,7 @@ export default function BarcodeChallenge({
 
   const loadSavedBarcodes = async () => {
     try {
-      const storage = require('../../services/storage').getItem;
+      const storage = require('../../services/storage');
       const raw = await storage('@bydrop_barcodes_v1');
       if (raw) {
         setSavedBarcodes(JSON.parse(raw));
