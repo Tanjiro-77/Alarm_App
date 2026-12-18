@@ -215,7 +215,7 @@ export default function WeatherCard({
           </View>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
