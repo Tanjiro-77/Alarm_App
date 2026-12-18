@@ -222,7 +222,8 @@
           ]
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-barcode-scanner"
     ],
     "updates": {
       "enabled": true,
