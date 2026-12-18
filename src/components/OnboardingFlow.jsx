@@ -207,7 +207,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
       <Animated.View
         style={[
           styles.stepContainer,
-          { transform: [{ translateX: stepAnim.translateX }], opacity: stepAnim.opacity },
+          { transform: [{ translateX: stepAnim?.translateX || 0 }], opacity: stepAnim?.opacity ?? 1 },
         ]}
       >
         {/* Progress Bar */}
@@ -303,8 +303,8 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
 }
 
 export async function hasCompletedOnboarding() {
-  const { getItem } = require('../services/storage');
-  const result = await getItem(ONBOARDING_KEY);
+  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+  const result = await AsyncStorage.getItem(ONBOARDING_KEY);
   return result === 'true';
 }
 
