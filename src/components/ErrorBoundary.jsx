@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAlarmStore } from '../context/AlarmContext';
 
 export class ErrorBoundary extends React.Component {
   state = { hasError: false, error: null, errorInfo: null };
@@ -20,7 +19,7 @@ export class ErrorBoundary extends React.Component {
   };
 
   render() {
-    const { theme } = useAlarmStore();
+    const theme = this.props.theme || {};
     const { hasError, error } = this.state;
 
     if (hasError) {

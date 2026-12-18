@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, Modal, Alert, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as BarCodeScanner from 'expo-barcode-scanner';
+let BarCodeScanner = null;
+try {
+  BarCodeScanner = require('expo-barcode-scanner');
+} catch {
+  BarCodeScanner = null;
+}
 import { audioEngine } from '../../services/audioEngine';
 
 let Camera = null;
