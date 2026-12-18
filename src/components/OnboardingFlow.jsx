@@ -189,7 +189,8 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
       nextStep();
     } else if (step.action === 'finish') {
       haptic('success');
-      await setItem(ONBOARDING_KEY, 'true');
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      await AsyncStorage.setItem(ONBOARDING_KEY, 'true');
       await updateSettings({ onboardingComplete: true });
       onComplete?.();
     } else {
@@ -230,7 +231,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
             style={[
               styles.illustration,
               { backgroundColor: step.color + '20' },
-              { transform: [{ scale: stepAnim.scale }] },
+              { transform: [{ scale: stepAnim?.scale ?? 1 }] },
             ]}
           >
             <Ionicons name={step.illustration} size={64} color={step.color} />

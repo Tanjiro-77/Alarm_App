@@ -42,8 +42,10 @@ export function PressableScale({
     transform: [{ scale: scaleAnim }],
   };
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       onLongPress={onLongPress}
       onPressIn={handlePressIn}
@@ -58,7 +60,7 @@ export function PressableScale({
       {...props}
     >
       {children}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -148,8 +150,10 @@ export function AnimatedButton({
     opacity: disabled || loading ? 0.5 : 1,
   };
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={() => {
         if (!disabled && !loading) {
           haptic(hapticType);
@@ -188,7 +192,7 @@ export function AnimatedButton({
           {rightIcon && <Ionicons name={rightIcon} size={size === 'sm' ? 16 : size === 'lg' ? 22 : 18} color={variant === 'primary' || variant === 'danger' ? '#FFFFFF' : theme.accent} />}
         </>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -229,8 +233,10 @@ export function AnimatedCard({
     transform: [{ scale: scaleAnim }],
   };
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       onLongPress={onLongPress}
       onPressIn={handlePressIn}
@@ -245,6 +251,6 @@ export function AnimatedCard({
       {...props}
     >
       {children}
-    </Pressable>
+    </AnimatedPressable>
   );
 }

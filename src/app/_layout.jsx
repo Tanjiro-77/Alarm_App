@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { FONTS } from '../constants/fonts';
 import { AlarmProvider, useAlarmStore } from '../context/AlarmContext';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -71,16 +71,18 @@ function RootContent() {
 
   return (
     <SafeAreaProvider>
-      <AlarmProvider>
-        {showOnboarding ? (
-          <OnboardingFlow 
-            onComplete={() => setShowOnboarding(false)} 
-            visible={showOnboarding}
-          />
-        ) : (
-          <RootNavigator />
-        )}
-      </AlarmProvider>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#06070C' }} edges={['top', 'bottom', 'left', 'right']}>
+        <AlarmProvider>
+          {showOnboarding ? (
+            <OnboardingFlow 
+              onComplete={() => setShowOnboarding(false)} 
+              visible={showOnboarding}
+            />
+          ) : (
+            <RootNavigator />
+          )}
+        </AlarmProvider>
+      </SafeAreaView>
     </SafeAreaProvider>
   );
 }

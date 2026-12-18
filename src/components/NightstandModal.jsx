@@ -3,7 +3,10 @@ import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import { Ionicons } from '@expo/vector-icons';
 import { formatCountdown, formatTimeParts, pad2 } from '../utils/time';
 import { audioEngine } from '../services/audioEngine';
-import { getItem, setItem } from '../services/storage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const getItem = (k) => AsyncStorage.getItem(k);
+const setItem = (k, v) => AsyncStorage.setItem(k, v);
 
 let KeepAwake = null;
 try {
