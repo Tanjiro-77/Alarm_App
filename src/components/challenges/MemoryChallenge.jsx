@@ -165,7 +165,7 @@ export default function MemoryChallenge({
                     borderColor: borderColor,
                     borderWidth: borderWidth || 2,
                     transform: [{ scale: isCurrent ? 1.1 : 1 }],
-                  ],
+                  },
                 ]}
               >
                 {showColor && (
