@@ -164,7 +164,7 @@ export default function WeatherCard({
           <WeatherDetail 
             label="Wind" 
             value={`${weather.windSpeed} m/s`} 
-            icon="wind"
+            icon="leaf"
             color={theme.success}
             theme={theme}
           />

@@ -98,3 +98,6 @@ export const THEMES = {
 };
 
 export const THEME_LIST = Object.values(THEMES);
+
+export type Theme = (typeof THEMES)[keyof typeof THEMES];
+export type ThemeId = keyof typeof THEMES;

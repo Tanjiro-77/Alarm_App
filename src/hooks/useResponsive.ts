@@ -19,8 +19,9 @@ export function useBreakpoint(): Breakpoint {
   const [breakpoint, setBreakpoint] = useState<Breakpoint>('phone');
 
   useEffect(() => {
-    const updateBreakpoint = ({ window }: { window: ScaledSize }) => {
-      const width = window.width;
+    const updateBreakpoint = (dim: { window?: ScaledSize; width?: number; height?: number }) => {
+      // Handle different event formats from Dimensions.addEventListener
+      const width = dim?.window?.width ?? dim?.width ?? 0;
       let newBreakpoint: Breakpoint = 'phone';
       
       if (width >= BREAKPOINTS.desktop) {
@@ -34,10 +35,13 @@ export function useBreakpoint(): Breakpoint {
       setBreakpoint(newBreakpoint);
     };
 
-    // Initial
-    updateBreakpoint(Dimensions.get('window'));
+    // Initial - handle case where Dimensions.get('window') returns undefined
+    const initialWindow = Dimensions.get('window');
+    if (initialWindow) {
+      updateBreakpoint(initialWindow);
+    }
 
-    // Subscribe to changes
+    // Subscribe to changes - the event is the full dimensions object
     const subscription = Dimensions.addEventListener('change', updateBreakpoint);
     return () => subscription?.remove?.();
   }, []);
@@ -49,11 +53,14 @@ export function useBreakpoint(): Breakpoint {
  * Hook to get window dimensions
  */
 export function useWindowDimensions() {
-  const [dimensions, setDimensions] = useState(Dimensions.get('window'));
+  const initialDimensions = Dimensions.get('window') ?? { width: 0, height: 0, scale: 1, fontScale: 1 };
+  const [dimensions, setDimensions] = useState<ScaledSize>(initialDimensions);
 
   useEffect(() => {
     const subscription = Dimensions.addEventListener('change', ({ window }) => {
-      setDimensions(window);
+      if (window) {
+        setDimensions(window);
+      }
     });
     return () => subscription?.remove?.();
   }, []);
@@ -202,14 +209,15 @@ export const isWeb = Platform.OS === 'web';
 export const isNative = !isWeb;
 
 /**
- * Get responsive style object
+ * Get responsive style object (use inside component with useResponsiveStyle hook instead)
  */
 export function getResponsiveStyle<T extends Record<string, any>>(
   baseStyle: T,
-  responsiveOverrides: Partial<Record<Breakpoint, Partial<T>>>
+  responsiveOverrides: Partial<Record<Breakpoint, Partial<T>>>,
+  breakpoint: Breakpoint
 ): T {
-  const breakpoint = useBreakpoint(); // Note: This won't work outside component - use useResponsiveStyle hook instead
-  return baseStyle;
+  const overrides = responsiveOverrides[breakpoint] || {};
+  return { ...baseStyle, ...overrides };
 }
 
 /**

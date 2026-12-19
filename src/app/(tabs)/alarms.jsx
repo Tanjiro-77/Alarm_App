@@ -353,7 +353,7 @@ export default function AlarmsTabScreen() {
                       style={[styles.sheetRow, { borderBottomColor: theme.cardBorder }]}
                     >
                       <Ionicons
-                        name="play-skip-forward-outline"
+                        name="skip-forward-outline"
                         size={19}
                         color={theme.secondary}
                       />

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
-import { THEMES } from '../constants/themes';
+import { THEMES, Theme } from '../constants/themes';
 import {
   generateId,
   loadAlarms,
@@ -33,42 +33,86 @@ import {
 import { audioEngine } from '../services/audioEngine';
 import { DEFAULT_WORLD_CITY_IDS } from '../constants/worldCities';
 
-let Notifications = null;
+let Notifications: any = null;
 try {
   Notifications = require('expo-notifications');
 } catch {
   Notifications = null;
 }
 
-const AlarmContext = createContext(null);
+// Type definitions
+export type Alarm = typeof DEFAULT_ALARMS[0];
+export type Settings = typeof DEFAULT_SETTINGS;
+export type HistoryItem = { id: string; alarmId: string; timestamp: number; action: 'dismissed' | 'snoozed' | 'stopped' };
+export type WorldCityId = string;
+export type Timer = typeof DEFAULT_TIMERS[0];
+
+interface AlarmContextValue {
+  ready: boolean;
+  now: Date;
+  alarms: Alarm[];
+  settings: Settings;
+  history: HistoryItem[];
+  worldCityIds: WorldCityId[];
+  timers: Timer[];
+  activeRingingAlarm: Alarm | null;
+  activeSnooze: { alarm: Alarm; targetAt: number } | null;
+  snoozeTracker: Record<string, number>;
+  theme: Theme;
+  haptic: (type?: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error') => void;
+  addAlarm: (alarm: Omit<Alarm, 'id'>) => Promise<void>;
+  updateAlarm: (id: string, updates: Partial<Alarm>) => Promise<void>;
+  toggleAlarm: (id: string) => Promise<void>;
+  toggleSkipNext: (id: string) => Promise<void>;
+  duplicateAlarm: (id: string) => Promise<void>;
+  deleteAlarm: (id: string) => Promise<void>;
+  createQuickNap: (minutes: number) => Promise<void>;
+  triggerRinging: (alarmOrId: Alarm | string) => void;
+  dismissActiveAlarm: (alarm: Alarm) => Promise<void>;
+  snoozeActiveAlarm: (alarm: Alarm, minutes: number) => Promise<void>;
+  cancelSnooze: () => Promise<void>;
+  updateSettings: (updates: Partial<Settings>) => Promise<void>;
+  toggleWorldCity: (cityId: string) => Promise<void>;
+  addTimer: (timer: Omit<Timer, 'id'>) => Promise<void>;
+  toggleTimer: (id: string) => Promise<void>;
+  resetTimer: (id: string) => Promise<void>;
+  addMinuteToTimer: (id: string) => Promise<void>;
+  deleteTimer: (id: string) => Promise<void>;
+}
+
+const AlarmContext = createContext<AlarmContextValue | null>(null);
 
 // Track alarms that have been triggered by notification in the current minute to avoid duplicate foreground triggering
 const triggeredByNotificationRef = { current: new Set() };
 
-export function AlarmProvider({ children }) {
+interface AlarmProviderProps {
+  children: React.ReactNode;
+}
+
+export function AlarmProvider({ children }: AlarmProviderProps) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
-  const [alarms, setAlarms] = useState(DEFAULT_ALARMS);
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-  const [history, setHistory] = useState([]);
-  const [worldCityIds, setWorldCityIds] = useState(DEFAULT_WORLD_CITY_IDS);
-  const [timers, setTimers] = useState(DEFAULT_TIMERS);
-  const [now, setNow] = useState(() => new Date());
-  const [activeRingingAlarm, setActiveRingingAlarm] = useState(null);
-  const [activeSnooze, setActiveSnooze] = useState(null); // { alarm, targetAt }
-  const [snoozeTracker, setSnoozeTracker] = useState({}); // { [alarmId]: snoozeCount }
+  const [alarms, setAlarms] = useState<Alarm[]>(DEFAULT_ALARMS);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [worldCityIds, setWorldCityIds] = useState<WorldCityId[]>(DEFAULT_WORLD_CITY_IDS);
+  const [timers, setTimers] = useState<Timer[]>(DEFAULT_TIMERS);
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [activeRingingAlarm, setActiveRingingAlarm] = useState<Alarm | null>(null);
+  const [activeSnooze, setActiveSnooze] = useState<{ alarm: Alarm; targetAt: number } | null>(null);
+  const [snoozeTracker, setSnoozeTracker] = useState<Record<string, number>>({});
   const [appForeground, setAppForeground] = useState(true);
 
   const lastFiredMinuteRef = useRef('');
-  const activeRingingRef = useRef(null);
+  const activeRingingRef = useRef<Alarm | null>(null);
   activeRingingRef.current = activeRingingAlarm;
-  const activeSnoozeRef = useRef(null);
+  const activeSnoozeRef = useRef<{ alarm: Alarm; targetAt: number } | null>(null);
   activeSnoozeRef.current = activeSnooze;
-  const alarmsRef = useRef(alarms);
+  const alarmsRef = useRef<Alarm[]>(alarms);
   alarmsRef.current = alarms;
 
   const theme = useMemo(
-    () => THEMES[settings.themeId] || THEMES.obsidian,
+    () => (THEMES as Record<string, Theme>)[settings.themeId] || THEMES.obsidian,
     [settings.themeId]
   );
 
@@ -129,7 +173,7 @@ export function AlarmProvider({ children }) {
   }, []);
 
   const triggerRinging = useCallback(
-    (alarmOrId) => {
+    (alarmOrId: Alarm | string) => {
       const target =
         typeof alarmOrId === 'string'
           ? alarmsRef.current.find((a) => a.id === alarmOrId) || {
@@ -699,7 +743,7 @@ export function AlarmProvider({ children }) {
   return <AlarmContext.Provider value={value}>{children}</AlarmContext.Provider>;
 }
 
-export function useAlarmStore() {
+export function useAlarmStore(): AlarmContextValue {
   const ctx = useContext(AlarmContext);
   if (!ctx) {
     throw new Error('useAlarmStore must be used inside AlarmProvider');

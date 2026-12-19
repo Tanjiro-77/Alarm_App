@@ -1,10 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, Modal, Alert, Platform, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as BarCodeScanner from 'expo-barcode-scanner';
 import { audioEngine } from '../../services/audioEngine';
 
+// Lazy load native modules to avoid crashes in Expo Go
+let BarCodeScanner = null;
 let Camera = null;
+try {
+  BarCodeScanner = require('expo-barcode-scanner');
+} catch {
+  BarCodeScanner = null;
+}
 try {
   Camera = require('expo-camera').Camera;
 } catch {
@@ -56,7 +62,7 @@ export default function BarcodeChallenge({
       return;
     }
     try {
-      const { status } = await BarCodeScanner.requestPermissionsAsync();
+      const { status } = await BarCodeScanner?.requestPermissionsAsync?.();
       setHasPermission(status === 'granted');
     } catch {
       setHasPermission(false);
@@ -150,19 +156,19 @@ export default function BarcodeChallenge({
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Scanner View */}
       <View style={styles.scannerContainer}>
-        {Platform.OS !== 'web' && Camera && (
+        {Platform.OS !== 'web' && Camera && BarCodeScanner && (
           <BarCodeScanner
             ref={scannerRef}
             onBarCodeScanned={scanned ? undefined : handleBarCodeScanned}
             barCodeTypes={[
-              BarCodeScanner.Constants.BarCodeType.ean13,
-              BarCodeScanner.Constants.BarCodeType.ean8,
-              BarCodeScanner.Constants.BarCodeType.upc_a,
-              BarCodeScanner.Constants.BarCodeType.upc_e,
-              BarCodeScanner.Constants.BarCodeType.code128,
-              BarCodeScanner.Constants.BarCodeType.code39,
-              BarCodeScanner.Constants.BarCodeType.code93,
-            ]}
+              BarCodeScanner.Constants?.BarCodeType?.ean13,
+              BarCodeScanner.Constants?.BarCodeType?.ean8,
+              BarCodeScanner.Constants?.BarCodeType?.upc_a,
+              BarCodeScanner.Constants?.BarCodeType?.upc_e,
+              BarCodeScanner.Constants?.BarCodeType?.code128,
+              BarCodeScanner.Constants?.BarCodeType?.code39,
+              BarCodeScanner.Constants?.BarCodeType?.code93,
+            ].filter(Boolean)}
             style={StyleSheet.absoluteFill}
           />
         )}

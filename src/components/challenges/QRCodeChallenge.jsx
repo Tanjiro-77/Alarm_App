@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, Modal, Alert, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { audioEngine } from '../../services/audioEngine';
+
+// Lazy load native modules to avoid crashes in Expo Go
 let BarCodeScanner = null;
+let Camera = null;
 try {
   BarCodeScanner = require('expo-barcode-scanner');
 } catch {
   BarCodeScanner = null;
 }
-import { audioEngine } from '../../services/audioEngine';
-
-let Camera = null;
 try {
   Camera = require('expo-camera').Camera;
 } catch {
@@ -142,11 +143,11 @@ export default function QRCodeChallenge({
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Scanner View */}
       <View style={styles.scannerContainer}>
-        {Platform.OS !== 'web' && Camera && (
+        {Platform.OS !== 'web' && Camera && BarCodeScanner && (
           <BarCodeScanner
             ref={scannerRef}
             onBarCodeScanned={scanned ? undefined : handleBarCodeScanned}
-            barCodeTypes={[BarCodeScanner.Constants.BarCodeType.qr]}
+            barCodeTypes={[BarCodeScanner.Constants?.BarCodeType?.qr]}
             style={StyleSheet.absoluteFill}
           />
         )}

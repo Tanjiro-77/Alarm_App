@@ -126,6 +126,6 @@ export default function Header() {
           </div>
         )}
       </nav>
-    </nav>
+    </header>
   )
 }

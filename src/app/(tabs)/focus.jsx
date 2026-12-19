@@ -360,7 +360,7 @@ export default function FocusTabScreen() {
               onPress={skipPhase}
               style={[styles.circleBtn, { backgroundColor: theme.cardElevated }]}
             >
-              <Ionicons name="skip-forward" size={19} color={theme.text} />
+              <Ionicons name="skip-forward-outline" size={19} color={theme.text} />
             </Pressable>
           </View>
         </View>
