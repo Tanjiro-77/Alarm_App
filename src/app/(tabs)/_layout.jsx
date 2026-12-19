@@ -18,17 +18,27 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: theme.textMuted,
         tabBarLabelStyle: {
           fontFamily: 'Ubuntu_500Medium',
-          fontSize: 11,
-          marginBottom: 2,
+          fontSize: 10,
+          marginBottom: 4,
+          fontWeight: '500',
         },
         tabBarStyle: {
           backgroundColor: theme.tabBar,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: theme.cardBorder,
-          height: 58 + bottomPad,
-          paddingTop: 6,
+          height: 70 + bottomPad,
+          paddingTop: 8,
           paddingBottom: bottomPad,
-          elevation: Platform.OS === 'android' ? 8 : 0,
+          paddingHorizontal: 8,
+          elevation: Platform.OS === 'android' ? 12 : 0,
+          shadowColor: '#000',
+          shadowOpacity: 0.15,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: -2 },
+        },
+        tabBarItemStyle: {
+          paddingHorizontal: 4,
+          paddingVertical: 2,
         },
       }}
       screenListeners={{
@@ -38,18 +48,9 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="alarms"
         options={{
-          title: 'Alarm',
+          title: 'Alarms',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'alarm' : 'alarm-outline'} size={22} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="focus"
-        options={{
-          title: 'Focus',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'timer' : 'timer-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'alarm' : 'alarm-outline'} size={24} color={color} />
           ),
         }}
       />
@@ -58,16 +59,16 @@ export default function TabsLayout() {
         options={{
           title: 'Sleep',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'moon' : 'moon-outline'} size={21} color={color} />
+            <Ionicons name={focused ? 'moon' : 'moon-outline'} size={24} color={color} />
           ),
         }}
       />
       <Tabs.Screen
-        name="world"
+        name="focus"
         options={{
-          title: 'World',
+          title: 'Focus',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'globe' : 'globe-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'timer' : 'timer-outline'} size={24} color={color} />
           ),
         }}
       />
@@ -76,16 +77,7 @@ export default function TabsLayout() {
         options={{
           title: 'Timer',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'hourglass' : 'hourglass-outline'} size={21} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="stopwatch"
-        options={{
-          title: 'Stopwatch',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'stopwatch' : 'stopwatch-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'hourglass' : 'hourglass-outline'} size={24} color={color} />
           ),
         }}
       />
@@ -94,7 +86,7 @@ export default function TabsLayout() {
         options={{
           title: 'Stats',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'analytics' : 'analytics-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'analytics' : 'analytics-outline'} size={24} color={color} />
           ),
         }}
       />

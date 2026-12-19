@@ -3,15 +3,11 @@
     "name": "ByDrop Alarm",
     "slug": "bydrop-alarm",
     "version": "2.0.0",
+    "sdkVersion": "58.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "bydropalarm",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#090B10"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bydrop.alarm",
@@ -32,82 +28,6 @@
       },
       "associatedDomains": [
         "applinks:bydrop.alarm"
-      ],
-      "widgets": [
-        {
-          "name": "NextAlarmWidget",
-          "label": "Next Alarm",
-          "description": "Shows your next upcoming alarm",
-          "sizes": [
-            "small",
-            "medium",
-            "large"
-          ],
-          "kind": "static",
-          "updateInterval": 30
-        },
-        {
-          "name": "TimerWidget",
-          "label": "Timer",
-          "description": "Quick access to timer presets and active timer",
-          "sizes": [
-            "small",
-            "medium"
-          ],
-          "kind": "static",
-          "updateInterval": 1
-        },
-        {
-          "name": "FocusWidget",
-          "label": "Focus Timer",
-          "description": "Pomodoro session control and stats",
-          "sizes": [
-            "medium",
-            "large"
-          ],
-          "kind": "static",
-          "updateInterval": 1
-        }
-      ],
-      "liveActivities": [
-        {
-          "name": "TimerLiveActivity",
-          "label": "Timer",
-          "description": "Shows active timer on Dynamic Island"
-        },
-        {
-          "name": "FocusLiveActivity",
-          "label": "Focus Session",
-          "description": "Shows active focus session on Dynamic Island"
-        },
-        {
-          "name": "AlarmLiveActivity",
-          "label": "Alarm Ringing",
-          "description": "Shows when alarm is actively ringing"
-        }
-      ],
-      "standbyWidgets": [
-        {
-          "name": "StandByClock",
-          "label": "ByDrop Clock",
-          "description": "Nightstand clock with next alarm",
-          "size": "large"
-        }
-      ],
-      "lockScreenComplications": [
-        {
-          "name": "NextAlarmComplication",
-          "label": "Next Alarm",
-          "description": "Shows next alarm time",
-          "families": [
-            "circularSmall",
-            "rectangularSmall",
-            "inline",
-            "graphicCorner",
-            "graphicRectangular",
-            "graphicBezel"
-          ]
-        }
       ]
     },
     "android": {
@@ -131,46 +51,6 @@
         "android.permission.NFC",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_DATA_SYNC"
-      ],
-      "widgets": [
-        {
-          "name": "NextAlarmWidget",
-          "label": "Next Alarm",
-          "description": "Shows your next upcoming alarm",
-          "sizes": [
-            "1x1",
-            "2x1",
-            "2x2"
-          ],
-          "updateInterval": 30,
-          "previewImage": "@drawable/widget_next_alarm_preview",
-          "configureActivity": "com.bydrop.alarm.widget.NextAlarmWidgetConfigure"
-        },
-        {
-          "name": "TimerWidget",
-          "label": "Timer",
-          "description": "Quick access to timer presets and active timer",
-          "sizes": [
-            "1x1",
-            "2x1",
-            "2x2"
-          ],
-          "updateInterval": 1,
-          "previewImage": "@drawable/widget_timer_preview",
-          "configureActivity": "com.bydrop.alarm.widget.TimerWidgetConfigure"
-        },
-        {
-          "name": "FocusWidget",
-          "label": "Focus Timer",
-          "description": "Pomodoro session control and stats",
-          "sizes": [
-            "2x2",
-            "3x2"
-          ],
-          "updateInterval": 1,
-          "previewImage": "@drawable/widget_focus_preview",
-          "configureActivity": "com.bydrop.alarm.widget.FocusWidgetConfigure"
-        }
       ]
     },
     "web": {
@@ -182,6 +62,19 @@
       [
         "expo-widget",
         {}
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#090B10",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "resizeMode": "contain",
+            "backgroundColor": "#090B10"
+          }
+        }
       ],
       [
         "expo-notifications",

@@ -14,6 +14,7 @@ import { useAlarmStore } from '../../context/AlarmContext';
 import AlarmCard from '../../components/AlarmCard';
 import NightstandModal from '../../components/NightstandModal';
 import AlarmProfileSelector from '../../components/AlarmProfileSelector';
+import { useResponsiveLayout, useBreakpoint } from '../../hooks/useResponsive';
 import {
   formatCountdown,
   formatTimeParts,
@@ -27,6 +28,8 @@ const NAP_PRESETS = [15, 25, 30, 45, 60];
 export default function AlarmsTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { isTablet, isLandscape, columns, contentPadding, maxContentWidth, useSidebar } = useResponsiveLayout();
+  const breakpoint = useBreakpoint();
   const {
     now,
     alarms,
@@ -77,11 +80,19 @@ export default function AlarmsTabScreen() {
     await createQuickNap(mins);
   };
 
+  const contentStyle = {
+    paddingHorizontal: contentPadding,
+    maxWidth: maxContentWidth,
+    alignSelf: 'center',
+    width: '100%',
+  };
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
+          contentStyle,
           { paddingTop: Math.max(insets.top, 12) + 12, paddingBottom: 96 },
         ]}
         showsVerticalScrollIndicator={false}

@@ -23,6 +23,7 @@ import {
   getNextEnabledAlarm,
 } from '../../utils/time';
 import { loadSettings, saveSettings } from '../../services/storage';
+import { useScreenReader, useReduceMotion, getAccessibilityProps, A11Y_CONFIGS } from '../../hooks/useAccessibility';
 
 const ROUTINE_STEPS = [
   { id: 'dim_lights', name: 'Dim Lights', icon: 'sunny-outline', defaultDuration: 5, color: '#F59E0B' },
