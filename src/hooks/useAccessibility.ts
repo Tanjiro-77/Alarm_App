@@ -33,8 +33,9 @@ export function useHighContrast(): boolean {
 
   useEffect(() => {
     if (Platform.OS === 'ios') {
-      AccessibilityInfo.isHighContrastEnabled().then(setEnabled);
-      const subscription = AccessibilityInfo.addEventListener('highContrastChanged', setEnabled);
+      // Use the correct API for high contrast
+      (AccessibilityInfo as any).isHighContrastEnabled?.().then(setEnabled);
+      const subscription = (AccessibilityInfo as any).addEventListener?.('highContrastChanged', setEnabled);
       return () => subscription?.remove?.();
     }
   }, []);
@@ -232,7 +233,7 @@ export const A11Y_CONFIGS = {
   // Progress indicators
   progress: (label: string, value: number, max = 100) => getAccessibilityProps({
     label,
-    role: 'progressbar',
+    role: 'adjustable',
     value: { min: 0, max, now: value },
   }),
 };

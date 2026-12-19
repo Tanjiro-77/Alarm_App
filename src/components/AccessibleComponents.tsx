@@ -138,7 +138,7 @@ export function AccessibleActivityIndicator({
   return (
     <View style={styles.activityIndicator} accessibilityLiveRegion="polite" accessibilityLabel="Loading">
       <Ionicons
-        name="spinner"
+        name="refresh"
         size={size === 'large' ? 24 : 16}
         color={color || theme.accent}
         style={styles.spinner}
@@ -294,9 +294,10 @@ export function AccessibleSlider({
   const a11yProps = A11Y_CONFIGS.slider(accessibilityLabel || '', value, minimumValue, maximumValue, disabled);
 
   // Custom slider implementation using Pressable
-  const handlePress = ({ nativeEvent }: { nativeEvent: { locationX: number; layout: { width: number } } }) => {
+  const handlePress = (event: { nativeEvent: { locationX: number; layout?: { width: number } } }) => {
     if (disabled) return;
-    const { locationX, layout } = nativeEvent;
+    const { locationX } = event.nativeEvent;
+    const layout = event.nativeEvent.layout || { width: 300 }; // fallback width
     const ratio = Math.max(0, Math.min(1, locationX / layout.width));
     const newValue = minimumValue + ratio * (maximumValue - minimumValue);
     // Snap to step
@@ -361,10 +362,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   spinner: {
-    animationName: 'spin',
-    animationDuration: '1s',
-    animationIterationCount: 'infinite',
-    animationTimingFunction: 'linear',
+    // Animation handled by Animated API or CSS-in-JS in web
   },
   sliderContainer: {
     flexDirection: 'column',

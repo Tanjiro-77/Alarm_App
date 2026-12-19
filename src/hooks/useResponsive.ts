@@ -57,9 +57,9 @@ export function useWindowDimensions() {
   const [dimensions, setDimensions] = useState<ScaledSize>(initialDimensions);
 
   useEffect(() => {
-    const subscription = Dimensions.addEventListener('change', ({ window }) => {
-      if (window) {
-        setDimensions(window);
+    const subscription = Dimensions.addEventListener('change', (dim: { window?: ScaledSize }) => {
+      if (dim?.window) {
+        setDimensions(dim.window);
       }
     });
     return () => subscription?.remove?.();

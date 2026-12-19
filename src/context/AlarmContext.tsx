@@ -301,7 +301,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
   useEffect(() => {
     if (Platform.OS === 'web' || !Notifications) return;
 
-    const handleNotificationResponse = async (response) => {
+    const handleNotificationResponse = async (response: any) => {
       if (!response) return;
       const actionId = response.actionIdentifier;
       const data = response.notification?.request?.content?.data || {};
@@ -334,7 +334,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       }
     };
 
-    const subReceive = Notifications.addNotificationReceivedListener?.((notification) => {
+    const subReceive = Notifications.addNotificationReceivedListener?.((notification: any) => {
       const data = notification?.request?.content?.data || {};
       if (
         (data.kind === 'alarm' || data.kind === 'snooze' || data.kind === 'test-alarm') &&
@@ -354,7 +354,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     );
 
     // Check if app was cold-launched by tapping an alarm notification while killed
-    Notifications.getLastNotificationResponseAsync?.().then((resp) => {
+    Notifications.getLastNotificationResponseAsync?.().then((resp: any) => {
       if (resp) handleNotificationResponse(resp);
     });
 
