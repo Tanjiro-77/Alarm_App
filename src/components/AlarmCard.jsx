@@ -30,26 +30,23 @@ export default function AlarmCard({
     <Pressable
       onPress={onEdit}
       onLongPress={onMore}
-      style={[
+      style={({ pressed }) => [
         styles.card,
         {
           backgroundColor: theme.card,
-          borderColor: alarm.enabled ? `${theme.accent}3D` : theme.cardBorder,
-          opacity: alarm.enabled ? 1 : 0.6,
+          borderColor: theme.cardBorder,
+          opacity: pressed ? 0.78 : alarm.enabled ? 1 : 0.48,
         },
       ]}
     >
-      {/* Top Line: Label + Quick Status + More */}
+      {/* Top Line: Label + Countdown + More */}
       <View style={styles.topRow}>
         <View style={styles.labelGroup}>
-          {alarm.enabled && <View style={[styles.liveDot, { backgroundColor: theme.accent }]} />}
           <Text style={[styles.labelText, { color: theme.textSecondary }]} numberOfLines={1}>
             {alarm.label || 'Alarm'}
           </Text>
           {alarm.skipNext && alarm.enabled && (
-            <View style={[styles.skipBadge, { backgroundColor: theme.secondarySoft }]}>
-              <Text style={[styles.skipBadgeText, { color: theme.secondary }]}>Skip 1x</Text>
-            </View>
+            <Text style={[styles.skipText, { color: theme.secondary }]}>• Skip 1x</Text>
           )}
         </View>
 
@@ -57,18 +54,22 @@ export default function AlarmCard({
           {!!countdown && (
             <Text style={[styles.countdownText, { color: theme.accent }]}>{countdown}</Text>
           )}
-          <Pressable onPress={onMore} hitSlop={12} style={styles.moreBtn}>
+          <Pressable
+            onPress={onMore}
+            hitSlop={12}
+            style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.45 : 0.65 }]}
+          >
             <Ionicons name="ellipsis-horizontal" size={16} color={theme.textMuted} />
           </Pressable>
         </View>
       </View>
 
-      {/* Main Row: Big Crisp Time + Switch */}
+      {/* Main Row: Crisp Time + Switch */}
       <View style={styles.mainRow}>
         <View style={styles.timeLine}>
           <Text style={[styles.timeText, { color: theme.text }]}>{parts.time}</Text>
           {!!parts.period && (
-            <Text style={[styles.periodText, { color: theme.textSecondary }]}>
+            <Text style={[styles.periodText, { color: theme.textMuted }]}>
               {parts.period}
             </Text>
           )}
@@ -77,36 +78,27 @@ export default function AlarmCard({
         <GlowSwitch value={alarm.enabled} onValueChange={onToggle} theme={theme} />
       </View>
 
-      {/* Bottom Row: Crisp 7-Day Indicators + Sound & Snooze */}
+      {/* Bottom Row: Borderless Days + Sound Meta */}
       <View style={styles.bottomRow}>
         {repeatDays.length === 0 ? (
-          <View style={[styles.oncePill, { backgroundColor: theme.cardElevated }]}>
-            <Text style={[styles.onceText, { color: theme.textSecondary }]}>One-time</Text>
-          </View>
+          <Text style={[styles.onceText, { color: theme.textMuted }]}>One-time</Text>
         ) : (
           <View style={styles.daysRow}>
             {WEEKDAYS.map((wd) => {
               const active = repeatDays.includes(wd.index);
               return (
-                <View
+                <Text
                   key={wd.index}
                   style={[
-                    styles.dayChip,
+                    styles.dayText,
                     {
-                      backgroundColor: active ? theme.accentSoft : 'transparent',
-                      borderColor: active ? `${theme.accent}66` : 'transparent',
+                      color: active ? theme.accent : theme.textMuted,
+                      opacity: active ? 1 : 0.35,
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.dayText,
-                      { color: active ? theme.accent : theme.textMuted },
-                    ]}
-                  >
-                    {wd.short}
-                  </Text>
-                </View>
+                  {wd.short}
+                </Text>
               );
             })}
           </View>
@@ -115,7 +107,7 @@ export default function AlarmCard({
         <View style={styles.soundMeta}>
           <Ionicons
             name={alarm.soundId === 'silent' ? 'volume-mute-outline' : 'musical-note-outline'}
-            size={12}
+            size={11}
             color={theme.textMuted}
           />
           <Text style={[styles.soundText, { color: theme.textMuted }]} numberOfLines={1}>
@@ -129,52 +121,43 @@ export default function AlarmCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 18,
-    paddingVertical: 15,
-    marginBottom: 11,
+    paddingVertical: 16,
+    marginBottom: 10,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   labelGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
     flex: 1,
     paddingRight: 8,
   },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
   labelText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
     flexShrink: 1,
   },
-  skipBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  skipBadgeText: {
+  skipText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 10,
+    fontSize: 11,
   },
   topRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   countdownText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
+    opacity: 0.9,
   },
   moreBtn: {
     padding: 2,
@@ -183,22 +166,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginVertical: 2,
+    marginVertical: 4,
   },
   timeLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    gap: 5,
   },
   timeText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 44,
-    letterSpacing: -1.2,
+    fontSize: 40,
+    letterSpacing: -1.4,
     fontVariant: ['tabular-nums'],
   },
   periodText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
   },
   bottomRow: {
     flexDirection: 'row',
@@ -206,37 +189,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 8,
   },
-  oncePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
   onceText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
+    fontSize: 12,
+    opacity: 0.75,
   },
   daysRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-  },
-  dayChip: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
   },
   dayText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 10,
+    fontSize: 11,
   },
   soundMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     maxWidth: '46%',
+    opacity: 0.65,
   },
   soundText: {
     fontFamily: 'Ubuntu_400Regular',

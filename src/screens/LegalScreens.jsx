@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
 
 /**
- * Privacy Policy Screen
+- Privacy Policy Screen
  */
 export function PrivacyPolicyScreen() {
   const insets = useSafeAreaInsets();
@@ -13,29 +13,34 @@ export function PrivacyPolicyScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      <View style={[
-        styles.header,
-        { borderBottomColor: theme.cardBorder, paddingTop: Math.max(insets.top, 12) + 8 },
-      ]}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: Math.max(insets.top, 12) + 10 },
+        ]}
+      >
         <Pressable
           onPress={() => {}}
-          style={styles.backBtn}
+          hitSlop={12}
+          style={({ pressed }) => [styles.backBtn, { opacity: pressed ? 0.45 : 1 }]}
           accessibilityLabel="Go back"
         >
-          <Ionicons name="chevron-back" size={20} color={theme.text} />
+          <Ionicons name="chevron-back" size={22} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Privacy Policy</Text>
-        <View style={{ width: 38 }} />
+        <View style={styles.backBtn} />
       </View>
 
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(insets.bottom, 20) + 28 },
+          { paddingBottom: Math.max(insets.bottom, 20) + 36 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={[styles.lastUpdated, { color: theme.textSecondary }]}>Last updated: December 2024</Text>
+        <Text style={[styles.lastUpdated, { color: theme.textMuted }]}>
+          Last updated: December 2026
+        </Text>
 
         <LegalSection title="1. Data We Collect" theme={theme}>
           <LegalParagraph>
@@ -136,7 +141,7 @@ export function PrivacyPolicyScreen() {
           </LegalParagraph>
         </LegalSection>
 
-        <LegalSection title="9. Contact Us" theme={theme}>
+        <LegalSection title="9. Contact Us" theme={theme} isLast>
           <LegalParagraph>
             If you have questions about this privacy policy or the app's data practices, contact us at:
           </LegalParagraph>
@@ -150,7 +155,7 @@ export function PrivacyPolicyScreen() {
 }
 
 /**
- * Terms of Service Screen
+- Terms of Service Screen
  */
 export function TermsOfServiceScreen() {
   const insets = useSafeAreaInsets();
@@ -158,29 +163,34 @@ export function TermsOfServiceScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      <View style={[
-        styles.header,
-        { borderBottomColor: theme.cardBorder, paddingTop: Math.max(insets.top, 12) + 8 },
-      ]}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: Math.max(insets.top, 12) + 10 },
+        ]}
+      >
         <Pressable
           onPress={() => {}}
-          style={styles.backBtn}
+          hitSlop={12}
+          style={({ pressed }) => [styles.backBtn, { opacity: pressed ? 0.45 : 1 }]}
           accessibilityLabel="Go back"
         >
-          <Ionicons name="chevron-back" size={20} color={theme.text} />
+          <Ionicons name="chevron-back" size={22} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Terms of Service</Text>
-        <View style={{ width: 38 }} />
+        <View style={styles.backBtn} />
       </View>
 
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(insets.bottom, 20) + 28 },
+          { paddingBottom: Math.max(insets.bottom, 20) + 36 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={[styles.lastUpdated, { color: theme.textSecondary }]}>Last updated: December 2024</Text>
+        <Text style={[styles.lastUpdated, { color: theme.textMuted }]}>
+          Last updated: December 2024
+        </Text>
 
         <LegalSection title="1. Acceptance of Terms" theme={theme}>
           <LegalParagraph>
@@ -265,7 +275,7 @@ export function TermsOfServiceScreen() {
           </LegalParagraph>
         </LegalSection>
 
-        <LegalSection title="12. Contact" theme={theme}>
+        <LegalSection title="12. Contact" theme={theme} isLast>
           <LegalParagraph>
             For questions about these Terms, contact:
           </LegalParagraph>
@@ -282,9 +292,18 @@ export function TermsOfServiceScreen() {
 // Helper Components
 // ============================================
 
-function LegalSection({ title, children, theme }) {
+function LegalSection({ title, children, theme, isLast = false }) {
   return (
-    <View style={styles.section}>
+    <View
+      style={[
+        styles.section,
+        !isLast && {
+          paddingBottom: 22,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.cardBorder,
+        },
+      ]}
+    >
       <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
       {children}
     </View>
@@ -292,39 +311,49 @@ function LegalSection({ title, children, theme }) {
 }
 
 function LegalParagraph({ children, theme }) {
+  const { theme: ctxTheme } = useAlarmStore();
+  const activeTheme = theme || ctxTheme;
   return (
-    <Text style={[styles.paragraph, { color: theme.text }]}>
+    <Text style={[styles.paragraph, { color: activeTheme.textSecondary }]}>
       {children}
     </Text>
   );
 }
 
-function LegalList({ children, theme }) {
-  return (
-    <View style={styles.list}>
-      {children}
-    </View>
-  );
+function LegalList({ children }) {
+  return <View style={styles.list}>{children}</View>;
 }
 
 function LegalListItem({ children, theme }) {
+  const { theme: ctxTheme } = useAlarmStore();
+  const activeTheme = theme || ctxTheme;
   return (
     <View style={styles.listItem}>
-      <View style={styles.bullet} />
-      <Text style={[styles.listItemText, { color: theme.text }]}>{children}</Text>
+      <View style={[styles.bullet, { backgroundColor: activeTheme.textMuted }]} />
+      <Text style={[styles.listItemText, { color: activeTheme.textSecondary }]}>
+        {children}
+      </Text>
     </View>
   );
 }
 
 function BoldText({ children, theme }) {
+  const { theme: ctxTheme } = useAlarmStore();
+  const activeTheme = theme || ctxTheme;
   return (
-    <Text style={[{ fontFamily: 'Ubuntu_500Medium', color: theme.text }]}>{children}</Text>
+    <Text style={{ fontFamily: 'Ubuntu_500Medium', color: activeTheme.text }}>
+      {children}
+    </Text>
   );
 }
 
 function LinkText({ children, theme }) {
+  const { theme: ctxTheme } = useAlarmStore();
+  const activeTheme = theme || ctxTheme;
   return (
-    <Text style={[{ fontFamily: 'Ubuntu_500Medium', color: theme.accent, textDecorationLine: 'underline' }]}>{children}</Text>
+    <Text style={{ fontFamily: 'Ubuntu_500Medium', color: activeTheme.accent }}>
+      {children}
+    </Text>
   );
 }
 
@@ -335,58 +364,63 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 14,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
+    fontSize: 16,
   },
   content: {
-    padding: 18,
-    gap: 24,
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    gap: 22,
   },
   lastUpdated: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    marginBottom: 8,
+    opacity: 0.65,
+    marginBottom: -6,
   },
-  section: { gap: 12 },
+  section: {
+    gap: 10,
+  },
   sectionTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-    letterSpacing: 0.3,
+    fontSize: 15,
+    letterSpacing: -0.2,
   },
   paragraph: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
+    fontSize: 13.5,
     lineHeight: 22,
   },
-  list: { gap: 10 },
+  list: {
+    gap: 8,
+    paddingLeft: 2,
+  },
   listItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
   },
   bullet: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#FF3B5C',
-    marginTop: 8,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    marginTop: 9,
+    opacity: 0.55,
     flexShrink: 0,
   },
   listItemText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 13.5,
+    lineHeight: 21,
     flex: 1,
   },
 });

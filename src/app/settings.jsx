@@ -165,62 +165,71 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      {/* Borderless Floating Header */}
       <View
         style={[
           styles.header,
-          {
-            paddingTop: Math.max(insets.top, 12) + 8,
-            borderBottomColor: theme.cardBorder,
-          },
+          { paddingTop: Math.max(insets.top, 12) + 10 },
         ]}
       >
         <Pressable
           onPress={() => router.back()}
-          style={[styles.backBtn, { backgroundColor: theme.card }]}
+          hitSlop={12}
+          style={({ pressed }) => [styles.backBtn, { opacity: pressed ? 0.45 : 1 }]}
         >
-          <Ionicons name="chevron-back" size={20} color={theme.text} />
+          <Ionicons name="chevron-back" size={22} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Settings</Text>
-        <View style={{ width: 38 }} />
+        <View style={styles.backBtn} />
       </View>
 
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(insets.bottom, 20) + 28 },
+          { paddingBottom: Math.max(insets.bottom, 20) + 32 },
         ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Group 1: Background Reliability */}
-        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>ALARM ENGINE</Text>
+        <Text style={[styles.groupLabel, { color: theme.textMuted, marginTop: 4 }]}>ALARM ENGINE</Text>
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <View>
+            <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Closed-App Alarms</Text>
-              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
                 {diag.scheduledCount} triggers • {diag.permissionStatus}
               </Text>
             </View>
             {diag.permissionStatus !== 'granted' ? (
               <Pressable
                 onPress={handleGrantPerms}
-                style={[styles.pillAction, { backgroundColor: theme.accentSoft }]}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.pillAction,
+                  { borderColor: theme.accent, opacity: pressed ? 0.55 : 1 },
+                ]}
               >
                 <Text style={[styles.pillActionText, { color: theme.accent }]}>Allow</Text>
               </Pressable>
             ) : (
-              <Ionicons name="checkmark-circle" size={20} color={theme.success} />
+              <Ionicons name="checkmark" size={18} color={theme.success} />
             )}
           </View>
 
-          <Pressable onPress={handleTestBackgroundAlarm} style={[styles.row, { borderBottomWidth: 0 }]}>
-            <View>
+          <Pressable
+            onPress={handleTestBackgroundAlarm}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomWidth: 0, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Test Alarm in 5 Seconds</Text>
-              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
-                Verify ring when screen is locked or app closed
+              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                Verify ring when locked or closed
               </Text>
             </View>
-            <Ionicons name="flash-outline" size={18} color={theme.accent} />
+            <Ionicons name="flash-outline" size={17} color={theme.accent} />
           </Pressable>
         </View>
 
@@ -229,12 +238,15 @@ export default function SettingsScreen() {
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Pressable
             onPress={() => setThemeModalOpen(true)}
-            style={[styles.row, { borderBottomColor: theme.cardBorder }]}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
             <Text style={[styles.rowTitle, { color: theme.text }]}>Theme</Text>
             <View style={styles.rowRight}>
-              <Text style={[styles.rowVal, { color: theme.accent }]}>{activeThemeName}</Text>
-              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+              <Text style={[styles.rowVal, { color: theme.textSecondary }]}>{activeThemeName}</Text>
+              <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
             </View>
           </Pressable>
 
@@ -273,47 +285,62 @@ export default function SettingsScreen() {
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Pressable
             onPress={() => setHistoryModalOpen(true)}
-            style={[styles.row, { borderBottomColor: theme.cardBorder }]}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
             <Text style={[styles.rowTitle, { color: theme.text }]}>Wake-Up History</Text>
             <View style={styles.rowRight}>
-              <Text style={[styles.rowVal, { color: theme.textSecondary }]}>{history.length}</Text>
-              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+              <Text style={[styles.rowVal, { color: theme.textMuted }]}>{history.length}</Text>
+              <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
             </View>
           </Pressable>
 
           <View style={[styles.row, { borderBottomWidth: 0 }]}>
-            <View style={{ flex: 1 }}>
+            <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>100% Offline & Private</Text>
-              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
                 Zero data collected • v2.0.0
               </Text>
             </View>
-            <Ionicons name="lock-closed-outline" size={18} color={theme.textMuted} />
+            <Ionicons name="lock-closed-outline" size={16} color={theme.textMuted} style={{ opacity: 0.6 }} />
           </View>
         </View>
 
         {/* Group 4: Data Management */}
-        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>DATA MANAGEMENT</Text>
+        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>DATA</Text>
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Pressable onPress={handleExportData} style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <View>
+          <Pressable
+            onPress={handleExportData}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Export All Data</Text>
-              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
-                Backup alarms, settings, history & timers to JSON
+              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                Backup alarms, settings & timers to JSON
               </Text>
             </View>
-            <Ionicons name="download-outline" size={18} color={theme.accent} />
+            <Ionicons name="download-outline" size={17} color={theme.textSecondary} />
           </Pressable>
 
-          <Pressable onPress={handleImportData} style={[styles.row, { borderBottomWidth: 0 }]}>
-            <View>
+          <Pressable
+            onPress={handleImportData}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomWidth: 0, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Import Data</Text>
-              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
                 Restore from a previous backup file
               </Text>
             </View>
-            <Ionicons name="upload-outline" size={18} color={theme.secondary} />
+            <Ionicons name="push-outline" size={17} color={theme.textSecondary} />
           </Pressable>
         </View>
 
@@ -322,22 +349,24 @@ export default function SettingsScreen() {
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Pressable
             onPress={() => router.push('/privacy-policy')}
-            style={[styles.row, { borderBottomColor: theme.cardBorder }]}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
             <Text style={[styles.rowTitle, { color: theme.text }]}>Privacy Policy</Text>
-            <View style={styles.rowRight}>
-              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
-            </View>
+            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
           </Pressable>
 
           <Pressable
             onPress={() => router.push('/terms-of-service')}
-            style={[styles.row, { borderBottomWidth: 0 }]}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomWidth: 0, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
             <Text style={[styles.rowTitle, { color: theme.text }]}>Terms of Service</Text>
-            <View style={styles.rowRight}>
-              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
-            </View>
+            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
           </Pressable>
         </View>
       </ScrollView>
@@ -352,9 +381,13 @@ export default function SettingsScreen() {
         <Pressable style={styles.backdrop} onPress={() => setThemeModalOpen(false)}>
           <Pressable
             onPress={() => {}}
-            style={[styles.sheet, { backgroundColor: theme.bgSecondary }]}
+            style={[
+              styles.sheet,
+              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+            ]}
           >
-            <Text style={[styles.sheetTitle, { color: theme.text }]}>Select Theme</Text>
+            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>Theme</Text>
             {THEME_LIST.map((t) => {
               const active = settings.themeId === t.id;
               return (
@@ -365,23 +398,35 @@ export default function SettingsScreen() {
                     updateSettings({ themeId: t.id });
                     setThemeModalOpen(false);
                   }}
-                  style={[
+                  style={({ pressed }) => [
                     styles.themeRow,
                     {
-                      backgroundColor: active ? theme.accentSoft : theme.card,
-                      borderColor: active ? theme.accent : theme.cardBorder,
+                      backgroundColor: active ? theme.card : 'transparent',
+                      borderColor: active ? theme.cardBorder : 'transparent',
+                      opacity: pressed ? 0.6 : 1,
                     },
                   ]}
                 >
                   <View style={styles.swatchRow}>
-                    <View style={[styles.swatch, { backgroundColor: t.bg }]} />
-                    <View style={[styles.swatch, { backgroundColor: t.accent }]} />
+                    <View
+                      style={[
+                        styles.swatch,
+                        { backgroundColor: t.bg, borderColor: theme.cardBorder },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.swatch,
+                        styles.swatchOverlap,
+                        { backgroundColor: t.accent, borderColor: theme.bgSecondary },
+                      ]}
+                    />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.rowTitle, { color: theme.text }]}>{t.name}</Text>
-                    <Text style={[styles.rowSub, { color: theme.textSecondary }]}>{t.description}</Text>
+                    <Text style={[styles.rowSub, { color: theme.textMuted }]}>{t.description}</Text>
                   </View>
-                  {active && <Ionicons name="checkmark-circle" size={20} color={theme.accent} />}
+                  {active && <Ionicons name="checkmark" size={18} color={theme.accent} />}
                 </Pressable>
               );
             })}
@@ -393,31 +438,52 @@ export default function SettingsScreen() {
       <Modal
         visible={historyModalOpen}
         transparent
-        animationType="slide"
+        animationType="fade"
         onRequestClose={() => setHistoryModalOpen(false)}
       >
-        <View style={styles.backdrop}>
-          <View style={[styles.tallSheet, { backgroundColor: theme.bgSecondary }]}>
-            <View style={[styles.sheetHeader, { borderBottomColor: theme.cardBorder }]}>
+        <Pressable style={styles.backdrop} onPress={() => setHistoryModalOpen(false)}>
+          <Pressable
+            onPress={() => {}}
+            style={[
+              styles.tallSheet,
+              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+            ]}
+          >
+            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <View style={styles.sheetHeader}>
               <Text style={[styles.sheetTitle, { color: theme.text, marginBottom: 0 }]}>
                 Wake-Up History
               </Text>
-              <Pressable onPress={() => setHistoryModalOpen(false)}>
-                <Ionicons name="close" size={22} color={theme.text} />
+              <Pressable
+                onPress={() => setHistoryModalOpen(false)}
+                hitSlop={10}
+                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+              >
+                <Ionicons name="close" size={20} color={theme.textSecondary} />
               </Pressable>
             </View>
-            <ScrollView contentContainerStyle={{ padding: 20, gap: 10 }}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.histList}
+            >
               {history.length === 0 ? (
-                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                <Text style={[styles.emptyHistText, { color: theme.textMuted }]}>
                   No dismissed alarms recorded yet.
                 </Text>
               ) : (
-                history.map((h) => (
+                history.map((h, index) => (
                   <View
                     key={h.id}
-                    style={[styles.histRow, { borderBottomColor: theme.cardBorder }]}
+                    style={[
+                      styles.histRow,
+                      {
+                        borderBottomWidth:
+                          index === history.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                        borderBottomColor: theme.cardBorder,
+                      },
+                    ]}
                   >
-                    <View>
+                    <View style={styles.rowTextWrap}>
                       <Text style={[styles.rowTitle, { color: theme.text }]}>{h.label}</Text>
                       <Text style={[styles.rowSub, { color: theme.textMuted }]}>
                         {new Date(h.dismissedAt).toLocaleString()}
@@ -425,7 +491,7 @@ export default function SettingsScreen() {
                     </View>
                     <Text
                       style={[
-                        styles.rowVal,
+                        styles.histStatus,
                         { color: h.onTime ? theme.success : theme.secondary },
                       ]}
                     >
@@ -435,8 +501,8 @@ export default function SettingsScreen() {
                 ))
               )}
             </ScrollView>
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
     </View>
   );
@@ -449,65 +515,71 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 14,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
+    fontSize: 16,
   },
   content: {
-    padding: 18,
+    paddingHorizontal: 18,
+    paddingTop: 4,
   },
   groupLabel: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
     letterSpacing: 0.8,
-    marginTop: 14,
+    marginTop: 20,
     marginBottom: 8,
     marginLeft: 4,
+    opacity: 0.7,
   },
   groupCard: {
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 15,
+    paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  rowTextWrap: {
+    flex: 1,
+    paddingRight: 12,
+  },
   rowTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
   },
   rowSub: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
+    fontSize: 11,
     marginTop: 2,
+    opacity: 0.75,
   },
   rowRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   rowVal: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
   },
   pillAction: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   pillActionText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -515,56 +587,87 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end',
   },
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     paddingBottom: 34,
-    gap: 10,
+    gap: 4,
   },
   tallSheet: {
     height: '68%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 12,
+    opacity: 0.6,
   },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 12,
   },
   sheetTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
-    marginBottom: 6,
+    fontSize: 17,
+    marginBottom: 10,
   },
   themeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 13,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
   },
   swatchRow: {
     flexDirection: 'row',
-    gap: 4,
+    alignItems: 'center',
   },
   swatch: {
-    width: 14,
-    height: 26,
-    borderRadius: 6,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  swatchOverlap: {
+    marginLeft: -6,
+  },
+  histList: {
+    paddingHorizontal: 20,
+    paddingBottom: 32,
   },
   histRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
+  },
+  histStatus: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
+  emptyHistText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    textAlign: 'center',
+    paddingVertical: 28,
+    opacity: 0.75,
   },
 });

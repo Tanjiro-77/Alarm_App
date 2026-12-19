@@ -51,13 +51,21 @@ export default function SmartAlarmSettings({
   }, [alarm.id, onUpdate, smartAlarmEnabled, smartWindow, sensitivity, haptic]);
 
   return (
-    <View>
+    <View style={styles.root}>
       {/* Smart Alarm Toggle */}
-      <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-        <View style={{ flex: 1, paddingRight: 10 }}>
+      <View
+        style={[
+          styles.row,
+          {
+            borderBottomWidth: smartAlarmEnabled ? StyleSheet.hairlineWidth : 0,
+            borderBottomColor: theme.cardBorder,
+          },
+        ]}
+      >
+        <View style={{ flex: 1, paddingRight: 12 }}>
           <Text style={[styles.rowTitle, { color: theme.text }]}>Smart Alarm</Text>
-          <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
-            Wake during light sleep within {smartWindow} min window
+          <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+            Wake during light sleep ({smartWindow}m window)
           </Text>
         </View>
         <Switch
@@ -72,84 +80,122 @@ export default function SmartAlarmSettings({
         <>
           {/* Window Setting */}
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Smart Window</Text>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Window</Text>
             <View style={styles.stepRow}>
               <Pressable
                 onPress={() => { haptic('light'); setSmartWindow(Math.max(10, smartWindow - 5)); }}
-                style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.stepBtn,
+                  { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                ]}
               >
-                <Text style={[styles.stepText, { color: theme.text }]}>-5m</Text>
+                <Text style={[styles.stepText, { color: theme.textSecondary }]}>-5m</Text>
               </Pressable>
-              <Text style={[styles.timeVal, { color: theme.text }]}>{smartWindow} min</Text>
+              <Text style={[styles.timeVal, { color: theme.text }]}>{smartWindow}m</Text>
               <Pressable
                 onPress={() => { haptic('light'); setSmartWindow(Math.min(60, smartWindow + 5)); }}
-                style={[styles.stepBtn, { backgroundColor: theme.cardElevated }]}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.stepBtn,
+                  { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                ]}
               >
-                <Text style={[styles.stepText, { color: theme.text }]}>+5m</Text>
+                <Text style={[styles.stepText, { color: theme.textSecondary }]}>+5m</Text>
               </Pressable>
             </View>
           </View>
 
           {/* Sensitivity */}
-          <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Sensitivity</Text>
+          <View style={[styles.blockRow, { borderBottomColor: theme.cardBorder }]}>
+            <View style={styles.blockHeader}>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Sensitivity</Text>
+              <Text style={[styles.rowSubInline, { color: theme.textMuted }]}>
+                {selectedSensitivity.desc}
+              </Text>
+            </View>
             <View style={styles.sensitivityRow}>
-              {sensitivityOptions.map((opt) => (
-                <Pressable
-                  key={opt.id}
-                  onPress={() => { haptic('light'); setSensitivity(opt.id); }}
-                  style={[
-                    styles.sensitivityChip,
-                    { 
-                      backgroundColor: sensitivity === opt.id ? opt.threshold > 0.5 ? theme.accent : theme.success : theme.cardElevated,
-                      borderColor: sensitivity === opt.id ? opt.threshold > 0.5 ? theme.accent : theme.success : theme.cardBorder,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.sensitivityChipText, { color: sensitivity === opt.id ? '#FFFFFF' : theme.text }]}>{opt.label}</Text>
-                  <Text style={[styles.sensitivityChipDesc, { color: sensitivity === opt.id ? 'rgba(255,255,255,0.8)' : theme.textMuted }]}>{opt.desc}</Text>
-                </Pressable>
-              ))}
+              {sensitivityOptions.map((opt) => {
+                const active = sensitivity === opt.id;
+                const activeColor = opt.threshold > 0.5 ? theme.accent : theme.success;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => { haptic('light'); setSensitivity(opt.id); }}
+                    style={({ pressed }) => [
+                      styles.sensitivityChip,
+                      {
+                        backgroundColor: active ? activeColor : 'transparent',
+                        borderColor: active ? activeColor : theme.cardBorder,
+                        opacity: pressed ? 0.6 : 1,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.sensitivityChipText,
+                        { color: active ? '#FFFFFF' : theme.textSecondary },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
 
           {/* Motion Visualization (Demo) */}
-          <View style={[styles.row, { borderBottomWidth: 0 }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Motion Detection</Text>
-            <Pressable onPress={() => { haptic('light'); setShowInfo(true); }} style={styles.infoBtn}>
-              <Ionicons name="information-circle-outline" size={18} color={theme.textMuted} />
-            </Pressable>
-          </View>
-
-          <View style={styles.motionGraph}>
-            <View style={styles.motionGraphHeader}>
-              <View style={[
-                styles.motionStatusDot,
-                { backgroundColor: motionDetected ? theme.accent : theme.success },
-              ]} />
-              <Text style={[styles.motionStatusText, { color: theme.text }]}>
-                {motionDetected ? 'Movement Detected' : 'Still'}
-              </Text>
-            </View>
-            <View style={styles.motionWaveform}>
-              {motionHistory.map((point, i) => (
+          <View style={styles.motionSection}>
+            <View style={styles.motionTopRow}>
+              <View style={styles.motionStatusRow}>
                 <View
-                  key={i}
                   style={[
-                    styles.motionBar,
-                    { 
-                      height: Math.max(4, point.value * 60),
-                      backgroundColor: point.value > 0.5 ? theme.accent : theme.success,
-                    },
+                    styles.motionStatusDot,
+                    { backgroundColor: motionDetected ? theme.accent : theme.success },
                   ]}
                 />
-              ))}
+                <Text style={[styles.motionStatusText, { color: theme.textSecondary }]}>
+                  {motionDetected ? 'Movement Detected' : 'Still'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => { haptic('light'); setShowInfo(true); }}
+                hitSlop={10}
+                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+              >
+                <Ionicons name="information-circle-outline" size={17} color={theme.textMuted} />
+              </Pressable>
+            </View>
+
+            <View style={[styles.motionGraph, { borderColor: theme.cardBorder }]}>
+              <View style={styles.motionWaveform}>
+                {motionHistory.map((point, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      styles.motionBar,
+                      {
+                        height: Math.max(3, point.value * 44),
+                        backgroundColor: point.value > 0.5 ? theme.accent : theme.success,
+                        opacity: 0.75,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
             </View>
           </View>
 
           {/* Save Button */}
-          <Pressable onPress={handleSave} style={styles.saveBtn}>
-            <Text style={styles.saveBtnText}>Save Smart Alarm Settings</Text>
+          <Pressable
+            onPress={handleSave}
+            style={({ pressed }) => [
+              styles.saveBtn,
+              { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <Text style={styles.saveBtnText}>Save Smart Alarm</Text>
           </Pressable>
         </>
       )}
@@ -157,16 +203,26 @@ export default function SmartAlarmSettings({
       {/* Info Modal */}
       <Modal visible={showInfo} transparent animationType="fade" onRequestClose={() => setShowInfo(false)}>
         <Pressable style={styles.infoBackdrop} onPress={() => setShowInfo(false)}>
-          <Pressable onPress={() => {}} style={[
-            styles.infoSheet,
-            { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
-          ]}>
+          <Pressable
+            onPress={() => {}}
+            style={[
+              styles.infoSheet,
+              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+            ]}
+          >
+            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+
             <View style={styles.infoHeader}>
               <Text style={[styles.infoTitle, { color: theme.text }]}>How Smart Alarm Works</Text>
-              <Pressable onPress={() => setShowInfo(false)}>
-                <Ionicons name="close" size={22} color={theme.text} />
+              <Pressable
+                onPress={() => setShowInfo(false)}
+                hitSlop={10}
+                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+              >
+                <Ionicons name="close" size={20} color={theme.textSecondary} />
               </Pressable>
             </View>
+
             <ScrollView contentContainerStyle={styles.infoContent} showsVerticalScrollIndicator={false}>
               <View style={styles.infoSection}>
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Sleep Cycles</Text>
@@ -174,32 +230,34 @@ export default function SmartAlarmSettings({
                   Your sleep follows ~90-minute cycles: Light Sleep → Deep Sleep → REM. Waking during Light Sleep feels natural and refreshing. Waking during Deep Sleep causes grogginess (sleep inertia).
                 </Text>
               </View>
-              
+
               <View style={styles.infoSection}>
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Smart Window</Text>
                 <Text style={[styles.infoText, { color: theme.textSecondary }]}>
                   Set a window (e.g., 30 minutes) before your alarm time. The app monitors your movement to detect when you're in Light Sleep and wakes you at the optimal moment within that window.
                 </Text>
               </View>
-              
+
               <View style={styles.infoSection}>
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Sensitivity Levels</Text>
                 <View style={styles.sensitivityInfoList}>
                   {sensitivityOptions.map((opt) => (
                     <View key={opt.id} style={styles.sensitivityInfoItem}>
-                      <View style={[
-                        styles.sensitivityInfoDot,
-                        { backgroundColor: opt.threshold > 0.5 ? theme.accent : theme.success },
-                      ]} />
-                      <View>
+                      <View
+                        style={[
+                          styles.sensitivityInfoDot,
+                          { backgroundColor: opt.threshold > 0.5 ? theme.accent : theme.success },
+                        ]}
+                      />
+                      <View style={{ flex: 1 }}>
                         <Text style={[styles.sensitivityInfoLabel, { color: theme.text }]}>{opt.label}</Text>
-                        <Text style={[styles.sensitivityInfoDesc, { color: theme.textSecondary }]}>{opt.desc}</Text>
+                        <Text style={[styles.sensitivityInfoDesc, { color: theme.textMuted }]}>{opt.desc}</Text>
                       </View>
                     </View>
                   ))}
                 </View>
               </View>
-              
+
               <View style={styles.infoSection}>
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Requirements</Text>
                 <View style={styles.requirementsList}>
@@ -209,7 +267,7 @@ export default function SmartAlarmSettings({
                   <Text style={[styles.requirementItem, { color: theme.textSecondary }]}>• Works best on firm mattresses</Text>
                 </View>
               </View>
-              
+
               <View style={styles.infoSection}>
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Privacy</Text>
                 <Text style={[styles.infoText, { color: theme.textSecondary }]}>
@@ -225,94 +283,112 @@ export default function SmartAlarmSettings({
 }
 
 const styles = StyleSheet.create({
+  root: {
+    width: '100%',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 15,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  blockRow: {
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  blockHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   rowTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
   },
   rowSub: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
+    fontSize: 11,
     marginTop: 2,
+    opacity: 0.75,
+  },
+  rowSubInline: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    opacity: 0.75,
   },
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   stepBtn: {
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   stepText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
+    fontSize: 11,
   },
   timeVal: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
+    fontSize: 14,
+    minWidth: 34,
+    textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
   sensitivityRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
   },
   sensitivityChip: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
-    gap: 4,
   },
   sensitivityChipText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 12,
   },
-  sensitivityChipDesc: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 9,
-    textAlign: 'center',
+  motionSection: {
+    paddingTop: 12,
+    gap: 8,
   },
-  infoBtn: {
-    padding: 4,
-  },
-  motionGraph: {
-    marginTop: 12,
-    padding: 16,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  motionGraphHeader: {
+  motionTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 16,
+    justifyContent: 'space-between',
+  },
+  motionStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   motionStatusDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   motionStatusText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+  },
+  motionGraph: {
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   motionWaveform: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    height: 80,
+    height: 46,
     gap: 2,
   },
   motionBar: {
@@ -321,80 +397,96 @@ const styles = StyleSheet.create({
     minWidth: 2,
   },
   saveBtn: {
-    marginTop: 16,
-    borderRadius: 12,
-    paddingVertical: 14,
+    marginTop: 14,
+    borderRadius: 999,
+    paddingVertical: 11,
     alignItems: 'center',
-    backgroundColor: '#FF3B5C',
   },
   saveBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 13,
     color: '#FFFFFF',
   },
   infoBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
   },
   infoSheet: {
-    borderRadius: 24,
-    maxHeight: '85%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    maxHeight: '84%',
+    paddingTop: 12,
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 10,
+    opacity: 0.6,
   },
   infoHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 12,
   },
   infoTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
+    fontSize: 17,
   },
   infoContent: {
-    padding: 20,
-    gap: 20,
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 34,
+    gap: 18,
   },
-  infoSection: { gap: 8 },
+  infoSection: {
+    gap: 6,
+  },
   infoSectionTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
   },
   infoText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
     lineHeight: 20,
   },
-  sensitivityInfoList: { gap: 10 },
+  sensitivityInfoList: {
+    gap: 10,
+    marginTop: 2,
+  },
   sensitivityInfoItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 10,
   },
   sensitivityInfoDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginTop: 2,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginTop: 6,
     flexShrink: 0,
   },
   sensitivityInfoLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 13,
   },
   sensitivityInfoDesc: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    marginTop: 2,
-    lineHeight: 18,
+    marginTop: 1,
   },
-  requirementsList: { gap: 8 },
+  requirementsList: {
+    gap: 6,
+  },
   requirementItem: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 19,
   },
 });

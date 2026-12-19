@@ -32,8 +32,8 @@ function WheelColumn({ items, selectedIndex, onSelect, theme, width = 88 }) {
           {
             top: ITEM_HEIGHT,
             height: ITEM_HEIGHT,
-            backgroundColor: theme.cardElevated,
-            borderColor: theme.cardBorder,
+            borderTopColor: theme.cardBorder,
+            borderBottomColor: theme.cardBorder,
           },
         ]}
       />
@@ -72,8 +72,9 @@ function WheelColumn({ items, selectedIndex, onSelect, theme, width = 88 }) {
                   styles.wheelText,
                   {
                     color: active ? theme.text : theme.textMuted,
-                    fontSize: active ? 34 : 20,
-                    opacity: active ? 1 : 0.45,
+                    fontSize: active ? 38 : 20,
+                    opacity: active ? 1 : 0.28,
+                    letterSpacing: active ? -1 : 0,
                   },
                 ]}
               >
@@ -127,55 +128,58 @@ export default function TimeWheelPicker({
   };
 
   return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
-      ]}
-    >
+    <View style={styles.container}>
       <WheelColumn
         items={hourItems}
         selectedIndex={selectedHourIdx}
         onSelect={handleHourSelect}
         theme={theme}
-        width={88}
+        width={84}
       />
 
-      <Text style={[styles.colon, { color: theme.textSecondary }]}>:</Text>
+      <Text style={[styles.colon, { color: theme.textMuted }]}>:</Text>
 
       <WheelColumn
         items={minuteItems}
         selectedIndex={selectedMinuteIdx}
         onSelect={handleMinuteSelect}
         theme={theme}
-        width={88}
+        width={84}
       />
 
       {!use24Hour && (
         <View style={styles.periodCol}>
           <Pressable
             onPress={() => setPeriod(false)}
-            style={[
-              styles.periodBtn,
-              {
-                backgroundColor: !isPM ? theme.accent : theme.cardElevated,
-              },
-            ]}
+            hitSlop={8}
+            style={({ pressed }) => [styles.periodBtn, { opacity: pressed ? 0.5 : 1 }]}
           >
-            <Text style={[styles.periodText, { color: !isPM ? '#FFF' : theme.textSecondary }]}>
+            <Text
+              style={[
+                styles.periodText,
+                {
+                  color: !isPM ? theme.accent : theme.textMuted,
+                  opacity: !isPM ? 1 : 0.4,
+                },
+              ]}
+            >
               AM
             </Text>
           </Pressable>
           <Pressable
             onPress={() => setPeriod(true)}
-            style={[
-              styles.periodBtn,
-              {
-                backgroundColor: isPM ? theme.accent : theme.cardElevated,
-              },
-            ]}
+            hitSlop={8}
+            style={({ pressed }) => [styles.periodBtn, { opacity: pressed ? 0.5 : 1 }]}
           >
-            <Text style={[styles.periodText, { color: isPM ? '#FFF' : theme.textSecondary }]}>
+            <Text
+              style={[
+                styles.periodText,
+                {
+                  color: isPM ? theme.accent : theme.textMuted,
+                  opacity: isPM ? 1 : 0.4,
+                },
+              ]}
+            >
               PM
             </Text>
           </Pressable>
@@ -190,11 +194,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 6,
   },
   colWrap: {
     position: 'relative',
@@ -202,10 +204,10 @@ const styles = StyleSheet.create({
   },
   centerBand: {
     position: 'absolute',
-    left: 2,
-    right: 2,
-    borderRadius: 12,
-    borderWidth: 1,
+    left: 6,
+    right: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   wheelItem: {
     height: ITEM_HEIGHT,
@@ -217,23 +219,25 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   colon: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 30,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 28,
+    opacity: 0.45,
     marginBottom: 4,
   },
   periodCol: {
-    marginLeft: 8,
-    gap: 8,
+    marginLeft: 10,
+    gap: 12,
+    alignItems: 'center',
   },
   periodBtn: {
-    width: 54,
-    height: 42,
-    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   periodText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 15,
+    letterSpacing: 0.5,
   },
 });

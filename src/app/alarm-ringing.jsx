@@ -193,18 +193,18 @@ export default function AlarmRingingScreen() {
   });
 
   const w1Scale = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
-  const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.42, 0] });
+  const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
-  const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.32, 0] });
+  const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
 
   return (
     <View
       style={[
         styles.root,
         {
-          backgroundColor: theme.ringingBg || '#14080D',
-          paddingTop: Math.max(insets.top, 20) + 18,
-          paddingBottom: Math.max(insets.bottom, 20) + 24,
+          backgroundColor: theme.ringingBg || '#0A0A0C',
+          paddingTop: Math.max(insets.top, 20) + 20,
+          paddingBottom: Math.max(insets.bottom, 20) + 28,
         },
       ]}
     >
@@ -213,24 +213,24 @@ export default function AlarmRingingScreen() {
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: '#F59E0B', opacity: sunriseProgress * 0.16 },
+            { backgroundColor: '#F59E0B', opacity: sunriseProgress * 0.14 },
           ]}
         />
       )}
 
-      {/* Top Tag */}
-      <View style={styles.statusPill}>
+      {/* Quiet Borderless Status Line */}
+      <View style={styles.statusRow}>
         <View style={[styles.statusDot, { backgroundColor: theme.accent }]} />
         <Text style={styles.statusText}>
           {hasChallenge && !challengeCompleted
             ? 'Complete challenge to dismiss'
             : snoozeOnStop && canSnooze
-            ? `Stop sets ${snoozeMins}-min safety snooze`
+            ? `Stop sets ${snoozeMins}m safety snooze`
             : 'Alarm Ringing'}
         </Text>
       </View>
 
-      {/* Center Clock + Dual Concentric Acoustic Waves */}
+      {/* Center Clock + Subtle Acoustic Waves */}
       <View style={styles.centerHero}>
         <View style={styles.haloWrap}>
           <Animated.View
@@ -254,7 +254,7 @@ export default function AlarmRingingScreen() {
             ]}
           />
           <View style={[styles.bellCore, { backgroundColor: theme.accent }]}>
-            <Ionicons name="alarm" size={44} color="#FFFFFF" />
+            <Ionicons name="alarm-outline" size={30} color="#FFFFFF" />
           </View>
         </View>
 
@@ -281,7 +281,10 @@ export default function AlarmRingingScreen() {
       <View style={styles.actions}>
         <Pressable
           onPress={handleStopWithSnooze}
-          style={[styles.stopBtn, { backgroundColor: theme.accent }]}
+          style={({ pressed }) => [
+            styles.stopBtn,
+            { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+          ]}
         >
           <Text style={styles.stopBtnText}>Stop</Text>
           {snoozeOnStop && canSnooze && (
@@ -292,7 +295,7 @@ export default function AlarmRingingScreen() {
         {!hasChallenge && (
           <SlideToDismiss
             onDismiss={handleTurnOffCompletely}
-            label="Slide to Turn Off Completely"
+            label="Slide to Turn Off"
           />
         )}
       </View>
@@ -303,83 +306,79 @@ export default function AlarmRingingScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    paddingHorizontal: 22,
+    paddingHorizontal: 26,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  statusPill: {
+  statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
   },
   statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   statusText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    color: '#F8FAFC',
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.55)',
+    letterSpacing: 0.2,
   },
   centerHero: {
     alignItems: 'center',
   },
   haloWrap: {
-    width: 170,
-    height: 170,
+    width: 136,
+    height: 136,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   haloRing: {
     position: 'absolute',
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    borderWidth: 2,
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 1,
   },
   bellCore: {
-    width: 92,
-    height: 92,
-    borderRadius: 46,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dateStr: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 14,
-    color: '#94A3B8',
-    marginBottom: 4,
+    color: 'rgba(255,255,255,0.45)',
+    marginBottom: 2,
+    letterSpacing: 0.2,
   },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 8,
+    gap: 6,
   },
   hugeTime: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 72,
+    fontSize: 80,
     color: '#FFFFFF',
-    letterSpacing: -1.8,
+    letterSpacing: -2.6,
     fontVariant: ['tabular-nums'],
   },
   period: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 22,
-    color: '#CBD5E1',
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 18,
+    color: 'rgba(255,255,255,0.45)',
   },
   alarmLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 19,
-    color: '#F8FAFC',
-    marginTop: 6,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 17,
+    color: 'rgba(255,255,255,0.85)',
+    marginTop: 4,
   },
   actions: {
     width: '100%',
@@ -388,21 +387,21 @@ const styles = StyleSheet.create({
   },
   stopBtn: {
     width: '100%',
-    height: 66,
-    borderRadius: 20,
+    height: 58,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stopBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 19,
+    fontSize: 17,
     color: '#FFFFFF',
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
   },
   stopSubText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    color: 'rgba(255,255,255,0.85)',
-    marginTop: 2,
+    color: 'rgba(255,255,255,0.75)',
+    marginTop: 1,
   },
 });

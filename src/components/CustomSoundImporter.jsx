@@ -1,5 +1,15 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, Alert, Platform, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  Modal,
+  Alert,
+  Platform,
+  ActivityIndicator,
+  ScrollView,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
@@ -134,108 +144,172 @@ export default function CustomSoundImporter({
 
   if (!showModal) {
     return (
-      <Pressable
-        onPress={() => { haptic('light'); setShowModal(true); }}
-        style={[
-          styles.triggerBtn,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
-        ]}
-      >
-        <Ionicons name="folder-open-outline" size={20} color={theme.secondary} />
-        <Text style={[styles.triggerBtnText, { color: theme.text }]}>Import Custom Sound</Text>
-      </Pressable>
+      <View style={[styles.triggerWrap, { borderTopColor: theme.cardBorder }]}>
+        <Pressable
+          onPress={() => { haptic('light'); setShowModal(true); }}
+          style={({ pressed }) => [
+            styles.triggerBtn,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.cardBorder,
+              opacity: pressed ? 0.65 : 1,
+            },
+          ]}
+        >
+          <Ionicons name="folder-open-outline" size={17} color={theme.accent} />
+          <Text style={[styles.triggerBtnText, { color: theme.text }]}>
+            Import Custom Sound
+          </Text>
+        </Pressable>
+      </View>
     );
   }
 
   return (
-    <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
+    <Modal
+      visible={showModal}
+      transparent
+      animationType="fade"
+      onRequestClose={() => setShowModal(false)}
+    >
       <Pressable style={styles.backdrop} onPress={() => setShowModal(false)}>
-        <Pressable onPress={() => {}} style={[
-          styles.modalSheet,
-          { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
-        ]}>
+        <Pressable
+          onPress={() => {}}
+          style={[
+            styles.modalSheet,
+            { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+          ]}
+        >
+          <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>Custom Sounds</Text>
-            <Pressable onPress={() => setShowModal(false)}>
-              <Ionicons name="close" size={22} color={theme.text} />
+            <Pressable
+              onPress={() => setShowModal(false)}
+              hitSlop={10}
+              style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+            >
+              <Ionicons name="close" size={20} color={theme.textSecondary} />
             </Pressable>
           </View>
 
           <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false}>
             {/* Import Button */}
-            <Pressable
-              onPress={handleImport}
-              disabled={importing}
-              style={[
-                styles.importBtn,
-                { backgroundColor: theme.accent, opacity: importing ? 0.7 : 1 },
-              ]}
-            >
-              {importing ? (
-                <>
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                  <Text style={styles.importBtnText}>Importing...</Text>
-                </>
-              ) : (
-                <>
-                  <Ionicons name="cloud-upload-outline" size={20} color="#FFFFFF" />
-                  <Text style={styles.importBtnText}>Import Audio File</Text>
-                </>
-              )}
-            </Pressable>
+            <View style={styles.importBlock}>
+              <Pressable
+                onPress={handleImport}
+                disabled={importing}
+                style={({ pressed }) => [
+                  styles.importBtn,
+                  {
+                    backgroundColor: theme.accent,
+                    opacity: importing ? 0.65 : pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                {importing ? (
+                  <>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <Text style={styles.importBtnText}>Importing...</Text>
+                  </>
+                ) : (
+                  <>
+                    <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
+                    <Text style={styles.importBtnText}>Import Audio File</Text>
+                  </>
+                )}
+              </Pressable>
 
-            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Supported Formats</Text>
-            <Text style={[styles.formatText, { color: theme.textMuted }]}>MP3, WAV, M4A, AAC, OGG, FLAC (max 50MB)</Text>
+              <Text style={[styles.formatText, { color: theme.textMuted }]}>
+                MP3, WAV, M4A, AAC, OGG, FLAC • Max 50MB
+              </Text>
+            </View>
 
             {/* Custom Sounds List */}
             {customSounds.length > 0 && (
-              <>
-                <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Your Sounds ({customSounds.length})</Text>
-                {customSounds.map((sound) => (
-                  <View key={sound.id} style={styles.soundRow}>
-                    <View style={[
-                      styles.soundIcon,
-                      { backgroundColor: theme.cardElevated },
-                    ]}>
-                      <Ionicons name="music-outline" size={20} color={theme.text} />
+              <View style={styles.listSection}>
+                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
+                  YOUR SOUNDS ({customSounds.length})
+                </Text>
+                {customSounds.map((sound, index) => {
+                  const isPreviewing = previewingId === sound.id;
+                  const isLast = index === customSounds.length - 1;
+                  return (
+                    <View
+                      key={sound.id}
+                      style={[
+                        styles.soundRow,
+                        {
+                          borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
+                          borderBottomColor: theme.cardBorder,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name="musical-note-outline"
+                        size={17}
+                        color={isPreviewing ? theme.accent : theme.textMuted}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[styles.soundName, { color: theme.text }]}
+                          numberOfLines={1}
+                        >
+                          {sound.name}
+                        </Text>
+                        <Text
+                          style={[styles.soundMeta, { color: theme.textMuted }]}
+                          numberOfLines={1}
+                        >
+                          {sound.originalName} • {formatFileSize(sound.size)}
+                        </Text>
+                      </View>
+                      <View style={styles.soundActions}>
+                        <Pressable
+                          onPress={() => handlePreview(sound)}
+                          hitSlop={8}
+                          style={({ pressed }) => [
+                            styles.actionBtn,
+                            { opacity: pressed ? 0.45 : 1 },
+                          ]}
+                        >
+                          <Ionicons
+                            name={isPreviewing ? 'stop' : 'play-outline'}
+                            size={18}
+                            color={isPreviewing ? theme.accent : theme.textSecondary}
+                          />
+                        </Pressable>
+                        <Pressable
+                          onPress={() => handleDelete(sound.id)}
+                          hitSlop={8}
+                          style={({ pressed }) => [
+                            styles.actionBtn,
+                            { opacity: pressed ? 0.45 : 0.75 },
+                          ]}
+                        >
+                          <Ionicons name="trash-outline" size={17} color={theme.danger} />
+                        </Pressable>
+                      </View>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.soundName, { color: theme.text }]}>{sound.name}</Text>
-                      <Text style={[styles.soundMeta, { color: theme.textMuted }]}>
-                        {sound.originalName} • {formatFileSize(sound.size)}
-                      </Text>
-                    </View>
-                    <View style={styles.soundActions}>
-                      <Pressable
-                        onPress={() => handlePreview(sound)}
-                        style={[
-                          styles.actionBtn,
-                          { backgroundColor: previewingId === sound.id ? theme.accent : theme.cardElevated },
-                        ]}
-                      >
-                        <Ionicons 
-                          name={previewingId === sound.id ? 'stop' : 'play'} 
-                          size={18} 
-                          color={previewingId === sound.id ? '#FFFFFF' : theme.text} 
-                        />
-                      </Pressable>
-                      <Pressable
-                        onPress={() => handleDelete(sound.id)}
-                        style={styles.actionBtn}
-                      >
-                        <Ionicons name="trash-outline" size={18} color={theme.danger} />
-                      </Pressable>
-                    </View>
-                  </View>
-                ))}
-              </>
+                  );
+                })}
+              </View>
             )}
 
             {customSounds.length === 0 && !importing && (
               <View style={styles.emptyState}>
-                <Ionicons name="musical-notes-outline" size={48} color={theme.textMuted} />
-                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No custom sounds yet</Text>
-                <Text style={[styles.emptySub, { color: theme.textMuted }]}>Import your own audio files for alarms</Text>
+                <Ionicons
+                  name="musical-notes-outline"
+                  size={28}
+                  color={theme.textMuted}
+                  style={{ opacity: 0.45 }}
+                />
+                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                  No custom sounds yet
+                </Text>
+                <Text style={[styles.emptySub, { color: theme.textMuted }]}>
+                  Import your own audio files for alarms
+                </Text>
               </View>
             )}
           </ScrollView>
@@ -252,87 +326,102 @@ function formatFileSize(bytes) {
 }
 
 const styles = StyleSheet.create({
+  triggerWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   triggerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 14,
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   triggerBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 13,
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    maxHeight: '85%',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    maxHeight: '84%',
+    paddingTop: 12,
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 10,
+    opacity: 0.6,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 12,
   },
   modalTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
+    fontSize: 17,
   },
   modalContent: {
-    padding: 20,
-    gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 34,
+    gap: 20,
+  },
+  importBlock: {
+    gap: 8,
+    alignItems: 'center',
   },
   importBtn: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 16,
-    borderRadius: 14,
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 999,
   },
   importBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
     color: '#FFFFFF',
-  },
-  sectionTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-    letterSpacing: 0.5,
-    marginTop: 8,
   },
   formatText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 4,
-    lineHeight: 18,
+    fontSize: 11,
+    opacity: 0.7,
+    textAlign: 'center',
+  },
+  listSection: {
+    gap: 4,
+  },
+  sectionLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+    letterSpacing: 0.8,
+    marginBottom: 6,
+    opacity: 0.75,
   },
   soundRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-    marginBottom: 8,
-  },
-  soundIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: 12,
   },
   soundName: {
     fontFamily: 'Ubuntu_500Medium',
@@ -342,30 +431,33 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
     marginTop: 2,
+    opacity: 0.7,
   },
   soundActions: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    gap: 4,
   },
   actionBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyState: {
     alignItems: 'center',
-    padding: 32,
-    gap: 12,
+    paddingVertical: 28,
+    gap: 6,
   },
   emptyText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
+    fontSize: 15,
+    marginTop: 4,
   },
   emptySub: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
+    fontSize: 12,
+    opacity: 0.75,
     textAlign: 'center',
   },
 });

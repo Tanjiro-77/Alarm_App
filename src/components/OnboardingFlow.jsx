@@ -204,70 +204,108 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
   if (!visible) return null;
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: theme.bg,
+          paddingTop: Math.max(insets.top, 16) + 12,
+          paddingBottom: Math.max(insets.bottom, 16) + 12,
+        },
+      ]}
+    >
+      {/* Slim Top Progress */}
+      <View style={styles.progressContainer}>
+        <View style={[styles.progressTrack, { backgroundColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.progressBar,
+              { backgroundColor: step.color, width: `${progress * 100}%` },
+            ]}
+          />
+        </View>
+        <Text style={[styles.progressText, { color: theme.textMuted }]}>
+          {currentStep + 1} / {ONBOARDING_STEPS.length}
+        </Text>
+      </View>
+
       <Animated.View
         style={[
           styles.stepContainer,
-          { transform: [{ translateX: stepAnim?.translateX || 0 }], opacity: stepAnim?.opacity ?? 1 },
+          {
+            transform: [{ translateX: stepAnim?.translateX || 0 }],
+            opacity: stepAnim?.opacity ?? 1,
+          },
         ]}
       >
-        {/* Progress Bar */}
-        <View style={styles.progressContainer}>
-          <Animated.View
-            style={[
-              styles.progressBar,
-              { backgroundColor: step.color },
-              { width: `${progress * 100}%` },
-            ]}
-          />
-          <Text style={styles.progressText}>
-            Step {currentStep + 1} of {ONBOARDING_STEPS.length}
-          </Text>
-        </View>
-
-        {/* Illustration */}
-        <View style={styles.illustrationWrapper}>
-          <Animated.View
-            style={[
-              styles.illustration,
-              { backgroundColor: step.color + '20' },
-              { transform: [{ scale: stepAnim?.scale ?? 1 }] },
-            ]}
-          >
-            <Ionicons name={step.illustration} size={64} color={step.color} />
-          </Animated.View>
-        </View>
-
-        {/* Content */}
-        <View style={styles.content}>
-          <Text style={[styles.title, { color: theme.text }]}>{step.title}</Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>{step.subtitle}</Text>
-          
-          <View style={styles.features}>
-            {step.features.map((feature, i) => (
-              <View key={i} style={styles.feature}>
-                <View style={[
-                  styles.featureDot,
-                  { backgroundColor: step.color },
-                ]} />
-                <Text style={[styles.featureText, { color: theme.text }]}>{feature}</Text>
-              </View>
-            ))}
+        <ScrollView
+          contentContainerStyle={styles.scrollBody}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Minimal Icon Badge */}
+          <View style={styles.illustrationWrapper}>
+            <Animated.View
+              style={[
+                styles.illustration,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  transform: [{ scale: stepAnim?.scale ?? 1 }],
+                },
+              ]}
+            >
+              <Ionicons name={step.illustration} size={32} color={step.color} />
+            </Animated.View>
           </View>
-        </View>
+
+          {/* Content */}
+          <View style={styles.content}>
+            <View style={styles.headerBlock}>
+              <Text style={[styles.title, { color: theme.text }]}>{step.title}</Text>
+              <Text style={[styles.subtitle, { color: theme.textMuted }]}>{step.subtitle}</Text>
+            </View>
+
+            <View
+              style={[
+                styles.featuresCard,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              ]}
+            >
+              {step.features.map((feature, i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.feature,
+                    i < step.features.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: theme.cardBorder,
+                    },
+                  ]}
+                >
+                  <View style={[styles.featureDot, { backgroundColor: step.color }]} />
+                  <Text style={[styles.featureText, { color: theme.textSecondary }]}>
+                    {feature}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </ScrollView>
 
         {/* Navigation */}
         <View style={styles.navigation}>
           {currentStep > 0 && (
             <PressableScale
               onPress={prevStep}
-              style={styles.navButtonSecondary}
+              style={[styles.navButtonSecondary, { borderColor: theme.cardBorder }]}
               hitSlop={10}
             >
-              <Text style={styles.navButtonTextSecondary}>Back</Text>
+              <Text style={[styles.navButtonTextSecondary, { color: theme.textSecondary }]}>
+                Back
+              </Text>
             </PressableScale>
           )}
-          
+
           <PressableScale
             onPress={handleAction}
             style={[
@@ -277,23 +315,26 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
             hitSlop={10}
           >
             <Text style={styles.navButtonTextPrimary}>
-              {step.action === 'grant_permissions' ? 'Grant Permissions' : 
-               step.action === 'finish' ? 'Get Started' : 'Continue'}
+              {step.action === 'grant_permissions'
+                ? 'Grant Permissions'
+                : step.action === 'finish'
+                ? 'Get Started'
+                : 'Continue'}
             </Text>
           </PressableScale>
         </View>
       </Animated.View>
 
-      {/* Step Indicators */}
+      {/* Slim Step Indicators */}
       <View style={styles.indicators}>
         {ONBOARDING_STEPS.map((_, i) => (
-          <Animated.View
+          <View
             key={i}
             style={[
               styles.indicator,
               {
                 backgroundColor: i === currentStep ? step.color : theme.cardBorder,
-                width: i === currentStep ? 24 : 8,
+                width: i === currentStep ? 18 : 5,
               },
             ]}
           />
@@ -312,120 +353,135 @@ export async function hasCompletedOnboarding() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#090B10',
+  },
+  progressContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 24,
+    marginBottom: 12,
+  },
+  progressTrack: {
+    flex: 1,
+    height: 2,
+    borderRadius: 1,
+    overflow: 'hidden',
+  },
+  progressBar: {
+    height: '100%',
+    borderRadius: 1,
+  },
+  progressText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+    opacity: 0.75,
   },
   stepContainer: {
     flex: 1,
     paddingHorizontal: 24,
-    paddingTop: 40,
-    paddingBottom: 32,
     justifyContent: 'space-between',
   },
-  progressContainer: {
-    gap: 8,
-    marginBottom: 20,
-  },
-  progressBar: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#334155',
-  },
-  progressText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    color: '#64748B',
-    textAlign: 'center',
+  scrollBody: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: 16,
   },
   illustrationWrapper: {
     alignItems: 'center',
-    marginVertical: 20,
+    marginBottom: 24,
   },
   illustration: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   content: {
     gap: 24,
-    flex: 1,
+  },
+  headerBlock: {
+    gap: 6,
+    alignItems: 'center',
   },
   title: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 28,
-    letterSpacing: -0.5,
+    fontSize: 26,
+    letterSpacing: -0.6,
     textAlign: 'center',
   },
   subtitle: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 15,
-    lineHeight: 24,
+    fontSize: 14,
+    lineHeight: 21,
     textAlign: 'center',
+    opacity: 0.85,
   },
-  features: {
-    gap: 14,
-    marginTop: 8,
+  featuresCard: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
   },
   feature: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 12,
+    paddingVertical: 13,
   },
   featureDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginTop: 6,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    opacity: 0.85,
     flexShrink: 0,
   },
   featureText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 13.5,
+    lineHeight: 20,
     flex: 1,
   },
   navigation: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginTop: 20,
-    paddingHorizontal: 8,
+    gap: 10,
+    marginTop: 16,
   },
   navButtonSecondary: {
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#334155',
+    height: 48,
+    paddingHorizontal: 22,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   navButtonTextSecondary: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
-    color: '#94A3B8',
   },
   navButtonPrimary: {
     flex: 1,
-    paddingVertical: 16,
-    borderRadius: 14,
+    height: 48,
+    borderRadius: 999,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   navButtonTextPrimary: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
     color: '#FFFFFF',
   },
   indicators: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: 20,
-    paddingBottom: 20,
+    gap: 5,
+    marginTop: 18,
   },
   indicator: {
-    height: 8,
-    borderRadius: 4,
+    height: 4,
+    borderRadius: 2,
   },
 });

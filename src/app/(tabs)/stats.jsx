@@ -130,72 +130,80 @@ export default function StatsTabScreen() {
     }).filter((a) => a.total > 0).sort((a, b) => b.total - a.total);
   }, [alarms, history]);
 
+  const insights = generateInsights(stats, dailyData, alarmStats);
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 12) + 12, paddingBottom: 32 },
+          { paddingTop: Math.max(insets.top, 12) + 16, paddingBottom: 36 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
+        {/* Minimal Floating Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>Statistics</Text>
-            <Text style={[styles.pageSub, { color: theme.textSecondary }]}>
-              Your wake-up patterns & habits
-            </Text>
-          </View>
-          <View style={styles.rangeSelector}>
-            {['week', 'month', 'year'].map((range) => (
-              <Pressable
-                key={range}
-                onPress={() => { haptic('light'); setTimeRange(range); }}
-                style={[
-                  styles.rangeBtn,
-                  { 
-                    backgroundColor: timeRange === range ? theme.accent : theme.card,
-                    borderColor: timeRange === range ? theme.accent : theme.cardBorder,
-                  },
-                ]}
-              >
-                <Text style={[
-                  styles.rangeBtnText,
-                  { color: timeRange === range ? '#FFFFFF' : theme.text },
-                ]}>
-                  {range.charAt(0).toUpperCase() + range.slice(1)}
-                </Text>
-              </Pressable>
-            ))}
+          <Text style={[styles.pageTitle, { color: theme.text }]}>Statistics</Text>
+
+          <View
+            style={[
+              styles.rangeSelector,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            ]}
+          >
+            {['week', 'month', 'year'].map((range) => {
+              const active = timeRange === range;
+              return (
+                <Pressable
+                  key={range}
+                  onPress={() => { haptic('light'); setTimeRange(range); }}
+                  style={({ pressed }) => [
+                    styles.rangeBtn,
+                    {
+                      backgroundColor: active ? theme.accent : 'transparent',
+                      opacity: pressed ? 0.65 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.rangeBtnText,
+                      { color: active ? '#FFFFFF' : theme.textMuted },
+                    ]}
+                  >
+                    {range.charAt(0).toUpperCase() + range.slice(1)}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
-        {/* Key Metrics Cards */}
+        {/* Key Metrics Grid */}
         <View style={styles.metricsGrid}>
           <StatCard
-            title="On-Time Rate"
+            title="On-Time"
             value={`${stats.onTimeRate}%`}
-            subtitle={`${stats.onTime} of ${stats.total} alarms`}
-            icon="checkmark-circle"
+            subtitle={`${stats.onTime} of ${stats.total}`}
+            icon="checkmark-circle-outline"
             color={theme.success}
             trend={stats.onTimeRate >= 80 ? 'up' : stats.onTimeRate >= 50 ? 'neutral' : 'down'}
             theme={theme}
           />
           <StatCard
-            title="Current Streak"
-            value={`${stats.streak} days`}
-            subtitle={`Best: ${stats.bestStreak} days`}
-            icon="flame"
+            title="Streak"
+            value={`${stats.streak}d`}
+            subtitle={`Best ${stats.bestStreak}d`}
+            icon="flame-outline"
             color={theme.secondary}
             trend={stats.streak >= 7 ? 'up' : 'neutral'}
             theme={theme}
           />
           <StatCard
-            title="Wake Consistency"
+            title="Consistency"
             value={`${stats.wakeConsistency}%`}
-            subtitle={stats.wakeConsistency >= 80 ? 'Very consistent' : stats.wakeConsistency >= 50 ? 'Moderate' : 'Irregular'}
-            icon="analytics"
+            subtitle={stats.wakeConsistency >= 80 ? 'Consistent' : stats.wakeConsistency >= 50 ? 'Moderate' : 'Irregular'}
+            icon="analytics-outline"
             color={theme.accent}
             trend={stats.wakeConsistency >= 80 ? 'up' : stats.wakeConsistency >= 50 ? 'neutral' : 'down'}
             theme={theme}
@@ -203,8 +211,8 @@ export default function StatsTabScreen() {
           <StatCard
             title="Avg Snoozes"
             value={stats.avgSnoozes}
-            subtitle={`${stats.snoozed} snoozed alarms`}
-            icon="bed"
+            subtitle={`${stats.snoozed} snoozed`}
+            icon="bed-outline"
             color={theme.secondary}
             trend={parseFloat(stats.avgSnoozes) <= 1 ? 'up' : parseFloat(stats.avgSnoozes) <= 2 ? 'neutral' : 'down'}
             theme={theme}
@@ -213,72 +221,107 @@ export default function StatsTabScreen() {
 
         {/* Daily Chart */}
         {dailyData.some((d) => d.total > 0) && (
-          <View style={[styles.chartCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Text style={[styles.chartTitle, { color: theme.text }]}>Daily Activity</Text>
-            <DailyChart data={dailyData} theme={theme} />
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>DAILY ACTIVITY</Text>
+            <View style={[styles.chartCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+              <DailyChart data={dailyData} theme={theme} />
+            </View>
           </View>
         )}
 
         {/* Alarm Effectiveness */}
         {alarmStats.length > 0 && (
-          <View style={[styles.chartCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Text style={[styles.chartTitle, { color: theme.text }]}>Alarm Effectiveness</Text>
-            {alarmStats.slice(0, 5).map((alarm, idx) => (
-              <View key={alarm.id} style={[
-                styles.alarmStatRow,
-                idx < alarmStats.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.cardBorder },
-              ]}>
-                <View style={styles.alarmStatInfo}>
-                  <View style={[
-                    styles.alarmColorDot,
-                    { backgroundColor: theme.accent },
-                  ]} />
-                  <Text style={[styles.alarmStatLabel, { color: theme.text }]}>{alarm.label}</Text>
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ALARM EFFECTIVENESS</Text>
+            <View style={[styles.listCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+              {alarmStats.slice(0, 5).map((alarm, idx, arr) => (
+                <View
+                  key={alarm.id}
+                  style={[
+                    styles.alarmStatRow,
+                    idx < arr.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: theme.cardBorder,
+                    },
+                  ]}
+                >
+                  <View style={styles.alarmStatInfo}>
+                    <View style={[styles.alarmColorDot, { backgroundColor: theme.accent }]} />
+                    <Text style={[styles.alarmStatLabel, { color: theme.text }]} numberOfLines={1}>
+                      {alarm.label}
+                    </Text>
+                  </View>
+                  <View style={styles.alarmStatMetrics}>
+                    <Text style={[styles.alarmStatRate, { color: theme.success }]}>{alarm.rate}%</Text>
+                    <Text style={[styles.alarmStatDetail, { color: theme.textMuted }]}>
+                      {alarm.total} rings • {alarm.avgSnoozes} avg
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.alarmStatMetrics}>
-                  <Text style={[styles.alarmStatRate, { color: theme.success }]}>{alarm.rate}%</Text>
-                  <Text style={[styles.alarmStatDetail, { color: theme.textSecondary }]}>
-                    {alarm.total} rings • {alarm.avgSnoozes} avg snoozes
-                  </Text>
-                </View>
-              </View>
-            ))}
+              ))}
+            </View>
           </View>
         )}
 
         {/* Weekly Pattern */}
-        <View style={[styles.chartCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.chartTitle, { color: theme.text }]}>Wake Time Pattern</Text>
-          <WakeTimeHeatmap history={filteredHistory} theme={theme} />
-        </View>
-
-        {/* Insights */}
-        <View style={[styles.chartCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.chartTitle, { color: theme.text }]}>Insights</Text>
-          <View style={styles.insightsList}>
-            {generateInsights(stats, dailyData, alarmStats).map((insight, idx) => (
-              <View key={idx} style={styles.insightItem}>
-                <View style={[
-                  styles.insightIcon,
-                  { backgroundColor: insight.color + '20' },
-                ]}>
-                  <Ionicons name={insight.icon} size={18} color={insight.color} />
-                </View>
-                <View style={styles.insightContent}>
-                  <Text style={[styles.insightTitle, { color: theme.text }]}>{insight.title}</Text>
-                  <Text style={[styles.insightDesc, { color: theme.textSecondary }]}>{insight.desc}</Text>
-                </View>
-              </View>
-            ))}
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>WAKE TIME PATTERN</Text>
+          <View style={[styles.chartCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+            <WakeTimeHeatmap history={filteredHistory} theme={theme} />
           </View>
         </View>
 
+        {/* Insights */}
+        {insights.length > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>INSIGHTS</Text>
+            <View style={[styles.listCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+              {insights.map((insight, idx) => {
+                const resolvedColor =
+                  typeof insight.color === 'function' ? insight.color(theme) : insight.color;
+                return (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.insightItem,
+                      idx < insights.length - 1 && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: theme.cardBorder,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={insight.icon}
+                      size={17}
+                      color={resolvedColor}
+                      style={{ marginTop: 2 }}
+                    />
+                    <View style={styles.insightContent}>
+                      <Text style={[styles.insightTitle, { color: theme.text }]}>
+                        {insight.title}
+                      </Text>
+                      <Text style={[styles.insightDesc, { color: theme.textMuted }]}>
+                        {insight.desc}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
         {history.length === 0 && (
-          <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-            <Ionicons name="analytics-outline" size={48} color={theme.textMuted} />
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>No Data Yet</Text>
-            <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
-              Dismiss some alarms to see your wake-up statistics and patterns.
+          <View style={styles.emptyState}>
+            <Ionicons
+              name="analytics-outline"
+              size={28}
+              color={theme.textMuted}
+              style={{ opacity: 0.45 }}
+            />
+            <Text style={[styles.emptyTitle, { color: theme.textSecondary }]}>No data yet</Text>
+            <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
+              Dismiss some alarms to see your wake-up patterns
             </Text>
           </View>
         )}
@@ -288,54 +331,45 @@ export default function StatsTabScreen() {
 }
 
 function StatCard({ title, value, subtitle, icon, color, trend, theme }) {
+  const trendColor =
+    trend === 'up' ? theme.success : trend === 'down' ? theme.danger : theme.textMuted;
+
   return (
-    <Pressable style={[
-      styles.statCard,
-      { backgroundColor: theme.card, borderColor: theme.cardBorder },
-    ]}>
+    <View
+      style={[
+        styles.statCard,
+        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+      ]}
+    >
       <View style={styles.statHeader}>
-        <View style={[
-          styles.statIcon,
-          { backgroundColor: color + '20' },
-        ]}>
-          <Ionicons name={icon} size={20} color={color} />
-        </View>
-        <View style={[
-          styles.trendBadge,
-          { backgroundColor: 
-            trend === 'up' ? theme.success + '20' :
-            trend === 'down' ? theme.danger + '20' :
-            theme.secondary + '20'
-          },
-        ]}>
-          <Ionicons 
-            name={trend === 'up' ? 'trending-up' : trend === 'down' ? 'trending-down' : 'remove'} 
-            size={12} 
-            color={trend === 'up' ? theme.success : trend === 'down' ? theme.danger : theme.secondary}
-          />
-        </View>
+        <Text style={[styles.statTitle, { color: theme.textMuted }]}>{title}</Text>
+        <Ionicons
+          name={trend === 'up' ? 'trending-up' : trend === 'down' ? 'trending-down' : icon}
+          size={14}
+          color={trend === 'neutral' ? color : trendColor}
+          style={{ opacity: 0.85 }}
+        />
       </View>
       <Text style={[styles.statValue, { color: theme.text }]}>{value}</Text>
-      <Text style={[styles.statTitle, { color: theme.textSecondary }]}>{title}</Text>
       <Text style={[styles.statSubtitle, { color: theme.textMuted }]}>{subtitle}</Text>
-    </Pressable>
+    </View>
   );
 }
 
 function DailyChart({ data, theme }) {
-  const width = 330;
-  const height = 140;
-  const padding = 20;
+  const width = 320;
+  const height = 132;
+  const padding = 18;
   const chartWidth = width - padding * 2;
   const chartHeight = height - padding * 2;
-  const barWidth = chartWidth / data.length * 0.6;
+  const barWidth = Math.max(4, Math.min(18, (chartWidth / data.length) * 0.55));
   const maxVal = Math.max(1, ...data.map((d) => d.total));
 
   return (
     <View style={styles.chartContainer}>
       <Svg width={width} height={height}>
         {/* Grid lines */}
-        {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
+        {[0, 0.5, 1].map((ratio) => (
           <Line
             key={ratio}
             x1={padding}
@@ -344,17 +378,17 @@ function DailyChart({ data, theme }) {
             y2={padding + chartHeight * (1 - ratio)}
             stroke={theme.cardBorder}
             strokeWidth={StyleSheet.hairlineWidth}
-            strokeDasharray="4,4"
+            strokeDasharray="3,3"
           />
         ))}
-        
+
         {/* Bars */}
         <G>
           {data.map((d, i) => {
             const barHeight = (d.total / maxVal) * chartHeight;
             const x = padding + i * (chartWidth / data.length) + (chartWidth / data.length - barWidth) / 2;
             const y = padding + chartHeight - barHeight;
-            
+
             return (
               <G key={i}>
                 <Rect
@@ -362,16 +396,17 @@ function DailyChart({ data, theme }) {
                   y={y}
                   width={barWidth}
                   height={barHeight}
-                  fill={d.onTime > 0 ? theme.success + '80' : theme.danger + '80'}
-                  rx={3}
-                  ry={3}
+                  fill={d.onTime > 0 ? theme.success : theme.danger}
+                  fillOpacity={0.75}
+                  rx={4}
+                  ry={4}
                 />
-                {d.total > 0 && (
+                {d.total > 0 && data.length <= 14 && (
                   <SvgText
                     x={x + barWidth / 2}
-                    y={y - 4}
+                    y={y - 5}
                     textAnchor="middle"
-                    fontFamily="Ubuntu_500Medium"
+                    fontFamily="Ubuntu_400Regular"
                     fontSize={9}
                     fill={theme.textMuted}
                   >
@@ -382,40 +417,36 @@ function DailyChart({ data, theme }) {
             );
           })}
         </G>
-        
+
         {/* X-axis labels */}
-        <G>
-          {data.map((d, i) => (
-            <SvgText
-              key={i}
-              x={padding + i * (chartWidth / data.length) + (chartWidth / data.length) / 2}
-              y={height - padding + 16}
-              textAnchor="middle"
-              fontFamily="Ubuntu_400Regular"
-              fontSize={8}
-              fill={theme.textMuted}
-            >
-              {d.shortDate}
-            </SvgText>
-          ))}
-        </G>
+        {data.length <= 14 && (
+          <G>
+            {data.map((d, i) => (
+              <SvgText
+                key={i}
+                x={padding + i * (chartWidth / data.length) + chartWidth / data.length / 2}
+                y={height - padding + 14}
+                textAnchor="middle"
+                fontFamily="Ubuntu_400Regular"
+                fontSize={9}
+                fill={theme.textMuted}
+              >
+                {d.shortDate}
+              </SvgText>
+            ))}
+          </G>
+        )}
       </Svg>
-      
+
       {/* Legend */}
       <View style={styles.chartLegend}>
         <View style={styles.legendItem}>
-          <View style={[
-            styles.legendDot,
-            { backgroundColor: theme.success + '80' },
-          ]} />
-          <Text style={[styles.legendText, { color: theme.textSecondary }]}>On Time</Text>
+          <View style={[styles.legendDot, { backgroundColor: theme.success, opacity: 0.75 }]} />
+          <Text style={[styles.legendText, { color: theme.textMuted }]}>On Time</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[
-            styles.legendDot,
-            { backgroundColor: theme.danger + '80' },
-          ]} />
-          <Text style={[styles.legendText, { color: theme.textSecondary }]}>Snoozed</Text>
+          <View style={[styles.legendDot, { backgroundColor: theme.danger, opacity: 0.75 }]} />
+          <Text style={[styles.legendText, { color: theme.textMuted }]}>Snoozed</Text>
         </View>
       </View>
     </View>
@@ -425,9 +456,7 @@ function DailyChart({ data, theme }) {
 function WakeTimeHeatmap({ history, theme }) {
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const cellSize = 28;
-  const gap = 4;
-  
+
   // Calculate wake time frequency per day/hour
   const frequency = {};
   history.forEach((h) => {
@@ -437,54 +466,52 @@ function WakeTimeHeatmap({ history, theme }) {
     const key = `${day}-${hour}`;
     frequency[key] = (frequency[key] || 0) + 1;
   });
-  
+
   const maxFreq = Math.max(1, ...Object.values(frequency));
-  
+
   const getColor = (day, hour) => {
     const freq = frequency[`${day}-${hour}`] || 0;
     const intensity = freq / maxFreq;
     if (freq === 0) return theme.cardBorder;
-    // Green to yellow to red based on frequency
     const r = Math.round(255 * intensity);
     const g = Math.round(255 * (1 - intensity * 0.5));
     return `rgba(${r}, ${g}, 59, ${0.3 + intensity * 0.7})`;
   };
-  
+
   return (
     <View style={styles.heatmapContainer}>
-      <View style={styles.heatmapHeader}>
-        {hours.map((h) => (
-          <Text key={h} style={[
-            styles.heatmapHourLabel,
-            { color: theme.textMuted },
-          ]}>
-            {h % 3 === 0 ? String(h).padStart(2, '0') : ''}
-          </Text>
-        ))}
-      </View>
-      <View style={styles.heatmapGrid}>
-        {days.map((day, dayIdx) => (
-          <View key={day} style={styles.heatmapRow}>
-            <Text style={[
-              styles.heatmapDayLabel,
-              { color: theme.textSecondary },
-            ]}>
-              {day}
-            </Text>
-            <View style={styles.heatmapCells}>
-              {hours.map((hour) => (
-                <View
-                  key={hour}
-                  style={[
-                    styles.heatmapCell,
-                    { backgroundColor: getColor(dayIdx, hour) },
-                  ]}
-                />
-              ))}
-            </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={{ gap: 6 }}>
+          <View style={styles.heatmapHeader}>
+            {hours.map((h) => (
+              <Text key={h} style={[styles.heatmapHourLabel, { color: theme.textMuted }]}>
+                {h % 3 === 0 ? String(h).padStart(2, '0') : ''}
+              </Text>
+            ))}
           </View>
-        ))}
-      </View>
+          <View style={styles.heatmapGrid}>
+            {days.map((day, dayIdx) => (
+              <View key={day} style={styles.heatmapRow}>
+                <Text style={[styles.heatmapDayLabel, { color: theme.textMuted }]}>
+                  {day}
+                </Text>
+                <View style={styles.heatmapCells}>
+                  {hours.map((hour) => (
+                    <View
+                      key={hour}
+                      style={[
+                        styles.heatmapCell,
+                        { backgroundColor: getColor(dayIdx, hour) },
+                      ]}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+
       <View style={styles.heatmapLegend}>
         <Text style={[styles.legendText, { color: theme.textMuted }]}>Less</Text>
         <View style={styles.legendGradient}>
@@ -493,7 +520,12 @@ function WakeTimeHeatmap({ history, theme }) {
               key={v}
               style={[
                 styles.legendColor,
-                { backgroundColor: `rgba(${Math.round(255*v)}, ${Math.round(255*(1-v*0.5))}, 59, ${0.3+v*0.7})` },
+                {
+                  backgroundColor:
+                    v === 0
+                      ? theme.cardBorder
+                      : `rgba(${Math.round(255 * v)}, ${Math.round(255 * (1 - v * 0.5))}, 59, ${0.3 + v * 0.7})`,
+                },
               ]}
             />
           ))}
@@ -509,21 +541,21 @@ function generateInsights(stats, dailyData, alarmStats) {
   
   if (stats.onTimeRate >= 90) {
     insights.push({
-      icon: 'trophy',
+      icon: 'trophy-outline',
       color: theme => theme.secondary,
       title: 'Wake-Up Champion!',
       desc: 'You\'re waking up on time 90%+ of the time. Incredible consistency!',
     });
   } else if (stats.onTimeRate >= 70) {
     insights.push({
-      icon: 'thumbs-up',
+      icon: 'thumbs-up-outline',
       color: theme => theme.success,
       title: 'Great Progress',
       desc: 'You\'re waking up on time most days. Keep building that streak!',
     });
   } else if (stats.total > 0) {
     insights.push({
-      icon: 'alert-circle',
+      icon: 'alert-circle-outline',
       color: theme => theme.danger,
       title: 'Room for Improvement',
       desc: `Only ${stats.onTimeRate}% on-time rate. Try a wake-up challenge or earlier bedtime.`,
@@ -532,7 +564,7 @@ function generateInsights(stats, dailyData, alarmStats) {
   
   if (stats.streak >= 7) {
     insights.push({
-      icon: 'flame',
+      icon: 'flame-outline',
       color: theme => theme.secondary,
       title: `${stats.streak}-Day Streak!`,
       desc: 'You\'re on fire! This is your longest streak in a while.',
@@ -541,7 +573,7 @@ function generateInsights(stats, dailyData, alarmStats) {
   
   if (parseFloat(stats.avgSnoozes) > 2) {
     insights.push({
-      icon: 'bed',
+      icon: 'bed-outline',
       color: theme => theme.warning || theme.secondary,
       title: 'Heavy Snoozer',
       desc: `Averaging ${stats.avgSnoozes} snoozes per alarm. Try placing phone across the room.`,
@@ -553,7 +585,7 @@ function generateInsights(stats, dailyData, alarmStats) {
     const best = alarmStats[0];
     if (parseFloat(best.rate) >= 90) {
       insights.push({
-        icon: 'star',
+        icon: 'star-outline',
         color: theme => theme.secondary,
         title: `"${best.label}" is your best alarm`,
         desc: `${best.rate}% on-time rate with only ${best.avgSnoozes} avg snoozes.`,
@@ -584,7 +616,7 @@ function generateInsights(stats, dailyData, alarmStats) {
   
   if (weekdayRate > 0 && weekendRate > 0 && Math.abs(weekdayRate - weekendRate) > 20) {
     insights.push({
-      icon: 'calendar',
+      icon: 'calendar-outline',
       color: theme => theme.accent,
       title: weekdayRate > weekendRate ? 'Weekday Warrior' : 'Weekend Sleeper',
       desc: `You wake up ${weekdayRate > weekendRate ? 'better on weekdays' : 'better on weekends'} by ${Math.abs(weekdayRate - weekendRate).toFixed(0)}%.`,
@@ -600,105 +632,98 @@ const theme = { success: '#10B981', danger: '#EF4444', secondary: '#F59E0B', acc
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 18, gap: 18 },
+  content: { paddingHorizontal: 18, gap: 20 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    gap: 12,
   },
   pageTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 30,
-    letterSpacing: -0.6,
-  },
-  pageSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    marginTop: 3,
+    fontSize: 32,
+    letterSpacing: -0.8,
   },
   rangeSelector: {
     flexDirection: 'row',
-    gap: 6,
-    backgroundColor: '#151924',
-    borderRadius: 12,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 999,
+    padding: 3,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   rangeBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
   rangeBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
+    fontSize: 11,
   },
   metricsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 10,
   },
   statCard: {
     flex: 1,
-    minWidth: '47%',
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
-    gap: 8,
+    minWidth: '46%',
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 4,
   },
   statHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  statIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  trendBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 4,
   },
   statValue: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 28,
-    letterSpacing: -0.5,
+    letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'],
   },
   statTitle: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    letterSpacing: 0.5,
   },
   statSubtitle: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 10,
-    marginTop: 2,
+    fontSize: 11,
+    opacity: 0.7,
+  },
+  section: {
+    gap: 8,
+  },
+  sectionLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+    letterSpacing: 0.8,
+    marginLeft: 4,
+    opacity: 0.7,
   },
   chartCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 20,
-    gap: 16,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+    gap: 12,
   },
-  chartTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
+  listCard: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
   },
-  chartContainer: { width: '100%' },
+  chartContainer: {
+    width: '100%',
+    alignItems: 'center',
+  },
   chartLegend: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 20,
-    marginTop: 8,
+    gap: 18,
+    marginTop: 6,
   },
   legendItem: {
     flexDirection: 'row',
@@ -706,114 +731,116 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   legendText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
+    opacity: 0.75,
   },
   alarmStatRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
+    paddingVertical: 13,
   },
   alarmStatInfo: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
+    paddingRight: 10,
   },
   alarmColorDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   alarmStatLabel: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 14,
+    flexShrink: 1,
   },
   alarmStatMetrics: {
     alignItems: 'flex-end',
   },
   alarmStatRate: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
+    fontSize: 15,
     fontVariant: ['tabular-nums'],
   },
   alarmStatDetail: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    marginTop: 2,
+    marginTop: 1,
+    opacity: 0.75,
   },
-  heatmapContainer: { gap: 8 },
+  heatmapContainer: {
+    gap: 10,
+  },
   heatmapHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 40,
-    gap: 4,
+    paddingLeft: 36,
+    gap: 3,
   },
   heatmapHourLabel: {
-    width: 32,
+    width: 14,
     textAlign: 'center',
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 8,
+    opacity: 0.7,
   },
-  heatmapGrid: { gap: 4 },
+  heatmapGrid: {
+    gap: 3,
+  },
   heatmapRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   heatmapDayLabel: {
-    width: 32,
+    width: 30,
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
+    fontSize: 10,
+    opacity: 0.75,
   },
   heatmapCells: {
     flexDirection: 'row',
-    gap: 4,
+    gap: 3,
   },
   heatmapCell: {
-    width: 32,
-    height: 32,
-    borderRadius: 6,
+    width: 14,
+    height: 14,
+    borderRadius: 3,
   },
   heatmapLegend: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingLeft: 40,
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 2,
   },
   legendGradient: {
     flexDirection: 'row',
-    gap: 2,
+    gap: 3,
   },
   legendColor: {
-    flex: 1,
-    height: 12,
-    borderRadius: 4,
+    width: 12,
+    height: 10,
+    borderRadius: 2,
   },
-  insightsList: { gap: 12 },
   insightItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    paddingVertical: 13,
   },
-  insightIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
+  insightContent: {
+    flex: 1,
   },
-  insightContent: { flex: 1 },
   insightTitle: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
@@ -823,24 +850,22 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
     lineHeight: 18,
+    opacity: 0.8,
   },
-  emptyCard: {
-    marginTop: 28,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 40,
+  emptyState: {
+    paddingVertical: 32,
     alignItems: 'center',
+    gap: 4,
   },
   emptyTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
-    marginTop: 16,
+    fontSize: 15,
+    marginTop: 4,
   },
   emptyDesc: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
+    fontSize: 12,
+    opacity: 0.75,
     textAlign: 'center',
-    lineHeight: 20,
-    marginTop: 6,
   },
 });

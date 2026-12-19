@@ -93,20 +93,18 @@ export default function AlarmsTabScreen() {
         contentContainerStyle={[
           styles.scrollContent,
           contentStyle,
-          { paddingTop: Math.max(insets.top, 12) + 12, paddingBottom: 96 },
+          { paddingTop: Math.max(insets.top, 12) + 16, paddingBottom: 112 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Flagship Editorial Header */}
+        {/* Minimal Floating Header */}
         <View style={styles.header}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
+          <View style={styles.headerLeft}>
             <View style={styles.titleRow}>
               <Text style={[styles.pageTitle, { color: theme.text }]}>Alarm</Text>
-              <View style={[styles.liveClockChip, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-                <Text style={[styles.liveClockText, { color: theme.textSecondary }]}>
-                  {liveClock.time}:{liveSecs} {liveClock.period}
-                </Text>
-              </View>
+              <Text style={[styles.liveClockText, { color: theme.textMuted }]}>
+                {liveClock.time}:{liveSecs} {liveClock.period}
+              </Text>
             </View>
             <Text
               style={[
@@ -125,62 +123,55 @@ export default function AlarmsTabScreen() {
                 haptic('light');
                 setNapModalOpen(true);
               }}
-              style={[
-                styles.iconBtn,
-                { backgroundColor: theme.card, borderColor: theme.cardBorder },
-              ]}
+              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.45 : 1 }]}
             >
-              <Ionicons name="flash-outline" size={19} color={theme.text} />
+              <Ionicons name="flash-outline" size={20} color={theme.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => {
                 haptic('light');
                 setNightstandOpen(true);
               }}
-              style={[
-                styles.iconBtn,
-                { backgroundColor: theme.card, borderColor: theme.cardBorder },
-              ]}
+              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.45 : 1 }]}
             >
-              <Ionicons name="moon-outline" size={18} color={theme.text} />
+              <Ionicons name="moon-outline" size={19} color={theme.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => {
                 haptic('light');
                 router.push('/settings');
               }}
-              style={[
-                styles.iconBtn,
-                { backgroundColor: theme.card, borderColor: theme.cardBorder },
-              ]}
+              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.45 : 1 }]}
             >
-              <Ionicons name="settings-outline" size={19} color={theme.text} />
+              <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
 
         {/* Alarm Profile Selector */}
-        <AlarmProfileSelector
-          profile={activeProfile}
-          onProfileChange={setActiveProfile}
-          theme={theme}
-        />
+        <View style={styles.profileWrap}>
+          <AlarmProfileSelector
+            profile={activeProfile}
+            onProfileChange={setActiveProfile}
+            theme={theme}
+          />
+        </View>
 
-        {/* Active 3-Minute Snooze Live Strip */}
+        {/* Active 3-Minute Snooze Hairline Strip */}
         {activeSnooze && snoozeRemainingSecs > 0 && (
           <View
             style={[
               styles.snoozeBanner,
-              { backgroundColor: theme.accentSoft, borderColor: `${theme.accent}66` },
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
             ]}
           >
             <View style={styles.snoozeBannerLeft}>
-              <Ionicons name="bed-outline" size={18} color={theme.accent} />
+              <Ionicons name="bed-outline" size={17} color={theme.accent} />
               <View>
                 <Text style={[styles.snoozeBannerTitle, { color: theme.text }]}>
                   Snoozed • {activeSnooze.alarm?.label || 'Alarm'}
                 </Text>
-                <Text style={[styles.snoozeBannerSub, { color: theme.accent }]}>
+                <Text style={[styles.snoozeBannerSub, { color: theme.textSecondary }]}>
                   Ringing again in {formatTimerRemaining(snoozeRemainingSecs)}
                 </Text>
               </View>
@@ -188,33 +179,41 @@ export default function AlarmsTabScreen() {
 
             <Pressable
               onPress={cancelSnooze}
-              style={[styles.dismissSnoozeBtn, { backgroundColor: theme.card }]}
+              style={({ pressed }) => [
+                styles.dismissSnoozeBtn,
+                { opacity: pressed ? 0.5 : 1 },
+              ]}
             >
-              <Text style={[styles.dismissSnoozeText, { color: theme.text }]}>Turn Off</Text>
+              <Text style={[styles.dismissSnoozeText, { color: theme.accent }]}>
+                Turn Off
+              </Text>
             </Pressable>
           </View>
         )}
 
         {/* Alarm List */}
         {sortedAlarms.length === 0 ? (
-          <View
-            style={[
-              styles.emptyCard,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-            ]}
-          >
-            <View style={[styles.emptyIconWrap, { backgroundColor: theme.accentSoft }]}>
-              <Ionicons name="alarm-outline" size={32} color={theme.accent} />
-            </View>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>No alarms scheduled</Text>
-            <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
-              Add an alarm with custom ringtones, gradual volume fade-in, and 3-minute safety snooze.
+          <View style={styles.emptyState}>
+            <Ionicons
+              name="alarm-outline"
+              size={28}
+              color={theme.textMuted}
+              style={styles.emptyIcon}
+            />
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>
+              No alarms scheduled
+            </Text>
+            <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
+              Tap + to create your first alarm
             </Text>
             <Pressable
               onPress={() => router.push('/set-alarm')}
-              style={[styles.emptyBtn, { backgroundColor: theme.accent }]}
+              style={({ pressed }) => [
+                styles.emptyBtn,
+                { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
+              ]}
             >
-              <Ionicons name="add" size={18} color="#FFFFFF" />
+              <Ionicons name="add" size={17} color="#FFFFFF" />
               <Text style={styles.emptyBtnText}>Add Alarm</Text>
             </Pressable>
           </View>
@@ -239,21 +238,22 @@ export default function AlarmsTabScreen() {
         )}
       </ScrollView>
 
-      {/* Clean Matte FAB */}
+      {/* Quiet Matte FAB */}
       <Pressable
         onPress={() => {
           haptic('medium');
           router.push('/set-alarm');
         }}
-        style={[
+        style={({ pressed }) => [
           styles.fab,
           {
             backgroundColor: theme.accent,
-            shadowColor: theme.accent,
+            bottom: Math.max(insets.bottom, 20) + 8,
+            opacity: pressed ? 0.85 : 1,
           },
         ]}
       >
-        <Ionicons name="add" size={28} color="#FFFFFF" />
+        <Ionicons name="add" size={26} color="#FFFFFF" />
       </Pressable>
 
       {/* Quick Nap Modal Sheet */}
@@ -271,22 +271,26 @@ export default function AlarmsTabScreen() {
               { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
             ]}
           >
+            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
             <Text style={[styles.sheetTitle, { color: theme.text }]}>Quick Power Nap</Text>
-            <Text style={[styles.sheetSub, { color: theme.textSecondary }]}>
-              Schedules a one-time alarm starting now
+            <Text style={[styles.sheetSub, { color: theme.textMuted }]}>
+              One-time alarm starting now
             </Text>
             <View style={styles.napGrid}>
               {NAP_PRESETS.map((m) => (
                 <Pressable
                   key={m}
                   onPress={() => handleQuickNap(m)}
-                  style={[
+                  style={({ pressed }) => [
                     styles.napBtn,
-                    { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                    {
+                      backgroundColor: theme.card,
+                      borderColor: theme.cardBorder,
+                      opacity: pressed ? 0.6 : 1,
+                    },
                   ]}
                 >
-                  <Text style={[styles.napBtnVal, { color: theme.accent }]}>{m}m</Text>
-                  <Text style={[styles.napBtnLabel, { color: theme.textSecondary }]}>Nap</Text>
+                  <Text style={[styles.napBtnVal, { color: theme.text }]}>{m}m</Text>
                 </Pressable>
               ))}
             </View>
@@ -309,9 +313,10 @@ export default function AlarmsTabScreen() {
               { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
             ]}
           >
+            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
             {actionAlarm && (
               <>
-                <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                <Text style={[styles.sheetTitle, { color: theme.text, marginBottom: 12 }]}>
                   {actionAlarm.label || 'Alarm'}
                 </Text>
 
@@ -321,9 +326,9 @@ export default function AlarmsTabScreen() {
                     setActionAlarm(null);
                     router.push({ pathname: '/set-alarm', params: { id: target.id } });
                   }}
-                  style={[styles.sheetRow, { borderBottomColor: theme.cardBorder }]}
+                  style={({ pressed }) => [styles.sheetRow, { opacity: pressed ? 0.5 : 1 }]}
                 >
-                  <Ionicons name="create-outline" size={19} color={theme.text} />
+                  <Ionicons name="create-outline" size={19} color={theme.textSecondary} />
                   <Text style={[styles.sheetRowText, { color: theme.text }]}>Edit Alarm</Text>
                 </Pressable>
 
@@ -333,7 +338,7 @@ export default function AlarmsTabScreen() {
                     setActionAlarm(null);
                     triggerRinging(target);
                   }}
-                  style={[styles.sheetRow, { borderBottomColor: theme.cardBorder }]}
+                  style={({ pressed }) => [styles.sheetRow, { opacity: pressed ? 0.5 : 1 }]}
                 >
                   <Ionicons name="notifications-outline" size={19} color={theme.accent} />
                   <Text style={[styles.sheetRowText, { color: theme.text }]}>
@@ -350,7 +355,7 @@ export default function AlarmsTabScreen() {
                         setActionAlarm(null);
                         toggleSkipNext(target.id);
                       }}
-                      style={[styles.sheetRow, { borderBottomColor: theme.cardBorder }]}
+                      style={({ pressed }) => [styles.sheetRow, { opacity: pressed ? 0.5 : 1 }]}
                     >
                       <Ionicons
                         name="skip-forward-outline"
@@ -369,11 +374,13 @@ export default function AlarmsTabScreen() {
                     setActionAlarm(null);
                     duplicateAlarm(target.id);
                   }}
-                  style={[styles.sheetRow, { borderBottomColor: theme.cardBorder }]}
+                  style={({ pressed }) => [styles.sheetRow, { opacity: pressed ? 0.5 : 1 }]}
                 >
-                  <Ionicons name="copy-outline" size={19} color={theme.text} />
+                  <Ionicons name="copy-outline" size={19} color={theme.textSecondary} />
                   <Text style={[styles.sheetRowText, { color: theme.text }]}>Duplicate</Text>
                 </Pressable>
+
+                <View style={[styles.sheetDivider, { backgroundColor: theme.cardBorder }]} />
 
                 <Pressable
                   onPress={() => {
@@ -381,7 +388,7 @@ export default function AlarmsTabScreen() {
                     setActionAlarm(null);
                     deleteAlarm(target.id);
                   }}
-                  style={[styles.sheetRow, { borderBottomWidth: 0 }]}
+                  style={({ pressed }) => [styles.sheetRow, { opacity: pressed ? 0.5 : 1 }]}
                 >
                   <Ionicons name="trash-outline" size={19} color={theme.danger} />
                   <Text style={[styles.sheetRowText, { color: theme.danger }]}>Delete Alarm</Text>
@@ -411,45 +418,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: 24,
+  },
+  headerLeft: {
+    flex: 1,
+    paddingRight: 12,
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: 10,
   },
   pageTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 30,
-    letterSpacing: -0.6,
-  },
-  liveClockChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
+    fontSize: 32,
+    letterSpacing: -0.8,
   },
   liveClockText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    opacity: 0.65,
     fontVariant: ['tabular-nums'],
   },
   nextSub: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    marginTop: 5,
+    marginTop: 4,
+    opacity: 0.85,
   },
   headerActions: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    gap: 4,
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  profileWrap: {
+    marginBottom: 18,
   },
   snoozeBanner: {
     flexDirection: 'row',
@@ -457,9 +467,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 14,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 16,
   },
   snoozeBannerLeft: {
     flexDirection: 'row',
@@ -473,54 +483,46 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   snoozeBannerSub: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
   dismissSnoozeBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   dismissSnoozeText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
+    fontSize: 13,
   },
-  emptyCard: {
-    marginTop: 28,
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 32,
+  emptyState: {
+    marginTop: 64,
+    paddingHorizontal: 24,
     alignItems: 'center',
   },
-  emptyIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
+  emptyIcon: {
+    opacity: 0.55,
+    marginBottom: 12,
   },
   emptyTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
+    fontSize: 16,
   },
   emptyDesc: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
     textAlign: 'center',
-    lineHeight: 20,
-    marginTop: 6,
-    marginBottom: 20,
+    marginTop: 4,
+    marginBottom: 22,
   },
   emptyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 14,
+    paddingVertical: 11,
+    borderRadius: 999,
   },
   emptyBtnText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -530,38 +532,47 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: 20,
-    bottom: 20,
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOpacity: 0.38,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 8,
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end',
   },
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    padding: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     paddingBottom: 34,
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 16,
+    opacity: 0.6,
   },
   sheetTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
-    marginBottom: 4,
+    fontSize: 17,
+    marginBottom: 2,
   },
   sheetSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    marginBottom: 16,
+    marginBottom: 18,
   },
   napGrid: {
     flexDirection: 'row',
@@ -570,28 +581,26 @@ const styles = StyleSheet.create({
   napBtn: {
     flex: 1,
     paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
   },
   napBtnVal: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-  },
-  napBtnLabel: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 15,
   },
   sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 15,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 14,
+    paddingVertical: 13,
   },
   sheetRowText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 15,
+  },
+  sheetDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 6,
   },
 });

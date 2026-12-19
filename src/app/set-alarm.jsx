@@ -120,13 +120,11 @@ export default function SetAlarmScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      {/* Borderless Floating Header */}
       <View
         style={[
           styles.header,
-          {
-            paddingTop: Math.max(insets.top, 12) + 8,
-            borderBottomColor: theme.cardBorder,
-          },
+          { paddingTop: Math.max(insets.top, 12) + 10 },
         ]}
       >
         <Pressable
@@ -134,18 +132,23 @@ export default function SetAlarmScreen() {
             audioEngine.stopAlarmSound();
             router.back();
           }}
-          hitSlop={10}
+          hitSlop={12}
+          style={({ pressed }) => ({ opacity: pressed ? 0.45 : 1 })}
         >
           <Text style={[styles.cancelText, { color: theme.textSecondary }]}>Cancel</Text>
         </Pressable>
 
         <Text style={[styles.headerTitle, { color: theme.text }]}>
-          {existing ? 'Edit Alarm' : 'Add Alarm'}
+          {existing ? 'Edit Alarm' : 'New Alarm'}
         </Text>
 
         <Pressable
           onPress={handleSave}
-          style={[styles.saveBtn, { backgroundColor: theme.accent }]}
+          hitSlop={12}
+          style={({ pressed }) => [
+            styles.saveBtn,
+            { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
+          ]}
         >
           <Text style={styles.saveText}>Save</Text>
         </Pressable>
@@ -154,7 +157,7 @@ export default function SetAlarmScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(insets.bottom, 20) + 24 },
+          { paddingBottom: Math.max(insets.bottom, 20) + 32 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -174,7 +177,7 @@ export default function SetAlarmScreen() {
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={styles.rowBetween}>
             <Text style={[styles.sectionLabel, { color: theme.text }]}>Repeat</Text>
-            <Text style={[styles.sectionValue, { color: theme.accent }]}>
+            <Text style={[styles.sectionValue, { color: theme.textMuted }]}>
               {formatRepeatDays(repeatDays)}
             </Text>
           </View>
@@ -186,12 +189,21 @@ export default function SetAlarmScreen() {
                 <Pressable
                   key={wd.index}
                   onPress={() => toggleDay(wd.index)}
-                  style={[
+                  style={({ pressed }) => [
                     styles.dayBtn,
-                    { backgroundColor: active ? theme.accent : theme.cardElevated },
+                    {
+                      backgroundColor: active ? theme.accent : 'transparent',
+                      borderColor: active ? theme.accent : theme.cardBorder,
+                      opacity: pressed ? 0.6 : 1,
+                    },
                   ]}
                 >
-                  <Text style={[styles.dayBtnText, { color: active ? '#FFFFFF' : theme.textSecondary }]}>
+                  <Text
+                    style={[
+                      styles.dayBtnText,
+                      { color: active ? '#FFFFFF' : theme.textSecondary },
+                    ]}
+                  >
                     {wd.short}
                   </Text>
                 </Pressable>
@@ -216,20 +228,25 @@ export default function SetAlarmScreen() {
 
           <Pressable
             onPress={() => setSoundSheetOpen(true)}
-            style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}
+            style={({ pressed }) => [
+              styles.listRow,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
             <Text style={[styles.rowTitle, { color: theme.text }]}>Sound</Text>
             <View style={styles.rowRight}>
-              <Text style={[styles.rowVal, { color: theme.accent }]}>{selectedSound.name}</Text>
-              <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
+              <Text style={[styles.rowVal, { color: theme.textSecondary }]}>
+                {selectedSound.name}
+              </Text>
+              <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
             </View>
           </Pressable>
 
           <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>3-Min Snooze on Stop</Text>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Safety Snooze on Stop</Text>
               <Text style={[styles.rowHint, { color: theme.textMuted }]}>
-                Pressing Stop arms a {snoozeMinutes}m safety repeat
+                Pressing Stop arms a {snoozeMinutes}m repeat
               </Text>
             </View>
             <GlowSwitch
@@ -241,14 +258,21 @@ export default function SetAlarmScreen() {
 
           <Pressable
             onPress={() => setShowAdvanced((v) => !v)}
-            style={[styles.listRow, { borderBottomWidth: showAdvanced ? StyleSheet.hairlineWidth : 0, borderBottomColor: theme.cardBorder }]}
+            style={({ pressed }) => [
+              styles.listRow,
+              {
+                borderBottomWidth: showAdvanced ? StyleSheet.hairlineWidth : 0,
+                borderBottomColor: theme.cardBorder,
+                opacity: pressed ? 0.6 : 1,
+              },
+            ]}
           >
-            <Text style={[styles.rowTitle, { color: theme.textSecondary }]}>
-              More Options (Volume, Sunrise, Vibration)
+            <Text style={[styles.rowTitle, { color: theme.textMuted }]}>
+              More Options
             </Text>
             <Ionicons
               name={showAdvanced ? 'chevron-up' : 'chevron-down'}
-              size={16}
+              size={15}
               color={theme.textMuted}
             />
           </Pressable>
@@ -258,40 +282,64 @@ export default function SetAlarmScreen() {
               <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Volume</Text>
                 <View style={styles.segRow}>
-                  {[0.4, 0.7, 0.9, 1.0].map((v) => (
-                    <Pressable
-                      key={v}
-                      onPress={() => setVolume(v)}
-                      style={[
-                        styles.segChip,
-                        { backgroundColor: volume === v ? theme.accent : theme.cardElevated },
-                      ]}
-                    >
-                      <Text style={[styles.segText, { color: volume === v ? '#FFF' : theme.textSecondary }]}>
-                        {Math.round(v * 100)}%
-                      </Text>
-                    </Pressable>
-                  ))}
+                  {[0.4, 0.7, 0.9, 1.0].map((v) => {
+                    const active = volume === v;
+                    return (
+                      <Pressable
+                        key={v}
+                        onPress={() => setVolume(v)}
+                        style={({ pressed }) => [
+                          styles.segChip,
+                          {
+                            backgroundColor: active ? theme.accent : 'transparent',
+                            borderColor: active ? theme.accent : theme.cardBorder,
+                            opacity: pressed ? 0.6 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.segText,
+                            { color: active ? '#FFFFFF' : theme.textSecondary },
+                          ]}
+                        >
+                          {Math.round(v * 100)}%
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               </View>
 
               <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Snooze Duration</Text>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Snooze</Text>
                 <View style={styles.segRow}>
-                  {SNOOZE_MINS.map((m) => (
-                    <Pressable
-                      key={m}
-                      onPress={() => setSnoozeMinutes(m)}
-                      style={[
-                        styles.segChip,
-                        { backgroundColor: snoozeMinutes === m ? theme.accent : theme.cardElevated },
-                      ]}
-                    >
-                      <Text style={[styles.segText, { color: snoozeMinutes === m ? '#FFF' : theme.textSecondary }]}>
-                        {m}m
-                      </Text>
-                    </Pressable>
-                  ))}
+                  {SNOOZE_MINS.map((m) => {
+                    const active = snoozeMinutes === m;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => setSnoozeMinutes(m)}
+                        style={({ pressed }) => [
+                          styles.segChip,
+                          {
+                            backgroundColor: active ? theme.accent : 'transparent',
+                            borderColor: active ? theme.accent : theme.cardBorder,
+                            opacity: pressed ? 0.6 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.segText,
+                            { color: active ? '#FFFFFF' : theme.textSecondary },
+                          ]}
+                        >
+                          {m}m
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               </View>
 
@@ -301,47 +349,52 @@ export default function SetAlarmScreen() {
               </View>
 
               <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Sunrise Screen Glow</Text>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Sunrise Glow</Text>
                 <GlowSwitch value={sunriseGlow} onValueChange={() => setSunriseGlow((v) => !v)} theme={theme} />
               </View>
 
               <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Flip Phone to Snooze</Text>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Flip to Snooze</Text>
                 <GlowSwitch value={flipToSnooze} onValueChange={() => setFlipToSnooze((v) => !v)} theme={theme} />
               </View>
 
-              <View style={[styles.listRow, { borderBottomColor: vibrate ? theme.cardBorder : 'transparent' }]}>
+              <View style={[styles.listRow, { borderBottomColor: vibrate ? 'transparent' : theme.cardBorder }]}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Vibration</Text>
                 <GlowSwitch value={vibrate} onValueChange={() => setVibrate((v) => !v)} theme={theme} />
               </View>
 
               {vibrate && (
-                <View style={styles.subSegRow}>
-                  {VIBRATION_MODES.map((m) => (
-                    <Pressable
-                      key={m}
-                      onPress={() => setVibrationPattern(m)}
-                      style={[
-                        styles.segChip,
-                        {
-                          flex: 1,
-                          backgroundColor: vibrationPattern === m ? theme.accentSoft : theme.cardElevated,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.segText,
+                <View style={[styles.subSegRow, { borderBottomColor: theme.cardBorder }]}>
+                  {VIBRATION_MODES.map((m) => {
+                    const active = vibrationPattern === m;
+                    return (
+                      <Pressable
+                        key={m}
+                        onPress={() => setVibrationPattern(m)}
+                        style={({ pressed }) => [
+                          styles.segChip,
                           {
-                            color: vibrationPattern === m ? theme.accent : theme.textSecondary,
-                            textTransform: 'capitalize',
+                            flex: 1,
+                            backgroundColor: active ? theme.accent : 'transparent',
+                            borderColor: active ? theme.accent : theme.cardBorder,
+                            opacity: pressed ? 0.6 : 1,
                           },
                         ]}
                       >
-                        {m}
-                      </Text>
-                    </Pressable>
-                  ))}
+                        <Text
+                          style={[
+                            styles.segText,
+                            {
+                              color: active ? '#FFFFFF' : theme.textSecondary,
+                              textTransform: 'capitalize',
+                            },
+                          ]}
+                        >
+                          {m}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               )}
 
@@ -359,9 +412,9 @@ export default function SetAlarmScreen() {
               {/* Smart Alarm / Sleep Phase Detection */}
               <View style={[styles.listRow, { borderBottomWidth: 0 }]}>
                 <SmartAlarmSettings
-                  alarm={{ 
-                    id: existing?.id || 'new', 
-                    smartAlarm: existing?.smartAlarm 
+                  alarm={{
+                    id: existing?.id || 'new',
+                    smartAlarm: existing?.smartAlarm,
                   }}
                   onUpdate={updateAlarm}
                   theme={theme}
@@ -375,7 +428,7 @@ export default function SetAlarmScreen() {
         {existing && (
           <Pressable
             onPress={handleDelete}
-            style={[styles.deleteBtn, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+            style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
           >
             <Text style={[styles.deleteText, { color: theme.danger }]}>Delete Alarm</Text>
           </Pressable>
@@ -385,7 +438,7 @@ export default function SetAlarmScreen() {
       {/* Dedicated Sound Picker Modal Sheet */}
       <Modal
         visible={soundSheetOpen}
-        animationType="slide"
+        animationType="fade"
         transparent
         onRequestClose={() => {
           audioEngine.stopAlarmSound();
@@ -393,22 +446,42 @@ export default function SetAlarmScreen() {
           setSoundSheetOpen(false);
         }}
       >
-        <View style={styles.backdrop}>
-          <View style={[styles.soundSheet, { backgroundColor: theme.bgSecondary }]}>
-            <View style={[styles.soundHeader, { borderBottomColor: theme.cardBorder }]}>
-              <Text style={[styles.soundSheetTitle, { color: theme.text }]}>Alarm Ringtone</Text>
+        <Pressable
+          style={styles.backdrop}
+          onPress={() => {
+            audioEngine.stopAlarmSound();
+            setPreviewingId(null);
+            setSoundSheetOpen(false);
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={[
+              styles.soundSheet,
+              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+            ]}
+          >
+            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+
+            <View style={styles.soundHeader}>
+              <Text style={[styles.soundSheetTitle, { color: theme.text }]}>Ringtone</Text>
               <Pressable
                 onPress={() => {
                   audioEngine.stopAlarmSound();
                   setPreviewingId(null);
                   setSoundSheetOpen(false);
                 }}
+                hitSlop={10}
+                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
               >
                 <Text style={[styles.doneText, { color: theme.accent }]}>Done</Text>
               </Pressable>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, gap: 8 }}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.soundList}
+            >
               {ALARM_SOUNDS.map((s) => {
                 const selected = soundId === s.id;
                 const isPreview = previewingId === s.id;
@@ -419,39 +492,54 @@ export default function SetAlarmScreen() {
                       haptic('light');
                       setSoundId(s.id);
                     }}
-                    style={[
+                    style={({ pressed }) => [
                       styles.soundItem,
                       {
-                        backgroundColor: selected ? theme.accentSoft : theme.card,
-                        borderColor: selected ? theme.accent : theme.cardBorder,
+                        backgroundColor: selected ? theme.card : 'transparent',
+                        borderColor: selected ? theme.cardBorder : 'transparent',
+                        opacity: pressed ? 0.6 : 1,
                       },
                     ]}
                   >
-                    <Ionicons
-                      name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                      size={20}
-                      color={selected ? theme.accent : theme.textMuted}
-                      style={{ marginRight: 10 }}
-                    />
+                    <View style={styles.checkCol}>
+                      {selected && (
+                        <Ionicons name="checkmark" size={18} color={theme.accent} />
+                      )}
+                    </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.soundName, { color: theme.text }]}>{s.name}</Text>
-                      <Text style={[styles.soundMeta, { color: theme.textSecondary }]}>
+                      <Text
+                        style={[
+                          styles.soundName,
+                          { color: selected ? theme.text : theme.textSecondary },
+                        ]}
+                      >
+                        {s.name}
+                      </Text>
+                      <Text style={[styles.soundMeta, { color: theme.textMuted }]}>
                         {s.tag} • {s.intensity}
                       </Text>
                     </View>
                     {s.asset && (
                       <Pressable
                         onPress={() => handlePreviewSound(s.id)}
-                        style={[styles.previewBtn, { backgroundColor: theme.cardElevated }]}
+                        hitSlop={10}
+                        style={({ pressed }) => [
+                          styles.previewBtn,
+                          { opacity: pressed ? 0.45 : 1 },
+                        ]}
                       >
-                        <Ionicons name={isPreview ? 'stop' : 'play'} size={15} color={theme.accent} />
+                        <Ionicons
+                          name={isPreview ? 'stop' : 'play-outline'}
+                          size={17}
+                          color={isPreview ? theme.accent : theme.textSecondary}
+                        />
                       </Pressable>
                     )}
                   </Pressable>
                 );
               })}
             </ScrollView>
-            
+
             {/* Custom Sound Importer */}
             <CustomSoundImporter
               theme={theme}
@@ -461,9 +549,8 @@ export default function SetAlarmScreen() {
                 setSoundSheetOpen(false);
               }}
             />
-            
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
     </View>
   );
@@ -475,12 +562,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingBottom: 14,
   },
   cancelText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 15,
   },
   headerTitle: {
@@ -489,22 +575,24 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   saveText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 13,
     color: '#FFFFFF',
   },
   content: {
-    padding: 16,
-    gap: 12,
+    paddingHorizontal: 18,
+    paddingTop: 4,
+    gap: 14,
   },
   card: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -512,32 +600,34 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   sectionLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
   },
   sectionValue: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    opacity: 0.75,
   },
   daysGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 12,
+    marginTop: 14,
   },
   dayBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontSize: 12,
   },
   groupCard: {
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
   },
   listRow: {
@@ -548,29 +638,30 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowTitle: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 14,
   },
   rowHint: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
     marginTop: 2,
+    opacity: 0.75,
   },
   inlineInput: {
     flex: 1,
     marginLeft: 16,
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 15,
+    fontSize: 14,
     paddingVertical: 2,
   },
   rowRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   rowVal: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
   },
   segRow: {
     flexDirection: 'row',
@@ -579,45 +670,55 @@ const styles = StyleSheet.create({
   subSegRow: {
     flexDirection: 'row',
     gap: 6,
-    paddingVertical: 12,
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   segChip: {
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
   },
   segText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
+    fontSize: 11,
   },
   deleteBtn: {
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingVertical: 15,
+    paddingVertical: 14,
     alignItems: 'center',
+    marginTop: 4,
   },
   deleteText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end',
   },
   soundSheet: {
     height: '76%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 10,
+    opacity: 0.6,
   },
   soundHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 12,
   },
   soundSheetTitle: {
     fontFamily: 'Ubuntu_500Medium',
@@ -625,14 +726,26 @@ const styles = StyleSheet.create({
   },
   doneText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
+  },
+  soundList: {
+    paddingHorizontal: 16,
+    paddingBottom: 20,
+    gap: 4,
   },
   soundItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 13,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
+  },
+  checkCol: {
+    width: 26,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
   },
   soundName: {
     fontFamily: 'Ubuntu_500Medium',
@@ -641,12 +754,12 @@ const styles = StyleSheet.create({
   soundMeta: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    marginTop: 2,
+    marginTop: 1,
+    opacity: 0.7,
   },
   previewBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },

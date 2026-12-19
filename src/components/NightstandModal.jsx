@@ -118,16 +118,22 @@ export default function NightstandModal({
           ]}
         />
 
+        {/* Quiet Borderless Top Bar */}
         <View style={styles.topBar}>
-          <View style={styles.statusChip}>
-            <Ionicons name="moon" size={14} color={theme.accent} />
-            <Text style={styles.statusChipText}>OLED Bedside Mode</Text>
+          <View style={styles.statusRow}>
+            <Ionicons name="moon-outline" size={13} color="rgba(255,255,255,0.4)" />
+            <Text style={styles.statusText}>Bedside</Text>
           </View>
-          <Pressable onPress={onClose} style={styles.closeBtn}>
+          <Pressable
+            onPress={onClose}
+            hitSlop={12}
+            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.35 : 0.65 }]}
+          >
             <Ionicons name="close" size={22} color="#FFFFFF" />
           </Pressable>
         </View>
 
+        {/* Pure OLED Clock Center */}
         <View
           style={[
             styles.clockCenter,
@@ -143,54 +149,68 @@ export default function NightstandModal({
               )}
             </View>
           </View>
+
           <Text style={styles.dateText}>{dateStr}</Text>
 
           {nextAlarmInfo ? (
-            <View style={styles.nextAlarmPill}>
-              <Ionicons name="alarm-outline" size={16} color={theme.secondary} />
+            <View style={styles.nextAlarmRow}>
+              <Ionicons name="alarm-outline" size={14} color="rgba(255,255,255,0.45)" />
               <Text style={styles.nextAlarmText}>
-                Next: {formatTimeParts(nextAlarmInfo.alarm.hour, nextAlarmInfo.alarm.minute, use24Hour).time}{' '}
+                {formatTimeParts(nextAlarmInfo.alarm.hour, nextAlarmInfo.alarm.minute, use24Hour).time}{' '}
                 {formatTimeParts(nextAlarmInfo.alarm.hour, nextAlarmInfo.alarm.minute, use24Hour).period}{' '}
                 • {formatCountdown(nextAlarmInfo.nextDate, now)}
               </Text>
             </View>
           ) : (
-            <Text style={styles.noAlarmText}>No active alarm scheduled</Text>
+            <Text style={styles.noAlarmText}>No active alarm</Text>
           )}
         </View>
 
+        {/* Minimal Bottom Controls */}
         <View style={styles.bottomControls}>
-          {/* Brightness Steps */}
+          {/* Borderless Brightness Steps */}
           <View style={styles.dimRow}>
-            <Ionicons name="sunny-outline" size={16} color="#64748B" />
-            {[0.25, 0.5, 0.75, 1.0].map((lvl) => (
-              <Pressable
-                key={lvl}
-                onPress={() => setDimLevel(lvl)}
-                style={[
-                  styles.dimChip,
-                  dimLevel === lvl && { borderColor: theme.accent, backgroundColor: theme.accentSoft },
-                ]}
-              >
-                <Text style={styles.dimChipText}>{Math.round(lvl * 100)}%</Text>
-              </Pressable>
-            ))}
+            <Ionicons name="sunny-outline" size={14} color="rgba(255,255,255,0.3)" />
+            {[0.25, 0.5, 0.75, 1.0].map((lvl) => {
+              const active = dimLevel === lvl;
+              return (
+                <Pressable
+                  key={lvl}
+                  onPress={() => setDimLevel(lvl)}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.dimChip, { opacity: pressed ? 0.5 : 1 }]}
+                >
+                  <Text
+                    style={[
+                      styles.dimChipText,
+                      active && { color: theme.accent, opacity: 1 },
+                    ]}
+                  >
+                    {Math.round(lvl * 100)}%
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
 
+          {/* Subtle Rain Toggle */}
           <Pressable
             onPress={toggleRain}
-            style={[
+            style={({ pressed }) => [
               styles.rainBtn,
-              rainActive && { borderColor: theme.accent, backgroundColor: theme.accentSoft },
+              {
+                borderColor: rainActive ? `${theme.accent}66` : 'rgba(255,255,255,0.1)',
+                opacity: pressed ? 0.6 : 1,
+              },
             ]}
           >
             <Ionicons
               name={rainActive ? 'rainy' : 'rainy-outline'}
-              size={18}
-              color={rainActive ? theme.accent : '#94A3B8'}
+              size={16}
+              color={rainActive ? theme.accent : 'rgba(255,255,255,0.45)'}
             />
-            <Text style={[styles.rainText, rainActive && { color: '#FFFFFF' }]}>
-              {rainActive ? 'Rain Ambience Playing (45m)' : 'Play Sleep Rain Ambience'}
+            <Text style={[styles.rainText, rainActive && { color: theme.accent }]}>
+              {rainActive ? 'Rain Ambience • 45m' : 'Sleep Rain Ambience'}
             </Text>
           </Pressable>
         </View>
@@ -204,34 +224,29 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#000000',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 52,
-    paddingBottom: 36,
+    paddingHorizontal: 28,
+    paddingTop: 56,
+    paddingBottom: 40,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  statusChip: {
+  statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    gap: 6,
   },
-  statusChipText: {
-    fontFamily: 'Ubuntu_500Medium',
+  statusText: {
+    fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    color: '#CBD5E1',
+    color: 'rgba(255,255,255,0.4)',
+    letterSpacing: 0.4,
   },
   closeBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -245,8 +260,8 @@ const styles = StyleSheet.create({
   },
   hugeTime: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 78,
-    letterSpacing: -2,
+    fontSize: 84,
+    letterSpacing: -3,
     fontVariant: ['tabular-nums'],
   },
   sideCol: {
@@ -255,79 +270,74 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   secsText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 22,
-    opacity: 0.75,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 19,
+    opacity: 0.45,
     fontVariant: ['tabular-nums'],
   },
   periodText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-    color: '#94A3B8',
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.4)',
   },
   dateText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 17,
-    color: '#94A3B8',
-    marginTop: 6,
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.45)',
+    marginTop: 4,
+    letterSpacing: 0.2,
   },
-  nextAlarmPill: {
+  nextAlarmRow: {
     marginTop: 22,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    gap: 7,
   },
   nextAlarmText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-    color: '#FDE68A',
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.55)',
+    fontVariant: ['tabular-nums'],
   },
   noAlarmText: {
-    marginTop: 20,
+    marginTop: 22,
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
-    color: '#64748B',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.28)',
   },
   bottomControls: {
-    gap: 14,
+    alignItems: 'center',
+    gap: 20,
   },
   dimRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 18,
   },
   dimChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
   dimChipText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    color: '#CBD5E1',
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.35)',
+    fontVariant: ['tabular-nums'],
   },
   rainBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    gap: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 20,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   rainText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-    color: '#94A3B8',
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.45)',
   },
 });

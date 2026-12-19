@@ -6,7 +6,7 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }) {
   const [trackWidth, setTrackWidth] = useState(0);
-  const thumbWidth = 66;
+  const thumbWidth = 48;
   const maxSlideRef = useRef(0);
 
   const panX = useRef(new Animated.Value(0)).current;
@@ -64,8 +64,7 @@ export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }
     >
       <Animated.View style={[styles.labelWrap, { opacity: labelOpacity }]}>
         <Text style={styles.label}>{label}</Text>
-        <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.75)" />
-        <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.45)" />
+        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.4)" />
       </Animated.View>
 
       <Animated.View
@@ -78,7 +77,7 @@ export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }
           },
         ]}
       >
-        <Ionicons name="alarm" size={24} color="#7F1D2E" />
+        <Ionicons name="arrow-forward" size={20} color="#0A0A0C" />
       </Animated.View>
     </View>
   );
@@ -87,40 +86,40 @@ export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }
 const styles = StyleSheet.create({
   track: {
     width: '100%',
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
+    height: 58,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     justifyContent: 'center',
     padding: 5,
     overflow: 'hidden',
   },
   labelWrap: {
     position: 'absolute',
-    left: 72,
+    left: 58,
     right: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
   },
   label: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.65)',
+    letterSpacing: 0.3,
   },
   thumb: {
-    height: 58,
-    borderRadius: 29,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 6,
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
   },
 });

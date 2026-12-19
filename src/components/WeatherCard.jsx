@@ -47,23 +47,17 @@ export default function WeatherCard({
   if (compact) {
     if (loading) {
       return (
-        <View style={[
-          styles.compactCard,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
-        ]}>
-          <ActivityIndicator size="small" color={theme.accent} />
+        <View style={styles.compactWrap}>
+          <ActivityIndicator size="small" color={theme.textMuted} />
         </View>
       );
     }
 
     if (error || !weather) {
       return (
-        <View style={[
-          styles.compactCard,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
-        ]}>
-          <Ionicons name="cloud-off-outline" size={20} color={theme.textMuted} />
-          <Text style={[styles.compactTemp, { color: theme.textMuted }]}>--°</Text>
+        <View style={styles.compactWrap}>
+          <Ionicons name="cloud-offline-outline" size={14} color={theme.textMuted} style={{ opacity: 0.5 }} />
+          <Text style={[styles.compactTemp, { color: theme.textMuted, opacity: 0.5 }]}>--°</Text>
         </View>
       );
     }
@@ -71,24 +65,16 @@ export default function WeatherCard({
     return (
       <Pressable
         onPress={onPress}
-        style={[
-          styles.compactCard,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
-        ]}
+        style={({ pressed }) => [styles.compactWrap, { opacity: pressed && onPress ? 0.55 : 1 }]}
       >
-        <View style={[
-          styles.weatherIconWrapper,
-          { backgroundColor: conditionInfo?.color + '20' || theme.accent + '20' },
-        ]}>
-          <Ionicons name={conditionInfo?.icon || 'sunny'} size={24} color={conditionInfo?.color || theme.accent} />
-        </View>
-        <View style={styles.compactInfo}>
-          <Text style={[styles.compactTemp, { color: theme.text }]}>{weather.temperature}°</Text>
-          <Text style={[styles.compactCondition, { color: theme.textSecondary }]}>{weather.condition}</Text>
-        </View>
-        {weather.city && (
-          <Text style={[styles.compactCity, { color: theme.textMuted }]}>{weather.city}</Text>
-        )}
+        <Ionicons
+          name={conditionInfo?.icon || 'sunny-outline'}
+          size={15}
+          color={conditionInfo?.color || theme.textSecondary}
+        />
+        <Text style={[styles.compactTemp, { color: theme.textSecondary }]}>
+          {weather.temperature}°
+        </Text>
       </Pressable>
     );
   }
@@ -96,23 +82,29 @@ export default function WeatherCard({
   // Full weather card
   if (loading) {
     return (
-      <View style={[
-        styles.fullCard,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
-      ]}>
-        <ActivityIndicator color={theme.accent} />
+      <View
+        style={[
+          styles.fullCard,
+          styles.centeredCard,
+          { backgroundColor: theme.card, borderColor: theme.cardBorder },
+        ]}
+      >
+        <ActivityIndicator size="small" color={theme.textMuted} />
       </View>
     );
   }
 
   if (error || !weather) {
     return (
-      <View style={[
-        styles.fullCard,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
-      ]}>
-        <Ionicons name="cloud-off-outline" size={48} color={theme.textMuted} />
-        <Text style={[styles.errorText, { color: theme.textSecondary }]}>Weather unavailable</Text>
+      <View
+        style={[
+          styles.fullCard,
+          styles.centeredCard,
+          { backgroundColor: theme.card, borderColor: theme.cardBorder },
+        ]}
+      >
+        <Ionicons name="cloud-offline-outline" size={24} color={theme.textMuted} style={{ opacity: 0.5 }} />
+        <Text style={[styles.errorText, { color: theme.textMuted }]}>Weather unavailable</Text>
       </View>
     );
   }
@@ -123,244 +115,208 @@ export default function WeatherCard({
   return (
     <Pressable
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.fullCard,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+        {
+          backgroundColor: theme.card,
+          borderColor: theme.cardBorder,
+          opacity: pressed && onPress ? 0.78 : 1,
+        },
       ]}
     >
+      {/* Top Header: City + Condition + Big Temp */}
       <View style={styles.weatherHeader}>
-        <View>
-          <Text style={[styles.cityName, { color: theme.text }]}>{weather.city}, {weather.country}</Text>
-          <Text style={[styles.weatherTime, { color: theme.textSecondary }]}>
-            Updated {new Date(weather.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+        <View style={{ flex: 1, paddingRight: 12 }}>
+          <Text style={[styles.cityName, { color: theme.text }]} numberOfLines={1}>
+            {weather.city}, {weather.country}
           </Text>
-        </View>
-        <View style={[
-          styles.mainTempWrapper,
-          { backgroundColor: conditionInfo?.color + '20' || theme.accent + '20' },
-        ]}>
-          <Text style={[styles.mainTemp, { color: conditionInfo?.color || theme.accent }]}>
-            {weather.temperature}°
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.weatherDetails}>
-        <View style={styles.detailRow}>
-          <WeatherDetail 
-            label="Feels Like" 
-            value={`${weather.feelsLike}°`} 
-            icon="thermometer"
-            color={theme.secondary}
-            theme={theme}
-          />
-          <WeatherDetail 
-            label="Humidity" 
-            value={`${weather.humidity}%`} 
-            icon="water"
-            color={theme.accent}
-            theme={theme}
-          />
-          <WeatherDetail 
-            label="Wind" 
-            value={`${weather.windSpeed} m/s`} 
-            icon="leaf"
-            color={theme.success}
-            theme={theme}
-          />
-          {weather.visibility && (
-            <WeatherDetail 
-              label="Visibility" 
-              value={`${weather.visibility} km`} 
-              icon="eye"
-              color={theme.textMuted}
-              theme={theme}
+          <View style={styles.conditionInline}>
+            <Ionicons
+              name={conditionInfo?.icon || 'sunny-outline'}
+              size={13}
+              color={conditionInfo?.color || theme.accent}
             />
-          )}
-        </View>
-
-        {showDetails && (
-          <View style={styles.extraDetails}>
-            <View style={styles.detailItem}>
-              <Ionicons name="sunny" size={18} color={theme.secondary} />
-              <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Sunrise</Text>
-              <Text style={[styles.detailValue, { color: theme.text }]}>
-                {new Date(weather.sunrise).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-            </View>
-            <View style={styles.detailItem}>
-              <Ionicons name="moon" size={18} color={theme.accent} />
-              <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Sunset</Text>
-              <Text style={[styles.detailValue, { color: theme.text }]}>
-                {new Date(weather.sunset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-            </View>
-            <View style={styles.detailItem}>
-              <Ionicons name="speedometer" size={18} color={theme.success} />
-              <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Pressure</Text>
-              <Text style={[styles.detailValue, { color: theme.text }]}>{weather.pressure} hPa</Text>
-            </View>
-          </View>
-        )}
-
-        <View style={styles.conditionRow}>
-          <View style={[
-            styles.conditionBadge,
-            { backgroundColor: conditionInfo?.color + '20' || theme.accent + '20' },
-          ]}>
-            <Ionicons name={conditionInfo?.icon || 'sunny'} size={18} color={conditionInfo?.color || theme.accent} />
-            <Text style={[styles.conditionText, { color: conditionInfo?.color || theme.accent }]}>
+            <Text style={[styles.conditionText, { color: theme.textSecondary }]} numberOfLines={1}>
               {weather.description.charAt(0).toUpperCase() + weather.description.slice(1)}
+            </Text>
+            <Text style={[styles.weatherTime, { color: theme.textMuted }]}>
+              • {new Date(weather.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
           </View>
         </View>
+
+        <Text style={[styles.mainTemp, { color: theme.text }]}>
+          {weather.temperature}°
+        </Text>
       </View>
+
+      {/* Primary Metrics Row */}
+      <View style={[styles.detailRow, { borderTopColor: theme.cardBorder }]}>
+        <WeatherDetail
+          label="Feels"
+          value={`${weather.feelsLike}°`}
+          icon="thermometer-outline"
+          color={theme.textMuted}
+          theme={theme}
+        />
+        <WeatherDetail
+          label="Humidity"
+          value={`${weather.humidity}%`}
+          icon="water-outline"
+          color={theme.textMuted}
+          theme={theme}
+        />
+        <WeatherDetail
+          label="Wind"
+          value={`${weather.windSpeed} m/s`}
+          icon="leaf-outline"
+          color={theme.textMuted}
+          theme={theme}
+        />
+        {weather.visibility && (
+          <WeatherDetail
+            label="Visibility"
+            value={`${weather.visibility} km`}
+            icon="eye-outline"
+            color={theme.textMuted}
+            theme={theme}
+          />
+        )}
+      </View>
+
+      {/* Optional Extra Details */}
+      {showDetails && (
+        <View style={[styles.extraDetails, { borderTopColor: theme.cardBorder }]}>
+          <View style={styles.detailItem}>
+            <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Sunrise</Text>
+            <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
+              {new Date(weather.sunrise).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </Text>
+          </View>
+          <View style={styles.detailItem}>
+            <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Sunset</Text>
+            <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
+              {new Date(weather.sunset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </Text>
+          </View>
+          <View style={styles.detailItem}>
+            <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Pressure</Text>
+            <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
+              {weather.pressure} hPa
+            </Text>
+          </View>
+        </View>
+      )}
     </Pressable>
   );
 }
 
 function WeatherDetail({ label, value, icon, color, theme }) {
   return (
-    <View style={styles.detailCard}>
-      <View style={[
-        styles.detailIcon,
-        { backgroundColor: color + '20' },
-      ]}>
-        <Ionicons name={icon} size={16} color={color} />
-      </View>
-      <View>
-        <Text style={[styles.detailValue, { color: theme.text }]}>{value}</Text>
-        <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>{label}</Text>
-      </View>
+    <View style={styles.detailCol}>
+      <Ionicons name={icon} size={13} color={color} style={{ opacity: 0.7 }} />
+      <Text style={[styles.detailValue, { color: theme.text }]}>{value}</Text>
+      <Text style={[styles.detailLabel, { color: theme.textMuted }]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  compactCard: {
+  compactWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    minWidth: 100,
+    justifyContent: 'flex-end',
+    gap: 5,
+    paddingLeft: 8,
+    minWidth: 52,
   },
-  weatherIconWrapper: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compactInfo: { gap: 1 },
   compactTemp: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-  },
-  compactCondition: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 10,
-    textTransform: 'capitalize',
-  },
-  compactCity: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 10,
-    marginTop: 2,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
   },
   fullCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 20,
-    gap: 16,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    gap: 14,
+  },
+  centeredCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 28,
+    gap: 8,
   },
   weatherHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
   },
   cityName: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
+    fontSize: 16,
+  },
+  conditionInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 4,
+  },
+  conditionText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    textTransform: 'capitalize',
   },
   weatherTime: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    marginTop: 2,
-  },
-  mainTempWrapper: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+    opacity: 0.7,
+    fontVariant: ['tabular-nums'],
   },
   mainTemp: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 28,
+    fontSize: 40,
+    letterSpacing: -1.5,
+    fontVariant: ['tabular-nums'],
   },
-  weatherDetails: { gap: 16 },
   detailRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
     gap: 8,
   },
-  detailCard: {
+  detailCol: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  detailIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 3,
   },
   detailValue: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
   },
   detailLabel: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 10,
-    marginTop: 1,
+    opacity: 0.75,
   },
   extraDetails: {
     flexDirection: 'row',
-    gap: 12,
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
   },
   detailItem: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
-  },
-  conditionRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  conditionBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  conditionText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-    textTransform: 'capitalize',
+    gap: 2,
   },
   errorText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
+    fontSize: 13,
     textAlign: 'center',
-    marginTop: 8,
   },
 });
