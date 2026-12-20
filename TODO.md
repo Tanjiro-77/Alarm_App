@@ -65,4 +65,5 @@ Legend: `[x]` implemented in repo (code/config/docs), `[ ]` still open (mostly m
 - [ ] Physical-device alarm/notification/snooze/challenge/permission tests on 5+ devices
 - [ ] VoiceOver + TalkBack accessibility audit, Dynamic Type/reduce-motion/contrast/touch-target verification
 - [ ] Performance profiling and battery/background reliability testing
-- [ ] Website dependency install/build validation in CI and production deploy smoke test
+- [x] Website lint + static build validated locally (`next build` produced `website/out/` including `.well-known/*`, privacy and terms pages)
+- [ ] Run website CI job in GitHub Actions and perform production deploy smoke test

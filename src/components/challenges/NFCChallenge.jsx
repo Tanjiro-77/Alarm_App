@@ -130,13 +130,13 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
     };
   }, [checkNfcSupport, loadSavedTags, pulseAnim, stopScan]);
 
-  const persistTags = async (nextList) => {
+  const persistTags = useCallback(async (nextList) => {
     setSavedTags(nextList);
     savedTagsRef.current = nextList;
     await setItem(STORAGE_KEY, JSON.stringify(nextList));
-  };
+  }, []);
 
-  const saveTag = async (tagId, label) => {
+  const saveTag = useCallback(async (tagId, label) => {
     const trimmedId = String(tagId || '').trim();
     if (!trimmedId) return false;
 
@@ -161,7 +161,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
       Alert.alert('Error', 'Failed to save NFC tag.');
       return false;
     }
-  };
+  }, [persistTags]);
 
   const handleDeleteTag = (tag) => {
     Alert.alert('Remove NFC Tag', `Remove "${tag.label}"?`, [
@@ -255,7 +255,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
       setIsScanning(false);
       Alert.alert('Scan Failed', 'Could not start NFC scan. Make sure NFC is enabled.');
     }
-  }, [onTick, stopScan, triggerComplete]);
+  }, [onTick, saveTag, stopScan, triggerComplete]);
 
   const handleSaveCustomTag = async () => {
     const saved = await saveTag(customTagId, customTagLabel);

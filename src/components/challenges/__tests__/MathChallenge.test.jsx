@@ -33,20 +33,20 @@ describe('MathChallenge', () => {
 
   test('accepts keypad input, clears it and calls onTick', async () => {
     const onTick = jest.fn();
-    const { getByTestId, queryByTestId, getByText, getAllByText } = await render(
+    const { getByTestId, getByText, getAllByText } = await render(
       <MathChallenge difficulty="Easy" theme={theme} onTick={onTick} />
     );
 
     expect(getByText('Problem 1 of 2')).toBeTruthy();
     expect(getByText('2 + 2')).toBeTruthy();
-    expect(queryByTestId('math-submit-button')).toBeNull();
+    expect(getByTestId('math-submit-button').props.accessibilityState.disabled).toBe(true);
 
     await fireEvent.press(getByTestId('math-key-4'));
     expect(getAllByText('4').length).toBeGreaterThanOrEqual(2);
-    expect(getByTestId('math-submit-button')).toBeTruthy();
+    expect(getByTestId('math-submit-button').props.accessibilityState.disabled).toBe(false);
 
     await fireEvent.press(getByTestId('math-key-clear'));
-    expect(queryByTestId('math-submit-button')).toBeNull();
+    expect(getByTestId('math-submit-button').props.accessibilityState.disabled).toBe(true);
     expect(onTick).toHaveBeenCalled();
   });
 

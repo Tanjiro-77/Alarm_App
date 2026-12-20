@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -29,14 +29,14 @@ export default function SlideToDismiss({
   const dismissedRef = useRef(false);
   const panX = useRef(new Animated.Value(0)).current;
 
-  const resetThumb = () => {
+  const resetThumb = useCallback(() => {
     Animated.spring(panX, {
       toValue: 0,
       friction: 6,
       tension: 75,
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
-  };
+  }, [panX]);
 
   const panResponder = useMemo(
     () =>
@@ -73,7 +73,7 @@ export default function SlideToDismiss({
           if (!dismissedRef.current) resetThumb();
         },
       }),
-    [panX]
+    [panX, resetThumb]
   );
 
   const fadeEnd = maxSlide > 0 ? maxSlide * 0.55 : 140;
