@@ -171,40 +171,47 @@ function processForecastData(data) {
   }));
 }
 
+// Stable demo data shown when no API key is configured or a request fails.
 function getMockWeather() {
-  const conditions = ['Clear', 'Clouds', 'Rain', 'Drizzle'];
-  const condition = conditions[Math.floor(Math.random() * conditions.length)];
-  const conditionInfo = WEATHER_CONDITIONS[condition] || WEATHER_CONDITIONS.Clear;
-  
+  const condition = 'Clear';
+  const conditionInfo = WEATHER_CONDITIONS[condition];
+  const now = Date.now();
+
   return {
-    temperature: Math.floor(Math.random() * 20) + 10,
-    feelsLike: Math.floor(Math.random() * 20) + 10,
+    temperature: 21,
+    feelsLike: 20,
     condition,
-    description: condition.toLowerCase(),
+    description: 'clear sky',
     icon: conditionInfo.icon,
     iconColor: conditionInfo.color,
-    humidity: Math.floor(Math.random() * 40) + 40,
-    windSpeed: Math.floor(Math.random() * 15) + 5,
+    humidity: 55,
+    windSpeed: 8,
     pressure: 1013,
     visibility: 10,
-    sunrise: Date.now() - 2 * 60 * 60 * 1000,
-    sunset: Date.now() + 8 * 60 * 60 * 1000,
+    sunrise: now - 2 * 60 * 60 * 1000,
+    sunset: now + 8 * 60 * 60 * 1000,
     city: 'Demo City',
     country: 'US',
-    timestamp: Date.now(),
+    timestamp: now,
   };
 }
 
 function getMockForecast() {
-  const conditions = ['Clear', 'Clouds', 'Rain'];
-  return Array.from({ length: 5 }, (_, i) => {
+  const conditions = ['Clear', 'Clouds', 'Rain', 'Clear', 'Clouds'];
+  const temps = [
+    [14, 23],
+    [15, 24],
+    [13, 20],
+    [14, 22],
+    [16, 25],
+  ];
+  return conditions.map((condition, i) => {
     const date = new Date();
     date.setDate(date.getDate() + i);
-    const condition = conditions[Math.floor(Math.random() * conditions.length)];
     return {
       date: date.toDateString(),
-      minTemp: Math.floor(Math.random() * 10) + 5,
-      maxTemp: Math.floor(Math.random() * 15) + 15,
+      minTemp: temps[i][0],
+      maxTemp: temps[i][1],
       condition,
       icon: WEATHER_CONDITIONS[condition]?.icon || 'sunny',
     };
