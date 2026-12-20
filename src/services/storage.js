@@ -2,7 +2,8 @@ import { DEFAULT_WORLD_CITY_IDS } from '../constants/worldCities';
 
 let AsyncStorage = null;
 try {
-  AsyncStorage = require('@react-native-async-storage/async-storage').default;
+  const asyncStorageModule = require('@react-native-async-storage/async-storage');
+  AsyncStorage = asyncStorageModule.default || asyncStorageModule;
 } catch {
   AsyncStorage = null;
 }
@@ -66,6 +67,7 @@ export const DEFAULT_SETTINGS = {
   wakeTargetHour: 6,
   wakeTargetMinute: 45,
   sleepGoalHours: 8,
+  analyticsEnabled: false,
 };
 
 export const DEFAULT_TIMERS = [];

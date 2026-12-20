@@ -32,6 +32,7 @@ import {
 } from '../services/alarmScheduler';
 import { audioEngine } from '../services/audioEngine';
 import { DEFAULT_WORLD_CITY_IDS } from '../constants/worldCities';
+import { publishWidgetSnapshot } from '../components/widgets/WidgetConfig';
 
 let Notifications: any = null;
 try {
@@ -122,6 +123,12 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     },
     [settings.hapticsEnabled]
   );
+
+  // Keep the widget snapshot in storage whenever alarms/timers/settings change.
+  useEffect(() => {
+    if (!ready) return;
+    publishWidgetSnapshot({ alarms, settings, timers, now: new Date() });
+  }, [ready, alarms, settings, timers]);
 
   // Track app foreground state
   useEffect(() => {

@@ -1,4 +1,4 @@
-const { withAndroidManifest, withInfoPlist } = require('expo/config-plugins');
+const { withAndroidManifest, withInfoPlist, withEntitlementsPlist } = require('expo/config-plugins');
 
 const ANDROID_PERMISSIONS = [
   'android.permission.SCHEDULE_EXACT_ALARM',
@@ -13,6 +13,8 @@ const ANDROID_PERMISSIONS = [
 /**
  * Configures native Android & iOS capabilities so scheduled alarms can
  * fire accurately, wake the screen, and ring even when the app is closed.
+ * Also adds the NFC reader description/entitlement used by the optional
+ * NFC tag dismissal challenge.
  */
 module.exports = function withAlarmCapabilities(config) {
   config = withAndroidManifest(config, (mod) => {
@@ -55,6 +57,17 @@ module.exports = function withAlarmCapabilities(config) {
       bgModes.push('audio');
     }
     mod.modResults.UIBackgroundModes = bgModes;
+    mod.modResults.NFCReaderUsageDescription =
+      'Allow ByDrop Alarm to scan NFC tags to dismiss wake-up challenges.';
+    return mod;
+  });
+
+  config = withEntitlementsPlist(config, (mod) => {
+    const formats = Array.isArray(mod.modResults['com.apple.developer.nfc.readersession.formats'])
+      ? mod.modResults['com.apple.developer.nfc.readersession.formats']
+      : [];
+    if (!formats.includes('NDEF')) formats.push('NDEF');
+    mod.modResults['com.apple.developer.nfc.readersession.formats'] = formats;
     return mod;
   });
 

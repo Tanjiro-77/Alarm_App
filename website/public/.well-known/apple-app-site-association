@@ -1,0 +1,22 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.bydrop.alarm"],
+        "components": [
+          { "/": "/alarms*", "comment": "Open alarms" },
+          { "/": "/timer*", "comment": "Open timer" },
+          { "/": "/focus*", "comment": "Open focus" },
+          { "/": "/stats*", "comment": "Open stats" }
+        ]
+      }
+    ]
+  },
+  "activitycontinuation": {
+    "apps": ["TEAMID.com.bydrop.alarm"]
+  },
+  "webcredentials": {
+    "apps": ["TEAMID.com.bydrop.alarm"]
+  }
+}

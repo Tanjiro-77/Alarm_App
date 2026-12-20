@@ -141,6 +141,9 @@ export default function AlarmsTabScreen() {
                 haptic('light');
                 router.push('/settings');
               }}
+              testID="open-settings-button"
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
               style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.45 : 1 }]}
             >
               <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
@@ -208,6 +211,9 @@ export default function AlarmsTabScreen() {
             </Text>
             <Pressable
               onPress={() => router.push('/set-alarm')}
+              testID="add-alarm-empty-button"
+              accessibilityRole="button"
+              accessibilityLabel="Add your first alarm"
               style={({ pressed }) => [
                 styles.emptyBtn,
                 { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
@@ -244,6 +250,9 @@ export default function AlarmsTabScreen() {
           haptic('medium');
           router.push('/set-alarm');
         }}
+        testID="add-alarm-fab"
+        accessibilityRole="button"
+        accessibilityLabel="Add alarm"
         style={({ pressed }) => [
           styles.fab,
           {

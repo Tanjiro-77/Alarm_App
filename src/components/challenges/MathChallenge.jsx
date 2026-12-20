@@ -132,6 +132,9 @@ export default function MathChallenge({
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'].map((key, idx) => (
           <Pressable
             key={key}
+            testID={`math-key-${key === 'C' ? 'clear' : key === '⌫' ? 'backspace' : key}`}
+            accessibilityRole="button"
+            accessibilityLabel={key === 'C' ? 'Clear' : key === '⌫' ? 'Backspace' : key}
             onPress={() => {
               if (key === 'C') handleClear();
               else if (key === '⌫') handleBackspace();
@@ -163,6 +166,9 @@ export default function MathChallenge({
       {inputValue && (
         <Pressable
           onPress={handleSubmit}
+          testID="math-submit-button"
+          accessibilityRole="button"
+          accessibilityLabel={isLastProblem ? 'Complete challenge' : 'Next problem'}
           style={[
             styles.submitBtn,
             { backgroundColor: theme.accent },

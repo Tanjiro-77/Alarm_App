@@ -12,6 +12,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
+import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
 
@@ -24,6 +25,7 @@ const POMODORO_PRESETS = [
 
 export default function FocusTabScreen() {
   const insets = useSafeAreaInsets();
+  const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const { theme, haptic, timers: allTimers } = useAlarmStore();
 
   // Focus-specific state (separate from regular timers)
@@ -216,7 +218,14 @@ export default function FocusTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 12) + 16, paddingBottom: 36 },
+          {
+            paddingTop: Math.max(insets.top, 12) + 16,
+            paddingBottom: 36,
+            paddingHorizontal: contentPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >

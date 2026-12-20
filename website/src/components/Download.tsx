@@ -1,6 +1,10 @@
 'use client'
 
-import Link from 'next/link'
+const IOS_STORE_URL = process.env.NEXT_PUBLIC_IOS_APP_STORE_URL || ''
+const ANDROID_STORE_URL =
+  process.env.NEXT_PUBLIC_ANDROID_PLAY_STORE_URL ||
+  'https://play.google.com/store/apps/details?id=com.bydrop.alarm'
+const GITHUB_URL = process.env.NEXT_PUBLIC_GITHUB_URL || ''
 
 export default function Download() {
   return (
@@ -33,47 +37,57 @@ export default function Download() {
             </div>
             <h3 className="text-2xl font-bold text-[var(--foreground)] mb-3">iOS App Store</h3>
             <p className="text-[var(--muted-foreground)] mb-6">
-              Native iOS experience with WidgetKit, Live Activities, Lock Screen complications, and StandBy mode support.
+              Native iOS experience with home screen quick actions, wake-up challenges, sleep tools, and focus timers.
             </p>
             <ul className="space-y-3 mb-8" role="list">
               <li className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                WidgetKit support (Small, Medium, Large)
+                Home screen quick actions
               </li>
               <li className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                Live Activities for Dynamic Island
+                Wake-up analytics and streak tracking
               </li>
               <li className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                Lock Screen complications
+                QR, barcode, math, memory, and shake challenges
               </li>
               <li className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                StandBy mode nightstand clock
+                Focus timer and sleep sounds
               </li>
             </ul>
-            <a
-              href="https://apps.apple.com/app/idYOUR_APP_ID"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary w-full group"
-              aria-label="Download ByDrop Alarm on iOS App Store"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7 10 12 15 17 10"/>
-              </svg>
-              Download on the App Store
-            </a>
+            {IOS_STORE_URL ? (
+              <a
+                href={IOS_STORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary w-full group"
+                aria-label="Download ByDrop Alarm on iOS App Store"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                </svg>
+                Download on the App Store
+              </a>
+            ) : (
+              <span
+                className="btn btn-secondary w-full opacity-70 cursor-default"
+                role="status"
+                aria-label="ByDrop Alarm for iOS is coming soon to the App Store"
+              >
+                iOS release coming soon
+              </span>
+            )}
           </article>
 
           {/* Android Card */}
@@ -90,14 +104,14 @@ export default function Download() {
             </div>
             <h3 className="text-2xl font-bold text-[var(--foreground)] mb-3">Google Play Store</h3>
             <p className="text-[var(--muted-foreground)] mb-6">
-              Native Android experience with exact alarms, wake locks, app widgets, and Material You theming.
+              Native Android experience with exact alarms, wake locks, home screen quick actions, and Material You theming.
             </p>
             <ul className="space-y-3 mb-8" role="list">
               <li className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                App widgets (1x1, 2x1, 2x2, 3x2)
+                Home screen quick actions
               </li>
               <li className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -119,7 +133,7 @@ export default function Download() {
               </li>
             </ul>
             <a
-              href="https://play.google.com/store/apps/details?id=com.bydrop.alarm"
+              href={ANDROID_STORE_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-secondary w-full"
@@ -164,14 +178,19 @@ export default function Download() {
           </div>
 
           <p className="mt-6 text-[var(--muted-foreground)] text-sm max-w-2xl mx-auto">
-            ByDrop Alarm is open source. View the source code on{' '}
-            <a href="https://github.com/bydropalarm" className="link" target="_blank" rel="noopener noreferrer">
-              GitHub
+            Have feedback or found a bug? Reach us at{' '}
+            <a href="mailto:hello@bydropalarm.app" className="link">
+              hello@bydropalarm.app
             </a>
-            {' or report issues on '}
-            <a href="https://github.com/bydropalarm/issues" className="link" target="_blank" rel="noopener noreferrer">
-              Issue Tracker
-            </a>
+            {GITHUB_URL ? (
+              <>
+                {' or open an issue on '}
+                <a href={`${GITHUB_URL}/issues`} className="link" target="_blank" rel="noopener noreferrer">
+                  GitHub
+                </a>
+              </>
+            ) : null}
+            .
           </p>
         </div>
       </div>

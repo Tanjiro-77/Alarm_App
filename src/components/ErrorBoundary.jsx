@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { captureException } from '../services/telemetry';
 
 export class ErrorBoundary extends React.Component {
   state = { hasError: false, error: null, errorInfo: null };
@@ -11,6 +12,7 @@ export class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught:', error, errorInfo);
+    captureException(error, { componentStack: errorInfo?.componentStack });
     this.setState({ errorInfo });
   }
 

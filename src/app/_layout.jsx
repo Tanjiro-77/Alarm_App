@@ -8,9 +8,21 @@ import { FONTS } from '../constants/fonts';
 import { AlarmProvider, useAlarmStore } from '../context/AlarmContext';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import OnboardingFlow, { hasCompletedOnboarding } from '../components/OnboardingFlow';
+import { initTelemetry, setTelemetryEnabled } from '../services/telemetry';
+import { useAppShortcuts } from '../hooks/useAppShortcuts';
 
 function RootNavigator() {
-  const { theme } = useAlarmStore();
+  const { theme, settings } = useAlarmStore();
+  useAppShortcuts(true);
+
+  useEffect(() => {
+    initTelemetry({ analyticsEnabled: settings?.analyticsEnabled === true });
+  }, []);
+
+  useEffect(() => {
+    setTelemetryEnabled(settings?.analyticsEnabled === true);
+  }, [settings?.analyticsEnabled]);
+
   return (
     <>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />

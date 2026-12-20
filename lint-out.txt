@@ -1,0 +1,1922 @@
+﻿node.exe : npm notice run bydrop-alarm@2.0.0 lint
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\arnav\AppData\Roaming\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm notice run bydrop-alarm@2.0.0 lint:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+npm notice run expo lint
+npm notice run bydrop-alarm@2.0.0 npx
+npm notice run ^"eslint^" C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src --fix=false --cache=true 
+--cache-location=C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\.expo\cache\eslint\
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\app\(tabs)\alarms.jsx
+  31:11  warning  'isTablet' is assigned a value but never used     no-unused-vars
+  31:21  warning  'isLandscape' is assigned a value but never used  no-unused-vars
+  31:34  warning  'columns' is assigned a value but never used      no-unused-vars
+  31:76  warning  'useSidebar' is assigned a value but never used   no-unused-vars
+  32:9   warning  'breakpoint' is assigned a value but never used   no-unused-vars
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\app\(tabs)\focus.jsx
+   29:34  warning  'allTimers' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     no-unused-vars
+   38:10  warning  'sessionCount' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  no-unused-vars
+   73:6   warning  React Hook useEffect has a missing dependency: 'handlePhaseComplete'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             react-hooks/exhaustive-deps
+  175:21  error    Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+  173 |
+  174 |     // This week
+> 175 |     const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      |                     ^^^^^^^^^^ Cannot call impure function
+  176 |     const thisWeek = focusSessions.filter((s) => s.completedAt >= weekAgo);
+  177 |     const thisWeekTime = thisWeek.reduce((sum, s) => sum + s.duration, 0);
+  178 |     const thisWeekSessions = thisWeek.length;  react-hooks/purity
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\app\(tabs)\sleep.jsx
+   9:3   warning  'TextInput' is defined but never used              no-unused-vars
+  27:10  warning  'useScreenReader' is defined but never used        no-unused-vars
+  27:27  warning  'useReduceMotion' is defined but never used        no-unused-vars
+  27:44  warning  'getAccessibilityProps' is defined but never used  no-unused-vars
+  27:67  warning  'A11Y_CONFIGS' is defined but never used           no-unused-vars
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\app\(tabs)\stats.jsx
+  398:9  error  Parsing error: Identifier 'chartWidth' has already been declared
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\app\(tabs)\timer.jsx
+   1:38  warning  'useCallback' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      no-unused-vars
+  66:7   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  64 |     );
+  65 |     if (justCompleted && !completedTimer) {
+> 66 |       setCompletedTimer(justCompleted);
+     |       ^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  67 |     }
+  68 |   }, [timers, selectedId, completedTimer]);
+  69 |  react-hooks/set-state-in-effect
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\app\_layout.jsx
+  20:6  warning  React Hook useEffect has a missing dependency: 'settings?.analyticsEnabled'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\app\alarm-ringing.jsx
+   46:5   warning  'alarms' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   no-unused-vars
+   64:49  error    React Hook "useState" is called conditionally. React Hooks must be called in the exact same order in every component render                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   react-hooks/rules-of-hooks
+   65:55  error    React Hook "useState" is called conditionally. React Hooks must be called in the exact same order in every component render                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   react-hooks/rules-of-hooks
+   73:17  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  71 |   const hasChallenge = alarm.challengeId && alarm.challengeId !== 'none';
+  72 |
+> 73 |   const wave1 = useRef(new Animated.Value(0)).current;
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  74 |   const wave2 = useRef(new Animated.Value(0)).current;
+  75 |
+  76 |   useEffect(() => {                                                                                                                                                                 react-hooks/refs
+   73:17  error    React Hook "useRef" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      react-hooks/rules-of-hooks
+   74:17  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  72 |
+  73 |   const wave1 = useRef(new Animated.Value(0)).current;
+> 74 |   const wave2 = useRef(new Animated.Value(0)).current;
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  75 |
+  76 |   useEffect(() => {
+  77 |     const loop1 = Animated.loop(                                                                                                                                                                                                          react-hooks/refs
+   74:17  error    React Hook "useRef" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      react-hooks/rules-of-hooks
+   76:3   error    React Hook "useEffect" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   react-hooks/rules-of-hooks
+  102:6   error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  100 |       loop2.stop();
+  101 |     };
+> 102 |   }, [wave1, wave2]);
+      |      ^^^^^^^^^^^^^^ Cannot access ref value during render
+  103 |
+  104 |   useEffect(() => {
+  105 |     if (Platform.OS !== 'web') {                                                                                                                                                                                                                                                                                                  react-hooks/refs
+  104:3   error    React Hook "useEffect" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   react-hooks/rules-of-hooks
+  141:35  error    React Hook "useCallback" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 react-hooks/rules-of-hooks
+  149:35  error    React Hook "useCallback" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 react-hooks/rules-of-hooks
+  156:32  error    React Hook "useCallback" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 react-hooks/rules-of-hooks
+  167:3   error    React Hook "useEffect" is called conditionally. React Hooks must be called in the exact same order in every component render. Did you accidentally call a React Hook after an early return?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   react-hooks/rules-of-hooks
+  195:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  193 |   });
+  194 |
+> 195 |   const w1Scale = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+      |                   ^^^^^ Passing a ref to a function may read its value during render
+  196 |   const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
+  197 |   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+  198 |   const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });                   react-hooks/refs
+  195:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  193 |   });
+  194 |
+> 195 |   const w1Scale = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+      |                   ^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  196 |   const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
+  197 |   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+  198 |   const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });       react-hooks/refs
+  196:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  194 |
+  195 |   const w1Scale = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+> 196 |   const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
+      |                ^^^^^ Passing a ref to a function may read its value during render
+  197 |   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+  198 |   const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
+  199 |                            react-hooks/refs
+  196:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  194 |
+  195 |   const w1Scale = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+> 196 |   const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
+      |                ^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  197 |   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+  198 |   const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
+  199 |                react-hooks/refs
+  197:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  195 |   const w1Scale = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+  196 |   const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
+> 197 |   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+      |                   ^^^^^ Passing a ref to a function may read its value during render
+  198 |   const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
+  199 |
+  200 |   return (              react-hooks/refs
+  197:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  195 |   const w1Scale = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+  196 |   const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
+> 197 |   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+      |                   ^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  198 |   const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
+  199 |
+  200 |   return (  react-hooks/refs
+  198:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  196 |   const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
+  197 |   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+> 198 |   const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
+      |                ^^^^^ Passing a ref to a function may read its value during render
+  199 |
+  200 |   return (
+  201 |     <View                                                                                               react-hooks/refs
+  198:16  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  196 |   const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
+  197 |   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
+> 198 |   const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
+      |                ^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  199 |
+  200 |   return (
+  201 |     <View                                                                                   react-hooks/refs
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\app\settings.jsx
+  26:10  warning  'PrivacyPolicyScreen' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  no-unused-vars
+  26:31  warning  'TermsOfServiceScreen' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 no-unused-vars
+  47:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  45 |
+  46 |   useEffect(() => {
+> 47 |     refreshDiagnostics();
+     |     ^^^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  48 |   }, [refreshDiagnostics, alarms.length]);
+  49 |
+  50 |   const handleGrantPerms = async () => {  react-hooks/set-state-in-effect
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\AccessibleComponents.tsx
+    5:10  warning  'getAccessibilityProps' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   @typescript-eslint/no-unused-vars
+    8:6   warning  'Theme' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   @typescript-eslint/no-unused-vars
+   54:9   warning  'screenReader' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   @typescript-eslint/no-unused-vars
+  340:3   error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\AccessibleComponents.tsx:340:3
+  338 |   const trackWidthRef = useRef(0);
+  339 |   const propsRef = useRef({ value, onValueChange, onSlidingComplete, minimumValue, maximumValue, step, disabled });
+> 340 |   propsRef.current = { value, onValueChange, onSlidingComplete, minimumValue, maximumValue, step, disabled };
+      |   ^^^^^^^^^^^^^^^^ Cannot update ref during render
+  341 |
+  342 |   const safeStep = step > 0 ? step : 0.01;
+  343 |   const range = Math.max(0, maximumValue - minimumValue);                                                                                                                                                                                                                                                react-hooks/refs
+  389:27  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\AccessibleComponents.tsx:389:27
+  387 |   const panResponder = useMemo(
+  388 |     () =>
+> 389 |       PanResponder.create({
+      |                           ^
+> 390 |         onStartShouldSetPanResponder: () => !propsRef.current.disabled,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 391 |         onMoveShouldSetPanResponder: () => !propsRef.current.disabled,
+      ΓÇª
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 403 |         },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 404 |       }),
+      | ^^^^^^^^ Passing a ref to a function may read its value during render
+  405 |     [updateFromLocation]
+  406 |   );
+  407 |  react-hooks/refs
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\AlarmProfileSelector.jsx
+  59:5  error  Error: Cannot access variable before it is declared
+
+`loadProfiles` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  57 |
+  58 |   useEffect(() => {
+> 59 |     loadProfiles();
+     |     ^^^^^^^^^^^^ `loadProfiles` accessed before it is declared
+  60 |   }, []);
+  61 |
+  62 |   const loadProfiles = async () => {
+
+  60 |   }, []);
+  61 |
+> 62 |   const loadProfiles = async () => {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 63 |     try {
+     | ^^^^^^^^^
+> 64 |       const stored = await loadSettings();
+     ΓÇª
+     | ^^^^^^^^^
+> 72 |     }
+     | ^^^^^^^^^
+> 73 |   };
+     | ^^^^^ `loadProfiles` is declared here
+  74 |
+  75 |   const saveProfiles = async (newProfiles) => {
+  76 |     const stored = await loadSettings();  react-hooks/immutability
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\CustomSoundImporter.jsx
+    9:3   warning  'Platform' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          no-unused-vars
+   15:13  warning  'FileSystem' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        no-unused-vars
+   42:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  40 |
+  41 |   React.useEffect(() => {
+> 42 |     loadCustomSounds();
+     |     ^^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  43 |   }, [loadCustomSounds]);
+  44 |
+  45 |   const handleImport = async () => {  react-hooks/set-state-in-effect
+  140:14  warning  'e' is defined but never used. Allowed unused caught errors must match /^_/u                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  no-unused-vars
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\GlowSwitch.jsx
+   5:16  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  3 |
+  4 | export default function GlowSwitch({ value, onValueChange, theme }) {
+> 5 |   const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  6 |
+  7 |   useEffect(() => {
+  8 |     Animated.spring(anim, {  react-hooks/refs
+   5:16  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  3 |
+  4 | export default function GlowSwitch({ value, onValueChange, theme }) {
+> 5 |   const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  6 |
+  7 |   useEffect(() => {
+  8 |     Animated.spring(anim, {  react-hooks/refs
+  16:22  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  14 |   }, [anim, value]);
+  15 |
+> 16 |   const translateX = anim.interpolate({
+     |                      ^^^^ Passing a ref to a function may read its value during render
+  17 |     inputRange: [0, 1],
+  18 |     outputRange: [3, 25],
+  19 |   });                                                                              react-hooks/refs
+  16:22  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  14 |   }, [anim, value]);
+  15 |
+> 16 |   const translateX = anim.interpolate({
+     |                      ^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  17 |     inputRange: [0, 1],
+  18 |     outputRange: [3, 25],
+  19 |   });                                                                  react-hooks/refs
+  21:22  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  19 |   });
+  20 |
+> 21 |   const trackColor = anim.interpolate({
+     |                      ^^^^ Passing a ref to a function may read its value during render
+  22 |     inputRange: [0, 1],
+  23 |     outputRange: [theme.switchOff, theme.accent],
+  24 |   });                                                                     react-hooks/refs
+  21:22  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  19 |   });
+  20 |
+> 21 |   const trackColor = anim.interpolate({
+     |                      ^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  22 |     inputRange: [0, 1],
+  23 |     outputRange: [theme.switchOff, theme.accent],
+  24 |   });                                                         react-hooks/refs
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\NightstandModal.jsx
+  67:7  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  65 |     if (!visible) {
+  66 |       audioEngine.stopSleepAmbience();
+> 67 |       setRainActive(false);
+     |       ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  68 |       return;
+  69 |     }
+  70 |  react-hooks/set-state-in-effect
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\OnboardingFlow.jsx
+    2:22  warning  'Pressable' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    no-unused-vars
+    6:10  warning  'setItem' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      no-unused-vars
+    6:19  warning  'getItem' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      no-unused-vars
+  111:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  109 |       };
+  110 |     });
+> 111 |     setAnimations(anims);
+      |     ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  112 |   }, []);
+  113 |
+  114 |   const animateToStep = useCallback((newStep) => {  react-hooks/set-state-in-effect
+  112:6   warning  React Hook useEffect has missing dependencies: 'currentStep' and 'width'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             react-hooks/exhaustive-deps
+  168:6   warning  React Hook useCallback has a missing dependency: 'width'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               react-hooks/exhaustive-deps
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\PressableScale.jsx
+    2:31  warning  'StyleSheet' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 no-unused-vars
+   20:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  18 |   ...props 
+  19 | }) {
+> 20 |   const scaleAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  21 |   const mountedRef = useRef(true);
+  22 |
+  23 |   useEffect(() => {                                                                               react-hooks/refs
+   20:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  18 |   ...props 
+  19 | }) {
+> 20 |   const scaleAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  21 |   const mountedRef = useRef(true);
+  22 |
+  23 |   useEffect(() => {                                                                               react-hooks/refs
+   20:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  18 |   ...props 
+  19 | }) {
+> 20 |   const scaleAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  21 |   const mountedRef = useRef(true);
+  22 |
+  23 |   useEffect(() => {                                                                               react-hooks/refs
+   48:6   error    Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+  46 |
+  47 |   return (
+> 48 |     <AnimatedPressable
+     |      ^^^^^^^^^^^^^^^^^ This component is created during render
+  49 |       onPress={onPress}
+  50 |       onLongPress={onLongPress}
+  51 |       onPressIn={handlePressIn}
+
+  43 |   };
+  44 |
+> 45 | const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+     |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  46 |
+  47 |   return (
+  48 |     <AnimatedPressable                  react-hooks/static-components
+   88:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  86 | }) {
+  87 |   const { theme, haptic } = useAlarmStore();
+> 88 |   const scaleAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  89 |   const mountedRef = useRef(true);
+  90 |
+  91 |   useEffect(() => {                                              react-hooks/refs
+   88:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  86 | }) {
+  87 |   const { theme, haptic } = useAlarmStore();
+> 88 |   const scaleAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  89 |   const mountedRef = useRef(true);
+  90 |
+  91 |   useEffect(() => {                                              react-hooks/refs
+   88:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  86 | }) {
+  87 |   const { theme, haptic } = useAlarmStore();
+> 88 |   const scaleAnim = useRef(new Animated.Value(1)).current;
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  89 |   const mountedRef = useRef(true);
+  90 |
+  91 |   useEffect(() => {                                              react-hooks/refs
+  156:6   error    Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+  154 |
+  155 |   return (
+> 156 |     <AnimatedPressable
+      |      ^^^^^^^^^^^^^^^^^ This component is created during render
+  157 |       onPress={() => {
+  158 |         if (!disabled && !loading) {
+  159 |           haptic(hapticType);
+
+  151 |   };
+  152 |
+> 153 | const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+      |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  154 |
+  155 |   return (
+  156 |     <AnimatedPressable  react-hooks/static-components
+  186:12  error    'Text' is not defined                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react/jsx-no-undef
+  211:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  209 |   ...props 
+  210 | }) {
+> 211 |   const scaleAnim = useRef(new Animated.Value(1)).current;
+      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  212 |   const mountedRef = useRef(true);
+  213 |
+  214 |   useEffect(() => {                                                                        react-hooks/refs
+  211:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  209 |   ...props 
+  210 | }) {
+> 211 |   const scaleAnim = useRef(new Animated.Value(1)).current;
+      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  212 |   const mountedRef = useRef(true);
+  213 |
+  214 |   useEffect(() => {                                                                        react-hooks/refs
+  211:21  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  209 |   ...props 
+  210 | }) {
+> 211 |   const scaleAnim = useRef(new Animated.Value(1)).current;
+      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  212 |   const mountedRef = useRef(true);
+  213 |
+  214 |   useEffect(() => {                                                                        react-hooks/refs
+  239:6   error    Error: Cannot create components during render
+
+Components created during render will reset their state each time they are created. Declare components outside of render.
+
+  237 |
+  238 |   return (
+> 239 |     <AnimatedPressable
+      |      ^^^^^^^^^^^^^^^^^ This component is created during render
+  240 |       onPress={onPress}
+  241 |       onLongPress={onLongPress}
+  242 |       onPressIn={handlePressIn}
+
+  234 |   };
+  235 |
+> 236 | const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+      |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ The component is created during render here
+  237 |
+  238 |   return (
+  239 |     <AnimatedPressable    react-hooks/static-components
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\Skeleton.jsx
+    1:19  warning  'C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\node_modules\react\index.js' imported multiple times                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      import/no-duplicates
+   14:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  12 |   animationDuration = 1500 
+  13 | }) {
+> 14 |   const shimmer = useRef(new Animated.Value(0)).current;
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  15 |
+  16 |   React.useEffect(() => {
+  17 |     Animated.loop(                              react-hooks/refs
+   14:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  12 |   animationDuration = 1500 
+  13 | }) {
+> 14 |   const shimmer = useRef(new Animated.Value(0)).current;
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  15 |
+  16 |   React.useEffect(() => {
+  17 |     Animated.loop(                              react-hooks/refs
+   32:6   warning  React Hook React.useEffect has a missing dependency: 'animationDuration'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+   37:22  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  35 |   const highlightColor = '#2A3348';
+  36 |
+> 37 |   const background = shimmer.interpolate({
+     |                      ^^^^^^^ Passing a ref to a function may read its value during render
+  38 |     inputRange: [0, 1],
+  39 |     outputRange: [baseColor, highlightColor],
+  40 |   });              react-hooks/refs
+   37:22  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  35 |   const highlightColor = '#2A3348';
+  36 |
+> 37 |   const background = shimmer.interpolate({
+     |                      ^^^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  38 |     inputRange: [0, 1],
+  39 |     outputRange: [baseColor, highlightColor],
+  40 |   });  react-hooks/refs
+  131:1   warning  Import in body of module; reorder to top                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                import/first
+  131:24  warning  'C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\node_modules\react\index.js' imported multiple times                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      import/no-duplicates
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\SlideToDismiss.jsx
+  22:25  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  20 |
+  21 |   const panResponder = useRef(
+> 22 |     PanResponder.create({
+     |                         ^
+> 23 |       onStartShouldSetPanResponder: () => true,
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 24 |       onMoveShouldSetPanResponder: () => true,
+     ΓÇª
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 47 |       },
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 48 |     })
+     | ^^^^^^ Passing a ref to a function may read its value during render
+  49 |   ).current;
+  50 |
+  51 |   const labelOpacity = panX.interpolate({                                                             react-hooks/refs
+  51:24  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  49 |   ).current;
+  50 |
+> 51 |   const labelOpacity = panX.interpolate({
+     |                        ^^^^ Passing a ref to a function may read its value during render
+  52 |     inputRange: [0, maxSlideRef.current * 0.5 || 150],
+  53 |     outputRange: [1, 0.15],
+  54 |     extrapolate: 'clamp',                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  51:24  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  49 |   ).current;
+  50 |
+> 51 |   const labelOpacity = panX.interpolate({
+     |                        ^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  52 |     inputRange: [0, maxSlideRef.current * 0.5 || 150],
+  53 |     outputRange: [1, 0.15],
+  54 |     extrapolate: 'clamp',                                                                                                                                                                                                                                                                                                                                react-hooks/refs
+  52:21  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  50 |
+  51 |   const labelOpacity = panX.interpolate({
+> 52 |     inputRange: [0, maxSlideRef.current * 0.5 || 150],
+     |                     ^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  53 |     outputRange: [1, 0.15],
+  54 |     extrapolate: 'clamp',
+  55 |   });                                                                                                                                                                                                                                                                                                                                                              react-hooks/refs
+  71:13  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  69 |
+  70 |       <Animated.View
+> 71 |         {...panResponder.panHandlers}
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  72 |         style={[
+  73 |           styles.thumb,
+  74 |           {                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/refs
+  72:16  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  70 |       <Animated.View
+  71 |         {...panResponder.panHandlers}
+> 72 |         style={[
+     |                ^
+> 73 |           styles.thumb,
+     | ^^^^^^^^^^^^^^^^^^^^^^^
+> 74 |           {
+     | ^^^^^^^^^^^^^^^^^^^^^^^
+> 75 |             width: thumbWidth,
+     | ^^^^^^^^^^^^^^^^^^^^^^^
+> 76 |             transform: [{ translateX: panX }],
+     | ^^^^^^^^^^^^^^^^^^^^^^^
+> 77 |           },
+     | ^^^^^^^^^^^^^^^^^^^^^^^
+> 78 |         ]}
+     | ^^^^^^^^^^ Cannot access ref value during render
+  79 |       >
+  80 |         <Ionicons name="arrow-forward" size={20} color="#0A0A0C" />
+  81 |       </Animated.View>  react-hooks/refs
+  74:11  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  72 |         style={[
+  73 |           styles.thumb,
+> 74 |           {
+     |           ^
+> 75 |             width: thumbWidth,
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 76 |             transform: [{ translateX: panX }],
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 77 |           },
+     | ^^^^^^^^^^^^ Cannot access ref value during render
+  78 |         ]}
+  79 |       >
+  80 |         <Ionicons name="arrow-forward" size={20} color="#0A0A0C" />                                                                                                                                                                                           react-hooks/refs
+  76:24  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  74 |           {
+  75 |             width: thumbWidth,
+> 76 |             transform: [{ translateX: panX }],
+     |                        ^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  77 |           },
+  78 |         ]}
+  79 |       >                                                                                                                                                                                                                                                                                                                                                                                           react-hooks/refs
+  76:25  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  74 |           {
+  75 |             width: thumbWidth,
+> 76 |             transform: [{ translateX: panX }],
+     |                         ^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  77 |           },
+  78 |         ]}
+  79 |       >                                                                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  76:39  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  74 |           {
+  75 |             width: thumbWidth,
+> 76 |             transform: [{ translateX: panX }],
+     |                                       ^^^^ Cannot access ref value during render
+  77 |           },
+  78 |         ]}
+  79 |       >                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/refs
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\SmartAlarmSettings.jsx
+    4:10   warning  'useAlarmStore' is defined but never used                        no-unused-vars
+    5:10   warning  'loadSettings' is defined but never used                         no-unused-vars
+    5:24   warning  'saveSettings' is defined but never used                         no-unused-vars
+  237:124  error    `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`  react/no-unescaped-entities
+  274:164  error    `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`  react/no-unescaped-entities
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\Toast.jsx
+  41:22  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  39 | export function ToastContainer({ theme }) {
+  40 |   const [currentToast, setCurrentToast] = useState(null);
+> 41 |   const translateY = useRef(new Animated.Value(100)).current;
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  42 |   const opacity = useRef(new Animated.Value(0)).current;
+  43 |
+  44 |   useEffect(() => {                                                                                                                                             react-hooks/refs
+  41:22  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  39 | export function ToastContainer({ theme }) {
+  40 |   const [currentToast, setCurrentToast] = useState(null);
+> 41 |   const translateY = useRef(new Animated.Value(100)).current;
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  42 |   const opacity = useRef(new Animated.Value(0)).current;
+  43 |
+  44 |   useEffect(() => {                                                                                                                                             react-hooks/refs
+  41:22  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  39 | export function ToastContainer({ theme }) {
+  40 |   const [currentToast, setCurrentToast] = useState(null);
+> 41 |   const translateY = useRef(new Animated.Value(100)).current;
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  42 |   const opacity = useRef(new Animated.Value(0)).current;
+  43 |
+  44 |   useEffect(() => {                                                                                                                                             react-hooks/refs
+  42:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  40 |   const [currentToast, setCurrentToast] = useState(null);
+  41 |   const translateY = useRef(new Animated.Value(100)).current;
+> 42 |   const opacity = useRef(new Animated.Value(0)).current;
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  43 |
+  44 |   useEffect(() => {
+  45 |     globalToastContainer = {                                                                                                                                                                 react-hooks/refs
+  42:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  40 |   const [currentToast, setCurrentToast] = useState(null);
+  41 |   const translateY = useRef(new Animated.Value(100)).current;
+> 42 |   const opacity = useRef(new Animated.Value(0)).current;
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  43 |
+  44 |   useEffect(() => {
+  45 |     globalToastContainer = {                                                                                                                                                                 react-hooks/refs
+  42:19  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  40 |   const [currentToast, setCurrentToast] = useState(null);
+  41 |   const translateY = useRef(new Animated.Value(100)).current;
+> 42 |   const opacity = useRef(new Animated.Value(0)).current;
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  43 |
+  44 |   useEffect(() => {
+  45 |     globalToastContainer = {                                                                                                                                                                 react-hooks/refs
+  48:9   error    Error: Cannot access variable before it is declared
+
+`animateIn` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  46 |       showToast: (toast) => {
+  47 |         setCurrentToast(toast);
+> 48 |         animateIn();
+     |         ^^^^^^^^^ `animateIn` accessed before it is declared
+  49 |       },
+  50 |     };
+  51 |     return () => { globalToastContainer = null; };
+
+  52 |   }, []);
+  53 |
+> 54 |   const animateIn = () => {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^
+> 55 |     translateY.setValue(100);
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 56 |     opacity.setValue(0);
+     ΓÇª
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 73 |     });
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 74 |   };
+     | ^^^^^ `animateIn` is declared here
+  75 |
+  76 |   const animateOut = () => {
+  77 |     Animated.parallel([  react-hooks/immutability
+  52:6   warning  React Hook useEffect has a missing dependency: 'animateIn'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          react-hooks/exhaustive-deps
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\WeatherCard.jsx
+   42:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  40 |
+  41 |   useEffect(() => {
+> 42 |     fetchWeather();
+     |     ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  43 |   }, [fetchWeather]);
+  44 |
+  45 |   const conditionInfo = weather ? getWeatherConditionInfo(weather.condition) : null;  react-hooks/set-state-in-effect
+  112:9   warning  'isDay' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  no-unused-vars
+  112:17  error    Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+  110 |   }
+  111 |
+> 112 |   const isDay = Date.now() < weather.sunset && Date.now() > weather.sunrise;
+      |                 ^^^^^^^^^^ Cannot call impure function
+  113 |   const bgGradient = conditionInfo?.bg || 'linear-gradient(135deg, #3B82F6, #60A5FA)';
+  114 |
+  115 |   return (                                                                                                                                                                                                                                                                                                                                                            react-hooks/purity
+  112:48  error    Error: Cannot call impure function during render
+
+`Date.now` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+  110 |   }
+  111 |
+> 112 |   const isDay = Date.now() < weather.sunset && Date.now() > weather.sunrise;
+      |                                                ^^^^^^^^^^ Cannot call impure function
+  113 |   const bgGradient = conditionInfo?.bg || 'linear-gradient(135deg, #3B82F6, #60A5FA)';
+  114 |
+  115 |   return (                                                                                                                                                                                                                                                                                                                             react-hooks/purity
+  113:9   warning  'bgGradient' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             no-unused-vars
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\__tests__\components.test.jsx
+  20:1   error  'describe' is not defined  no-undef
+  21:3   error  'test' is not defined      no-undef
+  22:22  error  'jest' is not defined      no-undef
+  34:5   error  'expect' is not defined    no-undef
+  35:5   error  'expect' is not defined    no-undef
+  37:5   error  'expect' is not defined    no-undef
+  40:3   error  'test' is not defined      no-undef
+  44:5   error  'expect' is not defined    no-undef
+  45:5   error  'expect' is not defined    no-undef
+  49:1   error  'describe' is not defined  no-undef
+  50:3   error  'test' is not defined      no-undef
+  56:5   error  'expect' is not defined    no-undef
+  57:5   error  'expect' is not defined    no-undef
+  61:1   error  'describe' is not defined  no-undef
+  62:3   error  'test' is not defined      no-undef
+  63:22  error  'jest' is not defined      no-undef
+  69:29  error  'jest' is not defined      no-undef
+  73:5   error  'expect' is not defined    no-undef
+  74:5   error  'expect' is not defined    no-undef
+  77:3   error  'test' is not defined      no-undef
+  82:19  error  'jest' is not defined      no-undef
+  83:29  error  'jest' is not defined      no-undef
+  87:5   error  'expect' is not defined    no-undef
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\challenges\BarcodeChallenge.jsx
+   24:5   error    Error: Cannot access variable before it is declared
+
+`requestPermission` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  22 |
+  23 |   useEffect(() => {
+> 24 |     requestPermission();
+     |     ^^^^^^^^^^^^^^^^^ `requestPermission` accessed before it is declared
+  25 |     loadSavedBarcodes();
+  26 |     
+  27 |     // Pulse animation
+
+  46 |   }, []);
+  47 |
+> 48 |   const requestPermission = async () => {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 49 |     if (Platform.OS === 'web') return;
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 50 |     try {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 51 |       await requestCameraPermission();
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 52 |     } catch {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 53 |       // Permission state is reflected by the hook.
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 54 |     }
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 55 |   };
+     | ^^^^^ `requestPermission` is declared here
+  56 |
+  57 |   const loadSavedBarcodes = async () => {
+  58 |     try {  react-hooks/immutability
+   25:5   error    Error: Cannot access variable before it is declared
+
+`loadSavedBarcodes` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  23 |   useEffect(() => {
+  24 |     requestPermission();
+> 25 |     loadSavedBarcodes();
+     |     ^^^^^^^^^^^^^^^^^ `loadSavedBarcodes` accessed before it is declared
+  26 |     
+  27 |     // Pulse animation
+  28 |     Animated.loop(
+
+  55 |   };
+  56 |
+> 57 |   const loadSavedBarcodes = async () => {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 58 |     try {
+     | ^^^^^^^^^
+> 59 |       const raw = await getItem('@bydrop_barcodes_v1');
+     | ^^^^^^^^^
+> 60 |       if (raw) {
+     | ^^^^^^^^^
+> 61 |         setSavedBarcodes(JSON.parse(raw));
+     | ^^^^^^^^^
+> 62 |       }
+     | ^^^^^^^^^
+> 63 |     } catch {
+     | ^^^^^^^^^
+> 64 |       // Ignore
+     | ^^^^^^^^^
+> 65 |     }
+     | ^^^^^^^^^
+> 66 |   };
+     | ^^^^^ `loadSavedBarcodes` is declared here
+  67 |
+  68 |   const saveBarcode = async (data, label) => {
+  69 |     try {                                                                                                   react-hooks/immutability
+   46:6   warning  React Hook useEffect has missing dependencies: 'pulseAnimRef' and 'requestPermission'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    react-hooks/exhaustive-deps
+   77:14  warning  'e' is defined but never used. Allowed unused caught errors must match /^_/u                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 no-unused-vars
+  179:45  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  177 |               style={[
+  178 |                 styles.scanLineInner,
+> 179 |                 { transform: [{ translateY: pulseAnimRef.interpolate({ 
+      |                                             ^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  180 |                   inputRange: [0, 1], 
+  181 |                   outputRange: [-100, 100] 
+  182 |                 })}] },                                                                                                                                                                                                                                                                                                                                                                                                           react-hooks/refs
+  179:45  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  177 |               style={[
+  178 |                 styles.scanLineInner,
+> 179 |                 { transform: [{ translateY: pulseAnimRef.interpolate({ 
+      |                                             ^^^^^^^^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  180 |                   inputRange: [0, 1], 
+  181 |                   outputRange: [-100, 100] 
+  182 |                 })}] },                                                                                                                                                                                                                                                                                                                                                                                               react-hooks/refs
+  310:57  error    `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react/no-unescaped-entities
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\challenges\ChallengeScreen.jsx
+  2:10  warning  'View' is defined but never used        no-unused-vars
+  2:16  warning  'StyleSheet' is defined but never used  no-unused-vars
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\challenges\MathChallenge.jsx
+  26:5  error  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  24 |   useEffect(() => {
+  25 |     const newProblems = generateMathProblem(difficulty);
+> 26 |     setProblems(newProblems);
+     |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  27 |     setCurrentIndex(0);
+  28 |     setAnswers({});
+  29 |     setInputValue('');  react-hooks/set-state-in-effect
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\challenges\MemoryChallenge.jsx
+    4:49  warning  'MEMORY_DIFFICULTY' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            no-unused-vars
+   29:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  27 |   useEffect(() => {
+  28 |     const { sequence: newSequence, config } = generateMemorySequence(difficulty);
+> 29 |     setSequence(newSequence);
+     |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  30 |     configRef.current = config;
+  31 |     setUserInput([]);
+  32 |     setCurrentStep(0);  react-hooks/set-state-in-effect
+  132:19  warning  'userColorDef' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        no-unused-vars
+  148:17  error    Error: Cannot reassign variables declared outside of the component/hook
+
+Variable `borderWidth` is declared outside of the component/hook. Reassigning this value during render is a form of side effect, which can cause unpredictable behavior depending on when the component happens to re-render. If this variable is used in rendering, use useState instead. Otherwise, consider updating it in an effect. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#side-effects-must-run-outside-of-render).
+
+  146 |               } else if (isCurrent) {
+  147 |                 borderColor = theme.accent;
+> 148 |                 borderWidth = 3;
+      |                 ^^^^^^^^^^^ `borderWidth` cannot be reassigned
+  149 |               } else if (isWrong) {
+  150 |                 bgColor = '#EF444440';
+  151 |                 borderColor = '#EF4444';                                                                                                                                                          react-hooks/globals
+  148:17  error    'borderWidth' is not defined                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             no-undef
+  166:34  error    'borderWidth' is not defined                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             no-undef
+  183:35  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  181 |       {phase === PHASES.INPUT && (
+  182 |         <View style={styles.colorGrid}>
+> 183 |           {MEMORY_COLORS.slice(0, configRef.current?.colors || 4).map((colorDef) => (
+      |                                   ^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  184 |             <Pressable
+  185 |               key={colorDef.id}
+  186 |               onPress={() => handleColorPress(colorDef.id)}                                                                                                                                                                                                                                                               react-hooks/refs
+  183:35  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  181 |       {phase === PHASES.INPUT && (
+  182 |         <View style={styles.colorGrid}>
+> 183 |           {MEMORY_COLORS.slice(0, configRef.current?.colors || 4).map((colorDef) => (
+      |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  184 |             <Pressable
+  185 |               key={colorDef.id}
+  186 |               onPress={() => handleColorPress(colorDef.id)}                                                                                                                                                                                                                                                       react-hooks/refs
+  183:35  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  181 |       {phase === PHASES.INPUT && (
+  182 |         <View style={styles.colorGrid}>
+> 183 |           {MEMORY_COLORS.slice(0, configRef.current?.colors || 4).map((colorDef) => (
+      |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  184 |             <Pressable
+  185 |               key={colorDef.id}
+  186 |               onPress={() => handleColorPress(colorDef.id)}                                                                                                                                                                                                                           react-hooks/refs
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\challenges\NFCChallenge.jsx
+    2:93  warning  'C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\node_modules\react-native\index.js' imported multiple times                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           import/no-duplicates
+   30:5   error    Error: Cannot access variable before it is declared
+
+`checkNfcSupport` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  28 |
+  29 |   useEffect(() => {
+> 30 |     checkNfcSupport();
+     |     ^^^^^^^^^^^^^^^ `checkNfcSupport` accessed before it is declared
+  31 |     loadSavedTags();
+  32 |     
+  33 |     // Pulse animation
+
+  55 |   }, []);
+  56 |
+> 57 |   const checkNfcSupport = async () => {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 58 |     if (Platform.OS === 'web') {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 59 |       setIsSupported(false);
+     ΓÇª
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 77 |     }
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 78 |   };
+     | ^^^^^ `checkNfcSupport` is declared here
+  79 |
+  80 |   const loadSavedTags = async () => {
+  81 |     try {                                                                                                                                                                                                                                                     react-hooks/immutability
+   31:5   error    Error: Cannot access variable before it is declared
+
+`loadSavedTags` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  29 |   useEffect(() => {
+  30 |     checkNfcSupport();
+> 31 |     loadSavedTags();
+     |     ^^^^^^^^^^^^^ `loadSavedTags` accessed before it is declared
+  32 |     
+  33 |     // Pulse animation
+  34 |     Animated.loop(
+
+  78 |   };
+  79 |
+> 80 |   const loadSavedTags = async () => {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 81 |     try {
+     | ^^^^^^^^^
+> 82 |       const raw = await getItem('@bydrop_nfc_tags_v1');
+     | ^^^^^^^^^
+> 83 |       if (raw) {
+     | ^^^^^^^^^
+> 84 |         setSavedTags(JSON.parse(raw));
+     | ^^^^^^^^^
+> 85 |       }
+     | ^^^^^^^^^
+> 86 |     } catch {
+     | ^^^^^^^^^
+> 87 |       // Ignore
+     | ^^^^^^^^^
+> 88 |     }
+     | ^^^^^^^^^
+> 89 |   };
+     | ^^^^^ `loadSavedTags` is declared here
+  90 |
+  91 |   const saveTag = async (tagId, label) => {
+  92 |     try {                                                                                               react-hooks/immutability
+   53:7   error    Error: Cannot access variable before it is declared
+
+`stopScan` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  51 |     return () => {
+  52 |       pulseAnim.stopAnimation();
+> 53 |       stopScan();
+     |       ^^^^^^^^ `stopScan` accessed before it is declared
+  54 |     };
+  55 |   }, []);
+  56 |
+
+  125 |   }, [isScanning]);
+  126 |
+> 127 |   const stopScan = useCallback(async () => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 128 |     if (!NfcManager) return;
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 129 |     
+      ΓÇª
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 139 |     setIsScanning(false);
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 140 |   }, []);
+      | ^^^^^^^^^^ `stopScan` is declared here
+  141 |
+  142 |   const handleTagDiscovered = (tag) => {
+  143 |     if (!isScanning) return;                                                                                                                                                                                                                                    react-hooks/immutability
+   55:6   warning  React Hook useEffect has missing dependencies: 'pulseAnim' and 'stopScan'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       react-hooks/exhaustive-deps
+  100:14  warning  'e' is defined but never used. Allowed unused caught errors must match /^_/u                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        no-unused-vars
+  113:60  error    Error: Cannot access variable before it is declared
+
+`handleTagDiscovered` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  111 |     
+  112 |     try {
+> 113 |       await NfcManager.setEventListener('onTagDiscovered', handleTagDiscovered);
+      |                                                            ^^^^^^^^^^^^^^^^^^^ `handleTagDiscovered` accessed before it is declared
+  114 |       await NfcManager.requestTechnology(['NfcA', 'NfcB', 'NfcF', 'NfcV', 'MifareClassic', 'MifareUltralight']);
+  115 |       
+  116 |       // Auto-stop after 30 seconds
+
+  140 |   }, []);
+  141 |
+> 142 |   const handleTagDiscovered = (tag) => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 143 |     if (!isScanning) return;
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 144 |     
+      ΓÇª
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 164 |     }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 165 |   };
+      | ^^^^^ `handleTagDiscovered` is declared here
+  166 |
+  167 |   const handleSaveCustomTag = () => {
+  168 |     if (!customTagId.trim()) return;  react-hooks/immutability
+  125:6   warning  React Hook useCallback has missing dependencies: 'handleTagDiscovered', 'onTick', and 'stopScan'. Either include them or remove the dependency array. If 'onTick' changes too often, find the parent component that defines it and wrap that definition in useCallback                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              react-hooks/exhaustive-deps
+  127:32  error    Compilation Skipped: Existing memoization could not be preserved
+
+React Compiler has skipped optimizing this component because the existing manual memoization could not be preserved. This value was memoized in source but not in compilation output.
+
+  125 |   }, [isScanning]);
+  126 |
+> 127 |   const stopScan = useCallback(async () => {
+      |                                ^^^^^^^^^^^^^
+> 128 |     if (!NfcManager) return;
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 129 |     
+      ΓÇª
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 139 |     setIsScanning(false);
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 140 |   }, []);
+      | ^^^^ Could not preserve existing memoization
+  141 |
+  142 |   const handleTagDiscovered = (tag) => {
+  143 |     if (!isScanning) return;                                                                                                                                                                                                                                                                                                                                                              react-hooks/preserve-manual-memoization
+  409:26  error    `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     react/no-unescaped-entities
+  409:37  error    `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     react/no-unescaped-entities
+  427:1   warning  Import in body of module; reorder to top                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            import/first
+  427:27  warning  'C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\node_modules\react-native\index.js' imported multiple times                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           import/no-duplicates
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\challenges\QRCodeChallenge.jsx
+  24:5   error    Error: Cannot access variable before it is declared
+
+`loadSavedQrCodes` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  22 |   // Load saved QR codes from storage
+  23 |   useEffect(() => {
+> 24 |     loadSavedQrCodes();
+     |     ^^^^^^^^^^^^^^^^ `loadSavedQrCodes` accessed before it is declared
+  25 |   }, []);
+  26 |
+  27 |   const requestPermission = async () => {
+
+  34 |   };
+  35 |
+> 36 |   const loadSavedQrCodes = async () => {
+     |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 37 |     try {
+     | ^^^^^^^^^
+> 38 |       const raw = await getItem('@bydrop_qr_codes_v1');
+     | ^^^^^^^^^
+> 39 |       if (raw) {
+     | ^^^^^^^^^
+> 40 |         setSavedQrCodes(JSON.parse(raw));
+     | ^^^^^^^^^
+> 41 |       }
+     | ^^^^^^^^^
+> 42 |     } catch {
+     | ^^^^^^^^^
+> 43 |       // Ignore
+     | ^^^^^^^^^
+> 44 |     }
+     | ^^^^^^^^^
+> 45 |   };
+     | ^^^^^ `loadSavedQrCodes` is declared here
+  46 |
+  47 |   const saveQrCode = async (data, label) => {
+  48 |     try {  react-hooks/immutability
+  56:14  warning  'e' is defined but never used. Allowed unused caught errors must match /^_/u                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         no-unused-vars
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\challenges\ShakeChallenge.jsx
+   20:21  warning  'setIsShaking' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              no-unused-vars
+   33:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+  31 |   useEffect(() => {
+  32 |     configRef.current = getShakeConfig(difficulty);
+> 33 |     setProgress(0);
+     |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  34 |     setShakeCount(0);
+  35 |     setShowSuccess(false);
+  36 |     progressAnimRef.current.setValue(0);                                                                                                                                                                                   react-hooks/set-state-in-effect
+   45:59  error    Error: Cannot access variable before it is declared
+
+`handleAccelerometer` is accessed before it is declared, which prevents the earlier access from updating when this value changes over time.
+
+  43 |     try {
+  44 |       Accelerometer.setUpdateInterval(100);
+> 45 |       subscriptionRef.current = Accelerometer.addListener(handleAccelerometer);
+     |                                                           ^^^^^^^^^^^^^^^^^^^ `handleAccelerometer` accessed before it is declared
+  46 |     } catch (e) {
+  47 |       console.warn('Accelerometer not available:', e);
+  48 |     }
+
+   72 |   }, [difficulty]);
+   73 |
+>  74 |   const handleAccelerometer = useCallback(({ x, y, z }) => {
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>  75 |     const now = Date.now();
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>  76 |     if (now - lastShakeRef.current < 200) return; // Debounce
+      ΓÇª
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 108 |     }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 109 |   }, []);
+      | ^^^^^^^^^^ `handleAccelerometer` is declared here
+  110 |
+  111 |   const handleManualShake = () => {
+  112 |     // Fallback for web/testing  react-hooks/immutability
+   70:20  warning  The ref value 'pulseAnimRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'pulseAnimRef.current' to a variable inside the effect, and use that variable in the cleanup function                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        react-hooks/exhaustive-deps
+   72:6   warning  React Hook useEffect has missing dependencies: 'handleAccelerometer', 'progressAnimRef', and 'pulseAnimRef'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                react-hooks/exhaustive-deps
+   96:40  error    'prev' is not defined                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          no-undef
+  109:6   warning  React Hook useCallback has missing dependencies: 'onComplete', 'onTick', 'progressAnimRef', and 'shakeAnimRef'. Either include them or remove the dependency array. If 'onTick' changes too often, find the parent component that defines it and wrap that definition in useCallback                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           react-hooks/exhaustive-deps
+  132:11  warning  'threshold' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 no-unused-vars
+  132:35  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  130 |   };
+  131 |
+> 132 |   const { threshold, duration } = configRef.current || SHAKE_DIFFICULTY.Medium;
+      |                                   ^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  133 |   const intensityLabel = difficulty === 'Light' ? 'Gentle' : difficulty === 'Medium' ? 'Moderate' : 'Vigorous';
+  134 |   const estimatedShakes = Math.ceil(duration / 200);
+  135 |                                                                                                                                                                                                                                                                                                                                                                                                                                               react-hooks/refs
+  141:18  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  139 |       <View style={styles.progressRingContainer}>
+  140 |         <Animated.View
+> 141 |           style={[
+      |                  ^
+> 142 |             styles.progressRing,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 143 |             { transform: [{ translateX: shakeAnimRef.current }] },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 144 |           ]}
+      | ^^^^^^^^^^^^ Cannot access ref value during render
+  145 |         >
+  146 |           <Animated.View
+  147 |             style={[                                                                                                                                                                                                                                                                                                                                      react-hooks/refs
+  143:13  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  141 |           style={[
+  142 |             styles.progressRing,
+> 143 |             { transform: [{ translateX: shakeAnimRef.current }] },
+      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  144 |           ]}
+  145 |         >
+  146 |           <Animated.View                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    react-hooks/refs
+  143:26  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  141 |           style={[
+  142 |             styles.progressRing,
+> 143 |             { transform: [{ translateX: shakeAnimRef.current }] },
+      |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  144 |           ]}
+  145 |         >
+  146 |           <Animated.View                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      react-hooks/refs
+  143:27  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  141 |           style={[
+  142 |             styles.progressRing,
+> 143 |             { transform: [{ translateX: shakeAnimRef.current }] },
+      |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  144 |           ]}
+  145 |         >
+  146 |           <Animated.View                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       react-hooks/refs
+  143:41  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  141 |           style={[
+  142 |             styles.progressRing,
+> 143 |             { transform: [{ translateX: shakeAnimRef.current }] },
+      |                                         ^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  144 |           ]}
+  145 |         >
+  146 |           <Animated.View                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         react-hooks/refs
+  181:36  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  179 |             styles.iconWrapper,
+  180 |             { backgroundColor: theme.accentSoft },
+> 181 |             { transform: [{ scale: pulseAnimRef.current.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] }) }] },
+      |                                    ^^^^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  182 |           ]}
+  183 |         >
+  184 |           <Ionicons name="sparkles" size={36} color={theme.accent} />                                                                                                                                                                                                                                                                                                                                                                     react-hooks/refs
+  181:36  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  179 |             styles.iconWrapper,
+  180 |             { backgroundColor: theme.accentSoft },
+> 181 |             { transform: [{ scale: pulseAnimRef.current.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] }) }] },
+      |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Passing a ref to a function may read its value during render
+  182 |           ]}
+  183 |         >
+  184 |           <Ionicons name="sparkles" size={36} color={theme.accent} />                                                                                                                                                                                                                                                                                                                                                         react-hooks/refs
+  206:20  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  204 |         {isShaking && (
+  205 |           <Animated.View
+> 206 |             style={[
+      |                    ^
+> 207 |               styles.shakeIndicator,
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 208 |               { transform: [{ translateX: shakeAnimRef.current }] },
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+> 209 |             ]}
+      | ^^^^^^^^^^^^^^ Cannot access ref value during render
+  210 |           >
+  211 |             <Ionicons name="flash" size={20} color={theme.accent} />
+  212 |           </Animated.View>                                                                                                                                                                                                                                                                                    react-hooks/refs
+  208:15  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  206 |             style={[
+  207 |               styles.shakeIndicator,
+> 208 |               { transform: [{ translateX: shakeAnimRef.current }] },
+      |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  209 |             ]}
+  210 |           >
+  211 |             <Ionicons name="flash" size={20} color={theme.accent} />                                                                                                                                                                                                                                                                                                                                                                                                                                                          react-hooks/refs
+  208:28  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  206 |             style={[
+  207 |               styles.shakeIndicator,
+> 208 |               { transform: [{ translateX: shakeAnimRef.current }] },
+      |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  209 |             ]}
+  210 |           >
+  211 |             <Ionicons name="flash" size={20} color={theme.accent} />                                                                                                                                                                                                                                                                                                                                                                                                                                                            react-hooks/refs
+  208:29  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  206 |             style={[
+  207 |               styles.shakeIndicator,
+> 208 |               { transform: [{ translateX: shakeAnimRef.current }] },
+      |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  209 |             ]}
+  210 |           >
+  211 |             <Ionicons name="flash" size={20} color={theme.accent} />                                                                                                                                                                                                                                                                                                                                                                                                                                                             react-hooks/refs
+  208:43  error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+  206 |             style={[
+  207 |               styles.shakeIndicator,
+> 208 |               { transform: [{ translateX: shakeAnimRef.current }] },
+      |                                           ^^^^^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  209 |             ]}
+  210 |           >
+  211 |             <Ionicons name="flash" size={20} color={theme.accent} />                                                                                                                                                                                                                                                                                                                                                                                                                                                               react-hooks/refs
+  218:10  error    'Pressable' is not defined                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     react/jsx-no-undef
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\widgets\WidgetComponents.jsx
+  4:10  warning  'useAlarmStore' is defined but never used        no-unused-vars
+  5:49  warning  'getNextEnabledAlarm' is defined but never used  no-unused-vars
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\components\widgets\__tests__\WidgetConfig.test.js
+   31:1  error  'describe' is not defined  no-undef
+   32:3  error  'test' is not defined      no-undef
+   33:5  error  'expect' is not defined    no-undef
+   34:5  error  'expect' is not defined    no-undef
+   35:5  error  'expect' is not defined    no-undef
+   36:5  error  'expect' is not defined    no-undef
+   37:5  error  'expect' is not defined    no-undef
+   38:5  error  'expect' is not defined    no-undef
+   39:5  error  'expect' is not defined    no-undef
+   40:5  error  'expect' is not defined    no-undef
+   43:3  error  'test' is not defined      no-undef
+   45:5  error  'expect' is not defined    no-undef
+   46:5  error  'expect' is not defined    no-undef
+   47:5  error  'expect' is not defined    no-undef
+   48:5  error  'expect' is not defined    no-undef
+   49:5  error  'expect' is not defined    no-undef
+   50:5  error  'expect' is not defined    no-undef
+   51:5  error  'expect' is not defined    no-undef
+   54:5  error  'expect' is not defined    no-undef
+   55:5  error  'expect' is not defined    no-undef
+   58:3  error  'test' is not defined      no-undef
+   66:5  error  'expect' is not defined    no-undef
+   77:5  error  'expect' is not defined    no-undef
+   80:5  error  'expect' is not defined    no-undef
+   81:5  error  'expect' is not defined    no-undef
+   84:3  error  'test' is not defined      no-undef
+   97:5  error  'expect' is not defined    no-undef
+   98:5  error  'expect' is not defined    no-undef
+   99:5  error  'expect' is not defined    no-undef
+  102:3  error  'test' is not defined      no-undef
+  104:5  error  'expect' is not defined    no-undef
+  105:5  error  'expect' is not defined    no-undef
+  107:5  error  'expect' is not defined    no-undef
+  108:5  error  'expect' is not defined    no-undef
+  111:5  error  'expect' is not defined    no-undef
+  115:5  error  'expect' is not defined    no-undef
+  122:5  error  'expect' is not defined    no-undef
+  123:5  error  'expect' is not defined    no-undef
+  130:5  error  'expect' is not defined    no-undef
+  131:5  error  'expect' is not defined    no-undef
+  132:5  error  'expect' is not defined    no-undef
+  135:3  error  'test' is not defined      no-undef
+  143:5  error  'expect' is not defined    no-undef
+  144:5  error  'expect' is not defined    no-undef
+  145:5  error  'expect' is not defined    no-undef
+  146:5  error  'expect' is not defined    no-undef
+  147:5  error  'expect' is not defined    no-undef
+  148:5  error  'expect' is not defined    no-undef
+  151:5  error  'expect' is not defined    no-undef
+  153:5  error  'expect' is not defined    no-undef
+  155:5  error  'expect' is not defined    no-undef
+  156:5  error  'expect' is not defined    no-undef
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\context\AlarmContext.tsx
+   39:19  warning  A `require()` style import is forbidden                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             @typescript-eslint/no-require-imports
+  109:3   error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\context\AlarmContext.tsx:109:3
+  107 |   const lastFiredMinuteRef = useRef('');
+  108 |   const activeRingingRef = useRef<Alarm | null>(null);
+> 109 |   activeRingingRef.current = activeRingingAlarm;
+      |   ^^^^^^^^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  110 |   const activeSnoozeRef = useRef<{ alarm: Alarm; targetAt: number } | null>(null);
+  111 |   activeSnoozeRef.current = activeSnooze;
+  112 |   const alarmsRef = useRef<Alarm[]>(alarms);  react-hooks/refs
+  111:3   error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\context\AlarmContext.tsx:111:3
+  109 |   activeRingingRef.current = activeRingingAlarm;
+  110 |   const activeSnoozeRef = useRef<{ alarm: Alarm; targetAt: number } | null>(null);
+> 111 |   activeSnoozeRef.current = activeSnooze;
+      |   ^^^^^^^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  112 |   const alarmsRef = useRef<Alarm[]>(alarms);
+  113 |   alarmsRef.current = alarms;
+  114 |                                                                     react-hooks/refs
+  113:3   error    Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\context\AlarmContext.tsx:113:3
+  111 |   activeSnoozeRef.current = activeSnooze;
+  112 |   const alarmsRef = useRef<Alarm[]>(alarms);
+> 113 |   alarmsRef.current = alarms;
+      |   ^^^^^^^^^^^^^^^^^ Cannot update ref during render
+  114 |
+  115 |   const theme = useMemo(
+  116 |     () => (THEMES as Record<string, Theme>)[settings.themeId] || THEMES.obsidian,                                                                                                    react-hooks/refs
+  409:5   warning  React Hook useCallback has a missing dependency: 'settings.snoozeOnStop'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          react-hooks/exhaustive-deps
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\hooks\useAccessibility.ts
+   1:44  warning  'useMemo' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              @typescript-eslint/no-unused-vars
+  74:5   error    Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\hooks\useAccessibility.ts:74:5
+  72 |   useEffect(() => {
+  73 |     const next = fontScale || (typeof PixelRatio.getFontScale === 'function' ? PixelRatio.getFontScale() : 1);
+> 74 |     setScale(Math.max(0.85, Math.min(2, next || 1)));
+     |     ^^^^^^^^ Avoid calling setState() directly within an effect
+  75 |   }, [fontScale]);
+  76 |
+  77 |   return scale;  react-hooks/set-state-in-effect
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\screens\LegalScreens.jsx
+   98:68   error  `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`  react/no-unescaped-entities
+   98:94   error  `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`  react/no-unescaped-entities
+  101:50   error  `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`  react/no-unescaped-entities
+  101:103  error  `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`  react/no-unescaped-entities
+  154:71   error  `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`  react/no-unescaped-entities
+  207:52   error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`  react/no-unescaped-entities
+  207:60   error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`  react/no-unescaped-entities
+  207:101  error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`  react/no-unescaped-entities
+  207:107  error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`  react/no-unescaped-entities
+  232:119  error  `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`  react/no-unescaped-entities
+  260:33   error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`  react/no-unescaped-entities
+  260:39   error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`  react/no-unescaped-entities
+  260:45   error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`  react/no-unescaped-entities
+  260:58   error  `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`  react/no-unescaped-entities
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\services\__tests__\appShortcuts.test.js
+   9:1   error  'describe' is not defined  no-undef
+  10:3   error  'test' is not defined      no-undef
+  11:5   error  'expect' is not defined    no-undef
+  17:5   error  'expect' is not defined    no-undef
+  20:3   error  'test' is not defined      no-undef
+  21:5   error  'expect' is not defined    no-undef
+  25:5   error  'expect' is not defined    no-undef
+  29:5   error  'expect' is not defined    no-undef
+  30:5   error  'expect' is not defined    no-undef
+  31:5   error  'expect' is not defined    no-undef
+  32:5   error  'expect' is not defined    no-undef
+  33:5   error  'expect' is not defined    no-undef
+  36:3   error  'test' is not defined      no-undef
+  37:5   error  'expect' is not defined    no-undef
+  38:5   error  'expect' is not defined    no-undef
+  39:5   error  'expect' is not defined    no-undef
+  40:5   error  'expect' is not defined    no-undef
+  43:3   error  'test' is not defined      no-undef
+  45:11  error  'expect' is not defined    no-undef
+  50:11  error  'expect' is not defined    no-undef
+  52:11  error  'expect' is not defined    no-undef
+  55:3   error  'test' is not defined      no-undef
+  56:20  error  'jest' is not defined      no-undef
+  58:22  error  'jest' is not defined      no-undef
+  62:5   error  'expect' is not defined    no-undef
+  64:5   error  'expect' is not defined    no-undef
+  66:5   error  'expect' is not defined    no-undef
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\services\__tests__\storage.test.js
+  19:1  error  'beforeEach' is not defined  no-undef
+  23:1  error  'describe' is not defined    no-undef
+  24:3  error  'test' is not defined        no-undef
+  25:5  error  'expect' is not defined      no-undef
+  27:5  error  'expect' is not defined      no-undef
+  30:3  error  'test' is not defined        no-undef
+  33:5  error  'expect' is not defined      no-undef
+  34:5  error  'expect' is not defined      no-undef
+  35:5  error  'expect' is not defined      no-undef
+  38:3  error  'test' is not defined        no-undef
+  39:5  error  'expect' is not defined      no-undef
+  42:5  error  'expect' is not defined      no-undef
+  45:3  error  'test' is not defined        no-undef
+  46:5  error  'expect' is not defined      no-undef
+  47:5  error  'expect' is not defined      no-undef
+  49:5  error  'expect' is not defined      no-undef
+  56:3  error  'test' is not defined        no-undef
+  57:5  error  'expect' is not defined      no-undef
+  61:5  error  'expect' is not defined      no-undef
+  62:5  error  'expect' is not defined      no-undef
+  65:3  error  'test' is not defined        no-undef
+  66:5  error  'expect' is not defined      no-undef
+  69:5  error  'expect' is not defined      no-undef
+  72:5  error  'expect' is not defined      no-undef
+  74:5  error  'expect' is not defined      no-undef
+  77:3  error  'test' is not defined        no-undef
+  81:5  error  'expect' is not defined      no-undef
+  82:5  error  'expect' is not defined      no-undef
+  83:5  error  'expect' is not defined      no-undef
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\services\__tests__\telemetry.test.js
+   16:1   error  'beforeEach' is not defined  no-undef
+   20:1   error  'describe' is not defined    no-undef
+   21:3   error  'test' is not defined        no-undef
+   22:5   error  'expect' is not defined      no-undef
+   23:5   error  'expect' is not defined      no-undef
+   24:5   error  'expect' is not defined      no-undef
+   25:5   error  'expect' is not defined      no-undef
+   26:5   error  'expect' is not defined      no-undef
+   27:5   error  'expect' is not defined      no-undef
+   35:5   error  'expect' is not defined      no-undef
+   36:5   error  'expect' is not defined      no-undef
+   37:5   error  'expect' is not defined      no-undef
+   42:3   error  'test' is not defined        no-undef
+   43:5   error  'expect' is not defined      no-undef
+   45:5   error  'expect' is not defined      no-undef
+   46:5   error  'expect' is not defined      no-undef
+   47:5   error  'expect' is not defined      no-undef
+   50:3   error  'test' is not defined        no-undef
+   52:5   error  'expect' is not defined      no-undef
+   54:5   error  'expect' is not defined      no-undef
+   55:5   error  'expect' is not defined      no-undef
+   56:5   error  'expect' is not defined      no-undef
+   61:5   error  'expect' is not defined      no-undef
+   64:5   error  'expect' is not defined      no-undef
+   67:3   error  'test' is not defined        no-undef
+   70:5   error  'expect' is not defined      no-undef
+   72:5   error  'expect' is not defined      no-undef
+   75:3   error  'test' is not defined        no-undef
+   79:5   error  'expect' is not defined      no-undef
+   80:5   error  'expect' is not defined      no-undef
+   82:5   error  'expect' is not defined      no-undef
+   85:3   error  'test' is not defined        no-undef
+   87:5   error  'expect' is not defined      no-undef
+   89:5   error  'expect' is not defined      no-undef
+   90:5   error  'expect' is not defined      no-undef
+   93:3   error  'test' is not defined        no-undef
+   94:18  error  'jest' is not defined        no-undef
+   95:30  error  'jest' is not defined        no-undef
+  101:5   error  'expect' is not defined      no-undef
+  104:5   error  'expect' is not defined      no-undef
+  106:5   error  'expect' is not defined      no-undef
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\services\audioEngine.js
+  2:25  warning  'SLEEP_AMBIENCE' is defined but never used  no-unused-vars
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\services\telemetry.js
+  92:7  warning  Unused eslint-disable directive (no problems were reported from 'global-require')
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\services\weather.js
+  126:9  warning  'iconCode' is assigned a value but never used  no-unused-vars
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\sketch\SketchScreen.jsx
+  159:3  error  Error: This value cannot be modified
+
+Modifying a value used previously in JSX is not allowed. Consider moving the modification before the JSX.
+
+  157 |   if (!e.cb) return text_;
+  158 |   // text clipped by a Sketch mask: wrap in a clipping box and offset the text inside it
+> 159 |   box.left -= e.cb[0] * s;
+      |   ^^^ value cannot be modified
+  160 |   box.top -= e.cb[1] * s;
+  161 |   return (
+  162 |     <View pointerEvents="none" style={{ position: 'absolute', left: e.cb[0] * s, top: e.cb[1] * s, width: e.cb[2] * s, height: e.cb[3] * s, overflow: 'hidden' }}>  react-hooks/immutability
+  160:3  error  Error: This value cannot be modified
+
+Modifying a value used previously in JSX is not allowed. Consider moving the modification before the JSX.
+
+  158 |   // text clipped by a Sketch mask: wrap in a clipping box and offset the text inside it
+  159 |   box.left -= e.cb[0] * s;
+> 160 |   box.top -= e.cb[1] * s;
+      |   ^^^ value cannot be modified
+  161 |   return (
+  162 |     <View pointerEvents="none" style={{ position: 'absolute', left: e.cb[0] * s, top: e.cb[1] * s, width: e.cb[2] * s, height: e.cb[3] * s, overflow: 'hidden' }}>
+  163 |       {text_}               react-hooks/immutability
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\utils\__tests__\time.test.js
+   15:1  error  'describe' is not defined  no-undef
+   16:3  error  'test' is not defined      no-undef
+   17:5  error  'expect' is not defined    no-undef
+   18:5  error  'expect' is not defined    no-undef
+   19:5  error  'expect' is not defined    no-undef
+   22:3  error  'test' is not defined      no-undef
+   23:5  error  'expect' is not defined    no-undef
+   29:5  error  'expect' is not defined    no-undef
+   30:5  error  'expect' is not defined    no-undef
+   31:5  error  'expect' is not defined    no-undef
+   39:3  error  'test' is not defined      no-undef
+   40:5  error  'expect' is not defined    no-undef
+   41:5  error  'expect' is not defined    no-undef
+   42:5  error  'expect' is not defined    no-undef
+   43:5  error  'expect' is not defined    no-undef
+   44:5  error  'expect' is not defined    no-undef
+   45:5  error  'expect' is not defined    no-undef
+   48:3  error  'test' is not defined      no-undef
+   51:5  error  'expect' is not defined    no-undef
+   52:5  error  'expect' is not defined    no-undef
+   55:5  error  'expect' is not defined    no-undef
+   56:5  error  'expect' is not defined    no-undef
+   59:3  error  'test' is not defined      no-undef
+   65:5  error  'expect' is not defined    no-undef
+   71:5  error  'expect' is not defined    no-undef
+   77:5  error  'expect' is not defined    no-undef
+   80:3  error  'test' is not defined      no-undef
+   82:5  error  'expect' is not defined    no-undef
+   88:5  error  'expect' is not defined    no-undef
+   95:5  error  'expect' is not defined    no-undef
+   96:5  error  'expect' is not defined    no-undef
+   97:5  error  'expect' is not defined    no-undef
+  104:5  error  'expect' is not defined    no-undef
+  107:3  error  'test' is not defined      no-undef
+  109:5  error  'expect' is not defined    no-undef
+  110:5  error  'expect' is not defined    no-undef
+  111:5  error  'expect' is not defined    no-undef
+  113:5  error  'expect' is not defined    no-undef
+  116:3  error  'test' is not defined      no-undef
+  124:5  error  'expect' is not defined    no-undef
+  125:5  error  'expect' is not defined    no-undef
+  126:5  error  'expect' is not defined    no-undef
+  129:3  error  'test' is not defined      no-undef
+  131:5  error  'expect' is not defined    no-undef
+  132:5  error  'expect' is not defined    no-undef
+  133:5  error  'expect' is not defined    no-undef
+  134:5  error  'expect' is not defined    no-undef
+  135:5  error  'expect' is not defined    no-undef
+  138:3  error  'test' is not defined      no-undef
+  139:5  error  'expect' is not defined    no-undef
+  144:5  error  'expect' is not defined    no-undef
+  145:5  error  'expect' is not defined    no-undef
+  146:5  error  'expect' is not defined    no-undef
+  147:5  error  'expect' is not defined    no-undef
+  150:3  error  'test' is not defined      no-undef
+  153:5  error  'expect' is not defined    no-undef
+  154:5  error  'expect' is not defined    no-undef
+  155:5  error  'expect' is not defined    no-undef
+  156:5  error  'expect' is not defined    no-undef
+  157:5  error  'expect' is not defined    no-undef
+  160:5  error  'expect' is not defined    no-undef
+  161:5  error  'expect' is not defined    no-undef
+
+C:\Users\arnav\OneDrive\Desktop\ByDrop_Alarm\src\utils\__tests__\wakeAnalytics.test.js
+   28:1  error  'describe' is not defined  no-undef
+   29:3  error  'test' is not defined      no-undef
+   30:5  error  'expect' is not defined    no-undef
+   31:5  error  'expect' is not defined    no-undef
+   34:5  error  'expect' is not defined    no-undef
+   43:5  error  'expect' is not defined    no-undef
+   44:5  error  'expect' is not defined    no-undef
+   47:3  error  'test' is not defined      no-undef
+   48:5  error  'expect' is not defined    no-undef
+   49:5  error  'expect' is not defined    no-undef
+   50:5  error  'expect' is not defined    no-undef
+   51:5  error  'expect' is not defined    no-undef
+   52:5  error  'expect' is not defined    no-undef
+   53:5  error  'expect' is not defined    no-undef
+   54:5  error  'expect' is not defined    no-undef
+   57:3  error  'test' is not defined      no-undef
+   58:5  error  'expect' is not defined    no-undef
+   59:5  error  'expect' is not defined    no-undef
+   61:5  error  'expect' is not defined    no-undef
+   64:3  error  'test' is not defined      no-undef
+   66:5  error  'expect' is not defined    no-undef
+   67:5  error  'expect' is not defined    no-undef
+   68:5  error  'expect' is not defined    no-undef
+   69:5  error  'expect' is not defined    no-undef
+   70:5  error  'expect' is not defined    no-undef
+   71:5  error  'expect' is not defined    no-undef
+   72:5  error  'expect' is not defined    no-undef
+   73:5  error  'expect' is not defined    no-undef
+   74:5  error  'expect' is not defined    no-undef
+   75:5  error  'expect' is not defined    no-undef
+   76:5  error  'expect' is not defined    no-undef
+   77:5  error  'expect' is not defined    no-undef
+   78:5  error  'expect' is not defined    no-undef
+   81:5  error  'expect' is not defined    no-undef
+   84:3  error  'test' is not defined      no-undef
+   86:5  error  'expect' is not defined    no-undef
+   87:5  error  'expect' is not defined    no-undef
+   88:5  error  'expect' is not defined    no-undef
+   89:5  error  'expect' is not defined    no-undef
+   92:5  error  'expect' is not defined    no-undef
+   93:5  error  'expect' is not defined    no-undef
+   94:5  error  'expect' is not defined    no-undef
+   95:5  error  'expect' is not defined    no-undef
+   98:5  error  'expect' is not defined    no-undef
+   99:5  error  'expect' is not defined    no-undef
+  100:5  error  'expect' is not defined    no-undef
+  103:3  error  'test' is not defined      no-undef
+  111:5  error  'expect' is not defined    no-undef
+  112:5  error  'expect' is not defined    no-undef
+  113:5  error  'expect' is not defined    no-undef
+  114:5  error  'expect' is not defined    no-undef
+  117:5  error  'expect' is not defined    no-undef
+  118:5  error  'expect' is not defined    no-undef
+  128:5  error  'expect' is not defined    no-undef
+  129:5  error  'expect' is not defined    no-undef
+  130:5  error  'expect' is not defined    no-undef
+  131:5  error  'expect' is not defined    no-undef
+  134:3  error  'test' is not defined      no-undef
+  135:5  error  'expect' is not defined    no-undef
+  143:5  error  'expect' is not defined    no-undef
+  144:5  error  'expect' is not defined    no-undef
+  145:5  error  'expect' is not defined    no-undef
+  148:3  error  'test' is not defined      no-undef
+  154:5  error  'expect' is not defined    no-undef
+  155:5  error  'expect' is not defined    no-undef
+  156:5  error  'expect' is not defined    no-undef
+  157:5  error  'expect' is not defined    no-undef
+  158:5  error  'expect' is not defined    no-undef
+  159:5  error  'expect' is not defined    no-undef
+  160:5  error  'expect' is not defined    no-undef
+
+Γ£û 504 problems (438 errors, 66 warnings)
+  0 errors and 3 warnings potentially fixable with the `--fix` option.
+

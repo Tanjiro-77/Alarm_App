@@ -16,9 +16,8 @@ export default function Header() {
   }, [])
 
   const navLinks = [
-    { href: '#features', label: 'Features' },
-    { href: '#how-it-works', label: 'How It Works' },
-    { href: '#download', label: 'Download' },
+    { href: '/#features', label: 'Features' },
+    { href: '/#download', label: 'Download' },
     { href: '/privacy', label: 'Privacy' },
     { href: '/terms', label: 'Terms' },
   ]
@@ -71,7 +70,7 @@ export default function Header() {
               </Link>
             ))}
             <Link
-              href="#download"
+              href="/#download"
               className="btn btn-primary ml-4"
             >
               Download
@@ -116,7 +115,7 @@ export default function Header() {
                 </Link>
               ))}
               <Link
-                href="#download"
+                href="/#download"
                 className="btn btn-primary mx-4 mt-2"
                 onClick={() => setMobileMenuOpen(false)}
               >

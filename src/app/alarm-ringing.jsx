@@ -39,27 +39,28 @@ try {
 }
 
 export default function AlarmRingingScreen() {
+  const { activeRingingAlarm } = useAlarmStore();
+
+  // Must have an active ringing alarm - if not, render nothing.
+  if (!activeRingingAlarm) {
+    return null;
+  }
+
+  return <AlarmRingingContent alarm={activeRingingAlarm} />;
+}
+
+function AlarmRingingContent({ alarm }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const {
     now,
-    alarms,
     settings,
     theme,
-    activeRingingAlarm,
     snoozeTracker,
     haptic,
     dismissActiveAlarm,
     snoozeActiveAlarm,
   } = useAlarmStore();
-
-  // Must have an active ringing alarm - if not, navigate back
-  const alarm = activeRingingAlarm;
-  
-  // Early return if no alarm is ringing (shouldn't happen but guard anyway)
-  if (!alarm) {
-    return null;
-  }
 
   const [sunriseProgress, setSunriseProgress] = useState(0);
   const [challengeCompleted, setChallengeCompleted] = useState(false);
@@ -281,6 +282,9 @@ export default function AlarmRingingScreen() {
       <View style={styles.actions}>
         <Pressable
           onPress={handleStopWithSnooze}
+          testID="alarm-stop-button"
+          accessibilityRole="button"
+          accessibilityLabel="Stop alarm"
           style={({ pressed }) => [
             styles.stopBtn,
             { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },

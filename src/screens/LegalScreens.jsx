@@ -2,13 +2,18 @@ import React from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { useAlarmStore } from '../context/AlarmContext';
 
+export const PRIVACY_CONTACT_EMAIL = 'privacy@bydropalarm.app';
+export const LEGAL_CONTACT_EMAIL = 'legal@bydropalarm.app';
+
 /**
-- Privacy Policy Screen
+ * Privacy Policy Screen
  */
 export function PrivacyPolicyScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { theme } = useAlarmStore();
 
   return (
@@ -20,9 +25,10 @@ export function PrivacyPolicyScreen() {
         ]}
       >
         <Pressable
-          onPress={() => {}}
+          onPress={() => router.back()}
           hitSlop={12}
           style={({ pressed }) => [styles.backBtn, { opacity: pressed ? 0.45 : 1 }]}
+          accessibilityRole="button"
           accessibilityLabel="Go back"
         >
           <Ionicons name="chevron-back" size={22} color={theme.text} />
@@ -65,10 +71,13 @@ export function PrivacyPolicyScreen() {
           <LegalList>
             <LegalListItem>Personal identification information</LegalListItem>
             <LegalListItem>Location data</LegalListItem>
-            <LegalListItem>Usage analytics or telemetry</LegalListItem>
             <LegalListItem>Advertising identifiers</LegalListItem>
             <LegalListItem>Contact lists or messages</LegalListItem>
+            <LegalListItem>Location data</LegalListItem>
           </LegalList>
+          <LegalParagraph>
+            <BoldText>Optional diagnostics:</BoldText> Crash reports and anonymous usage events are sent only if you explicitly enable them in Settings. They contain no alarm labels, contacts, precise location, or account identifiers, and can be turned off at any time.
+          </LegalParagraph>
         </LegalSection>
 
         <LegalSection title="2. How We Use Your Data" theme={theme}>
@@ -100,11 +109,10 @@ export function PrivacyPolicyScreen() {
           <LegalList>
             <LegalListItem><BoldText>Notifications:</BoldText> Required for alarm triggers when app is closed</LegalListItem>
             <LegalListItem><BoldText>Exact Alarms (Android):</BoldText> Required for precise alarm timing</LegalListItem>
-            <LegalListItem><BoldText>Camera:</BoldText> Used only for QR code and barcode scanning challenges</LegalListItem>
-            <LegalListItem><BoldText>Microphone:</BoldText> Reserved for future voice features (not currently used)</LegalListItem>
-            <LegalListItem><BoldText>Motion/Accelerometer:</BoldText> Used for shake-to-dismiss and smart alarm sleep detection</LegalListItem>
-            <LegalListItem><BoldText>NFC:</BoldText> Used only for NFC tag dismiss challenges</LegalListItem>
-            <LegalListItem><BoldText>Files/Media:</BoldText> Used only when importing custom alarm sounds</LegalListItem>
+            <LegalListItem><BoldText>Camera:</BoldText> Used only for QR code and barcode scanning challenges, and requested only when you start one</LegalListItem>
+            <LegalListItem><BoldText>Motion/Accelerometer:</BoldText> Used for shake-to-dismiss challenges</LegalListItem>
+            <LegalListItem><BoldText>NFC:</BoldText> Used only for NFC tag dismiss challenges, and requested only when you start one</LegalListItem>
+            <LegalListItem><BoldText>Files/Media:</BoldText> Used only when importing custom alarm sounds or exporting a backup</LegalListItem>
           </LegalList>
           <LegalParagraph>
             You can revoke any permission at any time in your device settings. Core alarm functionality will still work with system notifications.
@@ -113,7 +121,7 @@ export function PrivacyPolicyScreen() {
 
         <LegalSection title="5. Third-Party Services" theme={theme}>
           <LegalParagraph>
-            ByDrop Alarm does not integrate with any third-party analytics, advertising, or tracking services. The app is completely self-contained.
+            The app does not include advertising or third-party tracking SDKs. If you opt in to optional diagnostics, Sentry may process crash reports under its privacy policy. Weather data, when you choose to load it, is fetched from OpenWeatherMap. No data is shared with any other third party.
           </LegalParagraph>
         </LegalSection>
 
@@ -146,7 +154,7 @@ export function PrivacyPolicyScreen() {
             If you have questions about this privacy policy or the app's data practices, contact us at:
           </LegalParagraph>
           <LegalParagraph>
-            <LinkText>privacy@bydrop.alarm</LinkText>
+            <LinkText>{PRIVACY_CONTACT_EMAIL}</LinkText>
           </LegalParagraph>
         </LegalSection>
       </ScrollView>
@@ -159,6 +167,7 @@ export function PrivacyPolicyScreen() {
  */
 export function TermsOfServiceScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { theme } = useAlarmStore();
 
   return (
@@ -170,9 +179,10 @@ export function TermsOfServiceScreen() {
         ]}
       >
         <Pressable
-          onPress={() => {}}
+          onPress={() => router.back()}
           hitSlop={12}
           style={({ pressed }) => [styles.backBtn, { opacity: pressed ? 0.45 : 1 }]}
+          accessibilityRole="button"
           accessibilityLabel="Go back"
         >
           <Ionicons name="chevron-back" size={22} color={theme.text} />
@@ -189,7 +199,7 @@ export function TermsOfServiceScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.lastUpdated, { color: theme.textMuted }]}>
-          Last updated: December 2024
+          Last updated: December 2026
         </Text>
 
         <LegalSection title="1. Acceptance of Terms" theme={theme}>
@@ -235,7 +245,7 @@ export function TermsOfServiceScreen() {
 
         <LegalSection title="5. Health & Safety" theme={theme}>
           <LegalParagraph>
-            The smart alarm sleep phase detection feature uses accelerometer data to estimate sleep stages. This is not a medical device and should not be used for medical diagnosis or treatment. Consult a healthcare professional for sleep disorders.
+            Motion sensors are used only for optional shake-to-dismiss alarm challenges. ByDrop Alarm is not a medical device and should not be used for diagnosis or treatment. Consult a healthcare professional for sleep disorders.
           </LegalParagraph>
         </LegalSection>
 
@@ -280,7 +290,7 @@ export function TermsOfServiceScreen() {
             For questions about these Terms, contact:
           </LegalParagraph>
           <LegalParagraph>
-            <LinkText>legal@bydrop.alarm</LinkText>
+            <LinkText>{LEGAL_CONTACT_EMAIL}</LinkText>
           </LegalParagraph>
         </LegalSection>
       </ScrollView>

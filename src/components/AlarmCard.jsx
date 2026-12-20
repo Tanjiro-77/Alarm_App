@@ -30,6 +30,8 @@ export default function AlarmCard({
     <Pressable
       onPress={onEdit}
       onLongPress={onMore}
+      testID={`alarm-card-${alarm.id}`}
+      accessibilityLabel={`${alarm.label || 'Alarm'} at ${parts.time} ${parts.period || ''}`.trim()}
       style={({ pressed }) => [
         styles.card,
         {
@@ -57,6 +59,8 @@ export default function AlarmCard({
           <Pressable
             onPress={onMore}
             hitSlop={12}
+            testID={`alarm-more-${alarm.id}`}
+            accessibilityLabel={`More actions for ${alarm.label || 'Alarm'}`}
             style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.45 : 0.65 }]}
           >
             <Ionicons name="ellipsis-horizontal" size={16} color={theme.textMuted} />

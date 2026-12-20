@@ -270,11 +270,27 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <View style={[styles.row, { borderBottomWidth: 0 }]}>
+          <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
             <Text style={[styles.rowTitle, { color: theme.text }]}>Haptic Feedback</Text>
             <GlowSwitch
               value={settings.hapticsEnabled}
               onValueChange={() => updateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
+              theme={theme}
+            />
+          </View>
+
+          <View style={[styles.row, { borderBottomWidth: 0 }]}>
+            <View style={styles.rowTextWrap}>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Share Anonymous Diagnostics</Text>
+              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                Optional crash reports & usage events. Off by default.
+              </Text>
+            </View>
+            <GlowSwitch
+              value={settings.analyticsEnabled === true}
+              onValueChange={() =>
+                updateSettings({ analyticsEnabled: !(settings.analyticsEnabled === true) })
+              }
               theme={theme}
             />
           </View>
@@ -301,7 +317,7 @@ export default function SettingsScreen() {
             <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>100% Offline & Private</Text>
               <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                Zero data collected • v2.0.0
+                Local-first, opt-in diagnostics, v2.0.0
               </Text>
             </View>
             <Ionicons name="lock-closed-outline" size={16} color={theme.textMuted} style={{ opacity: 0.6 }} />

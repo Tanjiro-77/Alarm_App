@@ -4,10 +4,12 @@ import Svg, { Circle, G, Line } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
+import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatStopwatch } from '../../utils/time';
 
 export default function StopwatchTabScreen() {
   const insets = useSafeAreaInsets();
+  const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const { theme, haptic } = useAlarmStore();
 
   const [running, setRunning] = useState(false);
@@ -81,7 +83,14 @@ export default function StopwatchTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 12) + 16, paddingBottom: 36 },
+          {
+            paddingTop: Math.max(insets.top, 12) + 16,
+            paddingBottom: 36,
+            paddingHorizontal: contentPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >

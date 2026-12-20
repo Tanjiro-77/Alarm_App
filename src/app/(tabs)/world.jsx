@@ -11,12 +11,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
+import { useResponsiveLayout } from '../../hooks/useResponsive';
 import WeatherCard from '../../components/WeatherCard';
 import { WORLD_CITIES } from '../../constants/worldCities';
 import { getCityTimeInfo } from '../../utils/time';
 
 export default function WorldTabScreen() {
   const insets = useSafeAreaInsets();
+  const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const { now, settings, theme, worldCityIds, toggleWorldCity, haptic } = useAlarmStore();
 
   const [offsetMinutes, setOffsetMinutes] = useState(0);
@@ -67,7 +69,14 @@ export default function WorldTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 12) + 16, paddingBottom: 36 },
+          {
+            paddingTop: Math.max(insets.top, 12) + 16,
+            paddingBottom: 36,
+            paddingHorizontal: contentPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >

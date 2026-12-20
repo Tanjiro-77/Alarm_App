@@ -9,7 +9,11 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "generate-sounds": "node scripts/generate-sounds.js"
+    "test": "jest",
+    "test:ci": "jest --ci --runInBand --coverage",
+    "typecheck": "tsc --noEmit",
+    "generate-sounds": "node scripts/generate-sounds.js",
+    "generate-assets": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/generate-store-assets.ps1"
   },
   "dependencies": {
     "@expo-google-fonts/ubuntu": "^0.4.1",
@@ -46,10 +50,12 @@
     "react-native-web": "~0.21.4"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "fs-extra": "^11.4.1",
     "jest": "~30.5.2",
-    "jest-expo": "~58.0.17"
+    "jest-expo": "~58.0.17",
+    "react-test-renderer": "^19.3.0"
   }
 }

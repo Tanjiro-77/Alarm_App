@@ -4,7 +4,7 @@
     "slug": "bydrop-alarm",
     "version": "2.0.0",
     "sdkVersion": "58.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "bydropalarm",
@@ -18,7 +18,7 @@
           "remote-notification"
         ],
         "NSCameraUsageDescription": "This app uses the camera to scan QR codes and barcodes for alarm challenges.",
-        "NSMotionUsageDescription": "This app uses motion sensors for shake-to-dismiss and smart alarm sleep phase detection.",
+        "NSMotionUsageDescription": "This app uses motion sensors for shake-to-dismiss alarm challenges.",
         "ITSAppUsesNonExemptEncryption": false,
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false
@@ -100,6 +100,7 @@
         }
       ],
       "./plugins/withAlarmCapabilities",
+      "./plugins/withAppShortcuts",
       "expo-asset",
       [
         "expo-document-picker",
@@ -121,10 +122,15 @@
       "policy": "appVersion"
     },
     "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "your-project-id"
+        "projectId": "aad8c00a-b344-42a6-8bd3-0511a6ac45fc"
       }
     },
-    "owner": "your-owner"
+    "owner": "arnav5569"
   }
 }

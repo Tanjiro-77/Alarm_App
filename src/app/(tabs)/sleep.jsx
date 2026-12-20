@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
+import { useResponsiveLayout } from '../../hooks/useResponsive';
 import GlowSwitch from '../../components/GlowSwitch';
 import NightstandModal from '../../components/NightstandModal';
 import WeatherCard from '../../components/WeatherCard';
@@ -39,6 +40,7 @@ const ROUTINE_STEPS = [
 
 export default function SleepTabScreen() {
   const insets = useSafeAreaInsets();
+  const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const { now, alarms, settings, theme, haptic, addAlarm, updateSettings } = useAlarmStore();
 
   const [nightstandOpen, setNightstandOpen] = useState(false);
@@ -198,7 +200,14 @@ export default function SleepTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 12) + 18, paddingBottom: 40 },
+          {
+            paddingTop: Math.max(insets.top, 12) + 18,
+            paddingBottom: 40,
+            paddingHorizontal: contentPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >

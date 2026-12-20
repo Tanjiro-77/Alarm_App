@@ -44,10 +44,12 @@ export default function PrivacyPage() {
                 <ul className="space-y-2 text-[var(--muted-foreground)] list-disc list-inside mb-4">
                   <li>Personal identification information</li>
                   <li>Location data</li>
-                  <li>Usage analytics or telemetry</li>
                   <li>Advertising identifiers</li>
                   <li>Contact lists or messages</li>
                 </ul>
+                <p className="text-[var(--muted-foreground)] mb-4">
+                  <strong>Optional diagnostics:</strong> Crash reports and anonymous usage events are sent only if you explicitly enable them in Settings. They contain no alarm labels, contacts, precise location, or account identifiers, and can be turned off at any time.
+                </p>
               </section>
 
               <section className="mb-12">
@@ -82,11 +84,10 @@ export default function PrivacyPage() {
                 <ul className="space-y-2 text-[var(--muted-foreground)] list-disc list-inside mb-4">
                   <li><strong>Notifications:</strong> Required for alarm triggers when app is closed</li>
                   <li><strong>Exact Alarms (Android):</strong> Required for precise alarm timing</li>
-                  <li><strong>Camera:</strong> Used only for QR code and barcode scanning challenges</li>
-                  <li><strong>Microphone:</strong> Reserved for future voice features (not currently used)</li>
-                  <li><strong>Motion/Accelerometer:</strong> Used for shake-to-dismiss and smart alarm sleep detection</li>
-                  <li><strong>NFC:</strong> Used only for NFC tag dismiss challenges</li>
-                  <li><strong>Files/Media:</strong> Used only when importing custom alarm sounds</li>
+                  <li><strong>Camera:</strong> Used only for QR code and barcode scanning challenges, and requested only when you start one</li>
+                  <li><strong>Motion/Accelerometer:</strong> Used for shake-to-dismiss challenges</li>
+                  <li><strong>NFC:</strong> Used only for NFC tag dismiss challenges, and requested only when you start one</li>
+                  <li><strong>Files/Media:</strong> Used only when importing custom alarm sounds or exporting a backup</li>
                 </ul>
                 <p className="text-[var(--muted-foreground)] mb-4">
                   You can revoke any permission at any time in your device settings. Core alarm functionality will still work with system notifications.
@@ -96,7 +97,7 @@ export default function PrivacyPage() {
               <section className="mb-12">
                 <h2 className="text-2xl font-bold text-[var(--foreground)] mb-4">5. Third-Party Services</h2>
                 <p className="text-[var(--muted-foreground)] mb-4">
-                  ByDrop Alarm does not integrate with any third-party analytics, advertising, or tracking services. The app is completely self-contained.
+                  The app does not include advertising or third-party tracking SDKs. If you opt in to optional diagnostics, Sentry may process crash reports under its privacy policy. Weather data, when you choose to load it, is fetched from OpenWeatherMap. No data is shared with any other third party.
                 </p>
               </section>
 
@@ -133,7 +134,7 @@ export default function PrivacyPage() {
                   If you have questions about this privacy policy or the app's data practices, contact us at:
                 </p>
                 <p className="text-[var(--primary)] font-medium">
-                  <a href="mailto:privacy@bydrop.alarm" className="link">privacy@bydrop.alarm</a>
+                  <a href="mailto:privacy@bydropalarm.app" className="link">privacy@bydropalarm.app</a>
                 </p>
               </section>
             </article>

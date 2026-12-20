@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,8 +24,58 @@ import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
 import { audioEngine } from '../services/audioEngine';
 import { WEEKDAYS, formatRepeatDays } from '../utils/time';
 
+const VOLUME_STEPS = [0.4, 0.7, 0.9, 1.0];
 const VIBRATION_MODES = ['pulse', 'heartbeat', 'sos', 'intense'];
 const SNOOZE_MINS = [3, 5, 10, 15];
+
+const REPEAT_PRESETS = [
+  { label: 'Weekdays', days: [1, 2, 3, 4, 5] },
+  { label: 'Weekends', days: [0, 6] },
+  { label: 'Every day', days: [0, 1, 2, 3, 4, 5, 6] },
+];
+
+const formatChallengeLabel = (challengeId, difficulty) => {
+  if (!challengeId || challengeId === 'none') return 'Off';
+  const name = String(challengeId)
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  if (!difficulty) return name;
+  const diff = String(difficulty).replace(/\b\w/g, (c) => c.toUpperCase());
+  return `${name} · ${diff}`;
+};
+
+const getTimeUntilAlarm = (hour, minute, repeatDays) => {
+  const now = new Date();
+  const candidates = [];
+
+  if (repeatDays.length === 0) {
+    const target = new Date(now);
+    target.setHours(hour, minute, 0, 0);
+    if (target <= now) target.setDate(target.getDate() + 1);
+    candidates.push(target);
+  } else {
+    for (let offset = 0; offset <= 7; offset += 1) {
+      const target = new Date(now);
+      target.setDate(now.getDate() + offset);
+      target.setHours(hour, minute, 0, 0);
+      if (repeatDays.includes(target.getDay()) && target > now) {
+        candidates.push(target);
+        break;
+      }
+    }
+  }
+
+  if (!candidates.length) return '';
+  const diffMins = Math.max(1, Math.round((candidates[0] - now) / 60000));
+  const days = Math.floor(diffMins / 1440);
+  const hours = Math.floor((diffMins % 1440) / 60);
+  const mins = diffMins % 60;
+
+  if (days > 0) return `Rings in ${days}d ${hours}h`;
+  if (hours > 0 && mins > 0) return `Rings in ${hours}h ${mins}m`;
+  if (hours > 0) return `Rings in ${hours}h`;
+  return `Rings in ${mins}m`;
+};
 
 export default function SetAlarmScreen() {
   const router = useRouter();
@@ -47,9 +100,11 @@ export default function SetAlarmScreen() {
   const [snoozeMinutes, setSnoozeMinutes] = useState(existing?.snoozeMinutes ?? settings.defaultSnooze ?? 3);
   const [challengeId, setChallengeId] = useState(existing?.challengeId ?? 'none');
   const [challengeDifficulty, setChallengeDifficulty] = useState(existing?.challengeDifficulty ?? null);
+  const [smartAlarm, setSmartAlarm] = useState(existing?.smartAlarm ?? null);
 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
+  const [challengeSheetOpen, setChallengeSheetOpen] = useState(false);
   const [previewingId, setPreviewingId] = useState(null);
 
   useEffect(() => {
@@ -58,11 +113,35 @@ export default function SetAlarmScreen() {
     };
   }, []);
 
+  const selectedSound = getAlarmSound(soundId);
+  const hasChallenge = challengeId && challengeId !== 'none';
+  const challengeSummary = useMemo(
+    () => formatChallengeLabel(challengeId, challengeDifficulty),
+    [challengeId, challengeDifficulty]
+  );
+  const ringsInText = useMemo(
+    () => getTimeUntilAlarm(hour, minute, repeatDays),
+    [hour, minute, repeatDays]
+  );
+
+  const closeSoundSheet = () => {
+    audioEngine.stopAlarmSound();
+    setPreviewingId(null);
+    setSoundSheetOpen(false);
+  };
+
   const toggleDay = (idx) => {
     haptic('light');
     setRepeatDays((prev) =>
       prev.includes(idx) ? prev.filter((d) => d !== idx) : [...prev, idx].sort((a, b) => a - b)
     );
+  };
+
+  const applyRepeatPreset = (days) => {
+    haptic('light');
+    const isSame =
+      days.length === repeatDays.length && days.every((d, i) => d === repeatDays[i]);
+    setRepeatDays(isSame ? [] : days);
   };
 
   const handlePreviewSound = async (sId) => {
@@ -74,6 +153,15 @@ export default function SetAlarmScreen() {
     }
     setPreviewingId(sId);
     await audioEngine.previewAlarmSound(sId, volume);
+  };
+
+  const handleSmartAlarmUpdate = (alarmId, updates) => {
+    if (updates?.smartAlarm !== undefined) {
+      setSmartAlarm(updates.smartAlarm);
+    }
+    if (existing) {
+      updateAlarm(alarmId, updates);
+    }
   };
 
   const handleSave = async () => {
@@ -99,6 +187,7 @@ export default function SetAlarmScreen() {
       maxSnoozes: 5,
       challengeId,
       challengeDifficulty,
+      ...(smartAlarm ? { smartAlarm } : {}),
     };
 
     if (existing) {
@@ -109,42 +198,59 @@ export default function SetAlarmScreen() {
     router.back();
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!existing) return;
-    await audioEngine.stopAlarmSound();
-    await deleteAlarm(existing.id);
-    router.back();
+    Alert.alert('Delete Alarm', 'Are you sure you want to delete this alarm?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          haptic('medium');
+          await audioEngine.stopAlarmSound();
+          await deleteAlarm(existing.id);
+          router.back();
+        },
+      },
+    ]);
   };
 
-  const selectedSound = getAlarmSound(soundId);
-
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Borderless Floating Header */}
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, 12) + 10 },
-        ]}
-      >
+    <KeyboardAvoidingView
+      style={[styles.root, { backgroundColor: theme.bg }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      {/* Floating Header */}
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
           onPress={() => {
             audioEngine.stopAlarmSound();
             router.back();
           }}
           hitSlop={12}
+          testID="cancel-alarm-button"
+          accessibilityRole="button"
+          accessibilityLabel="Cancel"
           style={({ pressed }) => ({ opacity: pressed ? 0.45 : 1 })}
         >
           <Text style={[styles.cancelText, { color: theme.textSecondary }]}>Cancel</Text>
         </Pressable>
 
-        <Text style={[styles.headerTitle, { color: theme.text }]}>
-          {existing ? 'Edit Alarm' : 'New Alarm'}
-        </Text>
+        <View style={styles.headerCenter}>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>
+            {existing ? 'Edit Alarm' : 'New Alarm'}
+          </Text>
+          {!!ringsInText && (
+            <Text style={[styles.headerSub, { color: theme.textMuted }]}>{ringsInText}</Text>
+          )}
+        </View>
 
         <Pressable
           onPress={handleSave}
           hitSlop={12}
+          testID="save-alarm-button"
+          accessibilityRole="button"
+          accessibilityLabel="Save alarm"
           style={({ pressed }) => [
             styles.saveBtn,
             { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
@@ -159,6 +265,8 @@ export default function SetAlarmScreen() {
           styles.content,
           { paddingBottom: Math.max(insets.bottom, 20) + 32 },
         ]}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <TimeWheelPicker
@@ -173,7 +281,7 @@ export default function SetAlarmScreen() {
           }}
         />
 
-        {/* Repeat Row */}
+        {/* Repeat Card */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={styles.rowBetween}>
             <Text style={[styles.sectionLabel, { color: theme.text }]}>Repeat</Text>
@@ -210,54 +318,156 @@ export default function SetAlarmScreen() {
               );
             })}
           </View>
+
+          <View style={styles.presetRow}>
+            {REPEAT_PRESETS.map((preset) => {
+              const active =
+                preset.days.length === repeatDays.length &&
+                preset.days.every((d, i) => d === repeatDays[i]);
+              return (
+                <Pressable
+                  key={preset.label}
+                  onPress={() => applyRepeatPreset(preset.days)}
+                  style={({ pressed }) => [
+                    styles.presetChip,
+                    {
+                      backgroundColor: active ? theme.accent : 'transparent',
+                      borderColor: active ? theme.accent : theme.cardBorder,
+                      opacity: pressed ? 0.6 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.presetText,
+                      { color: active ? '#FFFFFF' : theme.textMuted },
+                    ]}
+                  >
+                    {preset.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         {/* Core Options Group */}
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          {/* Label */}
           <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Label</Text>
+            <View style={styles.rowLeft}>
+              <Ionicons name="pricetag-outline" size={16} color={theme.textMuted} />
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Label</Text>
+            </View>
             <TextInput
               value={label}
               onChangeText={setLabel}
               placeholder="Alarm name"
               placeholderTextColor={theme.textMuted}
+              returnKeyType="done"
               style={[styles.inlineInput, { color: theme.text }]}
               textAlign="right"
             />
           </View>
 
+          {/* Sound */}
           <Pressable
-            onPress={() => setSoundSheetOpen(true)}
+            onPress={() => {
+              haptic('light');
+              setSoundSheetOpen(true);
+            }}
             style={({ pressed }) => [
               styles.listRow,
               { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Sound</Text>
+            <View style={styles.rowLeft}>
+              <Ionicons name="musical-notes-outline" size={16} color={theme.textMuted} />
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Sound</Text>
+            </View>
             <View style={styles.rowRight}>
-              <Text style={[styles.rowVal, { color: theme.textSecondary }]}>
+              <Text style={[styles.rowVal, { color: theme.textSecondary }]} numberOfLines={1}>
                 {selectedSound.name}
               </Text>
               <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
             </View>
           </Pressable>
 
+          {/* Wake-Up Challenge (Dedicated Picker Row) */}
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              setChallengeSheetOpen(true);
+            }}
+            style={({ pressed }) => [
+              styles.listRow,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={styles.rowLeft}>
+              <Ionicons
+                name="flash-outline"
+                size={16}
+                color={hasChallenge ? theme.accent : theme.textMuted}
+              />
+              <View>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Wake-Up Challenge</Text>
+                <Text style={[styles.rowHint, { color: theme.textMuted }]}>
+                  {hasChallenge ? 'Solve to dismiss alarm' : 'Tap to add a wake-up task'}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.rowRight}>
+              <View
+                style={[
+                  styles.statusPill,
+                  {
+                    backgroundColor: hasChallenge ? theme.accent : 'transparent',
+                    borderColor: hasChallenge ? theme.accent : theme.cardBorder,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusPillText,
+                    { color: hasChallenge ? '#FFFFFF' : theme.textMuted },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {challengeSummary}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
+            </View>
+          </Pressable>
+
+          {/* Safety Snooze */}
           <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>Safety Snooze on Stop</Text>
-              <Text style={[styles.rowHint, { color: theme.textMuted }]}>
-                Pressing Stop arms a {snoozeMinutes}m repeat
-              </Text>
+            <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
+              <Ionicons name="shield-checkmark-outline" size={16} color={theme.textMuted} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Safety Snooze on Stop</Text>
+                <Text style={[styles.rowHint, { color: theme.textMuted }]}>
+                  Pressing Stop arms a {snoozeMinutes}m repeat
+                </Text>
+              </View>
             </View>
             <GlowSwitch
               value={snoozeOnStop}
-              onValueChange={() => setSnoozeOnStop((v) => !v)}
+              onValueChange={() => {
+                haptic('light');
+                setSnoozeOnStop((v) => !v);
+              }}
               theme={theme}
             />
           </View>
 
+          {/* More Options Toggle */}
           <Pressable
-            onPress={() => setShowAdvanced((v) => !v)}
+            onPress={() => {
+              haptic('light');
+              setShowAdvanced((v) => !v);
+            }}
             style={({ pressed }) => [
               styles.listRow,
               {
@@ -268,7 +478,7 @@ export default function SetAlarmScreen() {
             ]}
           >
             <Text style={[styles.rowTitle, { color: theme.textMuted }]}>
-              More Options
+              {showAdvanced ? 'Hide Advanced Options' : 'More Options'}
             </Text>
             <Ionicons
               name={showAdvanced ? 'chevron-up' : 'chevron-down'}
@@ -282,12 +492,15 @@ export default function SetAlarmScreen() {
               <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Volume</Text>
                 <View style={styles.segRow}>
-                  {[0.4, 0.7, 0.9, 1.0].map((v) => {
+                  {VOLUME_STEPS.map((v) => {
                     const active = volume === v;
                     return (
                       <Pressable
                         key={v}
-                        onPress={() => setVolume(v)}
+                        onPress={() => {
+                          haptic('light');
+                          setVolume(v);
+                        }}
                         style={({ pressed }) => [
                           styles.segChip,
                           {
@@ -319,7 +532,10 @@ export default function SetAlarmScreen() {
                     return (
                       <Pressable
                         key={m}
-                        onPress={() => setSnoozeMinutes(m)}
+                        onPress={() => {
+                          haptic('light');
+                          setSnoozeMinutes(m);
+                        }}
                         style={({ pressed }) => [
                           styles.segChip,
                           {
@@ -345,22 +561,55 @@ export default function SetAlarmScreen() {
 
               <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Volume Fade-In</Text>
-                <GlowSwitch value={crescendo} onValueChange={() => setCrescendo((v) => !v)} theme={theme} />
+                <GlowSwitch
+                  value={crescendo}
+                  onValueChange={() => {
+                    haptic('light');
+                    setCrescendo((v) => !v);
+                  }}
+                  theme={theme}
+                />
               </View>
 
               <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Sunrise Glow</Text>
-                <GlowSwitch value={sunriseGlow} onValueChange={() => setSunriseGlow((v) => !v)} theme={theme} />
+                <GlowSwitch
+                  value={sunriseGlow}
+                  onValueChange={() => {
+                    haptic('light');
+                    setSunriseGlow((v) => !v);
+                  }}
+                  theme={theme}
+                />
               </View>
 
               <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Flip to Snooze</Text>
-                <GlowSwitch value={flipToSnooze} onValueChange={() => setFlipToSnooze((v) => !v)} theme={theme} />
+                <GlowSwitch
+                  value={flipToSnooze}
+                  onValueChange={() => {
+                    haptic('light');
+                    setFlipToSnooze((v) => !v);
+                  }}
+                  theme={theme}
+                />
               </View>
 
-              <View style={[styles.listRow, { borderBottomColor: vibrate ? 'transparent' : theme.cardBorder }]}>
+              <View
+                style={[
+                  styles.listRow,
+                  { borderBottomColor: vibrate ? 'transparent' : theme.cardBorder },
+                ]}
+              >
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Vibration</Text>
-                <GlowSwitch value={vibrate} onValueChange={() => setVibrate((v) => !v)} theme={theme} />
+                <GlowSwitch
+                  value={vibrate}
+                  onValueChange={() => {
+                    haptic('light');
+                    setVibrate((v) => !v);
+                  }}
+                  theme={theme}
+                />
               </View>
 
               {vibrate && (
@@ -370,7 +619,10 @@ export default function SetAlarmScreen() {
                     return (
                       <Pressable
                         key={m}
-                        onPress={() => setVibrationPattern(m)}
+                        onPress={() => {
+                          haptic('light');
+                          setVibrationPattern(m);
+                        }}
                         style={({ pressed }) => [
                           styles.segChip,
                           {
@@ -398,25 +650,14 @@ export default function SetAlarmScreen() {
                 </View>
               )}
 
-              {/* Wake-Up Challenge */}
-              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-                <ChallengeSelector
-                  challengeId={challengeId}
-                  difficulty={challengeDifficulty}
-                  onChange={setChallengeId}
-                  onDifficultyChange={setChallengeDifficulty}
-                  theme={theme}
-                />
-              </View>
-
-              {/* Smart Alarm / Sleep Phase Detection */}
-              <View style={[styles.listRow, { borderBottomWidth: 0 }]}>
+              {/* Smart Alarm (Vertical Block Container) */}
+              <View style={styles.blockRow}>
                 <SmartAlarmSettings
                   alarm={{
                     id: existing?.id || 'new',
-                    smartAlarm: existing?.smartAlarm,
+                    smartAlarm,
                   }}
-                  onUpdate={updateAlarm}
+                  onUpdate={handleSmartAlarmUpdate}
                   theme={theme}
                   haptic={haptic}
                 />
@@ -428,49 +669,111 @@ export default function SetAlarmScreen() {
         {existing && (
           <Pressable
             onPress={handleDelete}
-            style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
+            style={({ pressed }) => [
+              styles.deleteBtn,
+              {
+                borderColor: theme.cardBorder,
+                backgroundColor: theme.card,
+                opacity: pressed ? 0.6 : 1,
+              },
+            ]}
           >
+            <Ionicons name="trash-outline" size={16} color={theme.danger} />
             <Text style={[styles.deleteText, { color: theme.danger }]}>Delete Alarm</Text>
           </Pressable>
         )}
       </ScrollView>
 
-      {/* Dedicated Sound Picker Modal Sheet */}
+      {/* Wake-Up Challenge Modal Sheet */}
       <Modal
-        visible={soundSheetOpen}
-        animationType="fade"
+        visible={challengeSheetOpen}
+        animationType="slide"
         transparent
-        onRequestClose={() => {
-          audioEngine.stopAlarmSound();
-          setPreviewingId(null);
-          setSoundSheetOpen(false);
-        }}
+        onRequestClose={() => setChallengeSheetOpen(false)}
       >
         <Pressable
           style={styles.backdrop}
-          onPress={() => {
-            audioEngine.stopAlarmSound();
-            setPreviewingId(null);
-            setSoundSheetOpen(false);
-          }}
+          onPress={() => setChallengeSheetOpen(false)}
         >
           <Pressable
             onPress={() => {}}
             style={[
-              styles.soundSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              styles.challengeSheet,
+              {
+                backgroundColor: theme.bgSecondary,
+                borderColor: theme.cardBorder,
+                paddingBottom: Math.max(insets.bottom, 20),
+              },
             ]}
           >
             <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
 
-            <View style={styles.soundHeader}>
-              <Text style={[styles.soundSheetTitle, { color: theme.text }]}>Ringtone</Text>
+            <View style={styles.sheetHeader}>
+              <View>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>Wake-Up Challenge</Text>
+                <Text style={[styles.sheetSub, { color: theme.textMuted }]}>
+                  Complete a quick task to turn off your alarm
+                </Text>
+              </View>
               <Pressable
                 onPress={() => {
-                  audioEngine.stopAlarmSound();
-                  setPreviewingId(null);
-                  setSoundSheetOpen(false);
+                  haptic('light');
+                  setChallengeSheetOpen(false);
                 }}
+                hitSlop={10}
+                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+              >
+                <Text style={[styles.doneText, { color: theme.accent }]}>Done</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.challengeSheetBody}
+            >
+              <ChallengeSelector
+                challengeId={challengeId}
+                difficulty={challengeDifficulty}
+                onChange={(nextId) => {
+                  haptic('light');
+                  setChallengeId(nextId);
+                }}
+                onDifficultyChange={(nextDiff) => {
+                  haptic('light');
+                  setChallengeDifficulty(nextDiff);
+                }}
+                theme={theme}
+              />
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Dedicated Sound Picker Modal Sheet */}
+      <Modal
+        visible={soundSheetOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={closeSoundSheet}
+      >
+        <Pressable style={styles.backdrop} onPress={closeSoundSheet}>
+          <Pressable
+            onPress={() => {}}
+            style={[
+              styles.soundSheet,
+              {
+                backgroundColor: theme.bgSecondary,
+                borderColor: theme.cardBorder,
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
+            ]}
+          >
+            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+
+            <View style={styles.sheetHeader}>
+              <Text style={[styles.sheetTitle, { color: theme.text }]}>Ringtone</Text>
+              <Pressable
+                onPress={closeSoundSheet}
                 hitSlop={10}
                 style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
               >
@@ -540,19 +843,18 @@ export default function SetAlarmScreen() {
               })}
             </ScrollView>
 
-            {/* Custom Sound Importer */}
             <CustomSoundImporter
               theme={theme}
               haptic={haptic}
               onSoundImported={(sound) => {
                 setSoundId(sound.id);
-                setSoundSheetOpen(false);
+                closeSoundSheet();
               }}
             />
           </Pressable>
         </Pressable>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -563,7 +865,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingBottom: 12,
+  },
+  headerCenter: {
+    alignItems: 'center',
   },
   cancelText: {
     fontFamily: 'Ubuntu_400Regular',
@@ -572,6 +877,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 16,
+  },
+  headerSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    marginTop: 2,
+    opacity: 0.8,
   },
   saveBtn: {
     paddingHorizontal: 16,
@@ -600,7 +911,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   sectionLabel: {
-    fontFamily: 'Ubuntu_400Regular',
+    fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
   },
   sectionValue: {
@@ -614,9 +925,9 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   dayBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
@@ -624,6 +935,21 @@ const styles = StyleSheet.create({
   dayBtnText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 12,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  presetChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  presetText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
   },
   groupCard: {
     borderRadius: 16,
@@ -636,6 +962,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  blockRow: {
+    width: '100%',
+    paddingVertical: 14,
+  },
+  rowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   rowTitle: {
     fontFamily: 'Ubuntu_400Regular',
@@ -657,11 +992,22 @@ const styles = StyleSheet.create({
   rowRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
+    maxWidth: '48%',
   },
   rowVal: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
+  },
+  statusPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  statusPillText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
   },
   segRow: {
     flexDirection: 'row',
@@ -685,8 +1031,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   deleteBtn: {
-    paddingVertical: 14,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 14,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     marginTop: 4,
   },
   deleteText: {
@@ -697,6 +1048,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end',
+  },
+  challengeSheet: {
+    maxHeight: '78%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+  },
+  challengeSheetBody: {
+    paddingHorizontal: 18,
+    paddingTop: 4,
+    paddingBottom: 12,
   },
   soundSheet: {
     height: '76%',
@@ -713,16 +1076,22 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     opacity: 0.6,
   },
-  soundHeader: {
+  sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 14,
   },
-  soundSheetTitle: {
+  sheetTitle: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 17,
+  },
+  sheetSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    marginTop: 2,
+    opacity: 0.75,
   },
   doneText: {
     fontFamily: 'Ubuntu_500Medium',

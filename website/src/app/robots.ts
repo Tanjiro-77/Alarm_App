@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: ['/api/', '/_next/', '/static/'],
     },
-    sitemap: 'https://bydrop.alarm/sitemap.xml',
+    sitemap: `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://bydropalarm.app').replace(/\/$/, '')}/sitemap.xml`,
   }
 }

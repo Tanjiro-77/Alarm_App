@@ -12,6 +12,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
+import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
 
@@ -26,6 +27,7 @@ const PRESETS = [
 
 export default function TimerTabScreen() {
   const insets = useSafeAreaInsets();
+  const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const {
     timers,
     theme,
@@ -104,7 +106,14 @@ export default function TimerTabScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 12) + 16, paddingBottom: 36 },
+          {
+            paddingTop: Math.max(insets.top, 12) + 16,
+            paddingBottom: 36,
+            paddingHorizontal: contentPadding,
+            maxWidth: maxContentWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >

@@ -72,7 +72,7 @@ export default function TermsPage() {
               <section className="mb-12">
                 <h2 className="text-2xl font-bold text-[var(--foreground)] mb-4">5. Health & Safety</h2>
                 <p className="text-[var(--muted-foreground)] mb-4">
-                  The smart alarm sleep phase detection feature uses accelerometer data to estimate sleep stages. This is not a medical device and should not be used for medical diagnosis or treatment. Consult a healthcare professional for sleep disorders.
+                  Motion sensors are used only for optional shake-to-dismiss alarm challenges. ByDrop Alarm is not a medical device and should not be used for diagnosis or treatment. Consult a healthcare professional for sleep disorders.
                 </p>
               </section>
 
@@ -124,7 +124,7 @@ export default function TermsPage() {
                   For questions about these Terms, contact:
                 </p>
                 <p className="text-[var(--primary)] font-medium">
-                  <a href="mailto:legal@bydrop.alarm" className="link">legal@bydrop.alarm</a>
+                  <a href="mailto:legal@bydropalarm.app" className="link">legal@bydropalarm.app</a>
                 </p>
               </section>
             </article>

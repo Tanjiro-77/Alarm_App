@@ -1,0 +1,10 @@
+﻿node.exe : npm notice run bydrop-alarm@2.0.0 npx
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\arnav\AppData\Roaming\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm notice run bydrop-alarm@2.0.0 npx:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+npm notice run ^"expo-doctor^"
+Running 20 checks on your project...
+20/20 checks passed. No issues detected!

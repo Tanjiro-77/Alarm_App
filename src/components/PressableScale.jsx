@@ -1,7 +1,9 @@
 import React, { useRef, useEffect } from 'react';
-import { Animated, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { Animated, Pressable, StyleSheet, ActivityIndicator, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAlarmStore } from '../context/AlarmContext';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
  * A Pressable wrapper that provides smooth scale animation on press
@@ -41,8 +43,6 @@ export function PressableScale({
   const animatedStyle = {
     transform: [{ scale: scaleAnim }],
   };
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
   return (
     <AnimatedPressable
@@ -150,8 +150,6 @@ export function AnimatedButton({
     opacity: disabled || loading ? 0.5 : 1,
   };
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
   return (
     <AnimatedPressable
       onPress={() => {
@@ -232,8 +230,6 @@ export function AnimatedCard({
   const animatedStyle = {
     transform: [{ scale: scaleAnim }],
   };
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
   return (
     <AnimatedPressable

@@ -5,139 +5,104 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import Svg, { Path, Line, Circle, Text as SvgText, Rect, G } from 'react-native-svg';
+import Svg, { Line, Text as SvgText, Rect, G } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
-import { formatStopwatch } from '../../utils/time';
+import { useResponsiveLayout } from '../../hooks/useResponsive';
+import EmptyState from '../../components/EmptyState';
+import GlassCard from '../../components/GlassCard';
+import { getAnalyticsSummary } from '../../utils/wakeAnalytics';
+
+const TONE_COLORS = {
+  success: (theme) => theme.success,
+  warning: (theme) => theme.warning || theme.secondary,
+  accent: (theme) => theme.accent,
+  info: (theme) => theme.secondary,
+};
 
 export default function StatsTabScreen() {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const { contentPadding, maxContentWidth, columns } = useResponsiveLayout();
   const { history, alarms, theme, haptic } = useAlarmStore();
   const [timeRange, setTimeRange] = useState('week'); // week, month, year
 
-  const filteredHistory = useMemo(() => {
-    const now = Date.now();
-    let cutoff;
-    switch (timeRange) {
-      case 'week': cutoff = now - 7 * 24 * 60 * 60 * 1000; break;
-      case 'month': cutoff = now - 30 * 24 * 60 * 60 * 1000; break;
-      case 'year': cutoff = now - 365 * 24 * 60 * 60 * 1000; break;
-      default: cutoff = 0;
-    }
-    return history.filter((h) => h.dismissedAt >= cutoff);
-  }, [history, timeRange]);
+  const analytics = useMemo(
+    () =>
+      getAnalyticsSummary(history, {
+        range: timeRange,
+        alarms,
+        now: Date.now(),
+      }),
+    [history, alarms, timeRange]
+  );
+
+  const filteredHistory = analytics.filteredHistory;
 
   const stats = useMemo(() => {
-    const total = filteredHistory.length;
-    const onTime = filteredHistory.filter((h) => h.onTime).length;
-    const snoozed = filteredHistory.filter((h) => !h.onTime).length;
-    const totalSnoozes = filteredHistory.reduce((sum, h) => sum + (h.snoozeCount || 0), 0);
-    const avgSnoozes = total > 0 ? (totalSnoozes / total).toFixed(1) : '0';
-    
-    // Calculate wake consistency (standard deviation of wake times)
-    const wakeTimes = filteredHistory
-      .filter((h) => h.onTime)
-      .map((h) => new Date(h.dismissedAt).getHours() * 60 + new Date(h.dismissedAt).getMinutes());
-    const avgWake = wakeTimes.length > 0 
-      ? wakeTimes.reduce((a, b) => a + b, 0) / wakeTimes.length 
-      : 0;
-    const wakeVariance = wakeTimes.length > 0
-      ? wakeTimes.reduce((sum, t) => sum + Math.pow(t - avgWake, 2), 0) / wakeTimes.length
-      : 0;
-    const wakeConsistency = Math.max(0, 100 - Math.sqrt(wakeVariance) * 2).toFixed(0);
-
-    // Current streak
-    let streak = 0;
-    const sortedHistory = [...filteredHistory].sort((a, b) => b.dismissedAt - a.dismissedAt);
-    for (const h of sortedHistory) {
-      if (h.onTime) streak++;
-      else break;
-    }
-
-    // Best streak
-    let bestStreak = 0;
-    let currentStreak = 0;
-    for (const h of [...history].sort((a, b) => a.dismissedAt - b.dismissedAt)) {
-      if (h.onTime) {
-        currentStreak++;
-        bestStreak = Math.max(bestStreak, currentStreak);
-      } else {
-        currentStreak = 0;
-      }
-    }
-
+    const s = analytics.stats;
     return {
-      total,
-      onTime,
-      snoozed,
-      onTimeRate: total > 0 ? ((onTime / total) * 100).toFixed(0) : '0',
-      avgSnoozes,
-      wakeConsistency,
-      streak,
-      bestStreak,
+      total: s.total,
+      onTime: s.onTime,
+      snoozed: s.snoozed,
+      totalSnoozes: s.totalSnoozes,
+      onTimeRate: String(s.onTimeRate),
+      avgSnoozes: s.avgSnoozes.toFixed(1),
+      wakeConsistency: s.wakeConsistency == null ? '0' : String(s.wakeConsistency),
+      streak: s.currentStreak,
+      bestStreak: s.bestStreak,
+      avgWakeTime: s.avgWakeTime,
+      mostCommonWakeHour: s.mostCommonWakeHour,
+      trend: analytics.trend,
+      snoozeBreakdown: analytics.snoozeBreakdown,
     };
-  }, [filteredHistory, history]);
+  }, [analytics]);
 
-  // Daily data for chart
-  const dailyData = useMemo(() => {
-    const days = timeRange === 'week' ? 7 : timeRange === 'month' ? 30 : 365;
-    const now = new Date();
-    const data = [];
-    
-    for (let i = days - 1; i >= 0; i--) {
-      const date = new Date(now);
-      date.setDate(now.getDate() - i);
-      date.setHours(0, 0, 0, 0);
-      const nextDate = new Date(date);
-      nextDate.setDate(date.getDate() + 1);
-      
-      const dayHistory = filteredHistory.filter((h) => 
-        h.dismissedAt >= date.getTime() && h.dismissedAt < nextDate.getTime()
-      );
-      
-      data.push({
-        date: date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
-        shortDate: date.toLocaleDateString('en-US', { weekday: 'short' }),
-        total: dayHistory.length,
-        onTime: dayHistory.filter((h) => h.onTime).length,
-        snoozed: dayHistory.filter((h) => !h.onTime).length,
-        avgSnoozes: dayHistory.length > 0 
-          ? (dayHistory.reduce((sum, h) => sum + (h.snoozeCount || 0), 0) / dayHistory.length).toFixed(1)
-          : 0,
-      });
-    }
-    return data;
-  }, [filteredHistory, timeRange]);
+  const dailyData = analytics.dailySeries;
 
-  // Alarm effectiveness
-  const alarmStats = useMemo(() => {
-    return alarms.map((alarm) => {
-      const alarmHistory = history.filter((h) => h.alarmId === alarm.id);
-      const total = alarmHistory.length;
-      const onTime = alarmHistory.filter((h) => h.onTime).length;
-      const avgSnoozes = total > 0 
-        ? (alarmHistory.reduce((sum, h) => sum + (h.snoozeCount || 0), 0) / total).toFixed(1)
-        : 0;
-      return {
+  const alarmStats = useMemo(
+    () =>
+      analytics.alarmEffectiveness.map((alarm) => ({
         ...alarm,
-        total,
-        onTime,
-        rate: total > 0 ? ((onTime / total) * 100).toFixed(0) : '0',
-        avgSnoozes,
-      };
-    }).filter((a) => a.total > 0).sort((a, b) => b.total - a.total);
-  }, [alarms, history]);
+        rate: String(alarm.rate),
+        avgSnoozes: alarm.avgSnoozes.toFixed(1),
+      })),
+    [analytics.alarmEffectiveness]
+  );
 
-  const insights = generateInsights(stats, dailyData, alarmStats);
+  const insights = useMemo(
+    () =>
+      analytics.insights.map((insight) => ({
+        icon: insight.icon,
+        color: TONE_COLORS[insight.tone] || ((t) => t.accent),
+        title: insight.title,
+        desc: insight.description,
+      })),
+    [analytics.insights]
+  );
+
+  const chartWidth = Math.min(
+    Math.max(240, windowWidth - contentPadding * 2 - 68),
+    typeof maxContentWidth === 'number' ? maxContentWidth - 68 : 640
+  );
+  const statMinWidth = columns >= 3 ? '30%' : columns === 2 ? '46%' : '46%';
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 12) + 16, paddingBottom: 36 },
+          {
+            paddingTop: Math.max(insets.top, 12) + 16,
+            paddingBottom: 36,
+            paddingHorizontal: contentPadding,
+            width: '100%',
+            maxWidth: typeof maxContentWidth === 'number' ? maxContentWidth : undefined,
+            alignSelf: 'center',
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -184,11 +149,16 @@ export default function StatsTabScreen() {
           <StatCard
             title="On-Time"
             value={`${stats.onTimeRate}%`}
-            subtitle={`${stats.onTime} of ${stats.total}`}
+            subtitle={
+              stats.trend.previousCount > 0 && stats.trend.direction !== 'flat'
+                ? `${stats.onTime} of ${stats.total} · ${stats.trend.delta > 0 ? '+' : ''}${stats.trend.delta}% vs prev`
+                : `${stats.onTime} of ${stats.total}`
+            }
             icon="checkmark-circle-outline"
             color={theme.success}
             trend={stats.onTimeRate >= 80 ? 'up' : stats.onTimeRate >= 50 ? 'neutral' : 'down'}
             theme={theme}
+            minWidth={statMinWidth}
           />
           <StatCard
             title="Streak"
@@ -198,6 +168,7 @@ export default function StatsTabScreen() {
             color={theme.secondary}
             trend={stats.streak >= 7 ? 'up' : 'neutral'}
             theme={theme}
+            minWidth={statMinWidth}
           />
           <StatCard
             title="Consistency"
@@ -207,6 +178,7 @@ export default function StatsTabScreen() {
             color={theme.accent}
             trend={stats.wakeConsistency >= 80 ? 'up' : stats.wakeConsistency >= 50 ? 'neutral' : 'down'}
             theme={theme}
+            minWidth={statMinWidth}
           />
           <StatCard
             title="Avg Snoozes"
@@ -216,15 +188,52 @@ export default function StatsTabScreen() {
             color={theme.secondary}
             trend={parseFloat(stats.avgSnoozes) <= 1 ? 'up' : parseFloat(stats.avgSnoozes) <= 2 ? 'neutral' : 'down'}
             theme={theme}
+            minWidth={statMinWidth}
           />
         </View>
+
+        {/* Wake Time Summary */}
+        {stats.total > 0 && (
+          <GlassCard theme={theme} padding={16} radius={16} testID="wake-summary-card">
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryBlock}>
+                <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>AVERAGE WAKE</Text>
+                <Text style={[styles.summaryValue, { color: theme.text }]}>{stats.avgWakeTime}</Text>
+              </View>
+              <View style={[styles.summaryDivider, { backgroundColor: theme.cardBorder }]} />
+              <View style={styles.summaryBlock}>
+                <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>MOST COMMON HOUR</Text>
+                <Text style={[styles.summaryValue, { color: theme.text }]}>
+                  {stats.mostCommonWakeHour == null
+                    ? '--'
+                    : `${String(stats.mostCommonWakeHour).padStart(2, '0')}:00`}
+                </Text>
+              </View>
+              <View style={[styles.summaryDivider, { backgroundColor: theme.cardBorder }]} />
+              <View style={styles.summaryBlock}>
+                <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>SNOOZES</Text>
+                <Text style={[styles.summaryValue, { color: theme.text }]}>{stats.totalSnoozes}</Text>
+              </View>
+            </View>
+          </GlassCard>
+        )}
 
         {/* Daily Chart */}
         {dailyData.some((d) => d.total > 0) && (
           <View style={styles.section}>
             <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>DAILY ACTIVITY</Text>
             <View style={[styles.chartCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-              <DailyChart data={dailyData} theme={theme} />
+              <DailyChart data={dailyData} theme={theme} width={chartWidth} />
+            </View>
+          </View>
+        )}
+
+        {/* Snooze Pattern */}
+        {stats.total > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>SNOOZE PATTERN</Text>
+            <View style={[styles.chartCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+              <SnoozeBreakdown buckets={stats.snoozeBreakdown} theme={theme} />
             </View>
           </View>
         )}
@@ -312,34 +321,31 @@ export default function StatsTabScreen() {
         )}
 
         {history.length === 0 && (
-          <View style={styles.emptyState}>
-            <Ionicons
-              name="analytics-outline"
-              size={28}
-              color={theme.textMuted}
-              style={{ opacity: 0.45 }}
-            />
-            <Text style={[styles.emptyTitle, { color: theme.textSecondary }]}>No data yet</Text>
-            <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
-              Dismiss some alarms to see your wake-up patterns
-            </Text>
-          </View>
+          <EmptyState
+            icon="analytics-outline"
+            title="No wake-up data yet"
+            description="Dismiss a few alarms and your wake-up patterns, streaks, and insights will appear here."
+            theme={theme}
+            testID="stats-empty-state"
+          />
         )}
       </ScrollView>
     </View>
   );
 }
 
-function StatCard({ title, value, subtitle, icon, color, trend, theme }) {
+function StatCard({ title, value, subtitle, icon, color, trend, theme, minWidth }) {
   const trendColor =
     trend === 'up' ? theme.success : trend === 'down' ? theme.danger : theme.textMuted;
 
   return (
-    <View
-      style={[
-        styles.statCard,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
-      ]}
+    <GlassCard
+      theme={theme}
+      padding={14}
+      radius={16}
+      glowColor={color}
+      style={[styles.statCard, minWidth ? { minWidth } : null]}
+      testID={`stat-card-${title.toLowerCase()}`}
     >
       <View style={styles.statHeader}>
         <Text style={[styles.statTitle, { color: theme.textMuted }]}>{title}</Text>
@@ -351,13 +357,41 @@ function StatCard({ title, value, subtitle, icon, color, trend, theme }) {
         />
       </View>
       <Text style={[styles.statValue, { color: theme.text }]}>{value}</Text>
-      <Text style={[styles.statSubtitle, { color: theme.textMuted }]}>{subtitle}</Text>
+      <Text style={[styles.statSubtitle, { color: theme.textMuted }]} numberOfLines={2}>
+        {subtitle}
+      </Text>
+    </GlassCard>
+  );
+}
+
+function SnoozeBreakdown({ buckets, theme }) {
+  const maxCount = Math.max(1, ...buckets.map((bucket) => bucket.count));
+  return (
+    <View style={styles.snoozeBreakdown} testID="snooze-breakdown">
+      {buckets.map((bucket) => (
+        <View key={bucket.key} style={styles.snoozeRow}>
+          <Text style={[styles.snoozeLabel, { color: theme.textSecondary }]}>{bucket.label}</Text>
+          <View style={[styles.snoozeTrack, { backgroundColor: theme.cardBorder }]}>
+            <View
+              style={[
+                styles.snoozeFill,
+                {
+                  width: `${Math.round((bucket.count / maxCount) * 100)}%`,
+                  backgroundColor: bucket.key === '0' ? theme.success : theme.accent,
+                },
+              ]}
+            />
+          </View>
+          <Text style={[styles.snoozeCount, { color: theme.textMuted }]}>
+            {bucket.count} · {bucket.percentage}%
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
 
-function DailyChart({ data, theme }) {
-  const width = 320;
+function DailyChart({ data, theme, width = 320 }) {
   const height = 132;
   const padding = 18;
   const chartWidth = width - padding * 2;
@@ -386,7 +420,7 @@ function DailyChart({ data, theme }) {
         <G>
           {data.map((d, i) => {
             const barHeight = (d.total / maxVal) * chartHeight;
-            const x = padding + i * (chartWidth / data.length) + (chartWidth / data.length - barWidth) / 2;
+            const x = padding + i * (plotWidth / data.length) + (plotWidth / data.length - barWidth) / 2;
             const y = padding + chartHeight - barHeight;
 
             return (
@@ -535,100 +569,6 @@ function WakeTimeHeatmap({ history, theme }) {
     </View>
   );
 }
-
-function generateInsights(stats, dailyData, alarmStats) {
-  const insights = [];
-  
-  if (stats.onTimeRate >= 90) {
-    insights.push({
-      icon: 'trophy-outline',
-      color: theme => theme.secondary,
-      title: 'Wake-Up Champion!',
-      desc: 'You\'re waking up on time 90%+ of the time. Incredible consistency!',
-    });
-  } else if (stats.onTimeRate >= 70) {
-    insights.push({
-      icon: 'thumbs-up-outline',
-      color: theme => theme.success,
-      title: 'Great Progress',
-      desc: 'You\'re waking up on time most days. Keep building that streak!',
-    });
-  } else if (stats.total > 0) {
-    insights.push({
-      icon: 'alert-circle-outline',
-      color: theme => theme.danger,
-      title: 'Room for Improvement',
-      desc: `Only ${stats.onTimeRate}% on-time rate. Try a wake-up challenge or earlier bedtime.`,
-    });
-  }
-  
-  if (stats.streak >= 7) {
-    insights.push({
-      icon: 'flame-outline',
-      color: theme => theme.secondary,
-      title: `${stats.streak}-Day Streak!`,
-      desc: 'You\'re on fire! This is your longest streak in a while.',
-    });
-  }
-  
-  if (parseFloat(stats.avgSnoozes) > 2) {
-    insights.push({
-      icon: 'bed-outline',
-      color: theme => theme.warning || theme.secondary,
-      title: 'Heavy Snoozer',
-      desc: `Averaging ${stats.avgSnoozes} snoozes per alarm. Try placing phone across the room.`,
-    });
-  }
-  
-  // Find best alarm
-  if (alarmStats.length > 0) {
-    const best = alarmStats[0];
-    if (parseFloat(best.rate) >= 90) {
-      insights.push({
-        icon: 'star-outline',
-        color: theme => theme.secondary,
-        title: `"${best.label}" is your best alarm`,
-        desc: `${best.rate}% on-time rate with only ${best.avgSnoozes} avg snoozes.`,
-      });
-    }
-  }
-  
-  // Weekend vs weekday
-  const weekdayData = dailyData.filter((d, i) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (dailyData.length - 1 - i));
-    const day = date.getDay();
-    return day >= 1 && day <= 5;
-  });
-  const weekendData = dailyData.filter((d, i) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (dailyData.length - 1 - i));
-    const day = date.getDay();
-    return day === 0 || day === 6;
-  });
-  
-  const weekdayRate = weekdayData.length > 0
-    ? weekdayData.reduce((sum, d) => sum + (d.total > 0 ? (d.onTime / d.total) * 100 : 0), 0) / weekdayData.length
-    : 0;
-  const weekendRate = weekendData.length > 0
-    ? weekendData.reduce((sum, d) => sum + (d.total > 0 ? (d.onTime / d.total) * 100 : 0), 0) / weekendData.length
-    : 0;
-  
-  if (weekdayRate > 0 && weekendRate > 0 && Math.abs(weekdayRate - weekendRate) > 20) {
-    insights.push({
-      icon: 'calendar-outline',
-      color: theme => theme.accent,
-      title: weekdayRate > weekendRate ? 'Weekday Warrior' : 'Weekend Sleeper',
-      desc: `You wake up ${weekdayRate > weekendRate ? 'better on weekdays' : 'better on weekends'} by ${Math.abs(weekdayRate - weekendRate).toFixed(0)}%.`,
-    });
-  }
-  
-  return insights.slice(0, 4);
-}
-
-// Need theme for insights - pass it via closure or context
-// For now, we'll use a simple approach
-const theme = { success: '#10B981', danger: '#EF4444', secondary: '#F59E0B', accent: '#FF3B5C', warning: '#F59E0B' };
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -851,6 +791,63 @@ const styles = StyleSheet.create({
     marginTop: 2,
     lineHeight: 18,
     opacity: 0.8,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  summaryBlock: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+  },
+  summaryLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 9,
+    letterSpacing: 0.6,
+    textAlign: 'center',
+    opacity: 0.75,
+  },
+  summaryValue: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 19,
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  summaryDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 30,
+  },
+  snoozeBreakdown: {
+    gap: 10,
+  },
+  snoozeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  snoozeLabel: {
+    width: 76,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+  },
+  snoozeTrack: {
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  snoozeFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  snoozeCount: {
+    width: 76,
+    textAlign: 'right',
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   emptyState: {
     paddingVertical: 32,
