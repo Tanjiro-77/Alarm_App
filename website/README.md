@@ -1,6 +1,6 @@
 # ByDrop Alarm - Website
 
-Marketing site for ByDrop Alarm built with Next.js 14 (App Router), TypeScript and CSS variables. It is statically exported (`output: 'export'`) so it can be hosted on Vercel or any static host.
+Marketing site for ByDrop Alarm built with Next.js 14 (App Router), TypeScript and CSS variables. Every page is statically prerendered and served through Vercel's native Next.js pipeline (no `output: 'export'` — Vercel's framework preset requires `.next/routes-manifest.json`, which static export does not produce).
 
 ## Pages
 

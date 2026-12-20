@@ -75,16 +75,16 @@ Install the resulting build on a simulator/emulator or physical device, then run
 
 ## 5. Domain, Universal Links and App Links
 
-The website lives in `website/` (Next.js 14 static export, `output: 'export'`). Deploy it to any static host (Vercel, Netlify, Cloudflare Pages, S3 + CloudFront). Build with:
+The website lives in `website/` (Next.js 14, App Router). Every page is statically prerendered and served by Vercel's native Next.js pipeline — do **not** re-enable `output: 'export'` in `website/next.config.js`, because Vercel's framework preset requires `.next/routes-manifest.json`, which a static export never generates (the deployment then fails with "routes-manifest.json couldn't be found"). Build locally with:
 
 ```bash
 cd website
 npm ci
 NEXT_PUBLIC_SITE_URL=https://bydropalarm.app npm run build
-# deploy the generated out/ directory, or connect the repo to Vercel
+# connect the repo to Vercel (root directory: website/) or deploy .next/ per your host
 ```
 
-The site contains templates under `website/public/.well-known/` which are copied to `out/.well-known/`:
+The site contains templates under `website/public/.well-known/` which are served from the site root:
 
 - `apple-app-site-association` — replace `TEAMID` with your Apple Developer Team ID (`TEAMID.com.bydrop.alarm`). Must be served over HTTPS at `/.well-known/apple-app-site-association` with `Content-Type: application/json` and no redirects.
 - `assetlinks.json` — replace `REPLACE_WITH_ANDROID_SHA256_FINGERPRINT` with the SHA-256 signing certificate fingerprint (Play App Signing certificate from Play Console → Setup → App signing, or `keytool -list -v -keystore <keystore>` for local upload keys).

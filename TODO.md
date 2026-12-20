@@ -65,5 +65,5 @@ Legend: `[x]` implemented in repo (code/config/docs), `[ ]` still open (mostly m
 - [ ] Physical-device alarm/notification/snooze/challenge/permission tests on 5+ devices
 - [ ] VoiceOver + TalkBack accessibility audit, Dynamic Type/reduce-motion/contrast/touch-target verification
 - [ ] Performance profiling and battery/background reliability testing
-- [x] Website lint + static build validated locally (`next build` produced `website/out/` including `.well-known/*`, privacy and terms pages)
+- [x] Website lint + build validated locally; Vercel config fixed (removed `output: 'export'` + `outputDirectory` so Vercel's Next.js pipeline works; `.well-known/*`, privacy and terms pages are prerendered/served from `public/`)
 - [ ] Run website CI job in GitHub Actions and perform production deploy smoke test
