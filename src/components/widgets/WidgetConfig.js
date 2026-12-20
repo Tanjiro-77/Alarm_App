@@ -1,79 +1,106 @@
 /**
- * Widget Configuration for Expo Widgets
- * This defines the widget definitions and their data providers
+ * Widget, Live Activity and StandBy configuration + data providers.
+ *
+ * The JS side builds a serialisable snapshot from app state and publishes it
+ * to AsyncStorage under WIDGET_SNAPSHOT_KEY. Native widget extensions
+ * (WidgetKit / Android AppWidgetProvider) read the same structure from the
+ * shared App Group / SharedPreferences container. That keeps all widget
+ * formatting logic in one tested place even before the native extensions are
+ * wired into a development build.
  */
 
-import { Widget } from 'expo-widget';
+import {
+  formatTimeParts,
+  formatCountdown,
+  getNextEnabledAlarm,
+  getNextOccurrence,
+} from '../../utils/time';
+import { getItem, setItem } from '../../services/storage';
+
+export const WIDGET_SNAPSHOT_KEY = '@bydrop_widget_snapshot_v1';
+
+export const TIMER_PRESETS = [
+  { label: '1m', seconds: 60 },
+  { label: '3m', seconds: 180 },
+  { label: '5m', seconds: 300 },
+  { label: '10m', seconds: 600 },
+  { label: '25m', seconds: 1500 },
+  { label: '45m', seconds: 2700 },
+];
 
 // ============================================
 // Widget Definitions
 // ============================================
 
 export const WIDGET_DEFINITIONS = [
-  // Android Widgets
   {
     name: 'NextAlarmWidgetSmall',
     label: 'Next Alarm (Small)',
     description: 'Shows your next upcoming alarm',
+    platform: 'android',
     sizes: ['small', 'medium'],
     minWidth: 1,
     minHeight: 1,
     updateInterval: 30, // minutes
     dataProvider: 'getNextAlarmWidgetData',
-    previewImage: './assets/widgets/next-alarm-small.png',
+    previewImage: 'assets/widgets/next-alarm-small.png',
   },
   {
     name: 'TimerWidgetSmall',
     label: 'Timer (Small)',
     description: 'Quick access to timer presets and active timer',
+    platform: 'android',
     sizes: ['small', 'medium'],
     minWidth: 1,
     minHeight: 1,
-    updateInterval: 1, // minute (for active timer)
+    updateInterval: 1,
     dataProvider: 'getTimerWidgetData',
-    previewImage: './assets/widgets/timer-small.png',
+    previewImage: 'assets/widgets/timer-small.png',
   },
   {
     name: 'FocusWidgetMedium',
     label: 'Focus Timer (Medium)',
     description: 'Pomodoro session control and stats',
+    platform: 'android',
     sizes: ['medium'],
     minWidth: 2,
     minHeight: 2,
     updateInterval: 1,
     dataProvider: 'getFocusWidgetData',
-    previewImage: './assets/widgets/focus-medium.png',
+    previewImage: 'assets/widgets/focus-medium.png',
   },
-  // iOS Widgets
   {
     name: 'NextAlarmWidgetIOS',
     label: 'Next Alarm',
     description: 'Shows your next upcoming alarm',
+    platform: 'ios',
     sizes: ['small', 'medium', 'large'],
     kind: 'static',
     updateInterval: 30,
     dataProvider: 'getNextAlarmWidgetData',
-    previewImage: './assets/widgets/next-alarm-ios.png',
+    previewImage: 'assets/widgets/next-alarm-ios.png',
   },
   {
     name: 'TimerWidgetIOS',
     label: 'Timer',
     description: 'Quick timer access',
+    platform: 'ios',
     sizes: ['small', 'medium'],
     kind: 'static',
     updateInterval: 1,
     dataProvider: 'getTimerWidgetData',
-    previewImage: './assets/widgets/timer-ios.png',
+    previewImage: 'assets/widgets/timer-ios.png',
   },
   {
     name: 'FocusWidgetIOS',
     label: 'Focus Timer',
     description: 'Pomodoro session control',
+    platform: 'ios',
     sizes: ['medium', 'large'],
     kind: 'static',
     updateInterval: 1,
     dataProvider: 'getFocusWidgetData',
-    previewImage: './assets/widgets/focus-ios.png',
+    previewImage: 'assets/widgets/focus-ios.png',
   },
 ];
 
@@ -86,7 +113,14 @@ export const LOCK_SCREEN_COMPLICATIONS = [
     name: 'NextAlarmComplication',
     label: 'Next Alarm',
     description: 'Shows next alarm time',
-    families: ['circularSmall', 'rectangularSmall', 'inline', 'graphicCorner', 'graphicRectangular', 'graphicBezel'],
+    families: [
+      'circularSmall',
+      'rectangularSmall',
+      'inline',
+      'graphicCorner',
+      'graphicRectangular',
+      'graphicBezel',
+    ],
     dataProvider: 'getNextAlarmComplicationData',
   },
 ];
@@ -104,7 +138,7 @@ export const LIVE_ACTIVITIES = [
     attributes: {
       timerId: 'string',
       label: 'string',
-      endTime: 'number', // timestamp
+      endTime: 'number',
       isPaused: 'boolean',
     },
   },
@@ -115,7 +149,7 @@ export const LIVE_ACTIVITIES = [
     dataProvider: 'getFocusLiveActivityData',
     attributes: {
       sessionId: 'string',
-      phase: 'string', // 'work' | 'break' | 'longBreak'
+      phase: 'string',
       endTime: 'number',
       sessionNumber: 'number',
       totalSessions: 'number',
@@ -149,147 +183,205 @@ export const STANDBY_WIDGETS = [
 ];
 
 // ============================================
-// Data Provider Functions (to be implemented in native)
+// Data Providers
 // ============================================
 
-/**
- * Data structure for Next Alarm Widget
- */
-export function getNextAlarmWidgetDataSchema() {
+function normalizeAlarm(alarm) {
+  if (!alarm) return null;
   return {
-    nextAlarm: {
-      id: 'string',
-      hour: 'number',
-      minute: 'number',
-      label: 'string',
-      repeatDays: 'number[]',
-      enabled: 'boolean',
-    },
-    timeFormat: 'string', // '12h' | '24h'
-    upcomingAlarms: 'array', // next 3 alarms
-    lastUpdated: 'number',
+    id: alarm.id,
+    hour: alarm.hour,
+    minute: alarm.minute,
+    label: alarm.label || 'Alarm',
+    repeatDays: Array.isArray(alarm.repeatDays) ? alarm.repeatDays : [],
+    enabled: alarm.enabled !== false,
   };
 }
 
-/**
- * Data structure for Timer Widget
- */
-export function getTimerWidgetDataSchema() {
+export function getNextAlarmWidgetData({ alarms = [], settings = {}, now = new Date() } = {}) {
+  const next = getNextEnabledAlarm(alarms, now);
+  const upcoming = alarms
+    .filter((alarm) => alarm.enabled)
+    .map((alarm) => ({ alarm, nextDate: getNextOccurrence(alarm, now) }))
+    .filter((entry) => entry.nextDate)
+    .sort((a, b) => a.nextDate.getTime() - b.nextDate.getTime())
+    .slice(1, 3)
+    .map((entry) => normalizeAlarm(entry.alarm));
+
   return {
-    activeTimer: {
-      id: 'string',
-      label: 'string',
-      remainingSeconds: 'number',
-      totalSeconds: 'number',
-      running: 'boolean',
-    },
-    presets: 'array', // [{ label: string, seconds: number }]
-    lastUpdated: 'number',
+    nextAlarm: next ? normalizeAlarm(next.alarm) : null,
+    nextAlarmAt: next ? next.nextDate.getTime() : null,
+    countdown: next ? formatCountdown(next.nextDate, now) : null,
+    timeFormat: settings.use24Hour ? '24h' : '12h',
+    upcomingAlarms: upcoming,
+    lastUpdated: now.getTime(),
   };
 }
 
-/**
- * Data structure for Focus Widget
- */
-export function getFocusWidgetDataSchema() {
+export function getTimerWidgetData({ timers = [], now = new Date() } = {}) {
+  const candidate = timers.find((timer) => timer.running) || timers[0] || null;
+  let activeTimer = null;
+  if (candidate) {
+    const remainingSeconds =
+      candidate.running && candidate.endAt
+        ? Math.max(0, Math.ceil((candidate.endAt - now.getTime()) / 1000))
+        : Math.max(0, candidate.remainingSeconds || 0);
+    activeTimer = {
+      id: candidate.id,
+      label: candidate.label || 'Timer',
+      remainingSeconds,
+      totalSeconds: candidate.totalSeconds || remainingSeconds,
+      running: !!candidate.running,
+      completed: !!candidate.completed,
+    };
+  }
+
   return {
-    activeSession: {
-      sessionId: 'string',
-      phase: 'string', // 'work' | 'break' | 'longBreak'
-      timeRemaining: 'number',
-      sessionNumber: 'number',
-      progress: 'number', // 0-100
-    },
-    preset: {
-      name: 'string',
-      work: 'number',
-      break: 'number',
-      longBreak: 'number',
-      sessions: 'number',
-    },
+    activeTimer,
+    presets: TIMER_PRESETS,
+    lastUpdated: now.getTime(),
+  };
+}
+
+export function getFocusWidgetData({
+  focusSessions = [],
+  activeSession = null,
+  preset = null,
+  now = new Date(),
+} = {}) {
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const today = focusSessions.filter((session) => session.completedAt >= todayStart.getTime());
+  const todayTime = today.reduce((sum, session) => sum + (session.duration || 0), 0);
+
+  return {
+    activeSession: activeSession || null,
+    preset: preset
+      ? {
+          name: preset.name,
+          work: preset.work,
+          break: preset.break,
+          longBreak: preset.longBreak,
+          sessions: preset.sessions,
+        }
+      : null,
     stats: {
-      todaySessions: 'number',
-      todayTime: 'number', // minutes
-      totalSessions: 'number',
+      todaySessions: today.length,
+      todayTime,
+      totalSessions: focusSessions.length,
     },
-    lastUpdated: 'number',
+    lastUpdated: now.getTime(),
   };
 }
 
-/**
- * Data structure for Lock Screen Complication
- */
-export function getNextAlarmComplicationDataSchema() {
+export function getNextAlarmComplicationData({ alarms = [], settings = {}, now = new Date() } = {}) {
+  const next = getNextEnabledAlarm(alarms, now);
   return {
-    nextAlarm: {
-      hour: 'number',
-      minute: 'number',
-      label: 'string',
+    nextAlarm: next ? normalizeAlarm(next.alarm) : null,
+    timeFormat: settings.use24Hour ? '24h' : '12h',
+    lastUpdated: now.getTime(),
+  };
+}
+
+export function getTimerLiveActivityData(timer, now = new Date()) {
+  if (!timer) return null;
+  const endTime =
+    timer.running && timer.endAt
+      ? timer.endAt
+      : now.getTime() + Math.max(0, timer.remainingSeconds || 0) * 1000;
+  return {
+    timerId: timer.id,
+    label: timer.label || 'Timer',
+    endTime,
+    isPaused: !timer.running,
+  };
+}
+
+export function getFocusLiveActivityData({
+  sessionId = 'focus-current',
+  phase = 'work',
+  endTime = Date.now(),
+  sessionNumber = 1,
+  totalSessions = 4,
+} = {}) {
+  return { sessionId, phase, endTime, sessionNumber, totalSessions };
+}
+
+export function getAlarmLiveActivityData(alarm) {
+  if (!alarm) return null;
+  return {
+    alarmId: alarm.id,
+    label: alarm.label || 'Alarm',
+    challengeType: alarm.challengeId || 'none',
+  };
+}
+
+export function getStandByData({ alarms = [], settings = {}, now = new Date() } = {}) {
+  const parts = formatTimeParts(now.getHours(), now.getMinutes(), settings.use24Hour);
+  const next = getNextEnabledAlarm(alarms, now);
+  return {
+    time: settings.use24Hour ? parts.time : `${parts.time} ${parts.period}`.trim(),
+    date: now.toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    }),
+    nextAlarm: next ? normalizeAlarm(next.alarm) : null,
+    lastUpdated: now.getTime(),
+  };
+}
+
+export function buildWidgetSnapshot({
+  alarms = [],
+  settings = {},
+  timers = [],
+  focusSessions = [],
+  activeFocusSession = null,
+  focusPreset = null,
+  now = new Date(),
+} = {}) {
+  return {
+    version: 1,
+    nextAlarm: getNextAlarmWidgetData({ alarms, settings, now }),
+    timer: getTimerWidgetData({ timers, now }),
+    focus: getFocusWidgetData({
+      focusSessions,
+      activeSession: activeFocusSession,
+      preset: focusPreset,
+      now,
+    }),
+    complication: getNextAlarmComplicationData({ alarms, settings, now }),
+    standby: getStandByData({ alarms, settings, now }),
+    liveActivities: {
+      timer: getTimerLiveActivityData(timers.find((timer) => timer.running) || null, now),
+      focus: activeFocusSession ? getFocusLiveActivityData(activeFocusSession) : null,
+      alarm: null,
     },
-    timeFormat: 'string',
+    lastUpdated: now.getTime(),
   };
 }
 
-/**
- * Data structure for Timer Live Activity
- */
-export function getTimerLiveActivityDataSchema() {
-  return {
-    timerId: 'string',
-    label: 'string',
-    endTime: 'number', // Unix timestamp in ms
-    isPaused: 'boolean',
-  };
+export async function publishWidgetSnapshot(state) {
+  const snapshot = buildWidgetSnapshot(state);
+  try {
+    await setItem(WIDGET_SNAPSHOT_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Widget sync failures must never break alarm handling.
+  }
+  return snapshot;
 }
 
-/**
- * Data structure for Focus Live Activity
- */
-export function getFocusLiveActivityDataSchema() {
-  return {
-    sessionId: 'string',
-    phase: 'string',
-    endTime: 'number',
-    sessionNumber: 'number',
-    totalSessions: 'number',
-  };
+export async function loadWidgetSnapshot() {
+  try {
+    const raw = await getItem(WIDGET_SNAPSHOT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 }
-
-/**
- * Data structure for Alarm Live Activity
- */
-export function getAlarmLiveActivityDataSchema() {
-  return {
-    alarmId: 'string',
-    label: 'string',
-    challengeType: 'string',
-  };
-}
-
-/**
- * Data structure for StandBy Mode
- */
-export function getStandByDataSchema() {
-  return {
-    time: 'string', // formatted time
-    date: 'string', // formatted date
-    nextAlarm: {
-      hour: 'number',
-      minute: 'number',
-      label: 'string',
-    },
-  };
-}
-
-// ============================================
-// Widget Registration Helper
-// ============================================
 
 export function registerWidgets() {
-  // This would be called during app initialization
-  // to register all widget definitions with the system
-  
-  if (__DEV__) {
+  if (typeof __DEV__ !== 'undefined' && __DEV__) {
     console.log('Widget definitions registered:', WIDGET_DEFINITIONS.length);
     console.log('Lock screen complications:', LOCK_SCREEN_COMPLICATIONS.length);
     console.log('Live activities:', LIVE_ACTIVITIES.length);
@@ -301,6 +393,6 @@ export function registerWidgets() {
 // Platform-Specific Exports
 // ============================================
 
-export const ANDROID_WIDGETS = WIDGET_DEFINITIONS.filter(w => !w.kind);
-export const IOS_WIDGETS = WIDGET_DEFINITIONS.filter(w => w.kind === 'static');
+export const ANDROID_WIDGETS = WIDGET_DEFINITIONS.filter((widget) => widget.platform === 'android');
+export const IOS_WIDGETS = WIDGET_DEFINITIONS.filter((widget) => widget.platform === 'ios');
 export const ALL_WIDGETS = WIDGET_DEFINITIONS;

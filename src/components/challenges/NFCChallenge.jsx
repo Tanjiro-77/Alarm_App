@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, Modal, Alert, Platform, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { audioEngine } from '../../services/audioEngine';
+import { getItem, setItem } from '../../services/storage';
 
 let NfcManager = null;
 try {
@@ -78,8 +79,7 @@ export default function NFCChallenge({
 
   const loadSavedTags = async () => {
     try {
-      const storage = require('../../services/storage');
-      const raw = await storage('@bydrop_nfc_tags_v1');
+      const raw = await getItem('@bydrop_nfc_tags_v1');
       if (raw) {
         setSavedTags(JSON.parse(raw));
       }
@@ -90,11 +90,10 @@ export default function NFCChallenge({
 
   const saveTag = async (tagId, label) => {
     try {
-      const storage = require('../../services/storage');
       const newTag = { id: Date.now().toString(), tagId, label, createdAt: Date.now() };
       const updated = [newTag, ...savedTags].slice(0, 10);
       setSavedTags(updated);
-      await storage.setItem('@bydrop_nfc_tags_v1', JSON.stringify(updated));
+      await setItem('@bydrop_nfc_tags_v1', JSON.stringify(updated));
       setShowTagModal(false);
       setCustomTagId('');
       Alert.alert('NFC Tag Saved', `"${label}" will be required to dismiss alarms.`);

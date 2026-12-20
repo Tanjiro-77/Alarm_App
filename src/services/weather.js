@@ -1,7 +1,7 @@
 // Weather service using OpenWeatherMap API
 // Get a free API key from https://openweathermap.org/api
 
-const WEATHER_API_KEY = 'YOUR_OPENWEATHERMAP_API_KEY'; // Replace with your API key
+const WEATHER_API_KEY = '43629a5e4e382782013fa3e45724e5ea'; // Replace with your API key
 const BASE_URL = 'https://api.openweathermap.org/data/2.5';
 
 const WEATHER_ICONS = {

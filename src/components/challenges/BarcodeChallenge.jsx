@@ -1,35 +1,24 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, Alert, Platform, Animated, Easing } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, Pressable, StyleSheet, Modal, Alert, Platform, Animated, Easing, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { audioEngine } from '../../services/audioEngine';
-
-// Lazy load native modules to avoid crashes in Expo Go
-let BarCodeScanner = null;
-let Camera = null;
-try {
-  BarCodeScanner = require('expo-barcode-scanner');
-} catch {
-  BarCodeScanner = null;
-}
-try {
-  Camera = require('expo-camera').Camera;
-} catch {
-  Camera = null;
-}
+import { getItem, setItem } from '../../services/storage';
 
 export default function BarcodeChallenge({ 
   onComplete, 
   theme,
   onTick 
 }) {
-  const [hasPermission, setHasPermission] = useState(null);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [scannedData, setScannedData] = useState(null);
   const [savedBarcodes, setSavedBarcodes] = useState([]);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [customBarcode, setCustomBarcode] = useState('');
-  const scannerRef = useRef(null);
   const pulseAnimRef = useRef(new Animated.Value(0)).current;
+  const hasPermission =
+    Platform.OS === 'web' ? true : cameraPermission ? cameraPermission.granted : null;
 
   useEffect(() => {
     requestPermission();
@@ -57,22 +46,17 @@ export default function BarcodeChallenge({
   }, []);
 
   const requestPermission = async () => {
-    if (Platform.OS === 'web') {
-      setHasPermission(true);
-      return;
-    }
+    if (Platform.OS === 'web') return;
     try {
-      const { status } = await BarCodeScanner?.requestPermissionsAsync?.();
-      setHasPermission(status === 'granted');
+      await requestCameraPermission();
     } catch {
-      setHasPermission(false);
+      // Permission state is reflected by the hook.
     }
   };
 
   const loadSavedBarcodes = async () => {
     try {
-      const storage = require('../../services/storage');
-      const raw = await storage('@bydrop_barcodes_v1');
+      const raw = await getItem('@bydrop_barcodes_v1');
       if (raw) {
         setSavedBarcodes(JSON.parse(raw));
       }
@@ -83,11 +67,10 @@ export default function BarcodeChallenge({
 
   const saveBarcode = async (data, label) => {
     try {
-      const storage = require('../../services/storage');
       const newCode = { id: Date.now().toString(), data, label, createdAt: Date.now() };
       const updated = [newCode, ...savedBarcodes].slice(0, 10);
       setSavedBarcodes(updated);
-      await storage.setItem('@bydrop_barcodes_v1', JSON.stringify(updated));
+      await setItem('@bydrop_barcodes_v1', JSON.stringify(updated));
       setShowBarcodeModal(false);
       setCustomBarcode('');
       Alert.alert('Barcode Saved', `"${label}" will be required to dismiss alarms.`);
@@ -156,20 +139,14 @@ export default function BarcodeChallenge({
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Scanner View */}
       <View style={styles.scannerContainer}>
-        {Platform.OS !== 'web' && Camera && BarCodeScanner && (
-          <BarCodeScanner
-            ref={scannerRef}
-            onBarCodeScanned={scanned ? undefined : handleBarCodeScanned}
-            barCodeTypes={[
-              BarCodeScanner.Constants?.BarCodeType?.ean13,
-              BarCodeScanner.Constants?.BarCodeType?.ean8,
-              BarCodeScanner.Constants?.BarCodeType?.upc_a,
-              BarCodeScanner.Constants?.BarCodeType?.upc_e,
-              BarCodeScanner.Constants?.BarCodeType?.code128,
-              BarCodeScanner.Constants?.BarCodeType?.code39,
-              BarCodeScanner.Constants?.BarCodeType?.code93,
-            ].filter(Boolean)}
+        {Platform.OS !== 'web' && (
+          <CameraView
             style={StyleSheet.absoluteFill}
+            facing="back"
+            barcodeScannerSettings={{
+              barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'code93'],
+            }}
+            onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
           />
         )}
         {Platform.OS === 'web' && (
@@ -340,9 +317,6 @@ export default function BarcodeChallenge({
     </View>
   );
 }
-
-// Need to import TextInput
-import { TextInput } from 'react-native';
 
 const styles = StyleSheet.create({
   container: {

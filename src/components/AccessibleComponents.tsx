@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, Pressable, Switch, StyleSheet, Platform } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { View, Text, Pressable, StyleSheet, PanResponder } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAlarmStore } from '../context/AlarmContext';
 import { getAccessibilityProps, A11Y_CONFIGS, useScreenReader } from '../hooks/useAccessibility';
@@ -294,72 +294,167 @@ export function AccessibleSwitch({
 }
 
 /**
-- Accessible Slider Component (using custom implementation since Slider is not in react-native core)
-- TODO: Install @react-native-community/slider or react-native-gesture-handler for native slider
+ * Accessible Slider Component
+ *
+ * Custom implementation (no extra native dependency):
+ * - drag or tap anywhere on the track (PanResponder)
+ * - 48dp touch target height
+ * - accessibilityRole="adjustable" with increment/decrement actions
+ *   (VoiceOver swipe up/down, TalkBack volume keys)
+ * - thumb positioned in pixels from measured track width (no CSS calc)
  */
 export function AccessibleSlider({
   value,
   onValueChange,
+  onSlidingComplete,
   minimumValue = 0,
   maximumValue = 1,
   step = 0.01,
   disabled = false,
   accessibilityLabel,
   accessibilityHint,
+  formatValue,
+  showValue,
   style,
   ...props
 }: {
   value: number;
   onValueChange: (value: number) => void;
+  onSlidingComplete?: (value: number) => void;
   minimumValue?: number;
   maximumValue?: number;
   step?: number;
   disabled?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  formatValue?: (value: number) => string;
+  showValue?: boolean;
   style?: any;
   [key: string]: any;
 }) {
   const { theme } = useAlarmStore();
   const screenReader = useScreenReader();
+  const [trackWidth, setTrackWidth] = useState(0);
+  const trackWidthRef = useRef(0);
+  const propsRef = useRef({ value, onValueChange, onSlidingComplete, minimumValue, maximumValue, step, disabled });
+  propsRef.current = { value, onValueChange, onSlidingComplete, minimumValue, maximumValue, step, disabled };
 
-  const a11yProps = A11Y_CONFIGS.slider(
-    accessibilityLabel || '',
-    value,
-    minimumValue,
-    maximumValue,
-    disabled
+  const safeStep = step > 0 ? step : 0.01;
+  const range = Math.max(0, maximumValue - minimumValue);
+  const clampedValue = Math.max(minimumValue, Math.min(maximumValue, value));
+  const progress = range > 0 ? (clampedValue - minimumValue) / range : 0;
+
+  const decimals = useMemo(() => {
+    if (String(safeStep).includes('e-')) return Math.min(6, Number(String(safeStep).split('e-')[1]) || 0);
+    const frac = String(safeStep).split('.')[1];
+    return frac ? frac.length : 0;
+  }, [safeStep]);
+
+  const snapValue = useCallback(
+    (raw: number) => {
+      const { minimumValue: min, maximumValue: max, step: st } = propsRef.current;
+      const safe = st > 0 ? st : 0.01;
+      const valueRange = Math.max(0, max - min);
+      const ratio = valueRange > 0 ? Math.max(0, Math.min(1, (raw - min) / valueRange)) : 0;
+      const steps = Math.round(ratio * (valueRange / safe));
+      const snapped = min + steps * safe;
+      const bounded = Math.max(min, Math.min(max, snapped));
+      return Number(bounded.toFixed(decimals));
+    },
+    [decimals]
   );
 
-  // Custom slider implementation using Pressable
-  const handlePress = (event: { nativeEvent: { locationX: number; layout?: { width: number } } }) => {
-    if (disabled) return;
-    const { locationX } = event.nativeEvent;
-    const layout = event.nativeEvent.layout || { width: 300 }; // fallback width
-    const ratio = Math.max(0, Math.min(1, locationX / layout.width));
-    const newValue = minimumValue + ratio * (maximumValue - minimumValue);
-    // Snap to step
-    const steppedValue = Math.round(newValue / step) * step;
-    const clampedValue = Math.max(minimumValue, Math.min(maximumValue, steppedValue));
-    onValueChange(clampedValue);
-  };
+  const emitValue = useCallback(
+    (nextValue: number, complete = false) => {
+      const { onValueChange: change, onSlidingComplete: completeCb, disabled: isDisabled } = propsRef.current;
+      if (isDisabled) return;
+      change?.(nextValue);
+      if (complete) completeCb?.(nextValue);
+    },
+    []
+  );
 
-  const progress = (value - minimumValue) / (maximumValue - minimumValue);
+  const updateFromLocation = useCallback(
+    (locationX: number, complete = false) => {
+      const { minimumValue: min, maximumValue: max } = propsRef.current;
+      const width = trackWidthRef.current || 1;
+      const ratio = Math.max(0, Math.min(1, locationX / width));
+      emitValue(snapValue(min + ratio * (max - min)), complete);
+    },
+    [emitValue, snapValue]
+  );
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => !propsRef.current.disabled,
+        onMoveShouldSetPanResponder: () => !propsRef.current.disabled,
+        onPanResponderGrant: (event) => {
+          updateFromLocation(event.nativeEvent.locationX);
+        },
+        onPanResponderMove: (event) => {
+          updateFromLocation(event.nativeEvent.locationX);
+        },
+        onPanResponderRelease: (event, gesture) => {
+          updateFromLocation(event.nativeEvent.locationX ?? gesture.moveX, true);
+        },
+        onPanResponderTerminate: () => {
+          propsRef.current.onSlidingComplete?.(propsRef.current.value);
+        },
+      }),
+    [updateFromLocation]
+  );
+
+  const adjustByStep = useCallback(
+    (direction: 'increment' | 'decrement') => {
+      const current = snapValue(propsRef.current.value);
+      const next = snapValue(current + (direction === 'increment' ? safeStep : -safeStep));
+      emitValue(next, true);
+    },
+    [emitValue, safeStep, snapValue]
+  );
+
+  const displayText = formatValue
+    ? formatValue(clampedValue)
+    : `${Math.round(progress * 100)}%`;
+
+  const thumbLeft = Math.max(0, Math.min(Math.max(0, trackWidth - 20), progress * trackWidth - 10));
+  const trackHitWidth = trackWidth || 0;
+  const activeTrackWidth = Math.max(0, progress * trackHitWidth);
 
   return (
     <View style={[styles.sliderContainer, { opacity: disabled ? 0.45 : 1 }, style]} {...props}>
-      <Pressable
-        onPress={handlePress}
-        disabled={disabled}
+      <View
+        onLayout={(event) => {
+          const width = event.nativeEvent.layout.width;
+          trackWidthRef.current = width;
+          setTrackWidth(width);
+        }}
         style={styles.sliderTrackWrapper}
-        hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }}
-        {...a11yProps}
+        accessibilityRole="adjustable"
+        accessibilityLabel={accessibilityLabel || ''}
+        accessibilityHint={accessibilityHint || `Adjust between ${minimumValue} and ${maximumValue}`}
+        accessibilityState={{ disabled }}
+        accessibilityValue={{
+          min: minimumValue,
+          max: maximumValue,
+          now: clampedValue,
+          text: displayText,
+        }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(event) => {
+          if (disabled) return;
+          if (event.nativeEvent.actionName === 'increment') adjustByStep('increment');
+          if (event.nativeEvent.actionName === 'decrement') adjustByStep('decrement');
+        }}
+        testID={props.testID ? `${props.testID}-track` : undefined}
+        {...panResponder.panHandlers}
       >
-        <View style={styles.sliderTrack}>
+        <View style={[styles.sliderTrack, { width: trackWidth || '100%' }]}>
           <View
             style={[
               styles.sliderActiveTrack,
-              { width: `${progress * 100}%`, backgroundColor: theme.accent },
+              { width: activeTrackWidth, backgroundColor: theme.accent },
             ]}
           />
         </View>
@@ -367,16 +462,14 @@ export function AccessibleSlider({
           style={[
             styles.sliderThumb,
             {
-              left: `calc(${progress * 100}% - 9px)` as any,
+              left: thumbLeft,
               borderColor: theme.accent,
             },
           ]}
         />
-      </Pressable>
-      {screenReader && (
-        <Text style={[styles.sliderValue, { color: theme.textMuted }]}>
-          {Math.round(value)}%
-        </Text>
+      </View>
+      {(screenReader || showValue) && (
+        <Text style={[styles.sliderValue, { color: theme.textMuted }]}>{displayText}</Text>
       )}
     </View>
   );
@@ -421,12 +514,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sliderTrackWrapper: {
-    height: 24,
+    height: 48,
     justifyContent: 'center',
   },
   sliderTrack: {
-    height: 3,
-    borderRadius: 1.5,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: 'rgba(255,255,255,0.1)',
     overflow: 'hidden',
   },
@@ -437,12 +530,12 @@ const styles = StyleSheet.create({
   sliderThumb: {
     position: 'absolute',
     top: '50%',
-    width: 18,
-    height: 18,
-    marginTop: -9,
-    borderRadius: 9,
+    width: 20,
+    height: 20,
+    marginTop: -10,
+    borderRadius: 10,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
+    borderWidth: 2,
     shadowColor: '#000',
     shadowOpacity: 0.14,
     shadowRadius: 4,
