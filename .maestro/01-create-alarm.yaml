@@ -1,0 +1,32 @@
+appId: com.bydrop.alarm
+name: Create an alarm
+---
+- launchApp:
+    clearState: true
+
+# First launch shows onboarding; skip it so the test starts on the alarms tab.
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-skip-button"
+    commands:
+      - tapOn:
+          id: "onboarding-skip-button"
+
+- assertVisible:
+    id: "add-alarm-fab"
+- tapOn:
+    id: "add-alarm-fab"
+- assertVisible: "New Alarm"
+
+- tapOn:
+    id: "alarm-label-input"
+- inputText: "E2E Alarm"
+- hideKeyboard
+- tapOn:
+    id: "save-alarm-button"
+
+# Back on the alarms tab with the new alarm visible.
+- assertVisible: "E2E Alarm"
+- assertVisible:
+    id: "alarm-card-.*"

@@ -1,14 +1,26 @@
-// Weather service using OpenWeatherMap API
-// Get a free API key from https://openweathermap.org/api
+// Weather service using OpenWeatherMap API.
+// Set EXPO_PUBLIC_OPENWEATHER_API_KEY in your local .env / EAS environment.
+// Without a key the service falls back to deterministic demo data.
 
-const WEATHER_API_KEY = '43629a5e4e382782013fa3e45724e5ea'; // Replace with your API key
+const WEATHER_API_KEY = process.env.EXPO_PUBLIC_OPENWEATHER_API_KEY || '';
 const BASE_URL = 'https://api.openweathermap.org/data/2.5';
+
+const WEATHER_CONDITIONS = {
+  Clear: { icon: 'sunny', color: '#F59E0B', bg: 'linear-gradient(135deg, #F59E0B, #FBBF24)' },
+  Clouds: { icon: 'cloud', color: '#64748B', bg: 'linear-gradient(135deg, #64748B, #94A3B8)' },
+  Rain: { icon: 'rainy', color: '#3B82F6', bg: 'linear-gradient(135deg, #3B82F6, #60A5FA)' },
+  Drizzle: { icon: 'rainy', color: '#3B82F6', bg: 'linear-gradient(135deg, #3B82F6, #60A5FA)' },
+  Thunderstorm: { icon: 'thunderstorm', color: '#8B5CF6', bg: 'linear-gradient(135deg, #8B5CF6, #A78BFA)' },
+  Snow: { icon: 'snow', color: '#60A5FA', bg: 'linear-gradient(135deg, #60A5FA, #93C5FD)' },
+  Mist: { icon: 'cloud', color: '#94A3B8', bg: 'linear-gradient(135deg, #94A3B8, #CBD5E1)' },
+  Fog: { icon: 'cloud', color: '#94A3B8', bg: 'linear-gradient(135deg, #94A3B8, #CBD5E1)' },
+};
 
 const WEATHER_ICONS = {
   '01d': 'sunny',
   '01n': 'moon',
-  '02d': 'partly-sunny',
-  '02n': 'partly-sunny',
+  '02d': 'partly-cloudy',
+  '02n': 'partly-cloudy-night',
   '03d': 'cloud',
   '03n': 'cloud',
   '04d': 'cloud',
@@ -25,17 +37,6 @@ const WEATHER_ICONS = {
   '50n': 'cloud',
 };
 
-const WEATHER_CONDITIONS = {
-  Clear: { icon: 'sunny', color: '#F59E0B', bg: 'linear-gradient(135deg, #F59E0B, #FBBF24)' },
-  Clouds: { icon: 'cloud', color: '#64748B', bg: 'linear-gradient(135deg, #64748B, #94A3B8)' },
-  Rain: { icon: 'rainy', color: '#3B82F6', bg: 'linear-gradient(135deg, #3B82F6, #60A5FA)' },
-  Drizzle: { icon: 'rainy', color: '#3B82F6', bg: 'linear-gradient(135deg, #3B82F6, #60A5FA)' },
-  Thunderstorm: { icon: 'thunderstorm', color: '#8B5CF6', bg: 'linear-gradient(135deg, #8B5CF6, #A78BFA)' },
-  Snow: { icon: 'snow', color: '#60A5FA', bg: 'linear-gradient(135deg, #60A5FA, #93C5FD)' },
-  Mist: { icon: 'cloud', color: '#94A3B8', bg: 'linear-gradient(135deg, #94A3B8, #CBD5E1)' },
-  Fog: { icon: 'cloud', color: '#94A3B8', bg: 'linear-gradient(135deg, #94A3B8, #CBD5E1)' },
-};
-
 let weatherCache = new Map();
 const CACHE_DURATION = 30 * 60 * 1000; // 30 minutes
 
@@ -47,7 +48,7 @@ export async function getCurrentWeather(lat, lon) {
     return cached.data;
   }
 
-  if (WEATHER_API_KEY === 'YOUR_OPENWEATHERMAP_API_KEY') {
+  if (!WEATHER_API_KEY) {
     // Return mock data for demo
     return getMockWeather();
   }
@@ -78,7 +79,7 @@ export async function getWeatherByCity(city) {
     return cached.data;
   }
 
-  if (WEATHER_API_KEY === 'YOUR_OPENWEATHERMAP_API_KEY') {
+  if (!WEATHER_API_KEY) {
     return getMockWeather();
   }
 
@@ -101,7 +102,7 @@ export async function getWeatherByCity(city) {
 }
 
 export async function getForecast(lat, lon) {
-  if (WEATHER_API_KEY === 'YOUR_OPENWEATHERMAP_API_KEY') {
+  if (!WEATHER_API_KEY) {
     return getMockForecast();
   }
 
@@ -123,7 +124,6 @@ export async function getForecast(lat, lon) {
 function processWeatherData(data) {
   const condition = data.weather[0].main;
   const conditionInfo = WEATHER_CONDITIONS[condition] || WEATHER_CONDITIONS.Clear;
-  const iconCode = data.weather[0].icon;
   
   return {
     temperature: Math.round(data.main.temp),

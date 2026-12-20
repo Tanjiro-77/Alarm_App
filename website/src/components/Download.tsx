@@ -21,7 +21,7 @@ export default function Download() {
           <span className="badge badge-primary mb-4">Download Now</span>
           <h2 id="download-heading" className="section-title">Ready for Better Mornings?</h2>
           <p className="section-subtitle">
-            ByDrop Alarm is free to download on iOS and Android. No ads, no tracking, works offline.
+            No ads. No third-party tracking SDKs. Core alarms and challenges work offline.
           </p>
         </header>
 
@@ -104,7 +104,7 @@ export default function Download() {
             </div>
             <h3 className="text-2xl font-bold text-[var(--foreground)] mb-3">Google Play Store</h3>
             <p className="text-[var(--muted-foreground)] mb-6">
-              Native Android experience with exact alarms, wake locks, home screen quick actions, and Material You theming.
+              Native Android experience with exact alarms, wake locks, home screen quick actions, and four custom themes.
             </p>
             <ul className="space-y-3 mb-8" role="list">
               <li className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
@@ -123,7 +123,7 @@ export default function Download() {
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                Material You dynamic colors
+                Four custom themes
               </li>
               <li className="flex items-center gap-3 text-sm text-[var(--muted-foreground)]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -154,7 +154,7 @@ export default function Download() {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
               </svg>
-              100% Free
+              No Ads
             </span>
             <span className="flex items-center gap-2">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

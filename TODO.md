@@ -1,117 +1,68 @@
-# ByDrop Alarm - Active TODO List
+# ByDrop Alarm — Status & Remaining Work
 
-## 🔴 CRITICAL: Bug Fixes (Do First)
-- [x] Fix alarmScheduler.syncAllAlarms - cancels ALL notifications, should only cancel alarm-specific ones
-- [x] Fix timer completion race condition - multiple timers can trigger sound simultaneously
-- [x] Fix SlideToDismiss - useNativeDriver fails on web with transform
-- [x] Fix NightstandModal drift - calculation uses minutes only, should use time
-- [x] Fix audioEngine - stopAlarmSound called multiple times causes issues
-- [x] Fix theme switching - doesn't update immediately in all components
-- [x] Fix AlarmContext - multiple setState in same tick causes render issues
-- [x] Add error boundaries to prevent app crashes
+Legend: `[x]` implemented in repo (code/config/docs), `[ ]` still open (mostly manual account/device/store work). See `docs/DEPLOYMENT.md`, `docs/STORE_SUBMISSION_CHECKLIST.md` and `docs/TESTING.md` for details.
 
-## 🟠 HIGH: Core Features
-- [x] Alarm Challenges/Puzzles (Math, Memory, Shake, QR, NFC, Barcode)
-- [x] Smart Alarm / Sleep Phase Detection
-- [x] Focus/Pomodoro Timer with stats
-- [x] Alarm Groups/Profiles
-- [x] Bedtime Routine Builder
+## Done in code
 
-## 🟡 MEDIUM: Data & Analytics
-- [x] Statistics Dashboard with charts
-- [x] Export/Import Alarms (JSON)
-- [ ] Enhanced Wake History Analytics
+### Core features
+- [x] Alarms, snooze, repeat days, skip-next, quick power nap, nightstand clock
+- [x] Wake-up challenges: Math, Memory, Shake, QR, NFC, Barcode
+- [x] Barcode/QR migrated from deprecated `expo-barcode-scanner` to `expo-camera` `CameraView`
+- [x] NFC challenge via `react-native-nfc-manager` with iOS NFC usage description/entitlement and Android NFC permission
+- [x] Smart alarm / sleep phase detection
+- [x] Focus/Pomodoro with statistics, Timer, Stopwatch, World Clock
+- [x] Alarm profiles/groups, bedtime routine builder, sleep sounds, custom sound import
+- [x] Wake history analytics (on-time rate, streaks, consistency, snooze breakdown, per-alarm effectiveness)
+- [x] App shortcuts (iOS `UIApplicationShortcutItems` + AppDelegate forwarding, Android `res/xml/shortcuts.xml`, JS handling via `src/services/appShortcuts.js` / `useAppShortcuts`)
+- [x] Responsive container padding/max-width across tabs, tablet/landscape/foldable hooks
+- [x] Visual polish: EmptyState, GlassCard, loading/error states, animated components
+- [x] Accessibility: real WCAG contrast ratio, real font scale hook, PanResponder AccessibleSlider, screen-reader/reduce-motion hooks
+- [x] Privacy/telemetry: opt-in diagnostics default off, sanitized events, lazy Sentry facade, weather key via env with demo fallback
+- [x] Removed misleading permissions (microphone, Face ID, Android body sensors/foreground service); kept camera, motion, NFC and alarm permissions only
+- [x] Removed experimental widget code, config plugin references and widget assets (`assets/widgets/`, `src/components/widgets/`)
 
-## 🟢 LOWER: Media & Platform
-- [x] Custom Sound Import
-- [x] More Sleep Sounds
-- [x] Weather Integration
-- [x] Widget Support (config, components, app.json)
-- [ ] App Shortcuts
-- [ ] Live Activities / Dynamic Island (config ready)
-- [ ] StandBy Mode / Lock Screen Widgets (config ready)
+### Quality & automation
+- [x] Jest + RNTL test suites (time, wake analytics, storage, telemetry, shortcuts, weather, accessibility, components)
+- [x] Maestro E2E flows for create alarm, ringing + math challenge, plain ringing, timer/focus, stats/settings
+- [x] GitHub Actions CI (lint, typecheck, Jest with coverage, expo-doctor, website lint/build)
+- [x] GitHub Actions EAS build on `v*` tags + manual submit workflow
+- [x] ESLint config with Jest globals and React 19 compiler rule tuning; lint errors resolved
+- [x] `expo-doctor` 20/20 checks passed (last local run)
+- [x] Domain/App Links config via `app.config.js` (`EXPO_PUBLIC_APP_DOMAIN`, `EXPO_OWNER`, `EAS_PROJECT_ID`)
+- [x] `.env.example` and deployment/testing/store docs; README rewritten
 
-## 🎨 ONGOING: UI/UX Polish
-- [x] Smoother animations (PressableScale, AnimatedButton)
-- [x] Onboarding Flow (6-step interactive flow)
-- [x] Accessibility (a11y) audit & fixes (hooks, components, live regions)
-- [x] Responsive layouts (tablet, landscape, foldable - hooks created)
-- [x] Micro-interactions (Toast, Skeleton, PressableScale)
-- [ ] Visual polish (glassmorphism, gradients,   motion)
-- [ ] Empty/Error states (partial - ErrorBoundary added)
+### Website & store prep
+- [x] Next.js upgraded to 14.2.35; env-driven site URL, store links, emails and social links; placeholder secrets removed
+- [x] Legal pages updated for real permissions, optional diagnostics, weather network use and contact emails
+- [x] `.well-known` AASA + assetlinks templates with clear placeholders
+- [x] Store asset generator script; OG image + Play feature graphic placeholders in `store-assets/`
+- [x] Store submission checklist, deployment guide and manual QA/a11y/performance checklists documented
 
----
+## Remaining — manual / external steps
 
-## 🚀 PRODUCTION READINESS (App Store / Play Store)
+### Accounts, domain and store
+- [ ] Confirm Expo account/project ownership (`owner`/`projectId` in `app.json`) and log in with EAS
+- [ ] Buy/configure real domain + DNS + hosting; deploy `website/` (`npm ci && npm run build`, publish `out/`)
+- [ ] Replace `TEAMID` in `website/public/.well-known/apple-app-site-association` with real Apple Team ID
+- [ ] Replace `REPLACE_WITH_ANDROID_SHA256_FINGERPRINT` in `website/public/.well-known/assetlinks.json` with Play App Signing SHA-256
+- [ ] Set `EXPO_PUBLIC_APP_DOMAIN` and other env vars in EAS; verify hosted privacy/terms URLs
+- [ ] Configure Sentry (`npx expo install @sentry/react-native` + real DSN) and/or analytics endpoint if desired
+- [ ] Provide OpenWeatherMap API key for live weather (otherwise demo data is shown)
+- [ ] Obtain a real OpenWeatherMap key; remove/rotate the old hardcoded key that was previously in source (now removed) if it was real
 
-### Store Compliance
-- [x] Privacy Policy screen
-- [x] Terms of Service screen
-- [x] App.json updated with proper permissions descriptions
-- [x] iOS Info.plist usage descriptions
-- [x] Android permissions justified
-- [ ] Privacy Policy URL hosted
-- [ ] Terms of Service URL hosted
-- [ ] Store screenshots for all device sizes
-- [ ] App preview video
-- [ ] Feature graphic (Play Store)
-- [ ] Age rating questionnaire
-- [ ] Data Safety form (Play Store)
-- [ ] Export compliance
+### Builds & store submission
+- [ ] Run `eas build --profile development` and test on physical iOS/Android devices
+- [ ] Configure App Store Connect and Play Console app records, signing credentials and EAS Submit credentials
+- [ ] Configure `EXPO_TOKEN` GitHub secret; push a `v*` tag to trigger EAS build
+- [ ] Capture final screenshots (iPhone 6.9", iPad 13", Android phone/tablet) and a 30s preview video
+- [ ] Replace generated Play feature graphic/OG placeholder with final design exports
+- [ ] Complete App Privacy / Data Safety / age rating / export compliance / content rating forms
+- [ ] Upload builds to TestFlight and Play Internal testing; run manual QA matrix
+- [ ] Submit to App Store review and Google Play review
 
-### Widgets
-- [x] Widget configuration (expo-widget)
-- [x] Widget components (Next Alarm, Timer, Focus)
-- [x] App.json widget definitions (iOS & Android)
-- [x] Lock screen complications config
-- [x] Live Activities config
-- [x] StandBy mode config
-- [ ] Native widget implementation (requires dev build)
-- [ ] Widget preview images
-
-### Accessibility (WCAG 2.1 AA)
-- [x] Screen reader hooks (useScreenReader, useReduceMotion, etc.)
-- [x] Accessibility props generators
-- [x] Accessible components (Button, Switch, Slider, Card, Modal)
-- [x] Live regions for announcements
-- [x] Dynamic Type support hook
-- [ ] Full audit of all screens
-- [ ] VoiceOver testing
-- [ ] TalkBack testing
-- [ ] Contrast ratio verification
-- [ ] Touch target size verification (≥48dp)
-
-### Responsive Layouts
-- [x] Breakpoint hooks (useBreakpoint, useWindowDimensions, useOrientation)
-- [x] Responsive value hook
-- [x] Responsive spacing/font size hooks
-- [x] Layout helpers (isTablet, isLandscape, columns, sidebar)
-- [ ] Tablet layouts for all tabs
-- [ ] Landscape adaptations
-- [ ] Foldable support
-
-### Testing & Quality
-- [ ] Unit tests (Jest) - 80% coverage
-- [ ] Integration tests (React Native Testing Library)
-- [ ] E2E tests (Detox) - critical paths
-- [ ] Manual testing on 5+ devices
-- [ ] Accessibility audit
-- [ ] Performance profiling
-- [ ] Crash reporting setup (Sentry)
-- [ ] Analytics (privacy-friendly)
-
-### CI/CD
-- [ ] GitHub Actions workflow
-- [ ] Automated testing in CI
-- [ ] Automated builds (EAS Build)
-- [ ] Automated store submission (EAS Submit)
-
----
-
-## 📝 Notes
-- Each feature should include: types, tests, documentation
-- Maintain backward compatibility with existing alarms/settings
-- Follow existing code patterns and conventions
-- Use expo-router for navigation
-- Keep bundle size minimal
-- Support both Expo Go and development builds
+### Manual QA
+- [ ] Run Maestro flows on iOS simulator + Android emulator with a dev build
+- [ ] Physical-device alarm/notification/snooze/challenge/permission tests on 5+ devices
+- [ ] VoiceOver + TalkBack accessibility audit, Dynamic Type/reduce-motion/contrast/touch-target verification
+- [ ] Performance profiling and battery/background reliability testing
+- [ ] Website dependency install/build validation in CI and production deploy smoke test

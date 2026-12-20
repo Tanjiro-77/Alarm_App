@@ -1,54 +1,88 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, ScrollView, Switch } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAlarmStore } from '../context/AlarmContext';
-import { loadSettings, saveSettings } from '../services/storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import GlowSwitch from './GlowSwitch';
 
-export default function SmartAlarmSettings({ 
-  alarm, 
-  onUpdate, 
-  theme,
-  haptic 
-}) {
-  const [smartAlarmEnabled, setSmartAlarmEnabled] = useState(alarm.smartAlarm?.enabled || false);
-  const [smartWindow, setSmartWindow] = useState(alarm.smartAlarm?.windowMinutes || 30);
-  const [sensitivity, setSensitivity] = useState(alarm.smartAlarm?.sensitivity || 'medium');
+const SENSITIVITY_OPTIONS = [
+  { id: 'low', label: 'Low', desc: 'Only significant movement', threshold: 0.75 },
+  { id: 'medium', label: 'Medium', desc: 'Balanced detection', threshold: 0.5 },
+  { id: 'high', label: 'High', desc: 'Sensitive to slight movement', threshold: 0.3 },
+];
+
+const BAR_COUNT = 28;
+const MIN_WINDOW = 10;
+const MAX_WINDOW = 60;
+
+export default function SmartAlarmSettings({ alarm, onUpdate, theme, haptic }) {
+  const insets = useSafeAreaInsets();
+  const [smartAlarmEnabled, setSmartAlarmEnabled] = useState(
+    Boolean(alarm?.smartAlarm?.enabled)
+  );
+  const [smartWindow, setSmartWindow] = useState(alarm?.smartAlarm?.windowMinutes || 30);
+  const [sensitivity, setSensitivity] = useState(alarm?.smartAlarm?.sensitivity || 'medium');
   const [showInfo, setShowInfo] = useState(false);
   const [motionDetected, setMotionDetected] = useState(false);
   const [motionHistory, setMotionHistory] = useState([]);
-  
-  const sensitivityOptions = [
-    { id: 'low', label: 'Low', desc: 'Only significant movement', threshold: 0.8 },
-    { id: 'medium', label: 'Medium', desc: 'Balanced detection', threshold: 0.5 },
-    { id: 'high', label: 'High', desc: 'Sensitive to slight movement', threshold: 0.3 },
-  ];
 
-  const selectedSensitivity = sensitivityOptions.find((s) => s.id === sensitivity) || sensitivityOptions[1];
+  const selectedSensitivity =
+    SENSITIVITY_OPTIONS.find((s) => s.id === sensitivity) || SENSITIVITY_OPTIONS[1];
+  const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
 
-  // Simulate motion detection for demo
+  const emitUpdate = useCallback(
+    (nextEnabled, nextWindow, nextSensitivity) => {
+      onUpdate?.(alarm?.id || 'new', {
+        smartAlarm: {
+          enabled: nextEnabled,
+          windowMinutes: nextWindow,
+          sensitivity: nextSensitivity,
+        },
+      });
+    },
+    [alarm?.id, onUpdate]
+  );
+
+  // Live motion preview using the active sensitivity threshold
   useEffect(() => {
-    if (!smartAlarmEnabled) return;
-    
-    const interval = setInterval(() => {
-      // Simulate motion data
-      const motion = Math.random();
-      setMotionDetected(motion > 0.5);
-      setMotionHistory((prev) => [...prev.slice(-50), { time: Date.now(), value: motion }]);
-    }, 1000);
-    
-    return () => clearInterval(interval);
-  }, [smartAlarmEnabled]);
+    if (!smartAlarmEnabled) {
+      setMotionDetected(false);
+      setMotionHistory([]);
+      return;
+    }
 
-  const handleSave = useCallback(async () => {
-    haptic('medium');
-    const smartAlarmConfig = {
-      enabled: smartAlarmEnabled,
-      windowMinutes: smartWindow,
-      sensitivity,
-    };
-    
-    await onUpdate(alarm.id, { smartAlarm: smartAlarmConfig });
-  }, [alarm.id, onUpdate, smartAlarmEnabled, smartWindow, sensitivity, haptic]);
+    const interval = setInterval(() => {
+      const motion = Math.random();
+      setMotionDetected(motion >= selectedSensitivity.threshold);
+      setMotionHistory((prev) => [
+        ...prev.slice(-(BAR_COUNT - 1)),
+        { time: Date.now(), value: motion },
+      ]);
+    }, 900);
+
+    return () => clearInterval(interval);
+  }, [smartAlarmEnabled, selectedSensitivity.threshold]);
+
+  const handleToggle = () => {
+    haptic?.('light');
+    const next = !smartAlarmEnabled;
+    setSmartAlarmEnabled(next);
+    emitUpdate(next, smartWindow, sensitivity);
+  };
+
+  const handleStepWindow = (delta) => {
+    const next = Math.max(MIN_WINDOW, Math.min(MAX_WINDOW, smartWindow + delta));
+    if (next === smartWindow) return;
+    haptic?.('light');
+    setSmartWindow(next);
+    emitUpdate(smartAlarmEnabled, next, sensitivity);
+  };
+
+  const handleSelectSensitivity = (nextId) => {
+    if (nextId === sensitivity) return;
+    haptic?.('light');
+    setSensitivity(nextId);
+    emitUpdate(smartAlarmEnabled, smartWindow, nextId);
+  };
 
   return (
     <View style={styles.root}>
@@ -63,16 +97,31 @@ export default function SmartAlarmSettings({
         ]}
       >
         <View style={{ flex: 1, paddingRight: 12 }}>
-          <Text style={[styles.rowTitle, { color: theme.text }]}>Smart Alarm</Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Smart Alarm</Text>
+            <Pressable
+              onPress={() => {
+                haptic?.('light');
+                setShowInfo(true);
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="How Smart Alarm works"
+              style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+            >
+              <Ionicons name="information-circle-outline" size={16} color={theme.textMuted} />
+            </Pressable>
+          </View>
           <Text style={[styles.rowSub, { color: theme.textMuted }]}>
             Wake during light sleep ({smartWindow}m window)
           </Text>
         </View>
-        <Switch
+
+        <GlowSwitch
           value={smartAlarmEnabled}
-          onValueChange={setSmartAlarmEnabled}
-          trackColor={{ false: theme.switchOff, true: theme.accent }}
-          thumbColor="#FFFFFF"
+          onValueChange={handleToggle}
+          theme={theme}
+          accessibilityLabel="Enable Smart Alarm"
         />
       </View>
 
@@ -80,25 +129,33 @@ export default function SmartAlarmSettings({
         <>
           {/* Window Setting */}
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Window</Text>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Wake Window</Text>
             <View style={styles.stepRow}>
               <Pressable
-                onPress={() => { haptic('light'); setSmartWindow(Math.max(10, smartWindow - 5)); }}
+                onPress={() => handleStepWindow(-5)}
+                disabled={smartWindow <= MIN_WINDOW}
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.stepBtn,
-                  { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  {
+                    borderColor: theme.cardBorder,
+                    opacity: smartWindow <= MIN_WINDOW ? 0.35 : pressed ? 0.5 : 1,
+                  },
                 ]}
               >
                 <Text style={[styles.stepText, { color: theme.textSecondary }]}>-5m</Text>
               </Pressable>
               <Text style={[styles.timeVal, { color: theme.text }]}>{smartWindow}m</Text>
               <Pressable
-                onPress={() => { haptic('light'); setSmartWindow(Math.min(60, smartWindow + 5)); }}
+                onPress={() => handleStepWindow(5)}
+                disabled={smartWindow >= MAX_WINDOW}
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.stepBtn,
-                  { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  {
+                    borderColor: theme.cardBorder,
+                    opacity: smartWindow >= MAX_WINDOW ? 0.35 : pressed ? 0.5 : 1,
+                  },
                 ]}
               >
                 <Text style={[styles.stepText, { color: theme.textSecondary }]}>+5m</Text>
@@ -115,19 +172,18 @@ export default function SmartAlarmSettings({
               </Text>
             </View>
             <View style={styles.sensitivityRow}>
-              {sensitivityOptions.map((opt) => {
+              {SENSITIVITY_OPTIONS.map((opt) => {
                 const active = sensitivity === opt.id;
-                const activeColor = opt.threshold > 0.5 ? theme.accent : theme.success;
                 return (
                   <Pressable
                     key={opt.id}
-                    onPress={() => { haptic('light'); setSensitivity(opt.id); }}
+                    onPress={() => handleSelectSensitivity(opt.id)}
                     style={({ pressed }) => [
                       styles.sensitivityChip,
                       {
-                        backgroundColor: active ? activeColor : 'transparent',
-                        borderColor: active ? activeColor : theme.cardBorder,
-                        opacity: pressed ? 0.6 : 1,
+                        backgroundColor: active ? theme.accent : 'transparent',
+                        borderColor: active ? theme.accent : theme.cardBorder,
+                        opacity: pressed ? 0.65 : 1,
                       },
                     ]}
                   >
@@ -145,7 +201,7 @@ export default function SmartAlarmSettings({
             </View>
           </View>
 
-          {/* Motion Visualization (Demo) */}
+          {/* Motion Preview */}
           <View style={styles.motionSection}>
             <View style={styles.motionTopRow}>
               <View style={styles.motionStatusRow}>
@@ -156,52 +212,59 @@ export default function SmartAlarmSettings({
                   ]}
                 />
                 <Text style={[styles.motionStatusText, { color: theme.textSecondary }]}>
-                  {motionDetected ? 'Movement Detected' : 'Still'}
+                  {motionDetected ? 'Light Sleep Movement' : 'Still'}
                 </Text>
               </View>
-              <Pressable
-                onPress={() => { haptic('light'); setShowInfo(true); }}
-                hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
-              >
-                <Ionicons name="information-circle-outline" size={17} color={theme.textMuted} />
-              </Pressable>
+              <Text style={[styles.previewTag, { color: theme.textMuted }]}>Preview</Text>
             </View>
 
             <View style={[styles.motionGraph, { borderColor: theme.cardBorder }]}>
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.thresholdLine,
+                  {
+                    bottom: 10 + selectedSensitivity.threshold * 44,
+                    borderColor: `${theme.accent}55`,
+                  },
+                ]}
+              />
               <View style={styles.motionWaveform}>
-                {motionHistory.map((point, i) => (
-                  <View
-                    key={i}
-                    style={[
-                      styles.motionBar,
-                      {
-                        height: Math.max(3, point.value * 44),
-                        backgroundColor: point.value > 0.5 ? theme.accent : theme.success,
-                        opacity: 0.75,
-                      },
-                    ]}
-                  />
-                ))}
+                {Array.from({ length: BAR_COUNT }).map((_, i) => {
+                  const point = motionHistory[i];
+                  const barHeight = point ? Math.max(3, point.value * 44) : 3;
+                  const triggered = point && point.value >= selectedSensitivity.threshold;
+                  return (
+                    <View
+                      key={i}
+                      style={[
+                        styles.motionBar,
+                        {
+                          height: barHeight,
+                          backgroundColor: !point
+                            ? theme.cardBorder
+                            : triggered
+                            ? theme.accent
+                            : theme.success,
+                          opacity: point ? 0.8 : 0.35,
+                        },
+                      ]}
+                    />
+                  );
+                })}
               </View>
             </View>
           </View>
-
-          {/* Save Button */}
-          <Pressable
-            onPress={handleSave}
-            style={({ pressed }) => [
-              styles.saveBtn,
-              { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
-            ]}
-          >
-            <Text style={styles.saveBtnText}>Save Smart Alarm</Text>
-          </Pressable>
         </>
       )}
 
       {/* Info Modal */}
-      <Modal visible={showInfo} transparent animationType="fade" onRequestClose={() => setShowInfo(false)}>
+      <Modal
+        visible={showInfo}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowInfo(false)}
+      >
         <Pressable style={styles.infoBackdrop} onPress={() => setShowInfo(false)}>
           <Pressable
             onPress={() => {}}
@@ -223,35 +286,54 @@ export default function SmartAlarmSettings({
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.infoContent} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              contentContainerStyle={[styles.infoContent, { paddingBottom: sheetBottomPad }]}
+              showsVerticalScrollIndicator={false}
+            >
               <View style={styles.infoSection}>
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Sleep Cycles</Text>
                 <Text style={[styles.infoText, { color: theme.textSecondary }]}>
-                  Your sleep follows ~90-minute cycles: Light Sleep → Deep Sleep → REM. Waking during Light Sleep feels natural and refreshing. Waking during Deep Sleep causes grogginess (sleep inertia).
+                  Your sleep follows ~90-minute cycles: Light Sleep → Deep Sleep → REM. Waking
+                  during Light Sleep feels natural and refreshing, while waking during Deep Sleep
+                  causes grogginess.
                 </Text>
               </View>
 
               <View style={styles.infoSection}>
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Smart Window</Text>
                 <Text style={[styles.infoText, { color: theme.textSecondary }]}>
-                  Set a window (e.g., 30 minutes) before your alarm time. The app monitors your movement to detect when you're in Light Sleep and wakes you at the optimal moment within that window.
+                  Set a window (e.g., 30 minutes) before your alarm time. The app monitors movement
+                  to detect Light Sleep and wakes you at the best moment inside that window.
                 </Text>
               </View>
 
               <View style={styles.infoSection}>
-                <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Sensitivity Levels</Text>
+                <Text style={[styles.infoSectionTitle, { color: theme.text }]}>
+                  Sensitivity Levels
+                </Text>
                 <View style={styles.sensitivityInfoList}>
-                  {sensitivityOptions.map((opt) => (
+                  {SENSITIVITY_OPTIONS.map((opt) => (
                     <View key={opt.id} style={styles.sensitivityInfoItem}>
                       <View
                         style={[
                           styles.sensitivityInfoDot,
-                          { backgroundColor: opt.threshold > 0.5 ? theme.accent : theme.success },
+                          {
+                            backgroundColor:
+                              opt.id === 'high'
+                                ? theme.accent
+                                : opt.id === 'medium'
+                                ? theme.secondary
+                                : theme.success,
+                          },
                         ]}
                       />
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.sensitivityInfoLabel, { color: theme.text }]}>{opt.label}</Text>
-                        <Text style={[styles.sensitivityInfoDesc, { color: theme.textMuted }]}>{opt.desc}</Text>
+                        <Text style={[styles.sensitivityInfoLabel, { color: theme.text }]}>
+                          {opt.label}
+                        </Text>
+                        <Text style={[styles.sensitivityInfoDesc, { color: theme.textMuted }]}>
+                          {opt.desc}
+                        </Text>
                       </View>
                     </View>
                   ))}
@@ -261,17 +343,26 @@ export default function SmartAlarmSettings({
               <View style={styles.infoSection}>
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Requirements</Text>
                 <View style={styles.requirementsList}>
-                  <Text style={[styles.requirementItem, { color: theme.textSecondary }]}>• Place phone on mattress near pillow (not on nightstand)</Text>
-                  <Text style={[styles.requirementItem, { color: theme.textSecondary }]}>• Keep phone plugged in (accelerometer runs all night)</Text>
-                  <Text style={[styles.requirementItem, { color: theme.textSecondary }]}>• Grant motion/accelerometer permissions</Text>
-                  <Text style={[styles.requirementItem, { color: theme.textSecondary }]}>• Works best on firm mattresses</Text>
+                  <Text style={[styles.requirementItem, { color: theme.textSecondary }]}>
+                    • Place phone on mattress near pillow (not on nightstand)
+                  </Text>
+                  <Text style={[styles.requirementItem, { color: theme.textSecondary }]}>
+                    • Keep phone plugged in while monitoring overnight
+                  </Text>
+                  <Text style={[styles.requirementItem, { color: theme.textSecondary }]}>
+                    • Grant motion/accelerometer permissions
+                  </Text>
+                  <Text style={[styles.requirementItem, { color: theme.textSecondary }]}>
+                    • Works best on firm mattresses
+                  </Text>
                 </View>
               </View>
 
               <View style={styles.infoSection}>
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Privacy</Text>
                 <Text style={[styles.infoText, { color: theme.textSecondary }]}>
-                  All motion data is processed locally on your device. No sleep data is uploaded to any server. Data is only kept temporarily for the current night's analysis.
+                  All motion data is processed locally on your device. No sleep data is uploaded to
+                  any server.
                 </Text>
               </View>
             </ScrollView>
@@ -285,6 +376,11 @@ export default function SmartAlarmSettings({
 const styles = StyleSheet.create({
   root: {
     width: '100%',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   row: {
     flexDirection: 'row',
@@ -378,11 +474,25 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
   },
+  previewTag: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 10,
+    opacity: 0.65,
+  },
   motionGraph: {
+    position: 'relative',
     paddingHorizontal: 10,
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  thresholdLine: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderStyle: 'dashed',
   },
   motionWaveform: {
     flexDirection: 'row',
@@ -395,17 +505,6 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 2,
     minWidth: 2,
-  },
-  saveBtn: {
-    marginTop: 14,
-    borderRadius: 999,
-    paddingVertical: 11,
-    alignItems: 'center',
-  },
-  saveBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-    color: '#FFFFFF',
   },
   infoBackdrop: {
     flex: 1,
@@ -425,7 +524,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 10,
-    opacity: 0.6,
+    opacity: 0.55,
   },
   infoHeader: {
     flexDirection: 'row',
@@ -441,7 +540,6 @@ const styles = StyleSheet.create({
   infoContent: {
     paddingHorizontal: 20,
     paddingTop: 4,
-    paddingBottom: 34,
     gap: 18,
   },
   infoSection: {

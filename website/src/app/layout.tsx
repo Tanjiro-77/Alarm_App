@@ -1,8 +1,5 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
 import './globals.css'
-
-const inter = Inter({ subsets: ['latin'] })
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://bydropalarm.app').replace(/\/$/, '')
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
@@ -51,7 +48,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${inter.className} antialiased`}>
+      <body className="antialiased">
         {children}
       </body>
     </html>

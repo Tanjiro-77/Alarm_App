@@ -1,0 +1,34 @@
+appId: com.bydrop.alarm
+name: Alarm ringing without challenge
+---
+- launchApp:
+    clearState: true
+
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-skip-button"
+    commands:
+      - tapOn:
+          id: "onboarding-skip-button"
+
+# Default alarm has no challenge, so the slide-to-turn-off control is visible.
+- tapOn:
+    id: "add-alarm-fab"
+- tapOn:
+    id: "alarm-label-input"
+- inputText: "Plain Alarm"
+- hideKeyboard
+- tapOn:
+    id: "save-alarm-button"
+- tapOn:
+    id: "alarm-more-.*"
+- tapOn:
+    id: "preview-alarm-action"
+
+- assertVisible: "Slide to Turn Off"
+- assertVisible:
+    id: "alarm-stop-button"
+- tapOn:
+    id: "alarm-stop-button"
+- assertVisible: "Snoozed.*"

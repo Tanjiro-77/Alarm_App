@@ -115,18 +115,15 @@ const features = [
     features: ['MP3/WAV/M4A/AAC/FLAC/OGG', 'Preview Before Save', 'Library Management', 'Use for Any Alarm', 'Up to 50MB Files'],
   },
   {
-    id: 'widgets',
+    id: 'shortcuts',
     icon: (
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3" y="3" width="7" height="7" rx="1"/>
-        <rect x="14" y="3" width="7" height="7" rx="1"/>
-        <rect x="3" y="14" width="7" height="7" rx="1"/>
-        <rect x="14" y="14" width="7" height="7" rx="1"/>
+        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
       </svg>
     ),
-    title: 'Home Screen Widgets',
-    description: 'Quick access widgets for iOS and Android. Next alarm widget, timer presets, focus session control. Also supports iOS Lock Screen complications, Live Activities, and StandBy mode.',
-    features: ['iOS Widgets (S/M/L)', 'Android Widgets', 'Lock Screen Complications', 'Live Activities', 'StandBy Mode'],
+    title: 'App Shortcuts',
+    description: 'Jump straight into what matters from your home screen. Long-press the app icon to create an alarm, start a timer, or open focus mode.',
+    features: ['Create Alarm', 'Start Timer', 'Open Focus Mode', 'Home Screen Quick Actions'],
   },
   {
     id: 'export-import',

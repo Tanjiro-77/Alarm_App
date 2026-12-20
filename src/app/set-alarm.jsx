@@ -363,6 +363,8 @@ export default function SetAlarmScreen() {
               value={label}
               onChangeText={setLabel}
               placeholder="Alarm name"
+              testID="alarm-label-input"
+              accessibilityLabel="Alarm label"
               placeholderTextColor={theme.textMuted}
               returnKeyType="done"
               style={[styles.inlineInput, { color: theme.text }]}
@@ -399,6 +401,9 @@ export default function SetAlarmScreen() {
               haptic('light');
               setChallengeSheetOpen(true);
             }}
+            testID="challenge-row"
+            accessibilityRole="button"
+            accessibilityLabel="Wake-Up Challenge"
             style={({ pressed }) => [
               styles.listRow,
               { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
@@ -720,6 +725,9 @@ export default function SetAlarmScreen() {
                   haptic('light');
                   setChallengeSheetOpen(false);
                 }}
+                testID="challenge-sheet-done"
+                accessibilityRole="button"
+                accessibilityLabel="Done selecting challenge"
                 hitSlop={10}
                 style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
               >

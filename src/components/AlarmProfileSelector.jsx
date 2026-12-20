@@ -1,8 +1,50 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, ScrollView, TextInput } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
 import { loadSettings, saveSettings } from '../services/storage';
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const PROFILE_ICONS = [
+  'alarm-outline',
+  'briefcase-outline',
+  'wine-outline',
+  'plane-outline',
+  'person-outline',
+  'home-outline',
+  'school-outline',
+  'fitness-outline',
+  'musical-notes-outline',
+  'book-outline',
+  'game-controller-outline',
+  'restaurant-outline',
+];
+
+const PROFILE_COLORS = [
+  '#FF3B5C',
+  '#3B82F6',
+  '#10B981',
+  '#F59E0B',
+  '#8B5CF6',
+  '#EC4899',
+  '#06B6D4',
+  '#EF4444',
+  '#6366F1',
+  '#14B8A6',
+];
 
 const DEFAULT_PROFILES = [
   {
@@ -11,7 +53,7 @@ const DEFAULT_PROFILES = [
     icon: 'briefcase-outline',
     color: '#3B82F6',
     days: [1, 2, 3, 4, 5],
-    description: 'Mon-Fri alarms',
+    description: 'Mon–Fri alarms',
   },
   {
     id: 'weekend',
@@ -19,7 +61,7 @@ const DEFAULT_PROFILES = [
     icon: 'wine-outline',
     color: '#10B981',
     days: [0, 6],
-    description: 'Sat-Sun alarms',
+    description: 'Sat–Sun alarms',
   },
   {
     id: 'travel',
@@ -39,38 +81,42 @@ const DEFAULT_PROFILES = [
   },
 ];
 
-export default function AlarmProfileSelector({ 
-  profile, 
-  onProfileChange, 
-  onManageProfiles,
-  theme 
-}) {
-  const [profiles, setProfiles] = useState([]);
+const formatDaysDescription = (days) =>
+  days.length > 0 ? days.map((d) => WEEKDAYS[d]).join(', ') : 'Flexible schedule';
+
+export default function AlarmProfileSelector({ profile, onProfileChange, theme }) {
+  const insets = useSafeAreaInsets();
+  const { haptic } = useAlarmStore();
+
+  const [profiles, setProfiles] = useState(DEFAULT_PROFILES);
   const [showManageModal, setShowManageModal] = useState(false);
+  const [showCustomModal, setShowCustomModal] = useState(false);
   const [editingProfile, setEditingProfile] = useState(null);
+
   const [customName, setCustomName] = useState('');
   const [customIcon, setCustomIcon] = useState('alarm-outline');
   const [customColor, setCustomColor] = useState('#FF3B5C');
   const [customDays, setCustomDays] = useState([]);
-  const [showCustomModal, setShowCustomModal] = useState(false);
-  const { haptic } = useAlarmStore();
+
+  const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
 
   useEffect(() => {
-    loadProfiles();
-  }, []);
-
-  const loadProfiles = async () => {
-    try {
-      const stored = await loadSettings();
-      if (stored.alarmProfiles && stored.alarmProfiles.length > 0) {
-        setProfiles(stored.alarmProfiles);
-      } else {
-        setProfiles(DEFAULT_PROFILES);
+    let mounted = true;
+    const loadProfiles = async () => {
+      try {
+        const stored = await loadSettings();
+        if (mounted && Array.isArray(stored?.alarmProfiles) && stored.alarmProfiles.length > 0) {
+          setProfiles(stored.alarmProfiles);
+        }
+      } catch {
+        // fallback to DEFAULT_PROFILES
       }
-    } catch {
-      setProfiles(DEFAULT_PROFILES);
-    }
-  };
+    };
+    loadProfiles();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const saveProfiles = async (newProfiles) => {
     const stored = await loadSettings();
@@ -81,219 +127,131 @@ export default function AlarmProfileSelector({
     setProfiles(newProfiles);
   };
 
-  const createProfile = async () => {
-    if (!customName.trim()) return;
-    haptic('medium');
-    const newProfile = {
-      id: `custom_${Date.now()}`,
-      name: customName.trim(),
-      icon: customIcon,
-      color: customColor,
-      days: customDays,
-      description: `Custom: ${customDays.length > 0 ? customDays.map(d => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]).join(', ') : 'No days set'}`,
-    };
-    await saveProfiles([...profiles, newProfile]);
-    onProfileChange?.(newProfile.id);
-    setShowCustomModal(false);
+  const openCreateModal = () => {
+    haptic('light');
+    setEditingProfile(null);
     setCustomName('');
     setCustomIcon('alarm-outline');
     setCustomColor('#FF3B5C');
     setCustomDays([]);
+    setShowManageModal(false);
+    setShowCustomModal(true);
   };
 
-  const updateProfile = async (id, updates) => {
-    haptic('medium');
-    const newProfiles = profiles.map((p) => p.id === id ? { ...p, ...updates } : p);
-    await saveProfiles(newProfiles);
+  const openEditModal = (target) => {
+    haptic('light');
+    setEditingProfile(target);
+    setCustomName(target.name || '');
+    setCustomIcon(target.icon || 'alarm-outline');
+    setCustomColor(target.color || '#FF3B5C');
+    setCustomDays(Array.isArray(target.days) ? target.days : []);
+    setShowManageModal(false);
+    setShowCustomModal(true);
+  };
+
+  const closeCustomModal = () => {
+    setShowCustomModal(false);
     setEditingProfile(null);
   };
 
-  const deleteProfile = async (id) => {
+  const toggleCustomDay = (dayIdx) => {
+    haptic('light');
+    setCustomDays((prev) =>
+      prev.includes(dayIdx)
+        ? prev.filter((d) => d !== dayIdx)
+        : [...prev, dayIdx].sort((a, b) => a - b)
+    );
+  };
+
+  const handleSaveForm = async () => {
+    const trimmed = customName.trim();
+    if (!trimmed) return;
+
+    haptic('success');
+    const description = formatDaysDescription(customDays);
+
+    if (editingProfile) {
+      const updated = profiles.map((p) =>
+        p.id === editingProfile.id
+          ? { ...p, name: trimmed, icon: customIcon, color: customColor, days: customDays, description }
+          : p
+      );
+      await saveProfiles(updated);
+    } else {
+      const newProfile = {
+        id: `custom_${Date.now()}`,
+        name: trimmed,
+        icon: customIcon,
+        color: customColor,
+        days: customDays,
+        description,
+      };
+      await saveProfiles([...profiles, newProfile]);
+      onProfileChange?.(newProfile.id);
+    }
+
+    closeCustomModal();
+  };
+
+  const handleConfirmDelete = (target) => {
     if (profiles.length <= 1) {
-      alert('Cannot delete the last profile');
+      Alert.alert('Cannot Delete', 'You must keep at least one alarm profile.');
       return;
     }
-    haptic('warning');
-    const newProfiles = profiles.filter((p) => p.id !== id);
-    await saveProfiles(newProfiles);
-    // If we deleted the active profile, switch to first one
-    if (profile === id) {
-      onProfileChange?.(newProfiles[0].id);
-    }
+
+    Alert.alert('Delete Profile', `Delete "${target.name}"?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          haptic('medium');
+          const nextProfiles = profiles.filter((p) => p.id !== target.id);
+          await saveProfiles(nextProfiles);
+          if (profile === target.id && nextProfiles[0]) {
+            onProfileChange?.(nextProfiles[0].id);
+          }
+          closeCustomModal();
+        },
+      },
+    ]);
   };
 
-  const toggleDay = (profileId, day) => {
-    const profile = profiles.find((p) => p.id === profileId);
-    if (!profile) return;
-    const newDays = profile.days.includes(day)
-      ? profile.days.filter((d) => d !== day)
-      : [...profile.days, day].sort((a, b) => a - b);
-    updateProfile(profileId, { days: newDays });
-  };
-
-  const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-  if (showManageModal) {
-    return (
-      <Modal
-        visible={showManageModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowManageModal(false)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => { setShowManageModal(false); setEditingProfile(null); }}
-        >
-          <Pressable
-            onPress={() => {}}
-            style={[
-              styles.modalSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
-            ]}
-          >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
-
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Profiles</Text>
-              <Pressable
-                onPress={() => { setShowManageModal(false); setEditingProfile(null); }}
-                hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
-              >
-                <Ionicons name="close" size={20} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-
-            <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false}>
-              {/* Current Profile Indicator */}
-              <View style={[styles.currentProfileBanner, { borderBottomColor: theme.cardBorder }]}>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ACTIVE</Text>
-                {profiles.map((p) => {
-                  const isActive = profile === p.id;
-                  return (
-                    <Pressable
-                      key={p.id}
-                      onPress={() => { onProfileChange?.(p.id); setShowManageModal(false); }}
-                      style={({ pressed }) => [
-                        styles.profileOption,
-                        {
-                          backgroundColor: isActive ? theme.card : 'transparent',
-                          borderColor: isActive ? theme.cardBorder : 'transparent',
-                          opacity: pressed ? 0.6 : 1,
-                        },
-                      ]}
-                    >
-                      <Ionicons name={p.icon} size={19} color={isActive ? p.color : theme.textSecondary} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.profileOptionName, { color: theme.text }]}>{p.name}</Text>
-                        <Text style={[styles.profileOptionDesc, { color: theme.textMuted }]}>{p.description}</Text>
-                      </View>
-                      {isActive && (
-                        <Ionicons name="checkmark" size={18} color={p.color} />
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Custom Profiles */}
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Text style={[styles.sectionLabel, { color: theme.textMuted, marginBottom: 0 }]}>CUSTOM</Text>
-                  <Pressable
-                    onPress={() => { setEditingProfile(null); setShowCustomModal(true); }}
-                    hitSlop={10}
-                    style={({ pressed }) => [styles.addInlineBtn, { opacity: pressed ? 0.5 : 1 }]}
-                  >
-                    <Ionicons name="add" size={18} color={theme.accent} />
-                    <Text style={[styles.addInlineText, { color: theme.accent }]}>New</Text>
-                  </Pressable>
-                </View>
-
-                {profiles.filter(p => p.id.startsWith('custom_')).map((p) => (
-                  <Pressable
-                    key={p.id}
-                    onLongPress={() => setEditingProfile(p)}
-                    style={({ pressed }) => [
-                      styles.profileOption,
-                      { opacity: pressed ? 0.6 : 1 },
-                    ]}
-                  >
-                    <Ionicons name={p.icon} size={19} color={p.color} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.profileOptionName, { color: theme.text }]}>{p.name}</Text>
-                      <Text style={[styles.profileOptionDesc, { color: theme.textMuted }]}>{p.description}</Text>
-                    </View>
-                    <Pressable
-                      onPress={() => setEditingProfile(p)}
-                      hitSlop={10}
-                      style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
-                    >
-                      <Ionicons name="create-outline" size={18} color={theme.textMuted} />
-                    </Pressable>
-                  </Pressable>
-                ))}
-              </View>
-
-              {/* Default Profiles (read-only) */}
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>DEFAULT</Text>
-                {DEFAULT_PROFILES.map((p) => {
-                  const isActive = profile === p.id;
-                  return (
-                    <Pressable
-                      key={p.id}
-                      onPress={() => { onProfileChange?.(p.id); setShowManageModal(false); }}
-                      style={({ pressed }) => [
-                        styles.profileOption,
-                        {
-                          backgroundColor: isActive ? theme.card : 'transparent',
-                          borderColor: isActive ? theme.cardBorder : 'transparent',
-                          opacity: pressed ? 0.6 : 1,
-                        },
-                      ]}
-                    >
-                      <Ionicons name={p.icon} size={19} color={isActive ? p.color : theme.textSecondary} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.profileOptionName, { color: theme.text }]}>{p.name}</Text>
-                        <Text style={[styles.profileOptionDesc, { color: theme.textMuted }]}>{p.description}</Text>
-                      </View>
-                      {isActive && (
-                        <Ionicons name="checkmark" size={18} color={p.color} />
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
-    );
-  }
-
+  const defaultProfiles = profiles.filter((p) => !p.id.startsWith('custom_'));
+  const customProfiles = profiles.filter((p) => p.id.startsWith('custom_'));
   const currentProfile = profiles.find((p) => p.id === profile) || profiles[0];
 
   return (
     <View>
-      {/* Minimal Quick Profile Switcher */}
+      {/* Quick Profile Switcher */}
       <Pressable
-        onPress={() => { haptic('light'); setShowManageModal(true); }}
+        onPress={() => {
+          haptic('light');
+          setShowManageModal(true);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`Active profile: ${currentProfile?.name || 'Work Week'}`}
         style={({ pressed }) => [
           styles.quickSwitcher,
           {
             backgroundColor: theme.card,
             borderColor: theme.cardBorder,
-            opacity: pressed ? 0.7 : 1,
+            opacity: pressed ? 0.72 : 1,
           },
         ]}
       >
-        <Ionicons
-          name={currentProfile?.icon || 'alarm-outline'}
-          size={17}
-          color={currentProfile?.color || theme.accent}
-        />
+        <View
+          style={[
+            styles.iconBadge,
+            { backgroundColor: `${currentProfile?.color || theme.accent}1F` },
+          ]}
+        >
+          <Ionicons
+            name={currentProfile?.icon || 'alarm-outline'}
+            size={15}
+            color={currentProfile?.color || theme.accent}
+          />
+        </View>
         <Text style={[styles.quickSwitcherName, { color: theme.text }]} numberOfLines={1}>
           {currentProfile?.name || 'Work Week'}
         </Text>
@@ -303,17 +261,14 @@ export default function AlarmProfileSelector({
         <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
       </Pressable>
 
-      {/* Create/Edit Custom Profile Modal */}
+      {/* Manage / Switch Profiles Modal */}
       <Modal
-        visible={showCustomModal || !!editingProfile}
+        visible={showManageModal}
         transparent
-        animationType="fade"
-        onRequestClose={() => { setShowCustomModal(false); setEditingProfile(null); }}
+        animationType="slide"
+        onRequestClose={() => setShowManageModal(false)}
       >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => { setShowCustomModal(false); setEditingProfile(null); }}
-        >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowManageModal(false)}>
           <Pressable
             onPress={() => {}}
             style={[
@@ -324,11 +279,9 @@ export default function AlarmProfileSelector({
             <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
 
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>
-                {editingProfile ? 'Edit Profile' : 'New Profile'}
-              </Text>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Alarm Profiles</Text>
               <Pressable
-                onPress={() => { setShowCustomModal(false); setEditingProfile(null); }}
+                onPress={() => setShowManageModal(false)}
                 hitSlop={10}
                 style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
               >
@@ -336,129 +289,300 @@ export default function AlarmProfileSelector({
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false}>
-              <TextInput
-                value={customName}
-                onChangeText={setCustomName}
-                placeholder="Profile name"
-                placeholderTextColor={theme.textMuted}
-                style={[
-                  styles.input,
-                  { backgroundColor: theme.card, color: theme.text, borderColor: theme.cardBorder },
-                ]}
-                autoFocus
-              />
-
-              <View>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ICON</Text>
-                <View style={styles.iconGrid}>
-                  {['alarm-outline', 'briefcase-outline', 'wine-outline', 'plane-outline', 'person-outline', 'home-outline', 'school-outline', 'fitness-outline', 'music-outline', 'book-outline', 'game-controller-outline', 'restaurant-outline'].map((icon) => {
-                    const selected = customIcon === icon;
-                    return (
-                      <Pressable
-                        key={icon}
-                        onPress={() => setCustomIcon(icon)}
-                        style={({ pressed }) => [
-                          styles.iconOption,
-                          {
-                            backgroundColor: selected ? theme.card : 'transparent',
-                            borderColor: selected ? theme.accent : theme.cardBorder,
-                            opacity: pressed ? 0.6 : 1,
-                          },
-                        ]}
-                      >
-                        <Ionicons
-                          name={icon}
-                          size={19}
-                          color={selected ? theme.accent : theme.textSecondary}
-                        />
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <View>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>COLOR</Text>
-                <View style={styles.colorGrid}>
-                  {['#FF3B5C', '#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#06B6D4', '#EF4444', '#6366F1', '#14B8A6'].map((color) => {
-                    const selected = customColor === color;
-                    return (
-                      <Pressable
-                        key={color}
-                        onPress={() => setCustomColor(color)}
-                        style={[
-                          styles.colorOption,
-                          {
-                            backgroundColor: color,
-                            opacity: selected ? 1 : 0.45,
-                            transform: [{ scale: selected ? 1.15 : 1 }],
-                          },
-                        ]}
-                      />
-                    );
-                  })}
-                </View>
-              </View>
-
-              <View>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ACTIVE DAYS</Text>
-                <View style={styles.daysGrid}>
-                  {WEEKDAYS.map((day, idx) => {
-                    const active = customDays.includes(idx);
-                    return (
-                      <Pressable
-                        key={idx}
-                        onPress={() => toggleDay(editingProfile?.id || 'new', idx)}
-                        style={({ pressed }) => [
-                          styles.dayOption,
-                          {
-                            backgroundColor: active ? customColor : 'transparent',
-                            borderColor: active ? customColor : theme.cardBorder,
-                            opacity: pressed ? 0.6 : 1,
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.dayOptionText, { color: active ? '#FFFFFF' : theme.textSecondary }]}>
-                          {day}
+            <ScrollView
+              contentContainerStyle={[styles.modalContent, { paddingBottom: sheetBottomPad }]}
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Default Profiles */}
+              <View style={styles.section}>
+                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>DEFAULT</Text>
+                {defaultProfiles.map((p) => {
+                  const isActive = profile === p.id;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      onPress={() => {
+                        haptic('light');
+                        onProfileChange?.(p.id);
+                        setShowManageModal(false);
+                      }}
+                      style={({ pressed }) => [
+                        styles.profileOption,
+                        {
+                          backgroundColor: isActive ? theme.card : 'transparent',
+                          borderColor: isActive ? theme.cardBorder : 'transparent',
+                          opacity: pressed ? 0.65 : 1,
+                        },
+                      ]}
+                    >
+                      <View style={[styles.iconBadge, { backgroundColor: `${p.color}1F` }]}>
+                        <Ionicons name={p.icon} size={16} color={p.color} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.profileOptionName, { color: theme.text }]}>
+                          {p.name}
                         </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                        <Text style={[styles.profileOptionDesc, { color: theme.textMuted }]}>
+                          {p.description}
+                        </Text>
+                      </View>
+                      {isActive && <Ionicons name="checkmark" size={18} color={p.color} />}
+                    </Pressable>
+                  );
+                })}
               </View>
 
-              <View style={styles.formActions}>
-                <Pressable
-                  onPress={editingProfile ? () => updateProfile(editingProfile.id, { name: customName, icon: customIcon, color: customColor, days: customDays, description: `Custom: ${customDays.map(d => WEEKDAYS[d]).join(', ')}` }) : createProfile}
-                  style={({ pressed }) => [
-                    styles.saveBtn,
-                    { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
-                  ]}
-                >
-                  <Text style={styles.saveBtnText}>
-                    {editingProfile ? 'Save Changes' : 'Create Profile'}
+              {/* Custom Profiles */}
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.sectionLabel, { color: theme.textMuted, marginBottom: 0 }]}>
+                    CUSTOM
                   </Text>
-                </Pressable>
-
-                {editingProfile && (
                   <Pressable
-                    onPress={() => { 
-                      if (confirm('Delete this profile?')) {
-                        deleteProfile(editingProfile.id);
-                      }
-                    }}
-                    style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
+                    onPress={openCreateModal}
+                    hitSlop={10}
+                    style={({ pressed }) => [styles.addInlineBtn, { opacity: pressed ? 0.5 : 1 }]}
                   >
-                    <Text style={[styles.deleteBtnText, { color: theme.danger }]}>
-                      Delete Profile
-                    </Text>
+                    <Ionicons name="add" size={16} color={theme.accent} />
+                    <Text style={[styles.addInlineText, { color: theme.accent }]}>New</Text>
                   </Pressable>
+                </View>
+
+                {customProfiles.length === 0 ? (
+                  <Text style={[styles.emptyCustomText, { color: theme.textMuted }]}>
+                    Tap + New to create a custom schedule profile
+                  </Text>
+                ) : (
+                  customProfiles.map((p) => {
+                    const isActive = profile === p.id;
+                    return (
+                      <Pressable
+                        key={p.id}
+                        onPress={() => {
+                          haptic('light');
+                          onProfileChange?.(p.id);
+                          setShowManageModal(false);
+                        }}
+                        onLongPress={() => openEditModal(p)}
+                        style={({ pressed }) => [
+                          styles.profileOption,
+                          {
+                            backgroundColor: isActive ? theme.card : 'transparent',
+                            borderColor: isActive ? theme.cardBorder : 'transparent',
+                            opacity: pressed ? 0.65 : 1,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.iconBadge, { backgroundColor: `${p.color}1F` }]}>
+                          <Ionicons name={p.icon} size={16} color={p.color} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.profileOptionName, { color: theme.text }]}>
+                            {p.name}
+                          </Text>
+                          <Text style={[styles.profileOptionDesc, { color: theme.textMuted }]}>
+                            {p.description}
+                          </Text>
+                        </View>
+                        {isActive && <Ionicons name="checkmark" size={18} color={p.color} />}
+                        <Pressable
+                          onPress={(e) => {
+                            e?.stopPropagation?.();
+                            openEditModal(p);
+                          }}
+                          hitSlop={10}
+                          style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7, marginLeft: 4 })}
+                        >
+                          <Ionicons name="create-outline" size={17} color={theme.textMuted} />
+                        </Pressable>
+                      </Pressable>
+                    );
+                  })
                 )}
               </View>
             </ScrollView>
           </Pressable>
         </Pressable>
+      </Modal>
+
+      {/* Create / Edit Custom Profile Modal */}
+      <Modal
+        visible={showCustomModal}
+        transparent
+        animationType="slide"
+        onRequestClose={closeCustomModal}
+      >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Pressable style={styles.modalBackdrop} onPress={closeCustomModal}>
+            <Pressable
+              onPress={() => {}}
+              style={[
+                styles.modalSheet,
+                { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              ]}
+            >
+              <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>
+                  {editingProfile ? 'Edit Profile' : 'New Profile'}
+                </Text>
+                <Pressable
+                  onPress={closeCustomModal}
+                  hitSlop={10}
+                  style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+                >
+                  <Ionicons name="close" size={20} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+
+              <ScrollView
+                contentContainerStyle={[styles.modalContent, { paddingBottom: sheetBottomPad }]}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                <TextInput
+                  value={customName}
+                  onChangeText={setCustomName}
+                  placeholder="Profile name (e.g. Exam Week)"
+                  placeholderTextColor={theme.textMuted}
+                  returnKeyType="done"
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.card,
+                      color: theme.text,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  autoFocus
+                />
+
+                <View>
+                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ICON</Text>
+                  <View style={styles.iconGrid}>
+                    {PROFILE_ICONS.map((icon) => {
+                      const selected = customIcon === icon;
+                      return (
+                        <Pressable
+                          key={icon}
+                          onPress={() => {
+                            haptic('light');
+                            setCustomIcon(icon);
+                          }}
+                          style={({ pressed }) => [
+                            styles.iconOption,
+                            {
+                              backgroundColor: selected ? `${customColor}1F` : theme.card,
+                              borderColor: selected ? customColor : theme.cardBorder,
+                              opacity: pressed ? 0.6 : 1,
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name={icon}
+                            size={19}
+                            color={selected ? customColor : theme.textSecondary}
+                          />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View>
+                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>COLOR</Text>
+                  <View style={styles.colorGrid}>
+                    {PROFILE_COLORS.map((color) => {
+                      const selected = customColor === color;
+                      return (
+                        <Pressable
+                          key={color}
+                          onPress={() => {
+                            haptic('light');
+                            setCustomColor(color);
+                          }}
+                          style={[
+                            styles.colorOption,
+                            {
+                              backgroundColor: color,
+                              opacity: selected ? 1 : 0.45,
+                              transform: [{ scale: selected ? 1.15 : 1 }],
+                            },
+                          ]}
+                        />
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View>
+                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ACTIVE DAYS</Text>
+                  <View style={styles.daysGrid}>
+                    {WEEKDAYS.map((day, idx) => {
+                      const active = customDays.includes(idx);
+                      return (
+                        <Pressable
+                          key={day}
+                          onPress={() => toggleCustomDay(idx)}
+                          style={({ pressed }) => [
+                            styles.dayOption,
+                            {
+                              backgroundColor: active ? customColor : 'transparent',
+                              borderColor: active ? customColor : theme.cardBorder,
+                              opacity: pressed ? 0.6 : 1,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.dayOptionText,
+                              { color: active ? '#FFFFFF' : theme.textSecondary },
+                            ]}
+                          >
+                            {day}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.formActions}>
+                  <Pressable
+                    onPress={handleSaveForm}
+                    disabled={!customName.trim()}
+                    style={({ pressed }) => [
+                      styles.saveBtn,
+                      {
+                        backgroundColor: theme.accent,
+                        opacity: !customName.trim() ? 0.45 : pressed ? 0.85 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.saveBtnText}>
+                      {editingProfile ? 'Save Changes' : 'Create Profile'}
+                    </Text>
+                  </Pressable>
+
+                  {editingProfile && (
+                    <Pressable
+                      onPress={() => handleConfirmDelete(editingProfile)}
+                      style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
+                    >
+                      <Text style={[styles.deleteBtnText, { color: theme.danger }]}>
+                        Delete Profile
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -471,12 +595,19 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  iconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickSwitcherName: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontSize: 13.5,
   },
   quickSwitcherDesc: {
     fontFamily: 'Ubuntu_400Regular',
@@ -494,7 +625,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: StyleSheet.hairlineWidth,
-    maxHeight: '88%',
+    maxHeight: '86%',
     paddingTop: 12,
   },
   dragHandle: {
@@ -503,7 +634,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 10,
-    opacity: 0.6,
+    opacity: 0.55,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -519,30 +650,48 @@ const styles = StyleSheet.create({
   modalContent: {
     paddingHorizontal: 20,
     paddingTop: 4,
-    paddingBottom: 34,
-    gap: 20,
+    gap: 18,
+  },
+  section: {
+    gap: 4,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
   },
   sectionLabel: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
     letterSpacing: 0.8,
-    marginBottom: 10,
-    opacity: 0.75,
+    marginBottom: 6,
+    opacity: 0.7,
   },
-  currentProfileBanner: {
-    paddingBottom: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  addInlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  addInlineText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+  },
+  emptyCustomText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    opacity: 0.7,
+    paddingVertical: 6,
   },
   profileOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 13,
+    gap: 12,
     paddingHorizontal: 12,
-    paddingVertical: 11,
+    paddingVertical: 10,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'transparent',
-    marginBottom: 4,
   },
   profileOptionName: {
     fontFamily: 'Ubuntu_500Medium',
@@ -553,24 +702,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 1,
     opacity: 0.75,
-  },
-  section: {
-    marginTop: 2,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  addInlineBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  addInlineText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
   },
   input: {
     borderRadius: 12,
@@ -586,9 +717,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconOption: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 11,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
@@ -607,12 +738,12 @@ const styles = StyleSheet.create({
   daysGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 4,
+    gap: 5,
   },
   dayOption: {
     flex: 1,
-    height: 34,
-    borderRadius: 9,
+    height: 36,
+    borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   Pressable,
@@ -207,6 +207,9 @@ export default function TimerTabScreen() {
             <View style={styles.ringActions}>
               <Pressable
                 onPress={() => resetTimer(activeTimer.id)}
+                testID="timer-reset-button"
+                accessibilityRole="button"
+                accessibilityLabel="Reset timer"
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.circleBtn,
@@ -218,6 +221,9 @@ export default function TimerTabScreen() {
 
               <Pressable
                 onPress={() => toggleTimer(activeTimer.id)}
+                testID="timer-toggle-button"
+                accessibilityRole="button"
+                accessibilityLabel={activeTimer.running ? 'Pause timer' : 'Start timer'}
                 style={({ pressed }) => [
                   styles.mainPlayBtn,
                   { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
@@ -257,6 +263,9 @@ export default function TimerTabScreen() {
             <Pressable
               key={p.label}
               onPress={() => addTimer(`${p.label} Timer`, p.secs)}
+              testID={`timer-preset-${p.label}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Start ${p.label} timer`}
               style={({ pressed }) => [
                 styles.presetChip,
                 {

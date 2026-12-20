@@ -1,5 +1,5 @@
 import { Platform, Vibration, Asset } from 'react-native';
-import { getAlarmSound, SLEEP_AMBIENCE } from '../constants/sounds';
+import { getAlarmSound } from '../constants/sounds';
 
 let ExpoAudio = null;
 try {

@@ -1,42 +1,23 @@
-# Splash Screen Configuration Issue
+# Splash Screen Configuration
 
-## Problem
-The `expo-doctor` tool is reporting that the `splash` field is not allowed in the app.json schema, even though `splash` is a standard Expo configuration field.
+`app.json` uses the `expo-splash-screen` config plugin for the splash image and background colour. The experimental `expo-widget` plugin was removed along with all widget code; the only custom config plugins now are `plugins/withAlarmCapabilities.js` and `plugins/withAppShortcuts.js` (loaded through `app.config.js`).
 
-## Root Cause
-This appears to be a version mismatch between the expo-doctor tool (v1.21.9) and the Expo SDK 58 schema. The splash screen configuration has moved to the `expo-splash-screen` plugin in newer Expo versions.
+If `expo-doctor` reports a schema warning for a legacy top-level `splash` field, keep splash configuration inside the `expo-splash-screen` plugin.
 
-## Solution
-Move the splash screen configuration to the `expo-splash-screen` plugin.
-
-## Configuration Update
+Example plugin entry:
 
 ```json
-{
-  "expo": {
-    "plugins": [
-      "expo-router",
-      [
-        "expo-widget",
-        {}
-      ],
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/splash-icon.png",
-          "resizeMode": "contain",
-          "backgroundColor": "#090B10",
-          "dark": {
-            "image": "./assets/splash-icon.png",
-            "resizeMode": "contain",
-            "backgroundColor": "#090B10"
-          }
-        }
-      ],
-      ...
-    ]
+[
+  "expo-splash-screen",
+  {
+    "image": "./assets/splash-icon.png",
+    "resizeMode": "contain",
+    "backgroundColor": "#090B10",
+    "dark": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#090B10"
+    }
   }
-}
+]
 ```
-
-Then remove the `splash` field from the root of the expo config.

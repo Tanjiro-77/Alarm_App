@@ -1,12 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatCountdown, formatTimeParts, pad2 } from '../utils/time';
 import { audioEngine } from '../services/audioEngine';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const getItem = (k) => AsyncStorage.getItem(k);
-const setItem = (k, v) => AsyncStorage.setItem(k, v);
 
 let KeepAwake = null;
 try {
@@ -23,6 +21,7 @@ try {
 }
 
 const NIGHTSTAND_KEY = '@bydrop_nightstand_v1';
+const DIM_LEVELS = [0.25, 0.5, 0.75, 1.0];
 
 export default function NightstandModal({
   visible,
@@ -32,52 +31,78 @@ export default function NightstandModal({
   nextAlarmInfo,
   theme,
 }) {
-  const [dimLevel, setDimLevel] = useState(0.7); // 0.2 to 1.0
+  const insets = useSafeAreaInsets();
+  const [dimLevel, setDimLevel] = useState(0.75);
   const [rainActive, setRainActive] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const originalBrightnessRef = useRef(null);
 
-  // Load persisted settings on mount
+  // Load persisted dim level on mount
   useEffect(() => {
     let mounted = true;
-    getItem(NIGHTSTAND_KEY).then((raw) => {
-      if (!mounted) return;
-      try {
-        const parsed = raw ? JSON.parse(raw) : {};
-        if (parsed.dimLevel !== undefined) setDimLevel(parsed.dimLevel);
-        if (parsed.rainActive !== undefined) setRainActive(parsed.rainActive);
-      } catch {
-        // ignore parse errors
-      } finally {
-        setLoaded(true);
-      }
-    });
-    return () => { mounted = false; };
+    AsyncStorage.getItem(NIGHTSTAND_KEY)
+      .then((raw) => {
+        if (!mounted || !raw) return;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.dimLevel === 'number' && DIM_LEVELS.includes(parsed.dimLevel)) {
+          setDimLevel(parsed.dimLevel);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setLoaded(true);
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  // Persist settings when they change
+  // Persist dim level when changed
   useEffect(() => {
     if (loaded) {
-      setItem(NIGHTSTAND_KEY, JSON.stringify({ dimLevel, rainActive }));
+      AsyncStorage.setItem(NIGHTSTAND_KEY, JSON.stringify({ dimLevel })).catch(() => {});
     }
-  }, [loaded, dimLevel, rainActive]);
+  }, [loaded, dimLevel]);
 
+  // Keep awake + capture/restore device brightness while visible
   useEffect(() => {
     if (!visible) {
       audioEngine.stopSleepAmbience();
       setRainActive(false);
+      if (Platform.OS !== 'web' && originalBrightnessRef.current !== null) {
+        Brightness?.setBrightnessAsync?.(originalBrightnessRef.current).catch?.(() => {});
+        originalBrightnessRef.current = null;
+      }
       return;
     }
 
     if (Platform.OS !== 'web') {
       KeepAwake?.activateKeepAwakeAsync?.('nightstand').catch?.(() => {});
-      Brightness?.setBrightnessAsync?.(dimLevel).catch?.(() => {});
+      if (originalBrightnessRef.current === null && Brightness?.getBrightnessAsync) {
+        Brightness.getBrightnessAsync()
+          .then((val) => {
+            originalBrightnessRef.current = val;
+          })
+          .catch(() => {});
+      }
     }
 
     return () => {
       if (Platform.OS !== 'web') {
         KeepAwake?.deactivateKeepAwake?.('nightstand').catch?.(() => {});
+        if (originalBrightnessRef.current !== null) {
+          Brightness?.setBrightnessAsync?.(originalBrightnessRef.current).catch?.(() => {});
+          originalBrightnessRef.current = null;
+        }
       }
     };
+  }, [visible]);
+
+  // Apply brightness whenever dimLevel changes while open
+  useEffect(() => {
+    if (visible && Platform.OS !== 'web') {
+      Brightness?.setBrightnessAsync?.(dimLevel).catch?.(() => {});
+    }
   }, [visible, dimLevel]);
 
   const parts = formatTimeParts(now.getHours(), now.getMinutes(), use24Hour);
@@ -88,46 +113,61 @@ export default function NightstandModal({
     day: 'numeric',
   });
 
-  // Gentle anti-burn-in drift - smooth per-second movement within a small radius
-  // Uses seconds for smooth animation, with a pseudo-random but deterministic pattern
+  const nextAlarmLabel = useMemo(() => {
+    if (!nextAlarmInfo) return null;
+    const p = formatTimeParts(
+      nextAlarmInfo.alarm.hour,
+      nextAlarmInfo.alarm.minute,
+      use24Hour
+    );
+    const timeStr = `${p.time}${p.period ? ` ${p.period}` : ''}`;
+    return `${timeStr} • ${formatCountdown(nextAlarmInfo.nextDate, now)}`;
+  }, [nextAlarmInfo, now, use24Hour]);
+
+  // Gentle anti-burn-in drift (5-minute cycle, max 4px radius)
   const totalSeconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-  const driftAngle = (totalSeconds % 300) / 300 * Math.PI * 2; // 5-minute cycle
-  const driftRadius = 4; // max 4px drift
-  const driftX = Math.sin(driftAngle) * driftRadius;
-  const driftY = Math.cos(driftAngle * 1.3) * driftRadius; // Different frequency for Y
+  const driftAngle = ((totalSeconds % 300) / 300) * Math.PI * 2;
+  const driftX = Math.sin(driftAngle) * 4;
+  const driftY = Math.cos(driftAngle * 1.3) * 4;
 
   const toggleRain = async () => {
     if (rainActive) {
       await audioEngine.stopSleepAmbience();
       setRainActive(false);
     } else {
-      await audioEngine.startSleepAmbience(0.45, 45);
+      await audioEngine.startSleepAmbience('sleep_rain', 0.45, 45);
       setRainActive(true);
     }
   };
 
   return (
-    <Modal visible={visible} animationType="fade" statusBarTranslucent>
-      <View style={styles.root}>
-        {/* Software dim overlay so dimming always works visibly even on Web/Expo Go */}
-        <View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: '#000000', opacity: Math.max(0, 0.85 - dimLevel * 0.85) },
-          ]}
-        />
-
-        {/* Quiet Borderless Top Bar */}
+    <Modal
+      visible={visible}
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View
+        style={[
+          styles.root,
+          {
+            paddingTop: Math.max(insets.top, 20) + 16,
+            paddingBottom: Math.max(insets.bottom, 20) + 20,
+          },
+        ]}
+      >
+        {/* Top Bar */}
         <View style={styles.topBar}>
           <View style={styles.statusRow}>
-            <Ionicons name="moon-outline" size={13} color="rgba(255,255,255,0.4)" />
+            <Ionicons name="moon-outline" size={13} color="rgba(255,255,255,0.45)" />
             <Text style={styles.statusText}>Bedside</Text>
           </View>
           <Pressable
             onPress={onClose}
             hitSlop={12}
-            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.35 : 0.65 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Close bedside clock"
+            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.35 : 0.7 }]}
           >
             <Ionicons name="close" size={22} color="#FFFFFF" />
           </Pressable>
@@ -144,41 +184,40 @@ export default function NightstandModal({
             <Text style={[styles.hugeTime, { color: theme.accent }]}>{parts.time}</Text>
             <View style={styles.sideCol}>
               <Text style={[styles.secsText, { color: theme.accent }]}>{secs}</Text>
-              {!!parts.period && (
-                <Text style={styles.periodText}>{parts.period}</Text>
-              )}
+              {!!parts.period && <Text style={styles.periodText}>{parts.period}</Text>}
             </View>
           </View>
 
           <Text style={styles.dateText}>{dateStr}</Text>
 
-          {nextAlarmInfo ? (
+          {nextAlarmLabel ? (
             <View style={styles.nextAlarmRow}>
-              <Ionicons name="alarm-outline" size={14} color="rgba(255,255,255,0.45)" />
-              <Text style={styles.nextAlarmText}>
-                {formatTimeParts(nextAlarmInfo.alarm.hour, nextAlarmInfo.alarm.minute, use24Hour).time}{' '}
-                {formatTimeParts(nextAlarmInfo.alarm.hour, nextAlarmInfo.alarm.minute, use24Hour).period}{' '}
-                • {formatCountdown(nextAlarmInfo.nextDate, now)}
-              </Text>
+              <Ionicons name="alarm-outline" size={14} color="rgba(255,255,255,0.48)" />
+              <Text style={styles.nextAlarmText}>{nextAlarmLabel}</Text>
             </View>
           ) : (
             <Text style={styles.noAlarmText}>No active alarm</Text>
           )}
         </View>
 
-        {/* Minimal Bottom Controls */}
+        {/* Bottom Controls */}
         <View style={styles.bottomControls}>
-          {/* Borderless Brightness Steps */}
           <View style={styles.dimRow}>
-            <Ionicons name="sunny-outline" size={14} color="rgba(255,255,255,0.3)" />
-            {[0.25, 0.5, 0.75, 1.0].map((lvl) => {
+            <Ionicons name="sunny-outline" size={14} color="rgba(255,255,255,0.35)" />
+            {DIM_LEVELS.map((lvl) => {
               const active = dimLevel === lvl;
               return (
                 <Pressable
                   key={lvl}
                   onPress={() => setDimLevel(lvl)}
                   hitSlop={8}
-                  style={({ pressed }) => [styles.dimChip, { opacity: pressed ? 0.5 : 1 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Brightness ${Math.round(lvl * 100)} percent`}
+                  style={({ pressed }) => [
+                    styles.dimChip,
+                    active && { backgroundColor: `${theme.accent}22` },
+                    { opacity: pressed ? 0.5 : 1 },
+                  ]}
                 >
                   <Text
                     style={[
@@ -193,13 +232,15 @@ export default function NightstandModal({
             })}
           </View>
 
-          {/* Subtle Rain Toggle */}
           <Pressable
             onPress={toggleRain}
+            accessibilityRole="button"
+            accessibilityLabel={rainActive ? 'Stop rain ambience' : 'Start sleep rain ambience'}
             style={({ pressed }) => [
               styles.rainBtn,
               {
-                borderColor: rainActive ? `${theme.accent}66` : 'rgba(255,255,255,0.1)',
+                borderColor: rainActive ? `${theme.accent}66` : 'rgba(255,255,255,0.12)',
+                backgroundColor: rainActive ? `${theme.accent}14` : 'transparent',
                 opacity: pressed ? 0.6 : 1,
               },
             ]}
@@ -207,13 +248,22 @@ export default function NightstandModal({
             <Ionicons
               name={rainActive ? 'rainy' : 'rainy-outline'}
               size={16}
-              color={rainActive ? theme.accent : 'rgba(255,255,255,0.45)'}
+              color={rainActive ? theme.accent : 'rgba(255,255,255,0.5)'}
             />
             <Text style={[styles.rainText, rainActive && { color: theme.accent }]}>
               {rainActive ? 'Rain Ambience • 45m' : 'Sleep Rain Ambience'}
             </Text>
           </Pressable>
         </View>
+
+        {/* Software Dim Overlay (rendered last so it visibly dims OLED/Web content) */}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: '#000000', opacity: Math.max(0, (1 - dimLevel) * 0.72) },
+          ]}
+        />
       </View>
     </Modal>
   );
@@ -225,8 +275,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
     justifyContent: 'space-between',
     paddingHorizontal: 28,
-    paddingTop: 56,
-    paddingBottom: 40,
   },
   topBar: {
     flexDirection: 'row',
@@ -241,7 +289,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    color: 'rgba(255,255,255,0.4)',
+    color: 'rgba(255,255,255,0.45)',
     letterSpacing: 0.4,
   },
   closeBtn: {
@@ -278,12 +326,12 @@ const styles = StyleSheet.create({
   periodText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 14,
-    color: 'rgba(255,255,255,0.4)',
+    color: 'rgba(255,255,255,0.42)',
   },
   dateText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 15,
-    color: 'rgba(255,255,255,0.45)',
+    color: 'rgba(255,255,255,0.48)',
     marginTop: 4,
     letterSpacing: 0.2,
   },
@@ -296,33 +344,34 @@ const styles = StyleSheet.create({
   nextAlarmText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    color: 'rgba(255,255,255,0.55)',
+    color: 'rgba(255,255,255,0.58)',
     fontVariant: ['tabular-nums'],
   },
   noAlarmText: {
     marginTop: 22,
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    color: 'rgba(255,255,255,0.28)',
+    color: 'rgba(255,255,255,0.3)',
   },
   bottomControls: {
     alignItems: 'center',
-    gap: 20,
+    gap: 18,
   },
   dimRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 18,
+    gap: 12,
   },
   dimChip: {
-    paddingVertical: 4,
-    paddingHorizontal: 4,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 999,
   },
   dimChipText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.35)',
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.38)',
     fontVariant: ['tabular-nums'],
   },
   rainBtn: {
@@ -338,6 +387,6 @@ const styles = StyleSheet.create({
   rainText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    color: 'rgba(255,255,255,0.45)',
+    color: 'rgba(255,255,255,0.5)',
   },
 });

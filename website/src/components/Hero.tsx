@@ -9,7 +9,7 @@ export default function Hero() {
         <div className="max-w-4xl mx-auto text-center">
           {/* Badge */}
           <span className="badge badge-primary animate-fade-in mb-8">
-            Now available on iOS & Android
+            Smart alarms · Wake-up challenges · Focus timer
           </span>
 
           {/* Main Headline */}
@@ -34,14 +34,14 @@ export default function Hero() {
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="7 10 12 15 17 10"/>
               </svg>
-              Download for iOS
+              Get ByDrop Alarm
             </Link>
             <Link href="/#features" className="btn btn-secondary">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="7 10 12 15 17 10"/>
               </svg>
-              Download for Android
+              Explore Features
             </Link>
           </div>
 
@@ -52,7 +52,7 @@ export default function Hero() {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                 </svg>
-                100% Offline & Private
+                Offline-First & Private
               </span>
               <span className="flex items-center gap-2">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -114,10 +114,10 @@ export default function Hero() {
 
             {/* Floating badges */}
             <div className="absolute -top-4 -right-4 lg:-top-6 lg:-right-8 animate-fade-in" style={{ animationDelay: '600ms' }}>
-              <div className="badge badge-primary">4.9★</div>
+              <div className="badge badge-primary">6 Wake-Up Challenges</div>
             </div>
             <div className="absolute -bottom-4 -left-4 lg:-bottom-6 lg:-left-8 animate-fade-in" style={{ animationDelay: '700ms' }}>
-              <div className="badge badge-secondary">100K+ Downloads</div>
+              <div className="badge badge-secondary">Offline-First</div>
             </div>
           </div>
         </div>

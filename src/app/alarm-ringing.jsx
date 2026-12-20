@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  BackHandler,
   Easing,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -41,7 +43,6 @@ try {
 export default function AlarmRingingScreen() {
   const { activeRingingAlarm } = useAlarmStore();
 
-  // Must have an active ringing alarm - if not, render nothing.
   if (!activeRingingAlarm) {
     return null;
   }
@@ -64,17 +65,36 @@ function AlarmRingingContent({ alarm }) {
 
   const [sunriseProgress, setSunriseProgress] = useState(0);
   const [challengeCompleted, setChallengeCompleted] = useState(false);
-  const usedSnoozes = snoozeTracker[alarm.id] || 0;
-  const maxSnoozes = alarm.maxSnoozes ?? 5;
-  const canSnooze = maxSnoozes === 99 || usedSnoozes < maxSnoozes;
-  const snoozeMins = alarm.snoozeMinutes || 3;
-  const snoozeOnStop = alarm.snoozeOnStop !== false;
-  const hasChallenge = alarm.challengeId && alarm.challengeId !== 'none';
 
+  const actionLockRef = useRef(false);
   const wave1 = useRef(new Animated.Value(0)).current;
   const wave2 = useRef(new Animated.Value(0)).current;
 
+  const usedSnoozes = snoozeTracker[alarm.id] || 0;
+  const maxSnoozes = alarm.maxSnoozes ?? 5;
+  const unlimitedSnooze = maxSnoozes === 99;
+  const remainingSnoozes = unlimitedSnooze ? null : Math.max(0, maxSnoozes - usedSnoozes);
+  const canSnooze = unlimitedSnooze || usedSnoozes < maxSnoozes;
+  const snoozeMins = alarm.snoozeMinutes || 3;
+  const snoozeOnStop = alarm.snoozeOnStop !== false;
+  const hasChallenge = Boolean(alarm.challengeId && alarm.challengeId !== 'none');
+  const showChallenge = hasChallenge && !challengeCompleted;
+
+  const exitScreen = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/alarms');
+  }, [router]);
+
+  // Block Android hardware back button while alarm is ringing
   useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, []);
+
+  // Acoustic halo animation
+  useEffect(() => {
+    if (showChallenge) return;
     const loop1 = Animated.loop(
       Animated.timing(wave1, {
         toValue: 1,
@@ -100,11 +120,20 @@ function AlarmRingingContent({ alarm }) {
       loop1.stop();
       loop2.stop();
     };
-  }, [wave1, wave2]);
+  }, [showChallenge, wave1, wave2]);
 
+  // Audio, keep-awake, and sunrise brightness ramp (with cleanup/restore)
   useEffect(() => {
+    let originalBrightness = null;
     if (Platform.OS !== 'web') {
       KeepAwake?.activateKeepAwakeAsync?.('alarm_ringing').catch?.(() => {});
+      if (alarm.sunriseGlow && Brightness?.getBrightnessAsync) {
+        Brightness.getBrightnessAsync()
+          .then((val) => {
+            originalBrightness = val;
+          })
+          .catch(() => {});
+      }
     }
 
     audioEngine.startAlarmSound({
@@ -135,56 +164,67 @@ function AlarmRingingContent({ alarm }) {
       audioEngine.stopAlarmSound();
       if (Platform.OS !== 'web') {
         KeepAwake?.deactivateKeepAwake?.('alarm_ringing').catch?.(() => {});
+        if (originalBrightness !== null) {
+          Brightness?.setBrightnessAsync?.(originalBrightness).catch?.(() => {});
+        }
       }
     };
   }, [alarm]);
 
-  const handleChallengeComplete = useCallback(async () => {
-    haptic('success');
-    setChallengeCompleted(true);
-    await dismissActiveAlarm(alarm);
-    if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)/alarms');
-  }, [alarm, dismissActiveAlarm, haptic, router]);
-
   const handleTurnOffCompletely = useCallback(async () => {
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
     haptic('success');
     await dismissActiveAlarm(alarm);
-    if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)/alarms');
-  }, [alarm, dismissActiveAlarm, haptic, router]);
+    exitScreen();
+  }, [alarm, dismissActiveAlarm, exitScreen, haptic]);
+
+  const handleChallengeComplete = useCallback(async () => {
+    setChallengeCompleted(true);
+    await handleTurnOffCompletely();
+  }, [handleTurnOffCompletely]);
+
+  const handleSnooze = useCallback(async () => {
+    if (actionLockRef.current || !canSnooze) return;
+    actionLockRef.current = true;
+    haptic('medium');
+    await snoozeActiveAlarm(alarm, snoozeMins);
+    exitScreen();
+  }, [alarm, canSnooze, exitScreen, haptic, snoozeActiveAlarm, snoozeMins]);
 
   const handleStopWithSnooze = useCallback(async () => {
-    haptic('medium');
+    if (showChallenge) {
+      await handleSnooze();
+      return;
+    }
     if (snoozeOnStop && canSnooze) {
-      await snoozeActiveAlarm(alarm, snoozeMins);
-      if (router.canGoBack()) router.back();
-      else router.replace('/(tabs)/alarms');
+      await handleSnooze();
       return;
     }
     await handleTurnOffCompletely();
-  }, [alarm, canSnooze, handleTurnOffCompletely, haptic, router, snoozeActiveAlarm, snoozeMins, snoozeOnStop]);
+  }, [canSnooze, handleSnooze, handleTurnOffCompletely, showChallenge, snoozeOnStop]);
 
+  // Flip-to-snooze (Accelerometer z is in G-forces: ~+1 face up, ~-1 face down)
   useEffect(() => {
     if (!alarm.flipToSnooze || !canSnooze || !Accelerometer) return;
     let sub = null;
     let faceUpSeen = false;
+    let triggered = false;
     try {
       Accelerometer.setUpdateInterval(250);
       sub = Accelerometer.addListener(({ z }) => {
-        if (z > 7) faceUpSeen = true;
-        if (faceUpSeen && z < -7) {
-          snoozeActiveAlarm(alarm, snoozeMins).then(() => {
-            if (router.canGoBack()) router.back();
-            else router.replace('/(tabs)/alarms');
-          });
+        if (triggered) return;
+        if (z > 0.7) faceUpSeen = true;
+        if (faceUpSeen && z < -0.7) {
+          triggered = true;
+          handleSnooze();
         }
       });
     } catch {
-      // ignore
+      // ignore sensor errors
     }
     return () => sub?.remove?.();
-  }, [alarm, canSnooze, router, snoozeActiveAlarm, snoozeMins]);
+  }, [alarm.flipToSnooze, canSnooze, handleSnooze]);
 
   const timeParts = formatTimeParts(now.getHours(), now.getMinutes(), settings.use24Hour);
   const dateStr = now.toLocaleDateString('en-US', {
@@ -198,14 +238,25 @@ function AlarmRingingContent({ alarm }) {
   const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
   const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
 
+  const statusLabel = showChallenge
+    ? 'Complete challenge to turn off'
+    : snoozeOnStop && canSnooze
+    ? `Stop sets ${snoozeMins}m safety snooze`
+    : 'Alarm Ringing';
+
+  const snoozeSubLabel =
+    remainingSnoozes !== null
+      ? `Snoozes for ${snoozeMins} min · ${remainingSnoozes} left`
+      : `Snoozes for ${snoozeMins} min`;
+
   return (
     <View
       style={[
         styles.root,
         {
           backgroundColor: theme.ringingBg || '#0A0A0C',
-          paddingTop: Math.max(insets.top, 20) + 20,
-          paddingBottom: Math.max(insets.bottom, 20) + 28,
+          paddingTop: Math.max(insets.top, 20) + 16,
+          paddingBottom: Math.max(insets.bottom, 20) + 24,
         },
       ]}
     >
@@ -219,88 +270,122 @@ function AlarmRingingContent({ alarm }) {
         />
       )}
 
-      {/* Quiet Borderless Status Line */}
-      <View style={styles.statusRow}>
+      {/* Status Pill */}
+      <View style={styles.statusPill}>
         <View style={[styles.statusDot, { backgroundColor: theme.accent }]} />
-        <Text style={styles.statusText}>
-          {hasChallenge && !challengeCompleted
-            ? 'Complete challenge to dismiss'
-            : snoozeOnStop && canSnooze
-            ? `Stop sets ${snoozeMins}m safety snooze`
-            : 'Alarm Ringing'}
-        </Text>
+        <Text style={styles.statusText}>{statusLabel}</Text>
       </View>
 
-      {/* Center Clock + Subtle Acoustic Waves */}
-      <View style={styles.centerHero}>
-        <View style={styles.haloWrap}>
-          <Animated.View
-            style={[
-              styles.haloRing,
-              {
-                borderColor: theme.accent,
-                transform: [{ scale: w1Scale }],
-                opacity: w1Op,
-              },
-            ]}
-          />
-          <Animated.View
-            style={[
-              styles.haloRing,
-              {
-                borderColor: theme.accent,
-                transform: [{ scale: w2Scale }],
-                opacity: w2Op,
-              },
-            ]}
-          />
-          <View style={[styles.bellCore, { backgroundColor: theme.accent }]}>
-            <Ionicons name="alarm-outline" size={30} color="#FFFFFF" />
+      {/* Center Hero (Compact when Challenge is active) */}
+      <View style={[styles.centerHero, showChallenge && styles.centerHeroCompact]}>
+        {!showChallenge && (
+          <View style={styles.haloWrap}>
+            <Animated.View
+              style={[
+                styles.haloRing,
+                {
+                  borderColor: theme.accent,
+                  transform: [{ scale: w1Scale }],
+                  opacity: w1Op,
+                },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.haloRing,
+                {
+                  borderColor: theme.accent,
+                  transform: [{ scale: w2Scale }],
+                  opacity: w2Op,
+                },
+              ]}
+            />
+            <View style={[styles.bellCore, { backgroundColor: theme.accent }]}>
+              <Ionicons name="alarm-outline" size={30} color="#FFFFFF" />
+            </View>
           </View>
-        </View>
+        )}
 
         <Text style={styles.dateStr}>{dateStr}</Text>
         <View style={styles.timeRow}>
-          <Text style={styles.hugeTime}>{timeParts.time}</Text>
+          <Text style={[styles.hugeTime, showChallenge && styles.compactTime]}>
+            {timeParts.time}
+          </Text>
           {!!timeParts.period && <Text style={styles.period}>{timeParts.period}</Text>}
         </View>
-        <Text style={styles.alarmLabel}>{alarm.label || 'Alarm'}</Text>
+        <Text style={styles.alarmLabel} numberOfLines={1}>
+          {alarm.label || 'Alarm'}
+        </Text>
       </View>
 
-      {/* Challenge Screen (if configured and not completed) */}
-      {hasChallenge && !challengeCompleted && (
-        <ChallengeScreen
-          challengeId={alarm.challengeId}
-          difficulty={alarm.challengeDifficulty}
-          onComplete={handleChallengeComplete}
-          theme={theme}
-          onTick={() => haptic('light')}
-        />
+      {/* Wake-Up Challenge Container */}
+      {showChallenge && (
+        <ScrollView
+          style={styles.challengeScroll}
+          contentContainerStyle={styles.challengeScrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <ChallengeScreen
+            challengeId={alarm.challengeId}
+            difficulty={alarm.challengeDifficulty}
+            onComplete={handleChallengeComplete}
+            theme={theme}
+            onTick={() => haptic('light')}
+          />
+        </ScrollView>
       )}
 
-      {/* Bottom Controls: Stop (3m Snooze) + Slide to Turn Off Completely */}
+      {/* Bottom Controls */}
       <View style={styles.actions}>
-        <Pressable
-          onPress={handleStopWithSnooze}
-          testID="alarm-stop-button"
-          accessibilityRole="button"
-          accessibilityLabel="Stop alarm"
-          style={({ pressed }) => [
-            styles.stopBtn,
-            { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
-          ]}
-        >
-          <Text style={styles.stopBtnText}>Stop</Text>
-          {snoozeOnStop && canSnooze && (
-            <Text style={styles.stopSubText}>Snoozes for {snoozeMins} min</Text>
-          )}
-        </Pressable>
+        {showChallenge ? (
+          canSnooze && (
+            <Pressable
+              onPress={handleSnooze}
+              testID="alarm-snooze-button"
+              accessibilityRole="button"
+              accessibilityLabel={`Snooze for ${snoozeMins} minutes`}
+              style={({ pressed }) => [
+                styles.snoozeOutlineBtn,
+                { opacity: pressed ? 0.65 : 1 },
+              ]}
+            >
+              <Ionicons name="bed-outline" size={17} color="#FFFFFF" />
+              <Text style={styles.snoozeOutlineText}>
+                Snooze {snoozeMins}m
+                {remainingSnoozes !== null ? ` (${remainingSnoozes} left)` : ''}
+              </Text>
+            </Pressable>
+          )
+        ) : (
+          <>
+            <Pressable
+              onPress={handleStopWithSnooze}
+              testID="alarm-stop-button"
+              accessibilityRole="button"
+              accessibilityLabel="Stop alarm"
+              style={({ pressed }) => [
+                styles.stopBtn,
+                {
+                  backgroundColor: theme.accent,
+                  transform: [{ scale: pressed ? 0.98 : 1 }],
+                  opacity: pressed ? 0.88 : 1,
+                },
+              ]}
+            >
+              <Text style={styles.stopBtnText}>
+                {snoozeOnStop && canSnooze ? 'Stop' : 'Turn Off'}
+              </Text>
+              {snoozeOnStop && canSnooze && (
+                <Text style={styles.stopSubText}>{snoozeSubLabel}</Text>
+              )}
+            </Pressable>
 
-        {!hasChallenge && (
-          <SlideToDismiss
-            onDismiss={handleTurnOffCompletely}
-            label="Slide to Turn Off"
-          />
+            <SlideToDismiss
+              onDismiss={handleTurnOffCompletely}
+              label="Slide to Turn Off"
+            />
+          </>
         )}
       </View>
     </View>
@@ -310,14 +395,18 @@ function AlarmRingingContent({ alarm }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    paddingHorizontal: 26,
+    paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  statusRow: {
+  statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   statusDot: {
     width: 6,
@@ -326,12 +415,16 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.55)',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.7)',
     letterSpacing: 0.2,
   },
   centerHero: {
     alignItems: 'center',
+  },
+  centerHeroCompact: {
+    marginTop: 8,
+    marginBottom: 8,
   },
   haloWrap: {
     width: 136,
@@ -356,8 +449,8 @@ const styles = StyleSheet.create({
   },
   dateStr: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.45)',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.48)',
     marginBottom: 2,
     letterSpacing: 0.2,
   },
@@ -373,16 +466,29 @@ const styles = StyleSheet.create({
     letterSpacing: -2.6,
     fontVariant: ['tabular-nums'],
   },
+  compactTime: {
+    fontSize: 48,
+    letterSpacing: -1.6,
+  },
   period: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 18,
-    color: 'rgba(255,255,255,0.45)',
+    color: 'rgba(255,255,255,0.48)',
   },
   alarmLabel: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 17,
+    fontSize: 16,
     color: 'rgba(255,255,255,0.85)',
     marginTop: 4,
+  },
+  challengeScroll: {
+    width: '100%',
+    flex: 1,
+    marginVertical: 10,
+  },
+  challengeScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   actions: {
     width: '100%',
@@ -405,7 +511,24 @@ const styles = StyleSheet.create({
   stopSubText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    color: 'rgba(255,255,255,0.75)',
+    color: 'rgba(255,255,255,0.78)',
     marginTop: 1,
+  },
+  snoozeOutlineBtn: {
+    width: '100%',
+    height: 50,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  snoozeOutlineText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 14,
+    color: '#FFFFFF',
   },
 });

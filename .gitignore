@@ -10,6 +10,11 @@ dist/
 web-build/
 *.log
 
+# test output
+coverage/
+
 # env & os
 .env*
+!.env.example
+!**/.env.example
 .DS_Store

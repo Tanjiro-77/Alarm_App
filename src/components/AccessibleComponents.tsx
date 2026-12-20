@@ -1,23 +1,18 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, PanResponder } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useAlarmStore } from '../context/AlarmContext';
-import { getAccessibilityProps, A11Y_CONFIGS, useScreenReader } from '../hooks/useAccessibility';
-
-// Theme type from context
-type Theme = {
-  accent: string;
-  card: string;
-  cardBorder: string;
-  danger: string;
-  text: string;
-  textSecondary: string;
-  textMuted: string;
-  switchOff: string;
-};
+import { A11Y_CONFIGS, useScreenReader } from '../hooks/useAccessibility';
 
 /**
-- Accessible Button Component
+ * Accessible Button Component
  */
 export function AccessibleButton({
   children,
@@ -51,7 +46,7 @@ export function AccessibleButton({
   [key: string]: any;
 }) {
   const { theme, haptic } = useAlarmStore();
-  const screenReader = useScreenReader();
+  const isDisabled = disabled || loading;
 
   const baseStyle = {
     flexDirection: 'row' as const,
@@ -82,28 +77,40 @@ export function AccessibleButton({
     danger: { color: '#FFFFFF' },
   };
 
+  const textSize = size === 'sm' ? 13 : size === 'lg' ? 15 : 14;
+  const isPrimitiveLabel = typeof children === 'string' || typeof children === 'number';
+
   const a11yProps = A11Y_CONFIGS.button(
     accessibilityLabel || (typeof children === 'string' ? children : ''),
     accessibilityHint,
-    disabled
+    isDisabled
   );
+
+  const renderLabel = () =>
+    isPrimitiveLabel ? (
+      <Text style={[styles.buttonText, { fontSize: textSize }, textStyles[variant]]}>
+        {children}
+      </Text>
+    ) : (
+      children
+    );
 
   return (
     <Pressable
       onPress={() => {
-        if (!disabled && !loading) {
+        if (!isDisabled) {
           haptic('light');
           onPress?.();
         }
       }}
-      onLongPress={onLongPress}
-      disabled={disabled || loading}
+      onLongPress={isDisabled ? undefined : onLongPress}
+      disabled={isDisabled}
       style={({ pressed }) => [
         baseStyle,
         variantStyles[variant],
         style,
-        (disabled || loading) && { opacity: 0.45 },
-        pressed && !disabled && !loading && { opacity: 0.72 },
+        isDisabled && { opacity: 0.45 },
+        pressed && !isDisabled && { opacity: 0.72 },
       ]}
       hitSlop={12}
       {...a11yProps}
@@ -115,20 +122,12 @@ export function AccessibleButton({
             size="small"
             color={variant === 'primary' || variant === 'danger' ? '#FFFFFF' : theme.accent}
           />
-          {children}
+          {renderLabel()}
         </>
       ) : (
         <>
           {leftIcon && <View>{leftIcon}</View>}
-          <Text
-            style={[
-              styles.buttonText,
-              { fontSize: size === 'sm' ? 13 : size === 'lg' ? 15 : 14 },
-              textStyles[variant],
-            ]}
-          >
-            {children}
-          </Text>
+          {renderLabel()}
           {rightIcon && <View>{rightIcon}</View>}
         </>
       )}
@@ -137,7 +136,7 @@ export function AccessibleButton({
 }
 
 /**
-- Accessible Activity Indicator
+ * Accessible Activity Indicator
  */
 export function AccessibleActivityIndicator({
   size = 'large',
@@ -148,19 +147,19 @@ export function AccessibleActivityIndicator({
 }) {
   const { theme } = useAlarmStore();
   return (
-    <View style={styles.activityIndicator} accessibilityLiveRegion="polite" accessibilityLabel="Loading">
-      <Ionicons
-        name="refresh"
-        size={size === 'large' ? 20 : 15}
-        color={color || theme.accent}
-        style={styles.spinner}
-      />
+    <View
+      style={styles.activityIndicator}
+      accessibilityRole="progressbar"
+      accessibilityLiveRegion="polite"
+      accessibilityLabel="Loading"
+    >
+      <ActivityIndicator size={size} color={color || theme.accent} />
     </View>
   );
 }
 
 /**
-- Accessible Card Component
+ * Accessible Card Component
  */
 export function AccessibleCard({
   children,
@@ -192,7 +191,7 @@ export function AccessibleCard({
       borderColor: theme.cardBorder,
     },
     elevated: {
-      backgroundColor: theme.cardElevated,
+      backgroundColor: theme.cardElevated || theme.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.cardBorder,
       shadowColor: '#000',
@@ -214,7 +213,28 @@ export function AccessibleCard({
     lg: 22,
   };
 
-  const a11yProps = onPress ? A11Y_CONFIGS.button(accessibilityLabel || 'Card', accessibilityHint) : {};
+  const isInteractive = Boolean(onPress || onLongPress);
+  const cardBase = [
+    styles.card,
+    variantStyles[variant],
+    { padding: paddingStyles[padding] },
+    style,
+  ];
+
+  if (!isInteractive) {
+    return (
+      <View
+        style={cardBase}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
+        {...props}
+      >
+        {children}
+      </View>
+    );
+  }
+
+  const a11yProps = A11Y_CONFIGS.button(accessibilityLabel || 'Card', accessibilityHint);
 
   return (
     <Pressable
@@ -225,13 +245,7 @@ export function AccessibleCard({
         }
       }}
       onLongPress={onLongPress}
-      style={({ pressed }) => [
-        styles.card,
-        variantStyles[variant],
-        { padding: paddingStyles[padding] },
-        style,
-        pressed && onPress && { opacity: 0.75 },
-      ]}
+      style={({ pressed }) => [...cardBase, pressed && { opacity: 0.75 }]}
       hitSlop={8}
       {...a11yProps}
       {...props}
@@ -242,7 +256,7 @@ export function AccessibleCard({
 }
 
 /**
-- Accessible Switch Component
+ * Accessible Switch Component
  */
 export function AccessibleSwitch({
   value,
@@ -261,20 +275,37 @@ export function AccessibleSwitch({
   style?: any;
   [key: string]: any;
 }) {
-  const { theme } = useAlarmStore();
+  const { theme, haptic } = useAlarmStore();
+  const thumbAnim = useRef(new Animated.Value(value ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(thumbAnim, {
+      toValue: value ? 1 : 0,
+      duration: 160,
+      useNativeDriver: true,
+    }).start();
+  }, [value, thumbAnim]);
+
+  const translateX = thumbAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 20],
+  });
 
   const a11yProps = A11Y_CONFIGS.switch(accessibilityLabel || '', value, disabled);
 
   return (
     <Pressable
       onPress={() => {
-        if (!disabled) onValueChange(!value);
+        if (!disabled) {
+          haptic('light');
+          onValueChange(!value);
+        }
       }}
       disabled={disabled}
       style={[
         styles.switchTrack,
         {
-          backgroundColor: value ? theme.accent : theme.switchOff,
+          backgroundColor: value ? theme.accent : theme.switchOff || theme.cardBorder,
           opacity: disabled ? 0.45 : 1,
         },
         style,
@@ -283,25 +314,16 @@ export function AccessibleSwitch({
       {...a11yProps}
       {...props}
     >
-      <View
-        style={[
-          styles.switchThumb,
-          { transform: [{ translateX: value ? 20 : 0 }] },
-        ]}
-      />
+      <Animated.View style={[styles.switchThumb, { transform: [{ translateX }] }]} />
     </Pressable>
   );
 }
 
 /**
  * Accessible Slider Component
- *
- * Custom implementation (no extra native dependency):
- * - drag or tap anywhere on the track (PanResponder)
+ * - Drag or tap anywhere on the track (PanResponder)
  * - 48dp touch target height
  * - accessibilityRole="adjustable" with increment/decrement actions
- *   (VoiceOver swipe up/down, TalkBack volume keys)
- * - thumb positioned in pixels from measured track width (no CSS calc)
  */
 export function AccessibleSlider({
   value,
@@ -336,8 +358,24 @@ export function AccessibleSlider({
   const screenReader = useScreenReader();
   const [trackWidth, setTrackWidth] = useState(0);
   const trackWidthRef = useRef(0);
-  const propsRef = useRef({ value, onValueChange, onSlidingComplete, minimumValue, maximumValue, step, disabled });
-  propsRef.current = { value, onValueChange, onSlidingComplete, minimumValue, maximumValue, step, disabled };
+  const propsRef = useRef({
+    value,
+    onValueChange,
+    onSlidingComplete,
+    minimumValue,
+    maximumValue,
+    step,
+    disabled,
+  });
+  propsRef.current = {
+    value,
+    onValueChange,
+    onSlidingComplete,
+    minimumValue,
+    maximumValue,
+    step,
+    disabled,
+  };
 
   const safeStep = step > 0 ? step : 0.01;
   const range = Math.max(0, maximumValue - minimumValue);
@@ -345,7 +383,9 @@ export function AccessibleSlider({
   const progress = range > 0 ? (clampedValue - minimumValue) / range : 0;
 
   const decimals = useMemo(() => {
-    if (String(safeStep).includes('e-')) return Math.min(6, Number(String(safeStep).split('e-')[1]) || 0);
+    if (String(safeStep).includes('e-')) {
+      return Math.min(6, Number(String(safeStep).split('e-')[1]) || 0);
+    }
     const frac = String(safeStep).split('.')[1];
     return frac ? frac.length : 0;
   }, [safeStep]);
@@ -364,15 +404,16 @@ export function AccessibleSlider({
     [decimals]
   );
 
-  const emitValue = useCallback(
-    (nextValue: number, complete = false) => {
-      const { onValueChange: change, onSlidingComplete: completeCb, disabled: isDisabled } = propsRef.current;
-      if (isDisabled) return;
-      change?.(nextValue);
-      if (complete) completeCb?.(nextValue);
-    },
-    []
-  );
+  const emitValue = useCallback((nextValue: number, complete = false) => {
+    const {
+      onValueChange: change,
+      onSlidingComplete: completeCb,
+      disabled: isDisabled,
+    } = propsRef.current;
+    if (isDisabled) return;
+    change?.(nextValue);
+    if (complete) completeCb?.(nextValue);
+  }, []);
 
   const updateFromLocation = useCallback(
     (locationX: number, complete = false) => {
@@ -395,8 +436,8 @@ export function AccessibleSlider({
         onPanResponderMove: (event) => {
           updateFromLocation(event.nativeEvent.locationX);
         },
-        onPanResponderRelease: (event, gesture) => {
-          updateFromLocation(event.nativeEvent.locationX ?? gesture.moveX, true);
+        onPanResponderRelease: (event) => {
+          updateFromLocation(event.nativeEvent.locationX, true);
         },
         onPanResponderTerminate: () => {
           propsRef.current.onSlidingComplete?.(propsRef.current.value);
@@ -418,9 +459,11 @@ export function AccessibleSlider({
     ? formatValue(clampedValue)
     : `${Math.round(progress * 100)}%`;
 
-  const thumbLeft = Math.max(0, Math.min(Math.max(0, trackWidth - 20), progress * trackWidth - 10));
-  const trackHitWidth = trackWidth || 0;
-  const activeTrackWidth = Math.max(0, progress * trackHitWidth);
+  const thumbLeft = Math.max(
+    0,
+    Math.min(Math.max(0, trackWidth - 20), progress * trackWidth - 10)
+  );
+  const activeTrackWidth = Math.max(0, progress * trackWidth);
 
   return (
     <View style={[styles.sliderContainer, { opacity: disabled ? 0.45 : 1 }, style]} {...props}>
@@ -450,7 +493,16 @@ export function AccessibleSlider({
         testID={props.testID ? `${props.testID}-track` : undefined}
         {...panResponder.panHandlers}
       >
-        <View style={[styles.sliderTrack, { width: trackWidth || '100%' }]}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.sliderTrack,
+            {
+              width: trackWidth || '100%',
+              backgroundColor: theme.switchOff || theme.cardBorder,
+            },
+          ]}
+        >
           <View
             style={[
               styles.sliderActiveTrack,
@@ -459,6 +511,7 @@ export function AccessibleSlider({
           />
         </View>
         <View
+          pointerEvents="none"
           style={[
             styles.sliderThumb,
             {
@@ -478,7 +531,6 @@ export function AccessibleSlider({
 const styles = StyleSheet.create({
   buttonText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontWeight: '500',
     letterSpacing: 0.1,
   },
   card: {
@@ -506,9 +558,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  spinner: {
-    // Animation handled by Animated API or CSS-in-JS in web
-  },
   sliderContainer: {
     flexDirection: 'column',
     gap: 6,
@@ -520,12 +569,11 @@ const styles = StyleSheet.create({
   sliderTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.1)',
     overflow: 'hidden',
   },
   sliderActiveTrack: {
     height: '100%',
-    borderRadius: 1.5,
+    borderRadius: 2,
   },
   sliderThumb: {
     position: 'absolute',

@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +19,19 @@ import WeatherCard from '../../components/WeatherCard';
 import { WORLD_CITIES } from '../../constants/worldCities';
 import { getCityTimeInfo } from '../../utils/time';
 
+const SCRUB_STEPS = [-180, -60, -30, 30, 60, 180];
+
+const formatOffsetLabel = (mins) => {
+  if (mins === 0) return 'Live time';
+  const sign = mins > 0 ? '+' : '-';
+  const abs = Math.abs(mins);
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  if (h > 0 && m > 0) return `${sign}${h}h ${m}m`;
+  if (h > 0) return `${sign}${h}h`;
+  return `${sign}${m}m`;
+};
+
 export default function WorldTabScreen() {
   const insets = useSafeAreaInsets();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
@@ -25,6 +41,11 @@ export default function WorldTabScreen() {
   const [cityModalOpen, setCityModalOpen] = useState(false);
   const [scrubberOpen, setScrubberOpen] = useState(false);
   const [search, setSearch] = useState('');
+
+  const localTz = useMemo(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    []
+  );
 
   const previewDate = useMemo(
     () => new Date(now.getTime() + offsetMinutes * 60 * 1000),
@@ -48,21 +69,33 @@ export default function WorldTabScreen() {
   }, [search]);
 
   const localInfo = useMemo(
-    () =>
-      getCityTimeInfo(
-        Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-        previewDate,
-        settings.use24Hour
-      ),
-    [previewDate, settings.use24Hour]
+    () => getCityTimeInfo(localTz, previewDate, settings.use24Hour),
+    [localTz, previewDate, settings.use24Hour]
   );
 
-  const offsetText =
-    offsetMinutes === 0
-      ? localInfo.dateLabel
-      : `Previewing ${offsetMinutes > 0 ? '+' : '-'}${Math.floor(Math.abs(offsetMinutes) / 60)}h ${
-          Math.abs(offsetMinutes) % 60
-        }m`;
+  const isPreviewing = offsetMinutes !== 0;
+  const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
+
+  const headerSubText = isPreviewing
+    ? `Previewing ${formatOffsetLabel(offsetMinutes)} · ${localInfo.dateLabel}`
+    : localInfo.dateLabel;
+
+  const handleConfirmRemove = (city) => {
+    haptic('medium');
+    Alert.alert('Remove City', `Remove ${city.city} from your world clock?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => toggleWorldCity(city.id),
+      },
+    ]);
+  };
+
+  const closeCityModal = () => {
+    setCityModalOpen(false);
+    setSearch('');
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -70,7 +103,7 @@ export default function WorldTabScreen() {
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 16,
+            paddingTop: Math.max(insets.top, 12) + 14,
             paddingBottom: 36,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
@@ -80,18 +113,18 @@ export default function WorldTabScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Minimal Floating Header */}
+        {/* Header */}
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
             <Text style={[styles.pageTitle, { color: theme.text }]}>World</Text>
             <Text
               style={[
                 styles.pageSub,
-                { color: offsetMinutes === 0 ? theme.textMuted : theme.accent },
+                { color: isPreviewing ? theme.accent : theme.textMuted },
               ]}
               numberOfLines={1}
             >
-              {offsetText}
+              {headerSubText}
             </Text>
           </View>
 
@@ -102,12 +135,21 @@ export default function WorldTabScreen() {
                 setScrubberOpen(true);
               }}
               hitSlop={8}
-              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.45 : 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Time scrubber"
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  backgroundColor: isPreviewing ? `${theme.accent}1A` : theme.card,
+                  borderColor: isPreviewing ? theme.accent : theme.cardBorder,
+                  opacity: pressed ? 0.55 : 1,
+                },
+              ]}
             >
               <Ionicons
                 name="time-outline"
-                size={20}
-                color={offsetMinutes !== 0 ? theme.accent : theme.textSecondary}
+                size={18}
+                color={isPreviewing ? theme.accent : theme.textSecondary}
               />
             </Pressable>
             <Pressable
@@ -116,6 +158,8 @@ export default function WorldTabScreen() {
                 setCityModalOpen(true);
               }}
               hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Add city"
               style={({ pressed }) => [
                 styles.addBtn,
                 { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
@@ -126,71 +170,168 @@ export default function WorldTabScreen() {
           </View>
         </View>
 
-        {/* Clean Hairline City List */}
-        <View style={[styles.listCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          {selectedCities.map((city, idx) => {
-            const info = getCityTimeInfo(city.tz, previewDate, settings.use24Hour);
-            const isLast = idx === selectedCities.length - 1;
-            return (
+        {/* Local Anchor Card */}
+        <View
+          style={[
+            styles.localCard,
+            {
+              backgroundColor: theme.card,
+              borderColor: isPreviewing ? theme.accent : theme.cardBorder,
+            },
+          ]}
+        >
+          <View style={styles.localCardLeft}>
+            <View style={styles.localLabelRow}>
               <View
-                key={city.id}
                 style={[
-                  styles.cityRow,
-                  !isLast && {
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                    borderBottomColor: theme.cardBorder,
-                  },
+                  styles.liveDot,
+                  { backgroundColor: isPreviewing ? theme.accent : theme.success },
+                ]}
+              />
+              <Text style={[styles.localLabel, { color: theme.textMuted }]}>
+                {isPreviewing ? `PREVIEW (${formatOffsetLabel(offsetMinutes)})` : 'LOCAL TIME'}
+              </Text>
+            </View>
+            <Text style={[styles.localTz, { color: theme.textSecondary }]} numberOfLines={1}>
+              {localTz.replace(/_/g, ' ')}
+            </Text>
+          </View>
+
+          <View style={styles.localCardRight}>
+            <View style={styles.cityRight}>
+              <Text style={[styles.localTime, { color: theme.text }]}>{localInfo.time}</Text>
+              {!!localInfo.period && (
+                <Text style={[styles.cityPeriod, { color: theme.textMuted }]}>
+                  {localInfo.period}
+                </Text>
+              )}
+            </View>
+            {isPreviewing && (
+              <Pressable
+                onPress={() => {
+                  haptic('light');
+                  setOffsetMinutes(0);
+                }}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.resetPill,
+                  { backgroundColor: `${theme.accent}1F`, opacity: pressed ? 0.6 : 1 },
                 ]}
               >
-                <Pressable
-                  onLongPress={() => toggleWorldCity(city.id)}
-                  style={({ pressed }) => [
-                    styles.cityMainContent,
-                    { opacity: pressed ? 0.65 : 1 },
-                  ]}
-                >
-                  <View style={styles.cityLeft}>
-                    <View style={styles.cityNameRow}>
-                      <Ionicons
-                        name={info.isDaytime ? 'sunny-outline' : 'moon-outline'}
-                        size={13}
-                        color={info.isDaytime ? theme.secondary : theme.textMuted}
-                        style={{ opacity: 0.85 }}
-                      />
-                      <Text style={[styles.cityName, { color: theme.text }]} numberOfLines={1}>
-                        {city.city}
-                      </Text>
-                    </View>
-                    <Text style={[styles.cityMeta, { color: theme.textMuted }]}>
-                      {info.dayLabel} • {info.offsetLabel}
-                    </Text>
-                  </View>
-
-                  <View style={styles.cityRight}>
-                    <Text style={[styles.cityTime, { color: theme.text }]}>{info.time}</Text>
-                    {!!info.period && (
-                      <Text style={[styles.cityPeriod, { color: theme.textMuted }]}>
-                        {info.period}
-                      </Text>
-                    )}
-                  </View>
-                </Pressable>
-
-                <WeatherCard
-                  location={{ city: city.city }}
-                  theme={theme}
-                  compact={true}
-                />
-              </View>
-            );
-          })}
+                <Text style={[styles.resetPillText, { color: theme.accent }]}>Reset</Text>
+              </Pressable>
+            )}
+          </View>
         </View>
+
+        {/* City List / Empty State */}
+        {selectedCities.length === 0 ? (
+          <View style={styles.emptyState}>
+            <View
+              style={[
+                styles.emptyIconWrap,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              ]}
+            >
+              <Ionicons name="globe-outline" size={26} color={theme.textMuted} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>No cities added</Text>
+            <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
+              Track time zones and compare schedules across the globe
+            </Text>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                setCityModalOpen(true);
+              }}
+              style={({ pressed }) => [
+                styles.emptyBtn,
+                { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Ionicons name="add" size={17} color="#FFFFFF" />
+              <Text style={styles.emptyBtnText}>Add City</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.listSection}>
+            <View style={styles.listMetaRow}>
+              <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
+                SAVED CITIES ({selectedCities.length})
+              </Text>
+              <Text style={[styles.hintText, { color: theme.textMuted }]}>
+                Hold a city to remove
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.listCard,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              ]}
+            >
+              {selectedCities.map((city, idx) => {
+                const info = getCityTimeInfo(city.tz, previewDate, settings.use24Hour);
+                const isLast = idx === selectedCities.length - 1;
+                return (
+                  <Pressable
+                    key={city.id}
+                    onLongPress={() => handleConfirmRemove(city)}
+                    style={({ pressed }) => [
+                      styles.cityItem,
+                      !isLast && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: theme.cardBorder,
+                      },
+                      { opacity: pressed ? 0.7 : 1 },
+                    ]}
+                  >
+                    <View style={styles.cityMainContent}>
+                      <View style={styles.cityLeft}>
+                        <View style={styles.cityNameRow}>
+                          <Ionicons
+                            name={info.isDaytime ? 'sunny-outline' : 'moon-outline'}
+                            size={14}
+                            color={info.isDaytime ? theme.secondary : theme.textMuted}
+                          />
+                          <Text style={[styles.cityName, { color: theme.text }]} numberOfLines={1}>
+                            {city.city}
+                          </Text>
+                        </View>
+                        <Text style={[styles.cityMeta, { color: theme.textMuted }]} numberOfLines={1}>
+                          {info.dayLabel} • {info.offsetLabel}
+                        </Text>
+                      </View>
+
+                      <View style={styles.cityRight}>
+                        <Text style={[styles.cityTime, { color: theme.text }]}>{info.time}</Text>
+                        {!!info.period && (
+                          <Text style={[styles.cityPeriod, { color: theme.textMuted }]}>
+                            {info.period}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+
+                    <View style={styles.weatherRow}>
+                      <WeatherCard
+                        location={{ city: city.city }}
+                        theme={theme}
+                        compact={true}
+                      />
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       {/* Time Converter Sheet */}
       <Modal
         visible={scrubberOpen}
-        animationType="fade"
+        animationType="slide"
         transparent
         onRequestClose={() => setScrubberOpen(false)}
       >
@@ -199,16 +340,28 @@ export default function WorldTabScreen() {
             onPress={() => {}}
             style={[
               styles.scrubberSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              {
+                backgroundColor: theme.bgSecondary,
+                borderColor: theme.cardBorder,
+                paddingBottom: sheetBottomPad,
+              },
             ]}
           >
             <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
 
             <View style={styles.rowBetween}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Time Scrubber</Text>
-              {offsetMinutes !== 0 && (
+              <View>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Time Scrubber</Text>
+                <Text style={[styles.modalHint, { color: theme.textMuted }]}>
+                  {formatOffsetLabel(offsetMinutes)} · {localInfo.dateLabel}
+                </Text>
+              </View>
+              {isPreviewing && (
                 <Pressable
-                  onPress={() => setOffsetMinutes(0)}
+                  onPress={() => {
+                    haptic('light');
+                    setOffsetMinutes(0);
+                  }}
                   hitSlop={10}
                   style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
                 >
@@ -228,7 +381,7 @@ export default function WorldTabScreen() {
             </Text>
 
             <View style={styles.stepControls}>
-              {[-180, -60, -30, 30, 60, 180].map((delta) => (
+              {SCRUB_STEPS.map((delta) => (
                 <Pressable
                   key={delta}
                   onPress={() => {
@@ -259,88 +412,122 @@ export default function WorldTabScreen() {
       {/* City Picker Modal */}
       <Modal
         visible={cityModalOpen}
-        animationType="fade"
+        animationType="slide"
         transparent
-        onRequestClose={() => setCityModalOpen(false)}
+        onRequestClose={closeCityModal}
       >
-        <Pressable style={styles.backdrop} onPress={() => setCityModalOpen(false)}>
-          <Pressable
-            onPress={() => {}}
-            style={[
-              styles.modalSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
-            ]}
-          >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
-
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Cities</Text>
-              <Pressable
-                onPress={() => setCityModalOpen(false)}
-                hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
-              >
-                <Ionicons name="close" size={20} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search city or country..."
-              placeholderTextColor={theme.textMuted}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Pressable style={styles.backdrop} onPress={closeCityModal}>
+            <Pressable
+              onPress={() => {}}
               style={[
-                styles.searchInput,
-                {
-                  backgroundColor: theme.card,
-                  color: theme.text,
-                  borderColor: theme.cardBorder,
-                },
+                styles.modalSheet,
+                { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
               ]}
-            />
+            >
+              <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalList}>
-              {filteredModalCities.map((c) => {
-                const selected = worldCityIds.includes(c.id);
-                const info = getCityTimeInfo(c.tz, now, settings.use24Hour);
-                return (
-                  <Pressable
-                    key={c.id}
-                    onPress={() => toggleWorldCity(c.id)}
-                    style={({ pressed }) => [
-                      styles.modalRow,
-                      {
-                        backgroundColor: selected ? theme.card : 'transparent',
-                        borderColor: selected ? theme.cardBorder : 'transparent',
-                        opacity: pressed ? 0.6 : 1,
-                      },
-                    ]}
-                  >
-                    <View style={{ flex: 1, paddingRight: 10 }}>
-                      <Text
-                        style={[
-                          styles.modalCity,
-                          { color: selected ? theme.text : theme.textSecondary },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {c.city}, {c.country}
-                      </Text>
-                      <Text style={[styles.modalSub, { color: theme.textMuted }]}>
-                        {info.time} {info.period} • {info.offsetLabel}
-                      </Text>
-                    </View>
-                    <Ionicons
-                      name={selected ? 'checkmark' : 'add'}
-                      size={18}
-                      color={selected ? theme.accent : theme.textMuted}
-                    />
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Cities</Text>
+                <Pressable
+                  onPress={closeCityModal}
+                  hitSlop={10}
+                  style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+                >
+                  <Ionicons name="close" size={20} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+
+              <View
+                style={[
+                  styles.searchWrap,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
+              >
+                <Ionicons name="search-outline" size={16} color={theme.textMuted} />
+                <TextInput
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder="Search city, country, or region..."
+                  placeholderTextColor={theme.textMuted}
+                  returnKeyType="search"
+                  style={[styles.searchInput, { color: theme.text }]}
+                />
+                {search.length > 0 && (
+                  <Pressable onPress={() => setSearch('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={17} color={theme.textMuted} />
                   </Pressable>
-                );
-              })}
-            </ScrollView>
+                )}
+              </View>
+
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={[
+                  styles.modalList,
+                  { paddingBottom: sheetBottomPad },
+                ]}
+              >
+                {filteredModalCities.length === 0 ? (
+                  <View style={styles.noResults}>
+                    <Text style={[styles.noResultsText, { color: theme.textMuted }]}>
+                      No cities matching "{search.trim()}"
+                    </Text>
+                  </View>
+                ) : (
+                  filteredModalCities.map((c) => {
+                    const selected = worldCityIds.includes(c.id);
+                    const info = getCityTimeInfo(c.tz, now, settings.use24Hour);
+                    return (
+                      <Pressable
+                        key={c.id}
+                        onPress={() => {
+                          haptic('light');
+                          toggleWorldCity(c.id);
+                        }}
+                        style={({ pressed }) => [
+                          styles.modalRow,
+                          {
+                            backgroundColor: selected ? theme.card : 'transparent',
+                            borderColor: selected ? theme.cardBorder : 'transparent',
+                            opacity: pressed ? 0.6 : 1,
+                          },
+                        ]}
+                      >
+                        <View style={{ flex: 1, paddingRight: 10 }}>
+                          <Text
+                            style={[
+                              styles.modalCity,
+                              { color: selected ? theme.text : theme.textSecondary },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {c.city}, {c.country}
+                          </Text>
+                          <Text style={[styles.modalSub, { color: theme.textMuted }]}>
+                            {info.time}
+                            {info.period ? ` ${info.period}` : ''} • {info.offsetLabel}
+                          </Text>
+                        </View>
+                        <Ionicons
+                          name={selected ? 'checkmark-circle' : 'add-circle-outline'}
+                          size={20}
+                          color={selected ? theme.accent : theme.textMuted}
+                        />
+                      </Pressable>
+                    );
+                  })
+                )}
+              </ScrollView>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -348,12 +535,12 @@ export default function WorldTabScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 18 },
+  content: { paddingHorizontal: 18, gap: 16 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 24,
+    marginBottom: 4,
   },
   headerLeft: {
     flex: 1,
@@ -366,9 +553,9 @@ const styles = StyleSheet.create({
   },
   pageSub: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    marginTop: 4,
-    opacity: 0.85,
+    fontSize: 12,
+    marginTop: 2,
+    opacity: 0.8,
   },
   headerActions: {
     flexDirection: 'row',
@@ -378,38 +565,109 @@ const styles = StyleSheet.create({
   iconBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   addBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  localCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  localCardLeft: {
+    flex: 1,
+    gap: 3,
+  },
+  localLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  localLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 10,
+    letterSpacing: 0.7,
+    opacity: 0.75,
+  },
+  localTz: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+  },
+  localCardRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  localTime: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 26,
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
+  },
+  resetPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  resetPillText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+  },
+  listSection: {
+    gap: 8,
+  },
+  listMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  sectionLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+    letterSpacing: 0.8,
+    opacity: 0.7,
+  },
+  hintText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    opacity: 0.6,
   },
   listCard: {
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
   },
-  cityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 15,
-    gap: 12,
+  cityItem: {
+    paddingVertical: 14,
+    gap: 8,
   },
   cityMainContent: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   cityLeft: {
     flex: 1,
-    paddingRight: 10,
+    paddingRight: 8,
   },
   cityNameRow: {
     flexDirection: 'row',
@@ -434,13 +692,55 @@ const styles = StyleSheet.create({
   },
   cityTime: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 28,
-    letterSpacing: -0.8,
+    fontSize: 26,
+    letterSpacing: -0.7,
     fontVariant: ['tabular-nums'],
   },
   cityPeriod: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
+  },
+  weatherRow: {
+    alignSelf: 'flex-start',
+  },
+  emptyState: {
+    marginTop: 48,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+  },
+  emptyIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 16,
+  },
+  emptyDesc: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 20,
+    lineHeight: 19,
+  },
+  emptyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    borderRadius: 999,
+  },
+  emptyBtnText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 14,
+    color: '#FFFFFF',
   },
   backdrop: {
     flex: 1,
@@ -452,8 +752,8 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 12,
-    opacity: 0.6,
+    marginBottom: 14,
+    opacity: 0.55,
   },
   scrubberSheet: {
     borderTopLeftRadius: 24,
@@ -461,12 +761,17 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: 34,
   },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  modalHint: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    marginTop: 2,
+    opacity: 0.75,
   },
   resetText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -476,7 +781,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 34,
     letterSpacing: -1,
-    marginVertical: 14,
+    marginVertical: 16,
     fontVariant: ['tabular-nums'],
   },
   localPeriod: {
@@ -490,7 +795,7 @@ const styles = StyleSheet.create({
   stepChip: {
     flex: 1,
     paddingVertical: 11,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
   },
@@ -517,18 +822,32 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 17,
   },
-  searchInput: {
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+  },
+  searchInput: {
+    flex: 1,
     paddingVertical: 11,
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 14,
-    marginBottom: 12,
   },
   modalList: {
-    paddingBottom: 32,
     gap: 4,
+  },
+  noResults: {
+    paddingVertical: 28,
+    alignItems: 'center',
+  },
+  noResultsText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    opacity: 0.75,
   },
   modalRow: {
     flexDirection: 'row',

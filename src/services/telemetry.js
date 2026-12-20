@@ -89,7 +89,6 @@ export function initTelemetry({ dsn, analyticsEndpoint, analyticsEnabled = false
 
   if (sentryDsn && !sentry) {
     try {
-      // eslint-disable-next-line global-require
       const Sentry = require('@sentry/react-native');
       Sentry.init?.({
         dsn: sentryDsn,

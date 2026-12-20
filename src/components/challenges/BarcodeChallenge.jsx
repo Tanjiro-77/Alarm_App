@@ -1,126 +1,239 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, Alert, Platform, Animated, Easing, TextInput } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  Easing,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../../services/audioEngine';
 import { getItem, setItem } from '../../services/storage';
 
-export default function BarcodeChallenge({ 
-  onComplete, 
-  theme,
-  onTick 
-}) {
+const STORAGE_KEY = '@bydrop_barcodes_v1';
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const FRAME_HEIGHT = 140;
+const LINE_HEIGHT = 3;
+
+export default function BarcodeChallenge({ onComplete, theme, onTick }) {
+  const insets = useSafeAreaInsets();
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [scannedData, setScannedData] = useState(null);
   const [savedBarcodes, setSavedBarcodes] = useState([]);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [customBarcode, setCustomBarcode] = useState('');
-  const pulseAnimRef = useRef(new Animated.Value(0)).current;
+  const [customLabel, setCustomLabel] = useState('');
+
+  const scanAnim = useRef(new Animated.Value(0)).current;
+  const completeTimerRef = useRef(null);
+
   const hasPermission =
     Platform.OS === 'web' ? true : cameraPermission ? cameraPermission.granted : null;
+  const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
 
-  useEffect(() => {
-    requestPermission();
-    loadSavedBarcodes();
-    
-    // Pulse animation
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnimRef, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-          easing: Easing.inOut(Easing.ease),
-        }),
-        Animated.timing(pulseAnimRef, {
-          toValue: 0,
-          duration: 1000,
-          useNativeDriver: true,
-          easing: Easing.inOut(Easing.ease),
-        }),
-      ])
-    ).start();
-    
-    return () => pulseAnimRef.stopAnimation();
-  }, []);
-
-  const requestPermission = async () => {
+  const requestPermission = useCallback(async () => {
     if (Platform.OS === 'web') return;
     try {
       await requestCameraPermission();
     } catch {
-      // Permission state is reflected by the hook.
+      // Permission state is reflected by the hook
     }
-  };
+  }, [requestCameraPermission]);
 
-  const loadSavedBarcodes = async () => {
+  const loadSavedBarcodes = useCallback(async () => {
     try {
-      const raw = await getItem('@bydrop_barcodes_v1');
+      const raw = await getItem(STORAGE_KEY);
       if (raw) {
-        setSavedBarcodes(JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setSavedBarcodes(parsed);
       }
     } catch {
-      // Ignore
+      // Ignore storage read errors
     }
+  }, []);
+
+  useEffect(() => {
+    requestPermission();
+    loadSavedBarcodes();
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scanAnim, {
+          toValue: 1,
+          duration: 1400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(scanAnim, {
+          toValue: 0,
+          duration: 1400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ])
+    );
+    loop.start();
+
+    return () => {
+      loop.stop();
+      if (completeTimerRef.current) clearTimeout(completeTimerRef.current);
+    };
+  }, [loadSavedBarcodes, requestPermission, scanAnim]);
+
+  const persistBarcodes = async (nextList) => {
+    setSavedBarcodes(nextList);
+    await setItem(STORAGE_KEY, JSON.stringify(nextList));
   };
 
   const saveBarcode = async (data, label) => {
+    const trimmedData = data.trim();
+    if (!trimmedData) return false;
+
+    if (savedBarcodes.some((c) => c.data === trimmedData)) {
+      Alert.alert('Already Saved', 'This barcode is already registered.');
+      return false;
+    }
+
     try {
-      const newCode = { id: Date.now().toString(), data, label, createdAt: Date.now() };
+      const newCode = {
+        id: `${Date.now()}`,
+        data: trimmedData,
+        label: label.trim() || `Product ${savedBarcodes.length + 1}`,
+        createdAt: Date.now(),
+      };
       const updated = [newCode, ...savedBarcodes].slice(0, 10);
-      setSavedBarcodes(updated);
-      await setItem('@bydrop_barcodes_v1', JSON.stringify(updated));
-      setShowBarcodeModal(false);
+      await persistBarcodes(updated);
       setCustomBarcode('');
-      Alert.alert('Barcode Saved', `"${label}" will be required to dismiss alarms.`);
-    } catch (e) {
-      Alert.alert('Error', 'Failed to save barcode');
+      setCustomLabel('');
+      return true;
+    } catch {
+      Alert.alert('Error', 'Failed to save barcode.');
+      return false;
     }
   };
 
-  const handleBarCodeScanned = ({ data, type }) => {
-    if (scanned) return;
+  const handleDeleteBarcode = (code) => {
+    Alert.alert('Remove Barcode', `Remove "${code.label}"?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          const updated = savedBarcodes.filter((c) => c.id !== code.id);
+          await persistBarcodes(updated);
+        },
+      },
+    ]);
+  };
+
+  const triggerComplete = () => {
+    audioEngine.triggerHaptic?.('success');
+    completeTimerRef.current = setTimeout(() => {
+      onComplete?.();
+    }, 500);
+  };
+
+  const handleBarCodeScanned = ({ data }) => {
+    if (scanned || !data) return;
     onTick?.();
     setScanned(true);
     setScannedData(data);
-    
-    // Verify against saved barcodes
+
     const isValid = savedBarcodes.some((code) => code.data === data);
-    
+
     if (isValid) {
-      audioEngine.triggerHaptic('success');
-      setTimeout(() => onComplete?.(), 500);
-    } else {
-      audioEngine.triggerHaptic('error');
+      triggerComplete();
+      return;
+    }
+
+    audioEngine.triggerHaptic?.('error');
+
+    if (savedBarcodes.length === 0) {
       Alert.alert(
-        'Barcode Not Recognized',
-        'This barcode is not registered for any alarm. Please scan the correct product.',
-        [{ text: 'Try Again', onPress: () => setScanned(false) }]
+        'No Barcodes Registered',
+        `Register "${data}" as your wake-up product and dismiss this alarm?`,
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel',
+            onPress: () => {
+              setScanned(false);
+              setScannedData(null);
+            },
+          },
+          {
+            text: 'Register & Dismiss',
+            onPress: async () => {
+              await saveBarcode(data, 'Morning Product');
+              triggerComplete();
+            },
+          },
+        ]
       );
+      return;
+    }
+
+    Alert.alert(
+      'Barcode Not Recognized',
+      'This barcode is not registered. Please scan one of your saved products.',
+      [
+        {
+          text: 'Try Again',
+          onPress: () => {
+            setScanned(false);
+            setScannedData(null);
+          },
+        },
+      ]
+    );
+  };
+
+  const handleSaveCustomBarcode = async () => {
+    const saved = await saveBarcode(customBarcode, customLabel);
+    if (saved) {
+      audioEngine.triggerHaptic?.('success');
     }
   };
 
-  const handleSaveCustomBarcode = () => {
-    if (!customBarcode.trim()) return;
-    const label = `Product ${savedBarcodes.length + 1}`;
-    saveBarcode(customBarcode.trim(), label);
-  };
+  const isMatch = Boolean(scannedData && savedBarcodes.some((c) => c.data === scannedData));
 
   if (hasPermission === false) {
     return (
       <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={styles.permissionCard}>
-          <Ionicons name="barcode-outline" size={48} color={theme.textMuted} />
-          <Text style={[styles.permissionTitle, { color: theme.text }]}>Camera Permission Required</Text>
+        <View
+          style={[
+            styles.permissionCard,
+            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+          ]}
+        >
+          <View style={[styles.iconBadge, { backgroundColor: `${theme.accent}1A` }]}>
+            <Ionicons name="barcode-outline" size={30} color={theme.accent} />
+          </View>
+          <Text style={[styles.permissionTitle, { color: theme.text }]}>
+            Camera Permission Required
+          </Text>
           <Text style={[styles.permissionText, { color: theme.textSecondary }]}>
-            Please enable camera access in settings to scan barcodes.
+            Enable camera access to scan your product barcode and dismiss alarms.
           </Text>
           <Pressable
             onPress={requestPermission}
-            style={[styles.permissionBtn, { backgroundColor: theme.accent }]}
+            style={({ pressed }) => [
+              styles.permissionBtn,
+              { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+            ]}
           >
-            <Text style={styles.permissionBtnText}>Retry Permission</Text>
+            <Text style={styles.permissionBtnText}>Grant Camera Access</Text>
           </Pressable>
         </View>
       </View>
@@ -129,190 +242,257 @@ export default function BarcodeChallenge({
 
   if (hasPermission === null) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <Ionicons name="hourglass" size={48} color={theme.accent} />
+      <View style={[styles.container, { backgroundColor: theme.bg, alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color={theme.accent} />
       </View>
     );
   }
 
+  const scanLineY = scanAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, FRAME_HEIGHT - LINE_HEIGHT],
+  });
+
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Scanner View */}
-      <View style={styles.scannerContainer}>
-        {Platform.OS !== 'web' && (
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            facing="back"
-            barcodeScannerSettings={{
-              barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'code93'],
-            }}
-            onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
-          />
-        )}
-        {Platform.OS === 'web' && (
-          <View style={styles.webScannerPlaceholder}>
-            <Ionicons name="barcode-outline" size={64} color={theme.textMuted} />
+      <View style={[styles.scannerContainer, { borderColor: theme.cardBorder }]}>
+        {Platform.OS !== 'web' ? (
+          <>
+            <CameraView
+              style={StyleSheet.absoluteFill}
+              facing="back"
+              barcodeScannerSettings={{
+                barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'code93'],
+              }}
+              onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
+            />
+
+            <View pointerEvents="none" style={styles.scannerOverlay}>
+              <View style={[styles.scanFrame, { borderColor: theme.accent }]}>
+                <Animated.View
+                  style={[
+                    styles.scanLineInner,
+                    {
+                      backgroundColor: theme.accent,
+                      transform: [{ translateY: scanLineY }],
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={styles.scanHint}>Align barcode within frame</Text>
+              <Text style={styles.scanSubHint}>EAN-13, UPC, Code128</Text>
+            </View>
+          </>
+        ) : (
+          <View
+            style={[
+              styles.webScannerPlaceholder,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            ]}
+          >
+            <Ionicons name="barcode-outline" size={48} color={theme.textMuted} />
             <Text style={[styles.webScannerText, { color: theme.textSecondary }]}>
-              Barcode Scanner not available on web
+              Barcode scanner is not available on web
             </Text>
             <Pressable
               onPress={() => {
                 onTick?.();
                 setScanned(true);
-                const testData = '1234567890123';
-                setScannedData(testData);
-                setTimeout(() => onComplete?.(), 500);
+                setScannedData('1234567890123');
+                triggerComplete();
               }}
-              style={[styles.webTestBtn, { backgroundColor: theme.accent }]}
+              style={({ pressed }) => [
+                styles.webTestBtn,
+                { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+              ]}
             >
-              <Text style={styles.webTestBtnText}>Simulate Scan (Test)</Text>
+              <Text style={styles.webTestBtnText}>Simulate Scan</Text>
             </Pressable>
           </View>
         )}
 
-        {/* Scanner Overlay */}
-        <View style={styles.scannerOverlay}>
-          <View style={styles.scanLine}>
-            <Animated.View
-              style={[
-                styles.scanLineInner,
-                { transform: [{ translateY: pulseAnimRef.interpolate({ 
-                  inputRange: [0, 1], 
-                  outputRange: [-100, 100] 
-                })}] },
-              ]}
-            />
-          </View>
-          <Text style={[styles.scanHint, { color: theme.text }]}>Align barcode within frame</Text>
-          <Text style={[styles.scanSubHint, { color: theme.textMuted }]}>EAN-13, UPC, Code128, etc.</Text>
-        </View>
-
-        {/* Scanned Result */}
+        {/* Scanned Result Banner */}
         {scanned && scannedData && (
-          <View style={styles.resultBanner}>
-            <Ionicons 
-              name={savedBarcodes.some(c => c.data === scannedData) ? 'checkmark-circle' : 'close-circle'} 
-              size={24} 
-              color={savedBarcodes.some(c => c.data === scannedData) ? theme.success : theme.danger} 
+          <View style={[styles.resultBanner, { borderColor: theme.cardBorder }]}>
+            <Ionicons
+              name={isMatch ? 'checkmark-circle' : 'close-circle'}
+              size={22}
+              color={isMatch ? theme.success : theme.danger}
             />
-            <Text style={[styles.resultText, { color: theme.text }]}>
-              {savedBarcodes.some(c => c.data === scannedData) ? 'Valid Barcode - Dismissing...' : 'Unknown Barcode'}
+            <Text style={styles.resultText} numberOfLines={1}>
+              {isMatch ? 'Valid Barcode · Dismissing...' : 'Unknown Barcode'}
             </Text>
           </View>
         )}
       </View>
 
-      {/* Bottom Actions */}
-      <View style={styles.bottomActions}>
-        <Pressable
-          onPress={() => setShowBarcodeModal(true)}
-          style={[
-            styles.actionBtn,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          ]}
-        >
-          <Ionicons name="add-circle-outline" size={20} color={theme.accent} />
-          <Text style={[styles.actionBtnText, { color: theme.text }]}>Register Barcode</Text>
-        </Pressable>
-
-        {savedBarcodes.length > 0 && (
-          <Pressable
-            onPress={() => setShowBarcodeModal(true)}
-            style={[
-              styles.actionBtn,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-            ]}
-          >
-            <Ionicons name="list-outline" size={20} color={theme.secondary} />
-            <Text style={[styles.actionBtnText, { color: theme.text }]}>Manage Products ({savedBarcodes.length})</Text>
-          </Pressable>
-        )}
-      </View>
+      {/* Bottom Action */}
+      <Pressable
+        onPress={() => setShowBarcodeModal(true)}
+        style={({ pressed }) => [
+          styles.actionBtn,
+          {
+            backgroundColor: theme.card,
+            borderColor: theme.cardBorder,
+            opacity: pressed ? 0.7 : 1,
+          },
+        ]}
+      >
+        <Ionicons name="barcode-outline" size={18} color={theme.accent} />
+        <Text style={[styles.actionBtnText, { color: theme.text }]}>
+          {savedBarcodes.length > 0
+            ? `Manage Barcodes (${savedBarcodes.length})`
+            : 'Register Product Barcode'}
+        </Text>
+      </Pressable>
 
       {/* Barcode Management Modal */}
-      <Modal visible={showBarcodeModal} animationType="slide" transparent onRequestClose={() => setShowBarcodeModal(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowBarcodeModal(false)}>
-          <Pressable onPress={() => {}} style={[
-            styles.modalSheet,
-            { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
-          ]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Product Barcode Manager</Text>
-              <Pressable onPress={() => setShowBarcodeModal(false)}>
-                <Ionicons name="close" size={24} color={theme.text} />
-              </Pressable>
-            </View>
+      <Modal
+        visible={showBarcodeModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowBarcodeModal(false)}
+      >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <Pressable style={styles.modalBackdrop} onPress={() => setShowBarcodeModal(false)}>
+            <Pressable
+              onPress={() => {}}
+              style={[
+                styles.modalSheet,
+                { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              ]}
+            >
+              <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
 
-            {/* Create New Barcode */}
-            <View style={styles.modalSection}>
-              <Text style={[styles.modalSectionTitle, { color: theme.textSecondary }]}>Add Product</Text>
-              <Text style={[styles.modalText, { color: theme.textMuted }]}>
-                Scan or enter the barcode from your toothpaste, shampoo, vitamin bottle, etc.
-              </Text>
-              <TextInput
-                value={customBarcode}
-                onChangeText={setCustomBarcode}
-                placeholder="Enter barcode (EAN, UPC, etc.)..."
-                placeholderTextColor={theme.textMuted}
-                keyboardType="numeric"
-                style={[
-                  styles.barcodeInput,
-                  { backgroundColor: theme.card, color: theme.text, borderColor: theme.cardBorder },
-                ]}
-              />
-              <Pressable
-                onPress={handleSaveCustomBarcode}
-                disabled={!customBarcode.trim()}
-                style={[
-                  styles.saveBtn,
-                  { backgroundColor: customBarcode.trim() ? theme.accent : theme.cardElevated },
-                ]}
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Product Barcodes</Text>
+                <Pressable
+                  onPress={() => setShowBarcodeModal(false)}
+                  hitSlop={10}
+                  style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+                >
+                  <Ionicons name="close" size={20} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+
+              <ScrollView
+                contentContainerStyle={[styles.modalScroll, { paddingBottom: sheetBottomPad }]}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
               >
-                <Text style={styles.saveBtnText}>Save Barcode</Text>
-              </Pressable>
-            </View>
+                {/* Add Product */}
+                <View style={styles.modalSection}>
+                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ADD PRODUCT</Text>
+                  <TextInput
+                    value={customLabel}
+                    onChangeText={setCustomLabel}
+                    placeholder="Product name (e.g. Toothpaste)"
+                    placeholderTextColor={theme.textMuted}
+                    style={[
+                      styles.barcodeInput,
+                      {
+                        backgroundColor: theme.card,
+                        color: theme.text,
+                        borderColor: theme.cardBorder,
+                      },
+                    ]}
+                  />
+                  <TextInput
+                    value={customBarcode}
+                    onChangeText={setCustomBarcode}
+                    placeholder="Barcode number (EAN, UPC, etc.)"
+                    placeholderTextColor={theme.textMuted}
+                    keyboardType="numeric"
+                    returnKeyType="done"
+                    onSubmitEditing={handleSaveCustomBarcode}
+                    style={[
+                      styles.barcodeInput,
+                      {
+                        backgroundColor: theme.card,
+                        color: theme.text,
+                        borderColor: theme.cardBorder,
+                      },
+                    ]}
+                  />
+                  <Pressable
+                    onPress={handleSaveCustomBarcode}
+                    disabled={!customBarcode.trim()}
+                    style={({ pressed }) => [
+                      styles.saveBtn,
+                      {
+                        backgroundColor: theme.accent,
+                        opacity: !customBarcode.trim() ? 0.45 : pressed ? 0.85 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.saveBtnText}>Save Barcode</Text>
+                  </Pressable>
+                </View>
 
-            {/* Saved Barcodes */}
-            {savedBarcodes.length > 0 && (
-              <View style={styles.modalSection}>
-                <Text style={[styles.modalSectionTitle, { color: theme.textSecondary }]}>Registered Products</Text>
-                {savedBarcodes.map((code) => (
-                  <View key={code.id} style={styles.savedRow}>
-                    <View style={styles.savedInfo}>
-                      <Text style={[styles.savedLabel, { color: theme.text }]}>{code.label}</Text>
-                      <Text style={[styles.savedData, { color: theme.textMuted }]}>{code.data}</Text>
-                    </View>
-                    <Pressable
-                      onPress={() => setCustomBarcode(code.data)}
-                      style={styles.copyBtn}
+                {/* Saved Barcodes */}
+                {savedBarcodes.length > 0 && (
+                  <View style={styles.modalSection}>
+                    <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
+                      REGISTERED ({savedBarcodes.length})
+                    </Text>
+                    <View
+                      style={[
+                        styles.savedListCard,
+                        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                      ]}
                     >
-                      <Ionicons name="copy-outline" size={18} color={theme.textSecondary} />
-                    </Pressable>
+                      {savedBarcodes.map((code, idx) => (
+                        <View
+                          key={code.id}
+                          style={[
+                            styles.savedRow,
+                            idx < savedBarcodes.length - 1 && {
+                              borderBottomWidth: StyleSheet.hairlineWidth,
+                              borderBottomColor: theme.cardBorder,
+                            },
+                          ]}
+                        >
+                          <View style={styles.savedInfo}>
+                            <Text style={[styles.savedLabel, { color: theme.text }]}>
+                              {code.label}
+                            </Text>
+                            <Text style={[styles.savedData, { color: theme.textMuted }]}>
+                              {code.data}
+                            </Text>
+                          </View>
+                          <Pressable
+                            onPress={() => handleDeleteBarcode(code)}
+                            hitSlop={8}
+                            style={({ pressed }) => [
+                              styles.deleteIconBtn,
+                              { opacity: pressed ? 0.45 : 0.75 },
+                            ]}
+                          >
+                            <Ionicons name="trash-outline" size={17} color={theme.danger} />
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
                   </View>
-                ))}
-              </View>
-            )}
+                )}
 
-            {/* Instructions */}
-            <View style={styles.modalSection}>
-              <Text style={[styles.modalSectionTitle, { color: theme.textSecondary }]}>How to Use</Text>
-              <View style={styles.instructionList}>
-                <Text style={[styles.instructionItem, { color: theme.text }]}>
-                  1. Choose a product you use every morning (toothpaste, face wash, vitamins)
-                </Text>
-                <Text style={[styles.instructionItem, { color: theme.text }]}>
-                  2. Scan its barcode or enter the number manually
-                </Text>
-                <Text style={[styles.instructionItem, { color: theme.text }]}>
-                  3. Keep that product where you start your day (bathroom, kitchen)
-                </Text>
-                <Text style={[styles.instructionItem, { color: theme.text }]}>
-                  4. When alarm rings, scan that product's barcode to dismiss
-                </Text>
-              </View>
-            </View>
+                {/* How to Use */}
+                <View style={styles.modalSection}>
+                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>HOW TO USE</Text>
+                  <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                    1. Pick a product you use every morning (toothpaste, face wash, vitamins).{'\n'}
+                    2. Enter its barcode number above and keep it in your bathroom or kitchen.{'\n'}
+                    3. When your alarm rings, scan that product to dismiss.
+                  </Text>
+                </View>
+              </ScrollView>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -321,17 +501,23 @@ export default function BarcodeChallenge({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 24,
-    justifyContent: 'center',
+    width: '100%',
+    gap: 12,
   },
   permissionCard: {
-    backgroundColor: '#151924',
     borderRadius: 20,
-    padding: 32,
+    padding: 28,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    gap: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+  },
+  iconBadge: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   permissionTitle: {
     fontFamily: 'Ubuntu_500Medium',
@@ -340,15 +526,15 @@ const styles = StyleSheet.create({
   },
   permissionText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
+    fontSize: 13.5,
     textAlign: 'center',
     lineHeight: 20,
   },
   permissionBtn: {
-    borderRadius: 12,
+    borderRadius: 999,
     paddingHorizontal: 24,
     paddingVertical: 12,
-    marginTop: 8,
+    marginTop: 6,
   },
   permissionBtnText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -357,32 +543,29 @@ const styles = StyleSheet.create({
   },
   scannerContainer: {
     flex: 1,
+    minHeight: 260,
     borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#000',
-    marginBottom: 16,
+    backgroundColor: '#000000',
   },
   webScannerPlaceholder: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
-    backgroundColor: '#151924',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 20,
+    padding: 24,
+    gap: 14,
   },
   webScannerText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
+    fontSize: 13.5,
     textAlign: 'center',
   },
   webTestBtn: {
-    borderRadius: 12,
+    borderRadius: 999,
     paddingHorizontal: 24,
-    paddingVertical: 12,
-    marginTop: 8,
+    paddingVertical: 11,
   },
   webTestBtnText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -390,104 +573,110 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   scannerOverlay: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
   },
-  scanLine: {
-    width: 280,
-    height: 140,
+  scanFrame: {
+    width: 260,
+    height: FRAME_HEIGHT,
     borderWidth: 2,
-    borderColor: '#FF3B5C',
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: 'hidden',
-    position: 'relative',
+    backgroundColor: 'rgba(0,0,0,0.18)',
   },
   scanLineInner: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 4,
-    backgroundColor: '#FF3B5C',
-    top: 0,
+    width: '100%',
+    height: LINE_HEIGHT,
   },
   scanHint: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
-    color: 'rgba(255,255,255,0.8)',
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.9)',
   },
   scanSubHint: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
+    fontSize: 11.5,
+    color: 'rgba(255,255,255,0.6)',
   },
   resultBanner: {
     position: 'absolute',
-    bottom: 100,
-    left: 20,
-    right: 20,
+    bottom: 16,
+    left: 16,
+    right: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderRadius: 14,
-    backgroundColor: 'rgba(9, 11, 16, 0.95)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(9, 11, 16, 0.92)',
+    borderWidth: StyleSheet.hairlineWidth,
   },
   resultText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 13.5,
+    color: '#FFFFFF',
     flex: 1,
-  },
-  bottomActions: {
-    gap: 10,
   },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 14,
+    gap: 8,
+    paddingVertical: 13,
     borderRadius: 14,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   actionBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    padding: 20,
-    paddingBottom: 34,
+    borderTopWidth: StyleSheet.hairlineWidth,
     maxHeight: '85%',
+    paddingTop: 12,
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 10,
+    opacity: 0.55,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
   },
   modalTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
+    fontSize: 17,
+  },
+  modalScroll: {
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    gap: 20,
   },
   modalSection: {
-    marginBottom: 24,
-    gap: 12,
+    gap: 10,
   },
-  modalSectionTitle: {
+  sectionLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-    letterSpacing: 0.5,
+    fontSize: 11,
+    letterSpacing: 0.8,
+    opacity: 0.75,
   },
   modalText: {
     fontFamily: 'Ubuntu_400Regular',
@@ -495,53 +684,50 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   barcodeInput: {
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 14,
   },
   saveBtn: {
-    borderRadius: 12,
-    paddingVertical: 14,
+    borderRadius: 999,
+    paddingVertical: 13,
     alignItems: 'center',
+    marginTop: 2,
   },
   saveBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 14,
     color: '#FFFFFF',
+  },
+  savedListCard: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
   },
   savedRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    marginBottom: 8,
+    gap: 10,
   },
-  savedInfo: { flex: 1 },
+  savedInfo: {
+    flex: 1,
+  },
   savedLabel: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
   },
   savedData: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
+    fontSize: 11.5,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
-  copyBtn: {
-    padding: 8,
-  },
-  instructionList: {
-    gap: 8,
-  },
-  instructionItem: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    lineHeight: 20,
+  deleteIconBtn: {
+    padding: 6,
   },
 });

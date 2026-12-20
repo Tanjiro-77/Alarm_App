@@ -1,53 +1,82 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { getCurrentWeather, getWeatherByCity, getWeatherConditionInfo } from '../services/weather';
+import {
+  getCurrentWeather,
+  getWeatherByCity,
+  getWeatherConditionInfo,
+} from '../services/weather';
 
-export default function WeatherCard({ 
-  location, 
-  theme, 
+const formatClockTime = (value) => {
+  if (!value) return '--:--';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '--:--';
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
+export default function WeatherCard({
+  location,
+  theme,
   onPress,
   showDetails = true,
-  compact = false 
+  compact = false,
 }) {
+  const lat = location?.lat;
+  const lon = location?.lon;
+  const city = location?.city;
+  const hasCoords = typeof lat === 'number' && typeof lon === 'number';
+  const hasLocation = hasCoords || Boolean(city);
+
   const [weather, setWeather] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(hasLocation);
   const [error, setError] = useState(null);
+  const requestIdRef = useRef(0);
 
   const fetchWeather = useCallback(async () => {
-    if (!location) return;
-    
+    if (!hasLocation) {
+      setWeather(null);
+      setLoading(false);
+      setError('Invalid location');
+      return;
+    }
+
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
-    
+
     try {
-      let data;
-      if (location.lat && location.lon) {
-        data = await getCurrentWeather(location.lat, location.lon);
-      } else if (location.city) {
-        data = await getWeatherByCity(location.city);
-      } else {
-        throw new Error('Invalid location');
+      const data = hasCoords
+        ? await getCurrentWeather(lat, lon)
+        : await getWeatherByCity(city);
+
+      if (reqId === requestIdRef.current) {
+        setWeather(data);
       }
-      
-      setWeather(data);
     } catch (e) {
-      setError(e.message);
+      if (reqId === requestIdRef.current) {
+        setError(e?.message || 'Weather unavailable');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [location]);
+  }, [hasLocation, hasCoords, lat, lon, city]);
 
   useEffect(() => {
     fetchWeather();
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [fetchWeather]);
 
   const conditionInfo = weather ? getWeatherConditionInfo(weather.condition) : null;
 
+  // Compact Pill Mode (used in WorldTabScreen)
   if (compact) {
     if (loading) {
       return (
-        <View style={styles.compactWrap}>
+        <View style={[styles.compactPill, { borderColor: theme.cardBorder }]}>
           <ActivityIndicator size="small" color={theme.textMuted} />
         </View>
       );
@@ -55,9 +84,39 @@ export default function WeatherCard({
 
     if (error || !weather) {
       return (
-        <View style={styles.compactWrap}>
-          <Ionicons name="cloud-offline-outline" size={14} color={theme.textMuted} style={{ opacity: 0.5 }} />
-          <Text style={[styles.compactTemp, { color: theme.textMuted, opacity: 0.5 }]}>--°</Text>
+        <Pressable
+          onPress={fetchWeather}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading weather"
+          style={({ pressed }) => [
+            styles.compactPill,
+            { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 0.65 },
+          ]}
+        >
+          <Ionicons name="cloud-offline-outline" size={13} color={theme.textMuted} />
+          <Text style={[styles.compactTemp, { color: theme.textMuted }]}>--°</Text>
+        </Pressable>
+      );
+    }
+
+    const compactContent = (
+      <>
+        <Ionicons
+          name={conditionInfo?.icon || 'sunny-outline'}
+          size={14}
+          color={conditionInfo?.color || theme.textSecondary}
+        />
+        <Text style={[styles.compactTemp, { color: theme.textSecondary }]}>
+          {Math.round(weather.temperature)}°
+        </Text>
+      </>
+    );
+
+    if (!onPress) {
+      return (
+        <View style={[styles.compactPill, { borderColor: theme.cardBorder }]}>
+          {compactContent}
         </View>
       );
     }
@@ -65,21 +124,17 @@ export default function WeatherCard({
     return (
       <Pressable
         onPress={onPress}
-        style={({ pressed }) => [styles.compactWrap, { opacity: pressed && onPress ? 0.55 : 1 }]}
+        style={({ pressed }) => [
+          styles.compactPill,
+          { borderColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+        ]}
       >
-        <Ionicons
-          name={conditionInfo?.icon || 'sunny-outline'}
-          size={15}
-          color={conditionInfo?.color || theme.textSecondary}
-        />
-        <Text style={[styles.compactTemp, { color: theme.textSecondary }]}>
-          {weather.temperature}°
-        </Text>
+        {compactContent}
       </Pressable>
     );
   }
 
-  // Full weather card
+  // Full Weather Card: Loading
   if (loading) {
     return (
       <View
@@ -94,41 +149,66 @@ export default function WeatherCard({
     );
   }
 
+  // Full Weather Card: Error / Retry
   if (error || !weather) {
     return (
-      <View
-        style={[
+      <Pressable
+        onPress={fetchWeather}
+        accessibilityRole="button"
+        accessibilityLabel="Weather unavailable. Tap to retry"
+        style={({ pressed }) => [
           styles.fullCard,
           styles.centeredCard,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
+          {
+            backgroundColor: theme.card,
+            borderColor: theme.cardBorder,
+            opacity: pressed ? 0.7 : 1,
+          },
         ]}
       >
-        <Ionicons name="cloud-offline-outline" size={24} color={theme.textMuted} style={{ opacity: 0.5 }} />
-        <Text style={[styles.errorText, { color: theme.textMuted }]}>Weather unavailable</Text>
-      </View>
+        <Ionicons
+          name="cloud-offline-outline"
+          size={24}
+          color={theme.textMuted}
+          style={{ opacity: 0.55 }}
+        />
+        <Text style={[styles.errorText, { color: theme.textMuted }]}>
+          Weather unavailable · Tap to retry
+        </Text>
+      </Pressable>
     );
   }
 
-  const isDay = Date.now() < weather.sunset && Date.now() > weather.sunrise;
-  const bgGradient = conditionInfo?.bg || 'linear-gradient(135deg, #3B82F6, #60A5FA)';
+  const locationTitle = [weather.city, weather.country].filter(Boolean).join(', ');
+  const description = weather.description
+    ? weather.description.charAt(0).toUpperCase() + weather.description.slice(1)
+    : 'Clear';
+  const Container = onPress ? Pressable : View;
 
   return (
-    <Pressable
+    <Container
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.fullCard,
-        {
-          backgroundColor: theme.card,
-          borderColor: theme.cardBorder,
-          opacity: pressed && onPress ? 0.78 : 1,
-        },
-      ]}
+      style={
+        onPress
+          ? ({ pressed }) => [
+              styles.fullCard,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.cardBorder,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]
+          : [
+              styles.fullCard,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            ]
+      }
     >
       {/* Top Header: City + Condition + Big Temp */}
       <View style={styles.weatherHeader}>
         <View style={{ flex: 1, paddingRight: 12 }}>
           <Text style={[styles.cityName, { color: theme.text }]} numberOfLines={1}>
-            {weather.city}, {weather.country}
+            {locationTitle || 'Local Weather'}
           </Text>
           <View style={styles.conditionInline}>
             <Ionicons
@@ -137,16 +217,18 @@ export default function WeatherCard({
               color={conditionInfo?.color || theme.accent}
             />
             <Text style={[styles.conditionText, { color: theme.textSecondary }]} numberOfLines={1}>
-              {weather.description.charAt(0).toUpperCase() + weather.description.slice(1)}
+              {description}
             </Text>
-            <Text style={[styles.weatherTime, { color: theme.textMuted }]}>
-              • {new Date(weather.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </Text>
+            {!!weather.timestamp && (
+              <Text style={[styles.weatherTime, { color: theme.textMuted }]}>
+                • {formatClockTime(weather.timestamp)}
+              </Text>
+            )}
           </View>
         </View>
 
         <Text style={[styles.mainTemp, { color: theme.text }]}>
-          {weather.temperature}°
+          {Math.round(weather.temperature)}°
         </Text>
       </View>
 
@@ -154,7 +236,7 @@ export default function WeatherCard({
       <View style={[styles.detailRow, { borderTopColor: theme.cardBorder }]}>
         <WeatherDetail
           label="Feels"
-          value={`${weather.feelsLike}°`}
+          value={`${Math.round(weather.feelsLike)}°`}
           icon="thermometer-outline"
           color={theme.textMuted}
           theme={theme}
@@ -173,7 +255,7 @@ export default function WeatherCard({
           color={theme.textMuted}
           theme={theme}
         />
-        {weather.visibility && (
+        {weather.visibility != null && (
           <WeatherDetail
             label="Visibility"
             value={`${weather.visibility} km`}
@@ -190,31 +272,31 @@ export default function WeatherCard({
           <View style={styles.detailItem}>
             <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Sunrise</Text>
             <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
-              {new Date(weather.sunrise).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {formatClockTime(weather.sunrise)}
             </Text>
           </View>
           <View style={styles.detailItem}>
             <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Sunset</Text>
             <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
-              {new Date(weather.sunset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {formatClockTime(weather.sunset)}
             </Text>
           </View>
           <View style={styles.detailItem}>
             <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Pressure</Text>
             <Text style={[styles.detailValue, { color: theme.textSecondary }]}>
-              {weather.pressure} hPa
+              {weather.pressure != null ? `${weather.pressure} hPa` : '--'}
             </Text>
           </View>
         </View>
       )}
-    </Pressable>
+    </Container>
   );
 }
 
 function WeatherDetail({ label, value, icon, color, theme }) {
   return (
     <View style={styles.detailCol}>
-      <Ionicons name={icon} size={13} color={color} style={{ opacity: 0.7 }} />
+      <Ionicons name={icon} size={13} color={color} style={{ opacity: 0.75 }} />
       <Text style={[styles.detailValue, { color: theme.text }]}>{value}</Text>
       <Text style={[styles.detailLabel, { color: theme.textMuted }]}>{label}</Text>
     </View>
@@ -222,30 +304,31 @@ function WeatherDetail({ label, value, icon, color, theme }) {
 }
 
 const styles = StyleSheet.create({
-  compactWrap: {
+  compactPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     gap: 5,
-    paddingLeft: 8,
-    minWidth: 52,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   compactTemp: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 12.5,
     fontVariant: ['tabular-nums'],
   },
   fullCard: {
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 18,
-    paddingVertical: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
     gap: 14,
   },
   centeredCard: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 28,
+    paddingVertical: 26,
     gap: 8,
   },
   weatherHeader: {
@@ -266,7 +349,7 @@ const styles = StyleSheet.create({
   conditionText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    textTransform: 'capitalize',
+    flexShrink: 1,
   },
   weatherTime: {
     fontFamily: 'Ubuntu_400Regular',
@@ -316,7 +399,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
+    fontSize: 12.5,
     textAlign: 'center',
   },
 });

@@ -17,6 +17,8 @@ function RootNavigator() {
 
   useEffect(() => {
     initTelemetry({ analyticsEnabled: settings?.analyticsEnabled === true });
+    // Initialise once with the persisted preference; later changes are handled below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

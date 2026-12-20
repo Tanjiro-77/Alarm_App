@@ -1,5 +1,5 @@
-# Generates deterministic placeholder/preview rasters for widgets, Open Graph,
-# and the Google Play feature graphic using System.Drawing (Windows).
+# Generates deterministic placeholder rasters for Open Graph and the
+# Google Play feature graphic using System.Drawing (Windows).
 # Replace these with real screenshots/design exports before store submission.
 Add-Type -AssemblyName System.Drawing
 
@@ -61,13 +61,6 @@ function New-CardCanvas {
 }
 
 $root = Split-Path -Parent $PSScriptRoot
-$widgets = Join-Path $root 'assets\widgets'
-New-CardCanvas 320 320 'Next Alarm' '07:30' 'In 8h 12m · Mon–Fri' '#FF3B5C' (Join-Path $widgets 'next-alarm-small.png')
-New-CardCanvas 320 320 'Timer' '05:00' 'Running · Tap to pause' '#3B82F6' (Join-Path $widgets 'timer-small.png')
-New-CardCanvas 680 320 'Focus' '25:00' 'Deep Work · Session 2 of 4' '#8B5CF6' (Join-Path $widgets 'focus-medium.png')
-New-CardCanvas 360 360 'Next Alarm' '07:30' 'Wake up with Math challenge' '#FF3B5C' (Join-Path $widgets 'next-alarm-ios.png')
-New-CardCanvas 360 360 'Timer' '05:00' 'Running · Tap to pause' '#3B82F6' (Join-Path $widgets 'timer-ios.png')
-New-CardCanvas 720 360 'Focus' '25:00' 'Deep Work · Session 2 of 4' '#8B5CF6' (Join-Path $widgets 'focus-ios.png')
 New-CardCanvas 1200 630 'ByDrop Alarm' 'Wake up on your terms' 'Smart alarms, wake-up challenges, focus timer' '#FF3B5C' (Join-Path $root 'website\public\og-image.png')
 New-CardCanvas 1024 500 'ByDrop Alarm' 'Wake up on your terms' 'Smart alarms · Wake-up challenges · Focus timer' '#FF3B5C' (Join-Path $root 'store-assets\play-feature-graphic-1024x500.png')
-Write-Output 'Generated widget previews, OG image, and Play feature graphic.'
+Write-Output 'Generated OG image and Play feature graphic.'

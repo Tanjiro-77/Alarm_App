@@ -1,7 +1,17 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet, Animated, Easing } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { generateMemorySequence, MEMORY_COLORS, MEMORY_DIFFICULTY } from '../../constants/challenges';
+import { generateMemorySequence, MEMORY_COLORS } from '../../constants/challenges';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 const PHASES = {
   SHOWING: 'showing',
@@ -9,167 +19,240 @@ const PHASES = {
   SUCCESS: 'success',
 };
 
-export default function MemoryChallenge({ 
-  difficulty = 'Medium', 
-  onComplete, 
+export default function MemoryChallenge({
+  difficulty = 'Medium',
+  onComplete,
   theme,
-  onTick 
+  onTick,
 }) {
   const [phase, setPhase] = useState(PHASES.SHOWING);
   const [sequence, setSequence] = useState([]);
-  const [userInput, setUserInput] = useState([]);
+  const [colorCount, setColorCount] = useState(4);
+  const [showingIndex, setShowingIndex] = useState(-1);
   const [currentStep, setCurrentStep] = useState(0);
   const [showSuccess, setShowSuccess] = useState(false);
-  const [shakeAnim] = useState(new Animated.Value(0));
-  const configRef = useRef(null);
-  const showTimeoutRef = useRef(null);
+
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+  const playbackTimersRef = useRef([]);
+  const completeTimerRef = useRef(null);
+
+  const clearPlaybackTimers = useCallback(() => {
+    playbackTimersRef.current.forEach((id) => clearTimeout(id));
+    playbackTimersRef.current = [];
+  }, []);
+
+  const startRound = useCallback(
+    (diff) => {
+      clearPlaybackTimers();
+      if (completeTimerRef.current) {
+        clearTimeout(completeTimerRef.current);
+        completeTimerRef.current = null;
+      }
+
+      const { sequence: newSeq = [], config = {} } = generateMemorySequence(diff) || {};
+      const displayTime = Math.max(350, config.displayTime || 750);
+
+      setSequence(newSeq);
+      setColorCount(config.colors || 4);
+      setCurrentStep(0);
+      setShowSuccess(false);
+      setPhase(PHASES.SHOWING);
+      setShowingIndex(-1);
+
+      // Step through each color in the sequence one by one
+      newSeq.forEach((_, idx) => {
+        const timerId = setTimeout(() => {
+          setShowingIndex(idx);
+        }, 350 + idx * displayTime);
+        playbackTimersRef.current.push(timerId);
+      });
+
+      // Transition to input phase after the final color finishes displaying
+      const endTimerId = setTimeout(() => {
+        setShowingIndex(-1);
+        setPhase(PHASES.INPUT);
+      }, 350 + newSeq.length * displayTime + 250);
+      playbackTimersRef.current.push(endTimerId);
+    },
+    [clearPlaybackTimers]
+  );
 
   useEffect(() => {
-    const { sequence: newSequence, config } = generateMemorySequence(difficulty);
-    setSequence(newSequence);
-    configRef.current = config;
-    setUserInput([]);
-    setCurrentStep(0);
-    setPhase(PHASES.SHOWING);
-    setShowSuccess(false);
-    
-    // Start showing sequence after a brief delay
-    showTimeoutRef.current = setTimeout(() => {
-      setPhase(PHASES.INPUT);
-    }, config.displayTime * newSequence.length + 500);
-    
-    return () => clearTimeout(showTimeoutRef.current);
-  }, [difficulty]);
+    startRound(difficulty);
+    return () => {
+      clearPlaybackTimers();
+      if (completeTimerRef.current) clearTimeout(completeTimerRef.current);
+    };
+  }, [difficulty, startRound, clearPlaybackTimers]);
 
   const triggerShake = useCallback(() => {
+    shakeAnim.setValue(0);
     Animated.sequence([
-      Animated.timing(shakeAnim, { toValue: 15, duration: 50, useNativeDriver: true, easing: Easing.out(Easing.ease) }),
-      Animated.timing(shakeAnim, { toValue: -15, duration: 50, useNativeDriver: true, easing: Easing.out(Easing.ease) }),
-      Animated.timing(shakeAnim, { toValue: 15, duration: 50, useNativeDriver: true, easing: Easing.out(Easing.ease) }),
-      Animated.timing(shakeAnim, { toValue: -15, duration: 50, useNativeDriver: true, easing: Easing.out(Easing.ease) }),
-      Animated.timing(shakeAnim, { toValue: 0, duration: 50, useNativeDriver: true, easing: Easing.out(Easing.ease) }),
+      Animated.timing(shakeAnim, {
+        toValue: 12,
+        duration: 45,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(shakeAnim, {
+        toValue: -12,
+        duration: 45,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(shakeAnim, {
+        toValue: 10,
+        duration: 45,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(shakeAnim, {
+        toValue: -10,
+        duration: 45,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(shakeAnim, {
+        toValue: 0,
+        duration: 45,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
     ]).start();
   }, [shakeAnim]);
 
   const handleColorPress = (colorId) => {
-    if (phase !== PHASES.INPUT) return;
+    if (phase !== PHASES.INPUT || showSuccess) return;
     onTick?.();
-    
+
     const expectedColor = sequence[currentStep];
-    setUserInput((prev) => [...prev, colorId]);
-    
     if (colorId === expectedColor) {
-      // Correct!
       if (currentStep === sequence.length - 1) {
-        // Sequence complete
         setPhase(PHASES.SUCCESS);
         setShowSuccess(true);
-        setTimeout(() => onComplete?.(), 600);
+        completeTimerRef.current = setTimeout(() => {
+          onComplete?.();
+        }, 550);
       } else {
         setCurrentStep((prev) => prev + 1);
       }
     } else {
-      // Wrong - shake and reset
       triggerShake();
-      setUserInput([]);
-      setCurrentStep(0);
-      // Regenerate sequence
-      const { sequence: newSequence } = generateMemorySequence(difficulty);
-      setSequence(newSequence);
-      setPhase(PHASES.SHOWING);
-      showTimeoutRef.current = setTimeout(() => {
-        setPhase(PHASES.INPUT);
-      }, configRef.current?.displayTime * newSequence.length + 500);
+      startRound(difficulty);
     }
   };
 
-  const getColorById = (id) => MEMORY_COLORS.find((c) => c.id === id) || MEMORY_COLORS[0];
+  const getColorById = (id) =>
+    MEMORY_COLORS.find((c) => c.id === id) || MEMORY_COLORS[0];
 
-  const progress = phase === PHASES.INPUT ? (currentStep + 1) / sequence.length : 1;
+  const totalSteps = Math.max(1, sequence.length);
+  const progress =
+    phase === PHASES.SUCCESS
+      ? 1
+      : phase === PHASES.INPUT
+      ? currentStep / totalSteps
+      : Math.max(0, (showingIndex + 1) / totalSteps);
+
+  const activePlaybackColorId =
+    phase === PHASES.SHOWING && showingIndex >= 0 ? sequence[showingIndex] : null;
+  const compactDots = sequence.length > 5;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Progress Bar */}
       <View style={styles.progressContainer}>
-        <Animated.View
-          style={[
-            styles.progressBar,
-            { backgroundColor: theme.accent },
-            { width: `${progress * 100}%` },
-          ]}
-        />
+        <View style={[styles.progressTrack, { backgroundColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.progressBar,
+              {
+                backgroundColor: phase === PHASES.SUCCESS ? theme.success : theme.accent,
+                width: `${progress * 100}%`,
+              },
+            ]}
+          />
+        </View>
         <Text style={[styles.progressText, { color: theme.textSecondary }]}>
-          {phase === PHASES.SHOWING ? 'Watch the pattern...' : 
-           phase === PHASES.INPUT ? `Repeat step ${currentStep + 1} of ${sequence.length}` :
-           'Pattern complete!'}
+          {phase === PHASES.SHOWING
+            ? 'Watch the pattern...'
+            : phase === PHASES.INPUT
+            ? `Step ${Math.min(currentStep + 1, totalSteps)} of ${totalSteps}`
+            : 'Pattern complete!'}
         </Text>
       </View>
 
       {/* Sequence Display */}
-      <View style={styles.sequenceCard}>
-        {phase === PHASES.SHOWING && (
-          <Text style={[styles.phaseLabel, { color: theme.textSecondary }]}>Memorize this sequence</Text>
-        )}
-        {phase === PHASES.INPUT && (
-          <Text style={[styles.phaseLabel, { color: theme.textSecondary }]}>Tap the colors in order</Text>
-        )}
-        {phase === PHASES.SUCCESS && (
-          <Text style={[styles.phaseLabel, { color: theme.success }]}>Perfect! Well done!</Text>
-        )}
+      <View
+        style={[
+          styles.sequenceCard,
+          { backgroundColor: theme.card, borderColor: theme.cardBorder },
+        ]}
+      >
+        <Text
+          style={[
+            styles.phaseLabel,
+            { color: phase === PHASES.SUCCESS ? theme.success : theme.textMuted },
+          ]}
+        >
+          {phase === PHASES.SHOWING
+            ? 'Memorize this sequence'
+            : phase === PHASES.INPUT
+            ? 'Tap the colors in order'
+            : 'Perfect! Well done!'}
+        </Text>
 
         <Animated.View
-          style={[
-            styles.sequenceRow,
-            { transform: [{ translateX: shakeAnim }] },
-          ]}
+          style={[styles.sequenceRow, { transform: [{ translateX: shakeAnim }] }]}
         >
           {sequence.map((colorId, idx) => {
             const colorDef = getColorById(colorId);
+            const isPlaying = phase === PHASES.SHOWING && idx === showingIndex;
+            const isRevealed = phase === PHASES.SHOWING && idx <= showingIndex;
             const isCurrent = phase === PHASES.INPUT && idx === currentStep;
             const isCompleted = phase === PHASES.INPUT && idx < currentStep;
-            const isUserInput = phase === PHASES.INPUT && userInput[idx] !== undefined;
-            const userColorId = userInput[idx];
-            const userColorDef = userColorId !== undefined ? getColorById(userColorId) : null;
-            const isWrong = isUserInput && userColorId !== colorId;
-            
-            let bgColor = 'rgba(255,255,255,0.05)';
-            let borderColor = 'rgba(255,255,255,0.1)';
-            let showColor = false;
-            
-            if (phase === PHASES.SHOWING && idx <= currentStep) {
-              bgColor = colorDef.color;
-              showColor = true;
+
+            let bgColor = 'transparent';
+            let borderColor = theme.cardBorder;
+            let borderWidth = StyleSheet.hairlineWidth * 2;
+            let showGlow = false;
+
+            if (isRevealed) {
+              bgColor = isPlaying ? colorDef.color : `${colorDef.color}55`;
+              borderColor = colorDef.color;
+              showGlow = isPlaying;
             } else if (phase === PHASES.INPUT) {
               if (isCompleted) {
-                bgColor = colorDef.color + '80'; // 50% opacity
-                showColor = true;
+                bgColor = `${colorDef.color}AA`;
+                borderColor = colorDef.color;
+                showGlow = true;
               } else if (isCurrent) {
                 borderColor = theme.accent;
-                borderWidth = 3;
-              } else if (isWrong) {
-                bgColor = '#EF444440';
-                borderColor = '#EF4444';
+                borderWidth = 2.5;
               }
             } else if (phase === PHASES.SUCCESS) {
               bgColor = colorDef.color;
-              showColor = true;
+              borderColor = colorDef.color;
+              showGlow = true;
             }
-            
+
             return (
               <View
-                key={idx}
+                key={`${idx}-${colorId}`}
                 style={[
                   styles.sequenceDot,
-                  { 
+                  compactDots && styles.sequenceDotCompact,
+                  {
                     backgroundColor: bgColor,
-                    borderColor: borderColor,
-                    borderWidth: borderWidth || 2,
-                    transform: [{ scale: isCurrent ? 1.1 : 1 }],
+                    borderColor,
+                    borderWidth,
+                    transform: [{ scale: isPlaying || isCurrent ? 1.12 : 1 }],
                   },
                 ]}
               >
-                {showColor && (
-                  <View style={styles.dotGlow} />
+                {showGlow && (
+                  <View
+                    style={[styles.dotGlow, compactDots && styles.dotGlowCompact]}
+                  />
                 )}
               </View>
             );
@@ -177,34 +260,53 @@ export default function MemoryChallenge({
         </Animated.View>
       </View>
 
-      {/* Color Grid (Input Phase) */}
-      {phase === PHASES.INPUT && (
-        <View style={styles.colorGrid}>
-          {MEMORY_COLORS.slice(0, configRef.current?.colors || 4).map((colorDef) => (
+      {/* Color Pad (kept mounted to prevent layout jump) */}
+      <View style={styles.colorGrid}>
+        {MEMORY_COLORS.slice(0, colorCount).map((colorDef) => {
+          const isLit = activePlaybackColorId === colorDef.id;
+          const isDisabled = phase !== PHASES.INPUT;
+
+          return (
             <Pressable
               key={colorDef.id}
               onPress={() => handleColorPress(colorDef.id)}
-              style={[
+              disabled={isDisabled}
+              testID={`memory-color-${colorDef.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={colorDef.name || colorDef.id}
+              accessibilityState={{ disabled: isDisabled }}
+              style={({ pressed }) => [
                 styles.colorBtn,
-                { backgroundColor: colorDef.color + '20', borderColor: colorDef.color + '60' },
+                {
+                  backgroundColor: isLit
+                    ? `${colorDef.color}40`
+                    : `${colorDef.color}1C`,
+                  borderColor: isLit ? colorDef.color : `${colorDef.color}66`,
+                  opacity: isDisabled ? (isLit ? 1 : 0.45) : pressed ? 0.7 : 1,
+                  transform: [{ scale: isLit || pressed ? 1.04 : 1 }],
+                },
               ]}
-              android_ripple={{ color: colorDef.color }}
+              android_ripple={{ color: `${colorDef.color}44` }}
             >
-              <View style={[
-                styles.colorCircle,
-                { backgroundColor: colorDef.color },
-              ]} />
+              <View
+                style={[styles.colorCircle, { backgroundColor: colorDef.color }]}
+              />
             </Pressable>
-          ))}
-        </View>
-      )}
+          );
+        })}
+      </View>
 
-      {/* Success Animation */}
+      {/* Success Overlay */}
       {showSuccess && (
-        <Animated.View style={styles.successOverlay}>
-          <Ionicons name="checkmark-circle" size={80} color={theme.success} />
-          <Text style={[styles.successText, { color: theme.text }]}>Sequence mastered! Alarm dismissed.</Text>
-        </Animated.View>
+        <View
+          style={[styles.successOverlay, { backgroundColor: `${theme.bg}F2` }]}
+          accessibilityRole="alert"
+        >
+          <Ionicons name="checkmark-circle" size={76} color={theme.success} />
+          <Text style={[styles.successText, { color: theme.text }]}>
+            Sequence mastered! Alarm dismissed.
+          </Text>
+        </View>
       )}
     </View>
   );
@@ -213,83 +315,93 @@ export default function MemoryChallenge({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 24,
+    width: '100%',
+    paddingHorizontal: 20,
     justifyContent: 'center',
   },
   progressContainer: {
-    marginBottom: 24,
+    marginBottom: 22,
     gap: 8,
   },
-  progressBar: {
+  progressTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#334155',
+    overflow: 'hidden',
+  },
+  progressBar: {
+    height: '100%',
+    borderRadius: 2,
   },
   progressText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontSize: 12.5,
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   sequenceCard: {
-    backgroundColor: '#151924',
-    borderRadius: 20,
-    padding: 24,
+    borderRadius: 18,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
     marginBottom: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
   },
   phaseLabel: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
-    marginBottom: 20,
+    fontSize: 13.5,
+    marginBottom: 18,
     textAlign: 'center',
   },
   sequenceRow: {
     flexDirection: 'row',
-    gap: 12,
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
   },
   sequenceDot: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+  },
+  sequenceDotCompact: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
   },
   dotGlow: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255,255,255,0.28)',
+  },
+  dotGlowCompact: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
   },
   colorGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 16,
-    marginBottom: 24,
+    gap: 14,
   },
   colorBtn: {
-    width: 72,
-    height: 72,
+    width: 76,
+    height: 76,
     borderRadius: 20,
-    borderWidth: 2,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   colorCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
   },
   successOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(9, 11, 16, 0.95)',
+    ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -297,7 +409,7 @@ const styles = StyleSheet.create({
   successText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 18,
-    marginTop: 16,
+    marginTop: 14,
     textAlign: 'center',
   },
 });

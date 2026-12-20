@@ -1,27 +1,51 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { pad2 } from '../utils/time';
 
 const ITEM_HEIGHT = 50;
 const VISIBLE_COUNT = 3;
 
-function WheelColumn({ items, selectedIndex, onSelect, theme, width = 88 }) {
+const HOURS_24 = Array.from({ length: 24 }, (_, i) => pad2(i));
+const HOURS_12 = Array.from({ length: 12 }, (_, i) => pad2(i === 0 ? 12 : i));
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => pad2(i));
+
+function WheelColumn({ items, selectedIndex, onSelect, theme, width = 88, labelPrefix }) {
   const scrollRef = useRef(null);
   const isUserScrolling = useRef(false);
+  const isMomentum = useRef(false);
+  const settleTimerRef = useRef(null);
+
+  const safeIndex = Math.max(0, Math.min(items.length - 1, selectedIndex));
+
+  const clearSettleTimer = () => {
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     if (!isUserScrolling.current && scrollRef.current) {
-      scrollRef.current.scrollTo({ y: selectedIndex * ITEM_HEIGHT, animated: false });
+      scrollRef.current.scrollTo({ y: safeIndex * ITEM_HEIGHT, animated: false });
     }
-  }, [selectedIndex]);
+  }, [safeIndex]);
 
-  const commitOffset = (y) => {
-    isUserScrolling.current = false;
-    const idx = Math.max(0, Math.min(items.length - 1, Math.round(y / ITEM_HEIGHT)));
-    if (idx !== selectedIndex) {
-      onSelect(idx);
-    }
-  };
+  useEffect(() => {
+    return () => clearSettleTimer();
+  }, []);
+
+  const commitOffset = useCallback(
+    (y) => {
+      clearSettleTimer();
+      isUserScrolling.current = false;
+      isMomentum.current = false;
+      const idx = Math.max(0, Math.min(items.length - 1, Math.round(y / ITEM_HEIGHT)));
+      if (idx !== safeIndex) {
+        onSelect(idx);
+      }
+    },
+    [items.length, onSelect, safeIndex]
+  );
 
   return (
     <View style={[styles.colWrap, { width, height: ITEM_HEIGHT * VISIBLE_COUNT }]}>
@@ -32,11 +56,13 @@ function WheelColumn({ items, selectedIndex, onSelect, theme, width = 88 }) {
           {
             top: ITEM_HEIGHT,
             height: ITEM_HEIGHT,
+            backgroundColor: theme.card,
             borderTopColor: theme.cardBorder,
             borderBottomColor: theme.cardBorder,
           },
         ]}
       />
+
       <ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
@@ -45,26 +71,43 @@ function WheelColumn({ items, selectedIndex, onSelect, theme, width = 88 }) {
         nestedScrollEnabled
         contentContainerStyle={{ paddingVertical: ITEM_HEIGHT }}
         onScrollBeginDrag={() => {
+          clearSettleTimer();
           isUserScrolling.current = true;
+          isMomentum.current = false;
         }}
-        onMomentumScrollEnd={(e) => commitOffset(e.nativeEvent.contentOffset.y)}
+        onMomentumScrollBegin={() => {
+          clearSettleTimer();
+          isMomentum.current = true;
+        }}
+        onMomentumScrollEnd={(e) => {
+          commitOffset(e.nativeEvent.contentOffset.y);
+        }}
         onScrollEndDrag={(e) => {
-          // On web or slow drags without momentum, commit after short settle
           const y = e.nativeEvent.contentOffset.y;
-          setTimeout(() => {
-            if (isUserScrolling.current) commitOffset(y);
-          }, 80);
+          clearSettleTimer();
+          settleTimerRef.current = setTimeout(() => {
+            if (isUserScrolling.current && !isMomentum.current) {
+              commitOffset(y);
+            }
+          }, 90);
         }}
       >
         {items.map((item, idx) => {
-          const active = idx === selectedIndex;
+          const active = idx === safeIndex;
           return (
             <Pressable
               key={`${item}-${idx}`}
               onPress={() => {
+                clearSettleTimer();
+                isUserScrolling.current = false;
                 scrollRef.current?.scrollTo({ y: idx * ITEM_HEIGHT, animated: true });
-                onSelect(idx);
+                if (idx !== safeIndex) {
+                  onSelect(idx);
+                }
               }}
+              accessibilityRole="button"
+              accessibilityLabel={`${labelPrefix} ${item}`}
+              accessibilityState={{ selected: active }}
               style={styles.wheelItem}
             >
               <Text
@@ -96,35 +139,38 @@ export default function TimeWheelPicker({
   theme,
   onTick,
 }) {
-  const isPM = hour >= 12;
-  const hourItems = use24Hour
-    ? Array.from({ length: 24 }, (_, i) => pad2(i))
-    : Array.from({ length: 12 }, (_, i) => pad2(i === 0 ? 12 : i));
+  const safeHour = ((Number(hour) || 0) % 24 + 24) % 24;
+  const safeMinute = ((Number(minute) || 0) % 60 + 60) % 60;
+  const isPM = safeHour >= 12;
 
-  const minuteItems = Array.from({ length: 60 }, (_, i) => pad2(i));
+  const hourItems = use24Hour ? HOURS_24 : HOURS_12;
+  const selectedHourIdx = use24Hour ? safeHour : safeHour % 12;
 
-  const selectedHourIdx = use24Hour ? hour : hour % 12;
-  const selectedMinuteIdx = minute;
+  const handleHourSelect = useCallback(
+    (idx) => {
+      onTick?.();
+      if (use24Hour) {
+        onChange(idx, safeMinute);
+      } else {
+        const nextHour = isPM ? idx + 12 : idx;
+        onChange(nextHour, safeMinute);
+      }
+    },
+    [isPM, onChange, onTick, safeMinute, use24Hour]
+  );
 
-  const handleHourSelect = (idx) => {
-    onTick?.();
-    if (use24Hour) {
-      onChange(idx, minute);
-    } else {
-      const nextHour = isPM ? idx + 12 : idx;
-      onChange(nextHour, minute);
-    }
-  };
-
-  const handleMinuteSelect = (idx) => {
-    onTick?.();
-    onChange(hour, idx);
-  };
+  const handleMinuteSelect = useCallback(
+    (idx) => {
+      onTick?.();
+      onChange(safeHour, idx);
+    },
+    [onChange, onTick, safeHour]
+  );
 
   const setPeriod = (pm) => {
     if (pm === isPM) return;
     onTick?.();
-    onChange(pm ? (hour % 12) + 12 : hour % 12, minute);
+    onChange(pm ? (safeHour % 12) + 12 : safeHour % 12, safeMinute);
   };
 
   return (
@@ -134,50 +180,66 @@ export default function TimeWheelPicker({
         selectedIndex={selectedHourIdx}
         onSelect={handleHourSelect}
         theme={theme}
-        width={84}
+        width={86}
+        labelPrefix="Hour"
       />
 
       <Text style={[styles.colon, { color: theme.textMuted }]}>:</Text>
 
       <WheelColumn
-        items={minuteItems}
-        selectedIndex={selectedMinuteIdx}
+        items={MINUTES_60}
+        selectedIndex={safeMinute}
         onSelect={handleMinuteSelect}
         theme={theme}
-        width={84}
+        width={86}
+        labelPrefix="Minute"
       />
 
       {!use24Hour && (
-        <View style={styles.periodCol}>
+        <View
+          style={[
+            styles.periodCol,
+            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+          ]}
+        >
           <Pressable
             onPress={() => setPeriod(false)}
-            hitSlop={8}
-            style={({ pressed }) => [styles.periodBtn, { opacity: pressed ? 0.5 : 1 }]}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="AM"
+            accessibilityState={{ selected: !isPM }}
+            style={({ pressed }) => [
+              styles.periodBtn,
+              !isPM && { backgroundColor: theme.accent },
+              { opacity: pressed ? 0.65 : 1 },
+            ]}
           >
             <Text
               style={[
                 styles.periodText,
-                {
-                  color: !isPM ? theme.accent : theme.textMuted,
-                  opacity: !isPM ? 1 : 0.4,
-                },
+                { color: !isPM ? '#FFFFFF' : theme.textMuted },
               ]}
             >
               AM
             </Text>
           </Pressable>
+
           <Pressable
             onPress={() => setPeriod(true)}
-            hitSlop={8}
-            style={({ pressed }) => [styles.periodBtn, { opacity: pressed ? 0.5 : 1 }]}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="PM"
+            accessibilityState={{ selected: isPM }}
+            style={({ pressed }) => [
+              styles.periodBtn,
+              isPM && { backgroundColor: theme.accent },
+              { opacity: pressed ? 0.65 : 1 },
+            ]}
           >
             <Text
               style={[
                 styles.periodText,
-                {
-                  color: isPM ? theme.accent : theme.textMuted,
-                  opacity: isPM ? 1 : 0.4,
-                },
+                { color: isPM ? '#FFFFFF' : theme.textMuted },
               ]}
             >
               PM
@@ -204,10 +266,12 @@ const styles = StyleSheet.create({
   },
   centerBand: {
     position: 'absolute',
-    left: 6,
-    right: 6,
+    left: 4,
+    right: 4,
+    borderRadius: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    opacity: 0.55,
   },
   wheelItem: {
     height: ITEM_HEIGHT,
@@ -226,18 +290,22 @@ const styles = StyleSheet.create({
   },
   periodCol: {
     marginLeft: 10,
-    gap: 12,
+    padding: 4,
+    gap: 4,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
   },
   periodBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   periodText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
-    letterSpacing: 0.5,
+    fontSize: 13,
+    letterSpacing: 0.4,
   },
 });

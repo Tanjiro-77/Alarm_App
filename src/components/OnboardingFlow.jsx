@@ -1,10 +1,21 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { View, Text, Pressable, StyleSheet, Animated, Easing, Dimensions, ScrollView } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAlarmStore } from '../context/AlarmContext';
-import { setItem, getItem } from '../services/storage';
 import { PressableScale } from './PressableScale';
+import { requestAlarmPermissions } from '../services/alarmScheduler';
 
 const ONBOARDING_KEY = '@bydrop_onboarding_complete_v1';
 
@@ -37,7 +48,7 @@ const ONBOARDING_STEPS = [
   {
     id: 'challenges',
     title: 'Wake-Up Challenges',
-    subtitle: 'Prove you\'re awake to dismiss',
+    subtitle: "Prove you're awake to dismiss",
     illustration: 'calculator-outline',
     color: '#10B981',
     features: [
@@ -75,7 +86,7 @@ const ONBOARDING_STEPS = [
   },
   {
     id: 'complete',
-    title: 'You\'re All Set!',
+    title: "You're All Set!",
     subtitle: 'Start your first alarm now',
     illustration: 'checkmark-circle',
     color: '#FF3B5C',
@@ -91,81 +102,83 @@ const ONBOARDING_STEPS = [
 
 export default function OnboardingFlow({ onComplete, visible = true }) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { theme, haptic, updateSettings } = useAlarmStore();
+
   const [currentStep, setCurrentStep] = useState(0);
-  const [animations, setAnimations] = useState({});
-  
-  const { width } = Dimensions.get('window');
+  const [busy, setBusy] = useState(false);
+
+  const isAnimatingRef = useRef(false);
+  const translateX = useRef(new Animated.Value(0)).current;
+  const opacity = useRef(new Animated.Value(1)).current;
+  const scale = useRef(new Animated.Value(1)).current;
+
   const progress = (currentStep + 1) / ONBOARDING_STEPS.length;
+  const slideOffset = Math.min(width * 0.35, 140);
 
-  // Initialize animations for each step
-  useEffect(() => {
-    const anims = {};
-    ONBOARDING_STEPS.forEach((_, i) => {
-      anims[i] = {
-        translateX: new Animated.Value(i === currentStep ? 0 : width),
-        opacity: new Animated.Value(i === currentStep ? 1 : 0),
-        scale: new Animated.Value(i === currentStep ? 1 : 0.9),
-      };
-    });
-    setAnimations(anims);
-  }, []);
+  const animateToStep = useCallback(
+    (newStep) => {
+      if (
+        isAnimatingRef.current ||
+        newStep === currentStep ||
+        newStep < 0 ||
+        newStep >= ONBOARDING_STEPS.length
+      ) {
+        return;
+      }
 
-  const animateToStep = useCallback((newStep) => {
-    if (newStep < 0 || newStep >= ONBOARDING_STEPS.length) return;
-    
-    haptic('light');
-    
-    const prevAnim = animations[currentStep];
-    const nextAnim = animations[newStep];
-    
-    // Animate out current
-    Animated.parallel([
-      Animated.timing(prevAnim.translateX, {
-        toValue: newStep > currentStep ? -width : width,
-        duration: 300,
-        useNativeDriver: true,
-        easing: Easing.in(Easing.cubic),
-      }),
-      Animated.timing(prevAnim.opacity, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(prevAnim.scale, {
-        toValue: 0.9,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      // Prepare next step
-      nextAnim.translateX.setValue(newStep > currentStep ? width : -width);
-      nextAnim.opacity.setValue(0);
-      nextAnim.scale.setValue(0.9);
-      
-      // Animate in next
+      isAnimatingRef.current = true;
+      haptic('light');
+      const goingForward = newStep > currentStep;
+
+      // Animate current step out
       Animated.parallel([
-        Animated.timing(nextAnim.translateX, {
+        Animated.timing(translateX, {
+          toValue: goingForward ? -slideOffset : slideOffset,
+          duration: 180,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
           toValue: 0,
-          duration: 400,
-          useNativeDriver: true,
-          easing: Easing.out(Easing.cubic),
-        }),
-        Animated.timing(nextAnim.opacity, {
-          toValue: 1,
-          duration: 300,
+          duration: 160,
           useNativeDriver: true,
         }),
-        Animated.timing(nextAnim.scale, {
-          toValue: 1,
-          duration: 300,
+        Animated.timing(scale, {
+          toValue: 0.94,
+          duration: 160,
           useNativeDriver: true,
         }),
       ]).start(() => {
+        // Swap content while invisible, then slide in from the opposite side
         setCurrentStep(newStep);
+        translateX.setValue(goingForward ? slideOffset : -slideOffset);
+
+        Animated.parallel([
+          Animated.timing(translateX, {
+            toValue: 0,
+            duration: 240,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(opacity, {
+            toValue: 1,
+            duration: 220,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scale, {
+            toValue: 1,
+            duration: 240,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]).start(() => {
+          isAnimatingRef.current = false;
+        });
       });
-    });
-  }, [currentStep, animations, haptic]);
+    },
+    [currentStep, haptic, opacity, scale, slideOffset, translateX]
+  );
 
   const nextStep = () => {
     if (currentStep < ONBOARDING_STEPS.length - 1) {
@@ -179,29 +192,57 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     }
   };
 
-  const handleAction = async () => {
-    const step = ONBOARDING_STEPS[currentStep];
-    
-    if (step.action === 'grant_permissions') {
-      haptic('medium');
-      const { requestAlarmPermissions } = require('../services/alarmScheduler');
-      await requestAlarmPermissions();
-      nextStep();
-    } else if (step.action === 'finish') {
-      haptic('success');
-      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+  const completeOnboarding = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
       await AsyncStorage.setItem(ONBOARDING_KEY, 'true');
       await updateSettings({ onboardingComplete: true });
       onComplete?.();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSkip = async () => {
+    haptic('light');
+    await completeOnboarding();
+  };
+
+  const handleAction = async () => {
+    if (busy) return;
+    const step = ONBOARDING_STEPS[currentStep];
+
+    if (step.action === 'grant_permissions') {
+      haptic('medium');
+      setBusy(true);
+      try {
+        await requestAlarmPermissions?.();
+      } catch {
+        // Proceed even if permission prompt is dismissed
+      } finally {
+        setBusy(false);
+      }
+      nextStep();
+    } else if (step.action === 'finish') {
+      haptic('success');
+      await completeOnboarding();
     } else {
       nextStep();
     }
   };
 
-  const step = ONBOARDING_STEPS[currentStep];
-  const stepAnim = animations[currentStep];
-
   if (!visible) return null;
+
+  const step = ONBOARDING_STEPS[currentStep];
+  const isLastStep = currentStep === ONBOARDING_STEPS.length - 1;
+
+  const ctaLabel =
+    step.action === 'grant_permissions'
+      ? 'Grant Permissions'
+      : step.action === 'finish'
+      ? 'Get Started'
+      : 'Continue';
 
   return (
     <View
@@ -214,7 +255,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
         },
       ]}
     >
-      {/* Slim Top Progress */}
+      {/* Top Progress Bar */}
       <View style={styles.progressContainer}>
         <View style={[styles.progressTrack, { backgroundColor: theme.cardBorder }]}>
           <View
@@ -227,14 +268,27 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
         <Text style={[styles.progressText, { color: theme.textMuted }]}>
           {currentStep + 1} / {ONBOARDING_STEPS.length}
         </Text>
+        {!isLastStep && (
+          <PressableScale
+            onPress={handleSkip}
+            testID="onboarding-skip-button"
+            accessibilityRole="button"
+            accessibilityLabel="Skip onboarding"
+            hitSlop={10}
+            style={styles.skipButton}
+          >
+            <Text style={[styles.skipText, { color: theme.textMuted }]}>Skip</Text>
+          </PressableScale>
+        )}
       </View>
 
+      {/* Animated Step Body */}
       <Animated.View
         style={[
           styles.stepContainer,
           {
-            transform: [{ translateX: stepAnim?.translateX || 0 }],
-            opacity: stepAnim?.opacity ?? 1,
+            opacity,
+            transform: [{ translateX }],
           },
         ]}
       >
@@ -242,23 +296,21 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
           contentContainerStyle={styles.scrollBody}
           showsVerticalScrollIndicator={false}
         >
-          {/* Minimal Icon Badge */}
           <View style={styles.illustrationWrapper}>
             <Animated.View
               style={[
                 styles.illustration,
                 {
-                  backgroundColor: theme.card,
-                  borderColor: theme.cardBorder,
-                  transform: [{ scale: stepAnim?.scale ?? 1 }],
+                  backgroundColor: `${step.color}1A`,
+                  borderColor: `${step.color}40`,
+                  transform: [{ scale }],
                 },
               ]}
             >
-              <Ionicons name={step.illustration} size={32} color={step.color} />
+              <Ionicons name={step.illustration} size={34} color={step.color} />
             </Animated.View>
           </View>
 
-          {/* Content */}
           <View style={styles.content}>
             <View style={styles.headerBlock}>
               <Text style={[styles.title, { color: theme.text }]}>{step.title}</Text>
@@ -273,7 +325,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
             >
               {step.features.map((feature, i) => (
                 <View
-                  key={i}
+                  key={feature}
                   style={[
                     styles.feature,
                     i < step.features.length - 1 && {
@@ -291,13 +343,21 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
             </View>
           </View>
         </ScrollView>
+      </Animated.View>
 
-        {/* Navigation */}
+      {/* Anchored Footer: Navigation + Step Indicators */}
+      <View style={styles.footer}>
         <View style={styles.navigation}>
           {currentStep > 0 && (
             <PressableScale
               onPress={prevStep}
-              style={[styles.navButtonSecondary, { borderColor: theme.cardBorder }]}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Previous step"
+              style={[
+                styles.navButtonSecondary,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              ]}
               hitSlop={10}
             >
               <Text style={[styles.navButtonTextSecondary, { color: theme.textSecondary }]}>
@@ -308,68 +368,87 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
 
           <PressableScale
             onPress={handleAction}
+            disabled={busy}
+            testID="onboarding-next-button"
+            accessibilityRole="button"
+            accessibilityLabel={ctaLabel}
             style={[
               styles.navButtonPrimary,
-              { backgroundColor: step.color },
+              { backgroundColor: step.color, opacity: busy ? 0.7 : 1 },
             ]}
             hitSlop={10}
           >
-            <Text style={styles.navButtonTextPrimary}>
-              {step.action === 'grant_permissions'
-                ? 'Grant Permissions'
-                : step.action === 'finish'
-                ? 'Get Started'
-                : 'Continue'}
-            </Text>
+            {busy ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.navButtonTextPrimary}>{ctaLabel}</Text>
+            )}
           </PressableScale>
         </View>
-      </Animated.View>
 
-      {/* Slim Step Indicators */}
-      <View style={styles.indicators}>
-        {ONBOARDING_STEPS.map((_, i) => (
-          <View
-            key={i}
-            style={[
-              styles.indicator,
-              {
-                backgroundColor: i === currentStep ? step.color : theme.cardBorder,
-                width: i === currentStep ? 18 : 5,
-              },
-            ]}
-          />
-        ))}
+        <View style={styles.indicators}>
+          {ONBOARDING_STEPS.map((s, i) => (
+            <Pressable
+              key={s.id}
+              onPress={() => animateToStep(i)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Go to step ${i + 1}`}
+            >
+              <View
+                style={[
+                  styles.indicator,
+                  {
+                    backgroundColor: i === currentStep ? step.color : theme.cardBorder,
+                    width: i === currentStep ? 20 : 6,
+                  },
+                ]}
+              />
+            </Pressable>
+          ))}
+        </View>
       </View>
     </View>
   );
 }
 
 export async function hasCompletedOnboarding() {
-  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-  const result = await AsyncStorage.getItem(ONBOARDING_KEY);
-  return result === 'true';
+  try {
+    const result = await AsyncStorage.getItem(ONBOARDING_KEY);
+    return result === 'true';
+  } catch {
+    return false;
+  }
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  skipButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  skipText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
   progressContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 24,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   progressTrack: {
     flex: 1,
-    height: 2,
-    borderRadius: 1,
+    height: 3,
+    borderRadius: 1.5,
     overflow: 'hidden',
   },
   progressBar: {
     height: '100%',
-    borderRadius: 1,
+    borderRadius: 1.5,
   },
   progressText: {
     fontFamily: 'Ubuntu_400Regular',
@@ -380,7 +459,6 @@ const styles = StyleSheet.create({
   stepContainer: {
     flex: 1,
     paddingHorizontal: 24,
-    justifyContent: 'space-between',
   },
   scrollBody: {
     flexGrow: 1,
@@ -392,9 +470,9 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   illustration: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 76,
+    height: 76,
+    borderRadius: 22,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
@@ -431,10 +509,10 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
   },
   featureDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    opacity: 0.85,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    opacity: 0.9,
     flexShrink: 0,
   },
   featureText: {
@@ -443,11 +521,14 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     flex: 1,
   },
+  footer: {
+    paddingHorizontal: 24,
+    paddingTop: 12,
+  },
   navigation: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 16,
   },
   navButtonSecondary: {
     height: 48,
@@ -477,11 +558,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 6,
     marginTop: 18,
   },
   indicator: {
-    height: 4,
-    borderRadius: 2,
+    height: 5,
+    borderRadius: 2.5,
   },
 });

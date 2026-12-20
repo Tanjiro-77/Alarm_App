@@ -1,95 +1,99 @@
 import React from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 
+const TABS = [
+  { name: 'alarms', title: 'Alarms', icon: 'alarm', iconOutline: 'alarm-outline' },
+  { name: 'sleep', title: 'Sleep', icon: 'moon', iconOutline: 'moon-outline' },
+  { name: 'focus', title: 'Focus', icon: 'timer', iconOutline: 'timer-outline' },
+  { name: 'timer', title: 'Timer', icon: 'hourglass', iconOutline: 'hourglass-outline' },
+  { name: 'stats', title: 'Stats', icon: 'analytics', iconOutline: 'analytics-outline' },
+];
+
+function TabIcon({ name, color, focused, accent }) {
+  return (
+    <View
+      style={[
+        styles.iconWrap,
+        focused && { backgroundColor: `${accent}1F` },
+      ]}
+    >
+      <Ionicons name={name} size={22} color={color} />
+    </View>
+  );
+}
+
 export default function TabsLayout() {
   const { theme, haptic } = useAlarmStore();
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, 8);
+  const bottomPad = Math.max(insets.bottom, 10);
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: theme.bg },
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: theme.textMuted,
         tabBarLabelStyle: {
           fontFamily: 'Ubuntu_500Medium',
           fontSize: 10,
-          marginBottom: 4,
-          fontWeight: '500',
+          marginTop: 2,
         },
         tabBarStyle: {
           backgroundColor: theme.tabBar,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: theme.cardBorder,
-          height: 70 + bottomPad,
-          paddingTop: 8,
+          height: 58 + bottomPad,
+          paddingTop: 6,
           paddingBottom: bottomPad,
           paddingHorizontal: 8,
-          elevation: Platform.OS === 'android' ? 12 : 0,
+          elevation: Platform.OS === 'android' ? 10 : 0,
           shadowColor: '#000',
-          shadowOpacity: 0.15,
+          shadowOpacity: 0.12,
           shadowRadius: 10,
           shadowOffset: { width: 0, height: -2 },
         },
         tabBarItemStyle: {
-          paddingHorizontal: 4,
-          paddingVertical: 2,
+          paddingHorizontal: 2,
         },
       }}
       screenListeners={{
         tabPress: () => haptic('light'),
       }}
     >
-      <Tabs.Screen
-        name="alarms"
-        options={{
-          title: 'Alarms',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'alarm' : 'alarm-outline'} size={24} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="sleep"
-        options={{
-          title: 'Sleep',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'moon' : 'moon-outline'} size={24} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="focus"
-        options={{
-          title: 'Focus',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'timer' : 'timer-outline'} size={24} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="timer"
-        options={{
-          title: 'Timer',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'hourglass' : 'hourglass-outline'} size={24} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="stats"
-        options={{
-          title: 'Stats',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'analytics' : 'analytics-outline'} size={24} color={color} />
-          ),
-        }}
-      />
+      {TABS.map((tab) => (
+        <Tabs.Screen
+          key={tab.name}
+          name={tab.name}
+          options={{
+            title: tab.title,
+            tabBarButtonTestID: `tab-${tab.name}`,
+            tabBarIcon: ({ color, focused }) => (
+              <TabIcon
+                name={focused ? tab.icon : tab.iconOutline}
+                color={color}
+                focused={focused}
+                accent={theme.accent}
+              />
+            ),
+          }}
+        />
+      ))}
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  iconWrap: {
+    width: 44,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

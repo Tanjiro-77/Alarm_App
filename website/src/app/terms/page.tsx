@@ -19,7 +19,7 @@ export default function TermsPage() {
               <span className="badge badge-primary mb-4">Terms of Service</span>
               <h1 id="terms-heading" className="section-title">Terms of Service</h1>
               <p className="section-subtitle">
-                Last updated: December {currentYear}
+                Last updated: December 20, {currentYear}
               </p>
             </header>
 
@@ -72,7 +72,7 @@ export default function TermsPage() {
               <section className="mb-12">
                 <h2 className="text-2xl font-bold text-[var(--foreground)] mb-4">5. Health & Safety</h2>
                 <p className="text-[var(--muted-foreground)] mb-4">
-                  Motion sensors are used only for optional shake-to-dismiss alarm challenges. ByDrop Alarm is not a medical device and should not be used for diagnosis or treatment. Consult a healthcare professional for sleep disorders.
+                  Motion sensors are used only for optional shake-to-dismiss alarm challenges and optional smart-alarm sleep-phase detection. ByDrop Alarm is not a medical device and should not be used for diagnosis or treatment. Consult a healthcare professional for sleep disorders.
                 </p>
               </section>
 

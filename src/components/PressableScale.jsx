@@ -1,60 +1,95 @@
-import React, { useRef, useEffect } from 'react';
-import { Animated, Pressable, StyleSheet, ActivityIndicator, Text } from 'react-native';
+import React, { useCallback, useEffect, useRef } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAlarmStore } from '../context/AlarmContext';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-/**
- * A Pressable wrapper that provides smooth scale animation on press
- * Works on both native and web
- */
-export function PressableScale({ 
-  children, 
-  onPress, 
-  onLongPress,
-  style, 
-  hitSlop,
-  scale = 0.96,
-  duration = 100,
-  ...props 
-}) {
+function usePressScale({ scale = 0.96, duration = 100, disabled = false }) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
-  const animateScale = (toValue) => {
-    if (!mountedRef.current) return;
-    Animated.timing(scaleAnim, {
-      toValue,
-      duration,
-      useNativeDriver: false,
-      easing: (t) => t * (2 - t),
-    }).start();
-  };
+  const animateTo = useCallback(
+    (toValue) => {
+      if (!mountedRef.current) return;
+      Animated.timing(scaleAnim, {
+        toValue,
+        duration,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }).start();
+    },
+    [duration, scaleAnim]
+  );
 
-  const handlePressIn = () => animateScale(scale);
-  const handlePressOut = () => animateScale(1);
+  const onPressIn = useCallback(() => {
+    if (!disabled) animateTo(scale);
+  }, [animateTo, disabled, scale]);
 
-  const animatedStyle = {
-    transform: [{ scale: scaleAnim }],
-  };
+  const onPressOut = useCallback(() => {
+    animateTo(1);
+  }, [animateTo]);
+
+  return { scaleAnim, onPressIn, onPressOut };
+}
+
+/**
+ * A Pressable wrapper that provides smooth scale animation on press.
+ * Works on both native and web.
+ */
+export function PressableScale({
+  children,
+  onPress,
+  onLongPress,
+  onPressIn,
+  onPressOut,
+  disabled = false,
+  style,
+  hitSlop,
+  scale = 0.96,
+  duration = 100,
+  ...props
+}) {
+  const { scaleAnim, onPressIn: scaleIn, onPressOut: scaleOut } = usePressScale({
+    scale,
+    duration,
+    disabled,
+  });
 
   return (
     <AnimatedPressable
       onPress={onPress}
       onLongPress={onLongPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      onPressEnd={handlePressOut}
+      disabled={disabled}
+      onPressIn={(e) => {
+        scaleIn();
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        scaleOut();
+        onPressOut?.(e);
+      }}
       style={({ pressed }) => [
         style,
-        animatedStyle,
-        pressed && { opacity: 0.8 },
+        { transform: [{ scale: scaleAnim }] },
+        disabled && styles.disabled,
+        pressed && !disabled && styles.pressed,
       ]}
       hitSlop={hitSlop}
       {...props}
@@ -65,13 +100,15 @@ export function PressableScale({
 }
 
 /**
- * A button component with built-in press animation and haptic feedback
+ * A button component with built-in press animation and haptic feedback.
  */
-export function AnimatedButton({ 
-  children, 
-  onPress, 
+export function AnimatedButton({
+  children,
+  onPress,
   onLongPress,
-  style, 
+  onPressIn,
+  onPressOut,
+  style,
   hitSlop,
   variant = 'primary',
   size = 'md',
@@ -82,33 +119,16 @@ export function AnimatedButton({
   fullWidth = false,
   hapticType = 'light',
   scale = 0.96,
-  ...props 
+  ...props
 }) {
   const { theme, haptic } = useAlarmStore();
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const mountedRef = useRef(true);
+  const isDisabled = disabled || loading;
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => { mountedRef.current = false; };
-  }, []);
-
-  const animateScale = (toValue) => {
-    if (!mountedRef.current) return;
-    Animated.timing(scaleAnim, {
-      toValue,
-      duration: 100,
-      useNativeDriver: false,
-      easing: (t) => t * (2 - t),
-    }).start();
-  };
-
-  const handlePressIn = () => {
-    if (!disabled && !loading) animateScale(scale);
-  };
-  const handlePressOut = () => {
-    if (!disabled && !loading) animateScale(1);
-  };
+  const { scaleAnim, onPressIn: scaleIn, onPressOut: scaleOut } = usePressScale({
+    scale,
+    duration: 100,
+    disabled: isDisabled,
+  });
 
   const baseStyle = {
     flexDirection: 'row',
@@ -116,26 +136,20 @@ export function AnimatedButton({
     justifyContent: 'center',
     gap: 8,
     borderRadius: size === 'sm' ? 10 : size === 'lg' ? 16 : 12,
-    paddingVertical: size === 'sm' ? 10 : size === 'lg' ? 16 : 12,
+    paddingVertical: size === 'sm' ? 10 : size === 'lg' ? 15 : 12,
     paddingHorizontal: size === 'sm' ? 14 : size === 'lg' ? 24 : 18,
     ...(fullWidth && { width: '100%' }),
   };
 
   const variantStyles = {
-    primary: {
-      backgroundColor: theme.accent,
-    },
+    primary: { backgroundColor: theme.accent },
     secondary: {
       backgroundColor: theme.card,
-      borderWidth: 1,
+      borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.cardBorder,
     },
-    ghost: {
-      backgroundColor: 'transparent',
-    },
-    danger: {
-      backgroundColor: theme.danger,
-    },
+    ghost: { backgroundColor: 'transparent' },
+    danger: { backgroundColor: theme.danger },
   };
 
   const textStyles = {
@@ -145,49 +159,64 @@ export function AnimatedButton({
     danger: { color: '#FFFFFF' },
   };
 
-  const animatedStyle = {
-    transform: [{ scale: scaleAnim }],
-    opacity: disabled || loading ? 0.5 : 1,
-  };
+  const iconColor =
+    variant === 'primary' || variant === 'danger' ? '#FFFFFF' : theme.accent;
+  const iconSize = size === 'sm' ? 16 : size === 'lg' ? 20 : 18;
+  const textSize = size === 'sm' ? 13 : size === 'lg' ? 15 : 14;
+  const isPrimitiveLabel =
+    typeof children === 'string' || typeof children === 'number';
+
+  const renderLabel = () =>
+    isPrimitiveLabel ? (
+      <Text style={[styles.buttonText, { fontSize: textSize }, textStyles[variant]]}>
+        {children}
+      </Text>
+    ) : (
+      children
+    );
 
   return (
     <AnimatedPressable
-      onPress={() => {
-        if (!disabled && !loading) {
-          haptic(hapticType);
-          onPress?.();
+      onPress={(e) => {
+        if (!isDisabled) {
+          haptic?.(hapticType);
+          onPress?.(e);
         }
       }}
-      onLongPress={onLongPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      onPressEnd={handlePressOut}
-      disabled={disabled || loading}
+      onLongPress={isDisabled ? undefined : onLongPress}
+      onPressIn={(e) => {
+        scaleIn();
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        scaleOut();
+        onPressOut?.(e);
+      }}
+      disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
         baseStyle,
         variantStyles[variant],
-        animatedStyle,
         style,
-        pressed && !disabled && !loading && { opacity: 0.85 },
+        {
+          transform: [{ scale: scaleAnim }],
+          opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
+        },
       ]}
       hitSlop={hitSlop}
       {...props}
     >
       {loading ? (
         <>
-          <ActivityIndicator size="small" color={variant === 'primary' || variant === 'danger' ? '#FFFFFF' : theme.accent} />
-          {children}
+          <ActivityIndicator size="small" color={iconColor} />
+          {renderLabel()}
         </>
       ) : (
         <>
-          {leftIcon && <Ionicons name={leftIcon} size={size === 'sm' ? 16 : size === 'lg' ? 22 : 18} color={variant === 'primary' || variant === 'danger' ? '#FFFFFF' : theme.accent} />}
-          <Text style={[
-            { fontFamily: 'Ubuntu_500Medium', fontSize: size === 'sm' ? 13 : size === 'lg' ? 16 : 14 },
-            textStyles[variant],
-          ]}>
-            {children}
-          </Text>
-          {rightIcon && <Ionicons name={rightIcon} size={size === 'sm' ? 16 : size === 'lg' ? 22 : 18} color={variant === 'primary' || variant === 'danger' ? '#FFFFFF' : theme.accent} />}
+          {leftIcon && <Ionicons name={leftIcon} size={iconSize} color={iconColor} />}
+          {renderLabel()}
+          {rightIcon && <Ionicons name={rightIcon} size={iconSize} color={iconColor} />}
         </>
       )}
     </AnimatedPressable>
@@ -195,53 +224,44 @@ export function AnimatedButton({
 }
 
 /**
- * A card component with press animation
+ * A card component with subtle press animation.
  */
-export function AnimatedCard({ 
-  children, 
-  onPress, 
+export function AnimatedCard({
+  children,
+  onPress,
   onLongPress,
-  style, 
+  onPressIn,
+  onPressOut,
+  disabled = false,
+  style,
   hitSlop = 12,
   scale = 0.99,
-  ...props 
+  ...props
 }) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => { mountedRef.current = false; };
-  }, []);
-
-  const animateScale = (toValue) => {
-    if (!mountedRef.current) return;
-    Animated.timing(scaleAnim, {
-      toValue,
-      duration: 100,
-      useNativeDriver: false,
-      easing: (t) => t * (2 - t),
-    }).start();
-  };
-
-  const handlePressIn = () => animateScale(scale);
-  const handlePressOut = () => animateScale(1);
-
-  const animatedStyle = {
-    transform: [{ scale: scaleAnim }],
-  };
+  const { scaleAnim, onPressIn: scaleIn, onPressOut: scaleOut } = usePressScale({
+    scale,
+    duration: 100,
+    disabled,
+  });
 
   return (
     <AnimatedPressable
       onPress={onPress}
       onLongPress={onLongPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      onPressEnd={handlePressOut}
+      disabled={disabled}
+      onPressIn={(e) => {
+        scaleIn();
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        scaleOut();
+        onPressOut?.(e);
+      }}
       style={({ pressed }) => [
         style,
-        animatedStyle,
-        pressed && { opacity: 0.9 },
+        { transform: [{ scale: scaleAnim }] },
+        disabled && styles.disabled,
+        pressed && !disabled && styles.cardPressed,
       ]}
       hitSlop={hitSlop}
       {...props}
@@ -250,3 +270,18 @@ export function AnimatedCard({
     </AnimatedPressable>
   );
 }
+
+const styles = StyleSheet.create({
+  disabled: {
+    opacity: 0.45,
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  cardPressed: {
+    opacity: 0.9,
+  },
+  buttonText: {
+    fontFamily: 'Ubuntu_500Medium',
+  },
+});

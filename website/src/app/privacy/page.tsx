@@ -19,7 +19,7 @@ export default function PrivacyPage() {
               <span className="badge badge-primary mb-4">Privacy Policy</span>
               <h1 id="privacy-heading" className="section-title">Privacy Policy</h1>
               <p className="section-subtitle">
-                Last updated: December {currentYear}
+                Last updated: December 20, {currentYear}
               </p>
             </header>
 
@@ -69,7 +69,7 @@ export default function PrivacyPage() {
               <section className="mb-12">
                 <h2 className="text-2xl font-bold text-[var(--foreground)] mb-4">3. Data Storage & Security</h2>
                 <p className="text-[var(--muted-foreground)] mb-4">
-                  All data is stored locally on your device using Android's SharedPreferences / iOS's UserDefaults (via AsyncStorage). No data is transmitted to any server. The app works 100% offline.
+                  All alarms, history, timers, settings and custom sounds are stored locally on your device via AsyncStorage. Core alarm functionality works offline. Network requests happen only for optional features: weather lookups (coordinates or city name sent to OpenWeatherMap when weather is loaded) and opt-in crash/usage diagnostics when you enable them in Settings.
                 </p>
                 <p className="text-[var(--muted-foreground)] mb-4">
                   On Android, data is stored in the app's private sandbox. On iOS, data is stored in the app's sandbox with Data Protection enabled.
@@ -85,7 +85,7 @@ export default function PrivacyPage() {
                   <li><strong>Notifications:</strong> Required for alarm triggers when app is closed</li>
                   <li><strong>Exact Alarms (Android):</strong> Required for precise alarm timing</li>
                   <li><strong>Camera:</strong> Used only for QR code and barcode scanning challenges, and requested only when you start one</li>
-                  <li><strong>Motion/Accelerometer:</strong> Used for shake-to-dismiss challenges</li>
+                  <li><strong>Motion/Accelerometer:</strong> Used for shake-to-dismiss challenges and optional smart-alarm sleep-phase detection</li>
                   <li><strong>NFC:</strong> Used only for NFC tag dismiss challenges, and requested only when you start one</li>
                   <li><strong>Files/Media:</strong> Used only when importing custom alarm sounds or exporting a backup</li>
                 </ul>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 const FALLBACK_THEME = {
@@ -10,6 +10,13 @@ const FALLBACK_THEME = {
   accentSoft: 'rgba(255,59,92,0.12)',
   card: '#151924',
   cardBorder: 'rgba(255,255,255,0.08)',
+};
+
+const toSoftAccent = (accent, fallback) => {
+  if (typeof accent === 'string' && /^#[0-9A-Fa-f]{6}$/.test(accent)) {
+    return `${accent}1A`;
+  }
+  return fallback;
 };
 
 /**
@@ -25,28 +32,51 @@ export default function EmptyState({
   actionIcon = 'add',
   theme,
   compact = false,
+  style,
   testID,
 }) {
   const t = { ...FALLBACK_THEME, ...(theme || {}) };
-  const usingFallback = !theme;
-  const accentSoft = theme?.accentSoft || (usingFallback ? FALLBACK_THEME.accentSoft : `${t.accent}1F`);
+  const accentSoft = theme?.accentSoft || toSoftAccent(t.accent, FALLBACK_THEME.accentSoft);
 
   return (
     <View
-      style={[styles.container, compact && styles.containerCompact]}
+      style={[styles.container, compact && styles.containerCompact, style]}
       testID={testID}
-      accessible
-      accessibilityRole="summary"
-      accessibilityLabel={`${title || 'Nothing here yet'}. ${description || ''}`.trim()}
     >
-      <View style={[styles.iconRing, { backgroundColor: accentSoft, borderColor: t.cardBorder }]}>
-        <View style={[styles.iconGlow, { backgroundColor: t.accent }]} />
-        <Ionicons name={icon} size={compact ? 22 : 28} color={t.accent} />
+      <View
+        accessible
+        accessibilityRole="summary"
+        accessibilityLabel={`${title || 'Nothing here yet'}. ${description || ''}`.trim()}
+        style={styles.summaryWrap}
+      >
+        <View
+          style={[
+            styles.iconRing,
+            compact && styles.iconRingCompact,
+            { backgroundColor: accentSoft, borderColor: t.cardBorder },
+          ]}
+        >
+          <View
+            style={[
+              styles.iconGlow,
+              compact && styles.iconGlowCompact,
+              { backgroundColor: t.accent },
+            ]}
+          />
+          <Ionicons name={icon} size={compact ? 22 : 26} color={t.accent} />
+        </View>
+
+        {!!title && (
+          <Text style={[styles.title, compact && styles.titleCompact, { color: t.text }]}>
+            {title}
+          </Text>
+        )}
+
+        {!!description && (
+          <Text style={[styles.description, { color: t.textMuted }]}>{description}</Text>
+        )}
       </View>
-      {!!title && <Text style={[styles.title, { color: t.text }]}>{title}</Text>}
-      {!!description && (
-        <Text style={[styles.description, { color: t.textMuted }]}>{description}</Text>
-      )}
+
       {!!actionLabel && !!onAction && (
         <Pressable
           onPress={onAction}
@@ -55,10 +85,15 @@ export default function EmptyState({
           testID={testID ? `${testID}-action` : undefined}
           style={({ pressed }) => [
             styles.action,
-            { backgroundColor: t.accent, opacity: pressed ? 0.8 : 1 },
+            compact && styles.actionCompact,
+            {
+              backgroundColor: t.accent,
+              transform: [{ scale: pressed ? 0.97 : 1 }],
+              opacity: pressed ? 0.85 : 1,
+            },
           ]}
         >
-          <Ionicons name={actionIcon} size={17} color="#FFFFFF" />
+          {!!actionIcon && <Ionicons name={actionIcon} size={17} color="#FFFFFF" />}
           <Text style={styles.actionText}>{actionLabel}</Text>
         </Pressable>
       )}
@@ -75,27 +110,44 @@ const styles = StyleSheet.create({
   containerCompact: {
     paddingVertical: 20,
   },
+  summaryWrap: {
+    alignItems: 'center',
+  },
   iconRing: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 60,
+    height: 60,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 14,
     overflow: 'hidden',
   },
+  iconRingCompact: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    marginBottom: 10,
+  },
   iconGlow: {
     position: 'absolute',
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    opacity: 0.12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    opacity: 0.14,
+  },
+  iconGlowCompact: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
   },
   title: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 16,
     textAlign: 'center',
+  },
+  titleCompact: {
+    fontSize: 15,
   },
   description: {
     fontFamily: 'Ubuntu_400Regular',
@@ -104,6 +156,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 6,
     maxWidth: 280,
+    opacity: 0.85,
   },
   action: {
     flexDirection: 'row',
@@ -113,6 +166,11 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderRadius: 999,
     marginTop: 18,
+  },
+  actionCompact: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    marginTop: 14,
   },
   actionText: {
     fontFamily: 'Ubuntu_500Medium',

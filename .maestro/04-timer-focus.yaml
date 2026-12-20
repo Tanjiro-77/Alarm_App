@@ -1,0 +1,43 @@
+appId: com.bydrop.alarm
+name: Timer and focus session
+---
+- launchApp:
+    clearState: true
+
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-skip-button"
+    commands:
+      - tapOn:
+          id: "onboarding-skip-button"
+
+# Timer tab: start from a 1-minute preset, pause, then resume/pause.
+- tapOn:
+    id: "tab-timer"
+- assertVisible:
+    id: "timer-preset-1m"
+- tapOn:
+    id: "timer-preset-1m"
+- assertVisible:
+    id: "timer-toggle-button"
+- tapOn:
+    id: "timer-toggle-button"
+- assertVisible: "Pause"
+- tapOn:
+    id: "timer-toggle-button"
+- assertVisible: "Start"
+
+# Focus tab: start and pause a Pomodoro session.
+- tapOn:
+    id: "tab-focus"
+- assertVisible:
+    id: "focus-toggle-button"
+- tapOn:
+    id: "focus-toggle-button"
+- assertVisible: "In Focus"
+- tapOn:
+    id: "focus-toggle-button"
+- assertVisible: "Paused"
+- tapOn:
+    id: "focus-reset-button"

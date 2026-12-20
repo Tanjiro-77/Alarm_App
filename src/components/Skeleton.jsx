@@ -1,49 +1,58 @@
-import React from 'react';
-import { View, StyleSheet, Animated, Easing } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const FALLBACK_BG = 'rgba(148, 163, 184, 0.24)';
 
 /**
- * A skeleton loading placeholder with shimmer animation
+ * A skeleton loading placeholder with smooth native-driven pulse animation.
  */
-export function Skeleton({ 
-  width, 
-  height, 
-  borderRadius = 8, 
+export function Skeleton({
+  width,
+  height,
+  borderRadius = 8,
+  theme,
+  color,
   style,
-  animationDuration = 1500 
+  animationDuration = 900,
 }) {
-  const shimmer = useRef(new Animated.Value(0)).current;
+  const pulse = useRef(new Animated.Value(0.38)).current;
 
-  React.useEffect(() => {
-    Animated.loop(
+  useEffect(() => {
+    const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(shimmer, {
-          toValue: 1,
+        Animated.timing(pulse, {
+          toValue: 0.85,
           duration: animationDuration,
-          useNativeDriver: true,
-          easing: Easing.linear,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
-        Animated.timing(shimmer, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
+        Animated.timing(pulse, {
+          toValue: 0.38,
+          duration: animationDuration,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ])
-    ).start();
-  }, [shimmer]);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, animationDuration]);
 
-  const baseColor = '#1E2434';
-  const highlightColor = '#2A3348';
-
-  const background = shimmer.interpolate({
-    inputRange: [0, 1],
-    outputRange: [baseColor, highlightColor],
-  });
+  const fill = color || theme?.switchOff || theme?.cardBorder || FALLBACK_BG;
 
   return (
     <Animated.View
+      importantForAccessibility="no-hide-descendants"
       style={[
         styles.skeleton,
-        { width, height, borderRadius, backgroundColor: background },
+        {
+          width,
+          height,
+          borderRadius,
+          backgroundColor: fill,
+          opacity: pulse,
+        },
         style,
       ]}
     />
@@ -51,25 +60,31 @@ export function Skeleton({
 }
 
 /**
- * Skeleton for alarm card
+ * Skeleton matching AlarmCard layout
  */
 export function AlarmCardSkeleton({ theme }) {
   return (
-    <View style={[
-      styles.alarmCard,
-      { backgroundColor: theme.card, borderColor: theme.cardBorder },
-    ]}>
+    <View
+      style={[
+        styles.alarmCard,
+        { backgroundColor: theme?.card, borderColor: theme?.cardBorder },
+      ]}
+      accessibilityLabel="Loading alarm"
+    >
       <View style={styles.skeletonRow}>
-        <Skeleton width={100} height={16} borderRadius={8} />
-        <Skeleton width={60} height={16} borderRadius={8} />
+        <Skeleton width={96} height={14} borderRadius={7} theme={theme} />
+        <Skeleton width={56} height={16} borderRadius={8} theme={theme} />
       </View>
-      <Skeleton width={120} height={44} borderRadius={12} style={styles.skeletonTime} />
-      <View style={styles.skeletonRow}>
-        <Skeleton width={80} height={12} borderRadius={6} />
-        <Skeleton width={80} height={12} borderRadius={6} />
-        <Skeleton width={80} height={12} borderRadius={6} />
+
+      <View style={[styles.skeletonRow, styles.skeletonMainRow]}>
+        <Skeleton width={132} height={40} borderRadius={10} theme={theme} />
+        <Skeleton width={52} height={30} borderRadius={15} theme={theme} />
       </View>
-      <Skeleton width={100} height={12} borderRadius={6} style={styles.skeletonBottom} />
+
+      <View style={[styles.skeletonRow, styles.mt8]}>
+        <Skeleton width={118} height={12} borderRadius={6} theme={theme} />
+        <Skeleton width={84} height={12} borderRadius={6} theme={theme} />
+      </View>
     </View>
   );
 }
@@ -79,81 +94,84 @@ export function AlarmCardSkeleton({ theme }) {
  */
 export function ListItemSkeleton({ theme, showAvatar = true }) {
   return (
-    <View style={styles.listItem}>
-      {showAvatar && <Skeleton width={48} height={48} borderRadius={24} />}
+    <View style={styles.listItem} accessibilityLabel="Loading item">
+      {showAvatar && <Skeleton width={40} height={40} borderRadius={12} theme={theme} />}
       <View style={styles.listItemContent}>
-        <Skeleton width="60%" height={18} borderRadius={8} />
-        <Skeleton width="40%" height={14} borderRadius={6} style={styles.mt4} />
+        <Skeleton width="62%" height={15} borderRadius={7} theme={theme} />
+        <Skeleton width="40%" height={12} borderRadius={6} theme={theme} style={styles.mt4} />
       </View>
-      <Skeleton width={60} height={20} borderRadius={8} />
+      <Skeleton width={52} height={18} borderRadius={8} theme={theme} />
     </View>
   );
 }
 
 /**
- * Skeleton for stats card
+ * Skeleton matching StatsTabScreen StatCard layout
  */
-export function StatCardSkeleton({ theme }) {
+export function StatCardSkeleton({ theme, minWidth = '46%' }) {
   return (
-    <View style={[
-      styles.statCard,
-      { backgroundColor: theme.card, borderColor: theme.cardBorder },
-    ]}>
-      <Skeleton width={36} height={36} borderRadius={12} />
-      <Skeleton width={80} height={28} borderRadius={8} style={styles.mt8} />
-      <Skeleton width={60} height={12} borderRadius={6} style={styles.mt4} />
-      <Skeleton width={100} height={10} borderRadius={5} style={styles.mt4} />
+    <View
+      style={[
+        styles.statCard,
+        {
+          minWidth,
+          backgroundColor: theme?.card,
+          borderColor: theme?.cardBorder,
+        },
+      ]}
+      accessibilityLabel="Loading statistic"
+    >
+      <View style={styles.skeletonRow}>
+        <Skeleton width={64} height={12} borderRadius={6} theme={theme} />
+        <Skeleton width={16} height={16} borderRadius={8} theme={theme} />
+      </View>
+      <Skeleton width={76} height={28} borderRadius={8} theme={theme} style={styles.mt4} />
+      <Skeleton width={96} height={11} borderRadius={5} theme={theme} style={styles.mt4} />
     </View>
   );
 }
 
 /**
- * Skeleton for timer ring
+ * Skeleton for focus / timer ring
  */
 export function TimerRingSkeleton({ theme }) {
   return (
-    <View style={[
-      styles.timerCard,
-      { backgroundColor: theme.card, borderColor: theme.cardBorder },
-    ]}>
-      <Skeleton width={228} height={228} borderRadius={114} style={styles.ringSkeleton} />
-      <Skeleton width={100} height={44} borderRadius={8} style={styles.mt16} />
+    <View
+      style={[
+        styles.timerCard,
+        { backgroundColor: theme?.card, borderColor: theme?.cardBorder },
+      ]}
+      accessibilityLabel="Loading timer"
+    >
+      <Skeleton width={110} height={14} borderRadius={7} theme={theme} />
+      <Skeleton width={228} height={228} borderRadius={114} theme={theme} style={styles.ringSkeleton} />
       <View style={styles.skeletonActions}>
-        <Skeleton width={48} height={48} borderRadius={24} />
-        <Skeleton width={140} height={50} borderRadius={25} />
-        <Skeleton width={48} height={48} borderRadius={24} />
+        <Skeleton width={44} height={44} borderRadius={15} theme={theme} />
+        <Skeleton width={132} height={48} borderRadius={24} theme={theme} />
+        <Skeleton width={44} height={44} borderRadius={15} theme={theme} />
       </View>
     </View>
   );
 }
-
-// Need to import useRef
-import { useRef } from 'react';
 
 const styles = StyleSheet.create({
   skeleton: {
     overflow: 'hidden',
   },
   alarmCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 18,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
     paddingVertical: 15,
-    marginBottom: 11,
+    marginBottom: 10,
   },
   skeletonRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
   },
-  skeletonTime: {
-    alignSelf: 'flex-start',
-    marginVertical: 2,
-  },
-  skeletonBottom: {
-    alignSelf: 'flex-end',
-    marginTop: 8,
+  skeletonMainRow: {
+    marginVertical: 8,
   },
   listItem: {
     flexDirection: 'row',
@@ -166,27 +184,29 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
-    gap: 8,
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 6,
   },
   timerCard: {
-    borderRadius: 24,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 24,
     alignItems: 'center',
   },
   ringSkeleton: {
-    marginBottom: 22,
+    marginTop: 18,
+    marginBottom: 4,
   },
   skeletonActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 16,
     marginTop: 22,
   },
   mt4: { marginTop: 4 },
   mt8: { marginTop: 8 },
-  mt16: { marginTop: 16 },
 });

@@ -7,6 +7,28 @@ import { useAlarmStore } from '../../context/AlarmContext';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatStopwatch } from '../../utils/time';
 
+const DIAL_SIZE = 228;
+const CX = DIAL_SIZE / 2;
+const CY = DIAL_SIZE / 2;
+const RADIUS = DIAL_SIZE / 2 - 10;
+
+// Pre-compute static tick geometry once so 45ms ticks don't redo trig math
+const DIAL_TICKS = Array.from({ length: 60 }, (_, i) => {
+  const deg = i * 6;
+  const isMajor = deg % 30 === 0;
+  const rad = ((deg - 90) * Math.PI) / 180;
+  const inner = RADIUS - (isMajor ? 10 : 5);
+  const outer = RADIUS - 2;
+  return {
+    deg,
+    isMajor,
+    x1: CX + Math.cos(rad) * inner,
+    y1: CY + Math.sin(rad) * inner,
+    x2: CX + Math.cos(rad) * outer,
+    y2: CY + Math.sin(rad) * outer,
+  };
+});
+
 export default function StopwatchTabScreen() {
   const insets = useSafeAreaInsets();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
@@ -28,6 +50,11 @@ export default function StopwatchTabScreen() {
     return () => clearInterval(id);
   }, [running]);
 
+  const getLiveElapsedMs = () =>
+    running
+      ? baseElapsedRef.current + (Date.now() - startEpochRef.current)
+      : elapsedMs;
+
   const toggle = () => {
     haptic('medium');
     if (running) {
@@ -41,6 +68,7 @@ export default function StopwatchTabScreen() {
   };
 
   const reset = () => {
+    if (elapsedMs === 0 && laps.length === 0) return;
     haptic('light');
     setRunning(false);
     baseElapsedRef.current = 0;
@@ -49,12 +77,14 @@ export default function StopwatchTabScreen() {
   };
 
   const recordLap = () => {
-    if (elapsedMs === 0) return;
+    const currentMs = getLiveElapsedMs();
+    if (currentMs === 0) return;
     haptic('light');
     const prevTotal = laps[0]?.totalMs || 0;
-    const splitMs = Math.max(0, elapsedMs - prevTotal);
+    const splitMs = Math.max(0, currentMs - prevTotal);
+    setElapsedMs(currentMs);
     setLaps((prev) => [
-      { id: prev.length + 1, splitMs, totalMs: elapsedMs },
+      { id: prev.length + 1, splitMs, totalMs: currentMs },
       ...prev,
     ]);
   };
@@ -71,12 +101,19 @@ export default function StopwatchTabScreen() {
   }, [laps]);
 
   const formatted = formatStopwatch(elapsedMs);
-  const size = 224;
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size / 2 - 10;
+  const currentLapSplitMs = Math.max(0, elapsedMs - (laps[0]?.totalMs || 0));
+  const currentLapFmt = formatStopwatch(currentLapSplitMs);
+
   const secondAngle = ((elapsedMs % 60000) / 60000) * 360;
-  const ticks = Array.from({ length: 60 }, (_, i) => i * 6);
+  const secondaryDisabled = !running && elapsedMs === 0;
+
+  const statusText = running
+    ? laps.length > 0
+      ? `Running · ${laps.length} ${laps.length === 1 ? 'lap' : 'laps'}`
+      : 'Running'
+    : elapsedMs > 0
+    ? `Paused · ${laps.length} ${laps.length === 1 ? 'lap' : 'laps'}`
+    : 'Ready';
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -84,7 +121,7 @@ export default function StopwatchTabScreen() {
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 16,
+            paddingTop: Math.max(insets.top, 12) + 14,
             paddingBottom: 36,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
@@ -94,52 +131,52 @@ export default function StopwatchTabScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Minimal Floating Header */}
+        {/* Header */}
         <View style={styles.headerRow}>
-          <Text style={[styles.pageTitle, { color: theme.text }]}>Chronograph</Text>
+          <View>
+            <Text style={[styles.pageTitle, { color: theme.text }]}>Chronograph</Text>
+            <Text style={[styles.headerSub, { color: running ? theme.accent : theme.textMuted }]}>
+              {statusText}
+            </Text>
+          </View>
         </View>
 
-        {/* Borderless Floating Dial + Crisp Digital Readout */}
+        {/* Dial + Digital Readout */}
         <View style={styles.dialSection}>
           <View style={styles.dialWrap}>
-            <Svg width={size} height={size}>
+            <Svg width={DIAL_SIZE} height={DIAL_SIZE}>
               <Circle
-                cx={cx}
-                cy={cy}
-                r={r}
+                cx={CX}
+                cy={CY}
+                r={RADIUS}
                 stroke={theme.cardBorder}
                 strokeWidth={1}
                 fill="none"
               />
-              {ticks.map((deg) => {
-                const isMajor = deg % 30 === 0;
-                const rad = ((deg - 90) * Math.PI) / 180;
-                const inner = r - (isMajor ? 10 : 5);
-                return (
-                  <Line
-                    key={deg}
-                    x1={cx + Math.cos(rad) * inner}
-                    y1={cy + Math.sin(rad) * inner}
-                    x2={cx + Math.cos(rad) * (r - 2)}
-                    y2={cy + Math.sin(rad) * (r - 2)}
-                    stroke={isMajor ? theme.textSecondary : theme.textMuted}
-                    strokeOpacity={isMajor ? 0.65 : 0.3}
-                    strokeWidth={isMajor ? 1.5 : 1}
-                  />
-                );
-              })}
-              <G transform={`rotate(${secondAngle} ${cx} ${cy})`}>
+              {DIAL_TICKS.map((t) => (
                 <Line
-                  x1={cx}
-                  y1={cy + 14}
-                  x2={cx}
-                  y2={cy - r + 14}
+                  key={t.deg}
+                  x1={t.x1}
+                  y1={t.y1}
+                  x2={t.x2}
+                  y2={t.y2}
+                  stroke={t.isMajor ? theme.textSecondary : theme.textMuted}
+                  strokeOpacity={t.isMajor ? 0.65 : 0.3}
+                  strokeWidth={t.isMajor ? 1.5 : 1}
+                />
+              ))}
+              <G transform={`rotate(${secondAngle} ${CX} ${CY})`}>
+                <Line
+                  x1={CX}
+                  y1={CY + 14}
+                  x2={CX}
+                  y2={CY - RADIUS + 14}
                   stroke={theme.accent}
-                  strokeWidth={1.8}
+                  strokeWidth={2}
                   strokeLinecap="round"
                 />
               </G>
-              <Circle cx={cx} cy={cy} r={3.5} fill={theme.accent} />
+              <Circle cx={CX} cy={CY} r={4} fill={theme.accent} />
             </Svg>
           </View>
 
@@ -152,12 +189,20 @@ export default function StopwatchTabScreen() {
             </Text>
           </View>
 
+          {/* Controls */}
           <View style={styles.controlsRow}>
             <Pressable
               onPress={running ? recordLap : reset}
+              disabled={secondaryDisabled}
+              accessibilityRole="button"
+              accessibilityLabel={running ? 'Record lap' : 'Reset stopwatch'}
               style={({ pressed }) => [
                 styles.secondaryBtn,
-                { borderColor: theme.cardBorder, opacity: pressed ? 0.55 : 1 },
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  opacity: secondaryDisabled ? 0.4 : pressed ? 0.6 : 1,
+                },
               ]}
             >
               <Ionicons
@@ -172,11 +217,14 @@ export default function StopwatchTabScreen() {
 
             <Pressable
               onPress={toggle}
+              accessibilityRole="button"
+              accessibilityLabel={running ? 'Pause stopwatch' : 'Start stopwatch'}
               style={({ pressed }) => [
                 styles.primaryBtn,
                 {
                   backgroundColor: running ? theme.danger : theme.accent,
-                  opacity: pressed ? 0.85 : 1,
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
+                  opacity: pressed ? 0.88 : 1,
                 },
               ]}
             >
@@ -188,18 +236,69 @@ export default function StopwatchTabScreen() {
           </View>
         </View>
 
-        {/* Clean Hairline Laps List */}
-        {laps.length > 0 && (
+        {/* Laps List */}
+        {(laps.length > 0 || elapsedMs > 0) && (
           <View style={styles.lapsSection}>
-            <Text style={[styles.lapsLabel, { color: theme.textMuted }]}>
-              LAPS ({laps.length})
-            </Text>
+            <View style={styles.lapsHeaderRow}>
+              <Text style={[styles.lapsLabel, { color: theme.textMuted }]}>
+                LAPS ({laps.length})
+              </Text>
+              {laps.length >= 2 && (
+                <View style={styles.lapLegend}>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: theme.success }]} />
+                    <Text style={[styles.legendText, { color: theme.textMuted }]}>Best</Text>
+                  </View>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: theme.danger }]} />
+                    <Text style={[styles.legendText, { color: theme.textMuted }]}>Slowest</Text>
+                  </View>
+                </View>
+              )}
+            </View>
+
             <View
               style={[
                 styles.lapsCard,
                 { backgroundColor: theme.card, borderColor: theme.cardBorder },
               ]}
             >
+              {/* Column Header */}
+              <View style={[styles.lapColHeader, { borderBottomColor: theme.cardBorder }]}>
+                <Text style={[styles.colHeaderText, styles.lapNum, { color: theme.textMuted }]}>
+                  LAP
+                </Text>
+                <Text style={[styles.colHeaderText, { color: theme.textMuted }]}>SPLIT</Text>
+                <Text style={[styles.colHeaderText, { color: theme.textMuted }]}>TOTAL</Text>
+              </View>
+
+              {/* Live In-Progress Lap */}
+              {elapsedMs > 0 && (
+                <View
+                  style={[
+                    styles.lapRow,
+                    laps.length > 0 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: theme.cardBorder,
+                    },
+                  ]}
+                >
+                  <View style={[styles.lapNumWrap, styles.lapNum]}>
+                    <View style={[styles.liveDot, { backgroundColor: theme.accent }]} />
+                    <Text style={[styles.lapNumText, { color: theme.accent }]}>
+                      Lap {laps.length + 1}
+                    </Text>
+                  </View>
+                  <Text style={[styles.lapTime, { color: theme.accent }]}>
+                    {currentLapFmt.full}
+                  </Text>
+                  <Text style={[styles.lapTotal, { color: theme.textMuted }]}>
+                    {formatted.full}
+                  </Text>
+                </View>
+              )}
+
+              {/* Recorded Laps */}
               {laps.map((lap, idx) => {
                 const splitFmt = formatStopwatch(lap.splitMs);
                 const totalFmt = formatStopwatch(lap.totalMs);
@@ -223,9 +322,14 @@ export default function StopwatchTabScreen() {
                       },
                     ]}
                   >
-                    <Text style={[styles.lapNum, { color: rowColor }]}>
-                      Lap {lap.id}
-                    </Text>
+                    <View style={[styles.lapNumWrap, styles.lapNum]}>
+                      {(isFastest || isSlowest) && (
+                        <View style={[styles.legendDot, { backgroundColor: rowColor }]} />
+                      )}
+                      <Text style={[styles.lapNumText, { color: rowColor }]}>
+                        Lap {lap.id}
+                      </Text>
+                    </View>
                     <Text style={[styles.lapTime, { color: rowColor }]}>
                       {splitFmt.full}
                     </Text>
@@ -256,9 +360,15 @@ const styles = StyleSheet.create({
     fontSize: 32,
     letterSpacing: -0.8,
   },
+  headerSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    marginTop: 2,
+    opacity: 0.8,
+  },
   dialSection: {
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 6,
   },
   dialWrap: {
     alignItems: 'center',
@@ -271,7 +381,7 @@ const styles = StyleSheet.create({
   },
   mainDigits: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 44,
+    fontSize: 46,
     letterSpacing: -1.4,
     fontVariant: ['tabular-nums'],
   },
@@ -317,17 +427,60 @@ const styles = StyleSheet.create({
   lapsSection: {
     gap: 8,
   },
+  lapsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
   lapsLabel: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
     letterSpacing: 0.8,
-    marginLeft: 4,
     opacity: 0.7,
+  },
+  lapLegend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  legendText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    opacity: 0.75,
   },
   lapsCard: {
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
+  },
+  lapColHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  colHeaderText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 10,
+    letterSpacing: 0.7,
+    opacity: 0.65,
   },
   lapRow: {
     flexDirection: 'row',
@@ -335,10 +488,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 13,
   },
+  lapNumWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   lapNum: {
+    width: 72,
+  },
+  lapNumText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    width: 68,
   },
   lapTime: {
     fontFamily: 'Ubuntu_500Medium',

@@ -23,7 +23,6 @@ import {
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { loadAlarms, loadSettings, loadHistory, loadTimers, loadWorldCityIds, saveAlarms, saveSettings, saveHistory, saveTimers, saveWorldCityIds } from '../services/storage';
-import { PrivacyPolicyScreen, TermsOfServiceScreen } from '../screens/LegalScreens';
 
 export default function SettingsScreen() {
   const router = useRouter();

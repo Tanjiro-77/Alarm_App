@@ -1,90 +1,123 @@
-# Simple Alarm App
+# ByDrop Alarm
 
-> 👨‍💻 Developed by **[Suresh Kumar Meesala](https://github.com/SureshKumarMeesala)** · 🎨 UI design by **Adrin** (credits below)
+Smart alarm clock for iOS and Android built with **Expo SDK 58**, **React Native 0.88**, **Expo Router** and **JavaScript/TypeScript**.
 
-A mobile app built with **React Native (0.88+)**, **Expo SDK 58+** and **Expo Router**, using **JavaScript and JSX (`.js`, `.jsx`)**. Every screen is built from the original Sketch design `simple-alarm-app-adrin.sketch` by **Adrin**: one route per artboard, with the artboard's layout, colours, images and text.
+ByDrop Alarm helps you wake up on time with wake-up challenges, smart wake windows, bedtime routines, sleep sounds, focus sessions, timers, world clocks and wake-history analytics. Everything is stored locally on device by default.
 
-![Simple Alarm App screens](./showcase.jpg)
+![ByDrop Alarm](./showcase.jpg)
 
-## 📱 Screens (3 design artboards)
+## Features
 
-Listed in the order of the app's flow. "Taps" is the number of tap targets wired on the screen (buttons, tabs, back arrows, list rows).
+- **Alarms**: one-time and repeating alarms, labels, custom sounds, volume/crescendo, vibration patterns, snooze controls, skip-next, quick power nap and a full-screen nightstand clock.
+- **Wake-up challenges**: math problems, memory sequence, shake-to-dismiss, QR code, NFC tag and barcode challenges with difficulty levels.
+- **Smart alarm**: accelerometer-based light-sleep detection with a configurable wake window (local only).
+- **Focus / Pomodoro**: built-in and custom presets, session statistics and weekly charts.
+- **Timer, stopwatch and world clock**: multiple timers with presets, lap timer and timezone preview.
+- **Sleep tab**: bedtime routine builder, sleep-cycle calculator and offline sleep sounds library.
+- **Wake analytics**: on-time rate, streaks, wake consistency, snooze breakdown and per-alarm effectiveness.
+- **Alarm profiles**: Work Week, Weekend, Travel and custom profiles.
+- **Custom sounds**: import MP3/WAV/M4A/AAC/OGG/FLAC files as alarm tones.
+- **App shortcuts**: long-press home-screen quick actions (create alarm, start timer, open focus) configured through the local `plugins/withAppShortcuts.js` config plugin.
+- **Personalisation**: four themes, optional 24-hour time, onboarding flow and JSON export/import.
+- **Accessibility & layout**: screen-reader hooks, reduce-motion/font-scale support, WCAG contrast helpers, adjustable slider, and responsive tablet/landscape/foldable containers.
 
-| # | Screen (artboard) | Route | Size | Taps |
-|---|---|---|---|---|
-| 1 | **Alarms** · start screen | `src/app/alarms.jsx` | 324 × 648 | 2 |
-| 2 | **Set Alarm** | `src/app/set-alarm.jsx` | 324 × 648 | 1 |
-| 3 | **Alarm Ringing** | `src/app/alarm-ringing.jsx` | 324 × 648 | 1 |
+> Home-screen widgets / Live Activities / StandBy widgets are **not** included. The earlier experimental widget configuration and preview assets were removed; only the dependency-free app shortcuts integration remains.
 
-Screenshots of every screen are in [`screenshots/`](./screenshots).
+## Tech stack
 
-## 🧩 How it's built
+| Area | Stack |
+|---|---|
+| App framework | Expo SDK 58, React Native 0.88, Expo Router |
+| Language | JavaScript / JSX + TypeScript hooks |
+| Storage | `@react-native-async-storage/async-storage` |
+| Alarms & timers | `expo-notifications`, `expo-task-manager`, `expo-audio` |
+| Challenges | `expo-camera` (`CameraView`), `react-native-nfc-manager`, `expo-sensors` |
+| UI | `react-native-svg`, `expo-linear-gradient`, `expo-blur`, Ubuntu Google Font |
+| Testing | Jest + `jest-expo` + React Native Testing Library, Maestro E2E flows |
+| CI/CD | GitHub Actions, EAS Build / EAS Submit |
 
-- `src/screens/*.json`: each design artboard converted to screen data (vector shapes, gradients, image fills, masks, shadows, blurs and rich text, positioned as in the design), plus its tap targets
-- `src/sketch/SketchScreen.jsx`: draws a screen at the device's width with `react-native-svg`, native `Text`/`TextInput` and `expo-blur`, and handles navigation between screens
-- `src/app/`: Expo Router routes, one per artboard (`index.jsx` opens the start screen)
-- `assets/images/`: images used by the design
-
-## 🛠️ Tech Stack
-
-- **Framework**: React Native 0.88+ / Expo SDK 58+
-- **Navigation**: Expo Router (file-based routing)
-- **Language**: JavaScript & JSX (`.js`, `.jsx`)
-- **Rendering**: `react-native-svg`, `expo-blur`
-- **Fonts**: Google Fonts via `@expo-google-fonts` (Ubuntu), standing in for the design's original fonts where those aren't free
-
-<!-- run-locally:start -->
-
-## ▶️ Run locally
+## Getting started
 
 ```bash
 npm install
+cp .env.example .env.local   # optional: configure domain, weather, telemetry
 npx expo start
 ```
 
-Then press `i` for the iOS simulator, `a` for Android, or `w` for the web, or scan the QR code with Expo Go.
+Press `i` (iOS simulator), `a` (Android emulator) or `w` (web), or scan the QR code with Expo Go. Camera, NFC, native app shortcuts and native notification behaviour should be tested in a development build:
 
-<!-- run-locally:end -->
+```bash
+npx eas-cli build --profile development --platform all
+```
 
-<!-- developer:start -->
+See [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) for the full account, domain, environment and release setup.
 
-## 👨‍💻 Developer
+## Environment variables
 
-This React Native app was developed by **Suresh Kumar Meesala**.
+All variables are optional for local development; see [`.env.example`](./.env.example).
 
-| | |
+| Variable | Purpose |
 |---|---|
-| Developer | [Suresh Kumar Meesala](https://github.com/SureshKumarMeesala) |
-| GitHub | [@SureshKumarMeesala](https://github.com/SureshKumarMeesala) |
-| Organization | [FreeAppSource](https://github.com/FreeAppSource) |
-| Repository | <https://github.com/FreeAppSource/simple-alarm-app> |
+| `EXPO_PUBLIC_APP_DOMAIN` | Host used for iOS Universal Links and Android App Links (adds `associatedDomains` and auto-verify intent filters through `app.config.js`). |
+| `EXPO_OWNER` / `EAS_PROJECT_ID` | Optional overrides for the Expo account / EAS project already present in `app.json`. |
+| `EXPO_PUBLIC_OPENWEATHER_API_KEY` | Enables live weather from OpenWeatherMap; without it the app uses deterministic demo data. |
+| `EXPO_PUBLIC_SENTRY_DSN` | Optional Sentry DSN. `@sentry/react-native` is lazily required only when a DSN is provided and the user opts in. |
+| `EXPO_PUBLIC_ANALYTICS_ENDPOINT` | Optional privacy-friendly event endpoint; telemetry stays off until the user enables diagnostics in Settings. |
 
-<!-- developer:end -->
+## Permissions
 
----
+- **Notifications / exact alarms / full-screen intent / wake lock / boot completed** — alarm scheduling and reliable ringing.
+- **Camera** — QR code and barcode wake-up challenges only.
+- **Motion sensors** — shake-to-dismiss challenges and smart wake.
+- **NFC** — NFC tag dismiss challenges.
+- **File/media access** — custom sound import and JSON export/import only.
 
-<!-- design-credits:start -->
+Microphone, Face ID and Android body-sensor/foreground-service permissions have been removed because the app does not use them.
 
-## 🎨 Design Credits
+## Quality checks
 
-This app is based on the free **Simple Alarm App Concept** design by **Adrin**, downloaded from Sketch App Sources. All visual design credit goes to the designer. The screens are reproduced from the original Sketch file; fonts that aren't free are replaced with similar Google Fonts, so some details may differ slightly from the original.
+```bash
+npm run lint          # ESLint (Expo config)
+npm run typecheck     # TypeScript check
+npm test              # Jest unit/component tests
+npm run test:ci       # CI mode with coverage
+npx expo-doctor       # Expo project health checks
+npm run generate-assets  # Regenerate OG image + Play feature graphic placeholders (Windows)
+```
 
-| | |
-|---|---|
-| Designer | [Adrin](https://www.sketchappsources.com/contributor/adrin) |
-| Original design | [Simple Alarm App Concept](https://dribbble.com/shots/7753070-Free-Download-Alarm-application-Sketch-APP) |
-| Downloaded from | [Sketch App Sources](https://www.sketchappsources.com/free-source/4171-alarm-app-concept-sketch-freebie-resource.html) |
-| Dribbble | <http://www.dribbble.com/adrin> |
-| Website | <https://codepen.io/mahdixco> |
-| Original file | `simple-alarm-app-adrin.sketch` |
-| License / usage | Not stated on the page. Free download; give credit (Sketch App Sources Terms). Confirm with the designer before commercial use. The original source page no longer exists. |
+Maestro E2E flows live in [`.maestro/`](./.maestro) (create alarm, ringing + math challenge, plain ringing, timer/focus, stats/settings). See [`docs/TESTING.md`](./docs/TESTING.md).
 
-**Attribution:**
+## CI/CD
 
-> UI design: "Simple Alarm App Concept" by Adrin (https://dribbble.com/shots/7753070-Free-Download-Alarm-application-Sketch-APP), downloaded from Sketch App Sources (https://www.sketchappsources.com/free-source/4171-alarm-app-concept-sketch-freebie-resource.html).
+- [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — lint, typecheck, Jest with coverage, `expo-doctor`, plus website lint/build on pull requests and pushes to `main`.
+- [`.github/workflows/eas-build.yml`](./.github/workflows/eas-build.yml) — EAS production build on `v*` tags or manual dispatch (requires the `EXPO_TOKEN` repository secret).
+- [`.github/workflows/eas-submit.yml`](./.github/workflows/eas-submit.yml) — manually dispatched EAS Submit to TestFlight / Play (requires store credentials configured in EAS).
 
-The original design source files are not included in this repository; get them from the links above. This app's **code** is released under the [MIT License](./LICENSE); the visual design remains the designer's (see [NOTICE](./NOTICE)).
+## Project structure
 
-Photos, brand logos and avatars inside the design may belong to third parties and are not covered by the designer's permission.
+```
+src/app/                 Expo Router screens and tab layout
+src/components/          UI components, challenges, accessibility helpers
+src/context/             AlarmContext (alarms, timers, settings, history, ringing)
+src/constants/           Sounds, weather cities, challenge definitions, themes
+src/hooks/               Responsive layout, accessibility, app shortcuts
+src/services/            Scheduler, audio engine, storage, telemetry, weather, shortcuts
+src/utils/               Time helpers and wake analytics
+plugins/                 Expo config plugins (alarm capabilities, app shortcuts)
+scripts/                 Sound + store asset generation scripts
+website/                 Next.js marketing site (privacy/terms, download, .well-known templates)
+store-assets/            Generated Play feature graphic placeholder to replace before release
+.maestro/                Maestro E2E flows
+docs/                    Deployment, store submission and testing guides
+```
 
-<!-- design-credits:end -->
+## Documentation
+
+- [Deployment & release](./docs/DEPLOYMENT.md)
+- [Store submission checklist](./docs/STORE_SUBMISSION_CHECKLIST.md)
+- [Testing & E2E](./docs/TESTING.md)
+- [TODO / manual follow-ups](./TODO.md)
+
+## Credits & license
+
+Code released under the [MIT License](./LICENSE). Original visual design inspiration: **Simple Alarm App Concept** by **Adrin** — see [NOTICE](./NOTICE) for design credit and third-party asset scope. App icon, generated Open Graph image and Play feature graphic placeholder are project assets; replace the generated placeholders with final artwork before store submission.

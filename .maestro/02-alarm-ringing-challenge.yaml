@@ -1,0 +1,59 @@
+appId: com.bydrop.alarm
+name: Alarm ringing with math challenge
+---
+- launchApp:
+    clearState: true
+
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-skip-button"
+    commands:
+      - tapOn:
+          id: "onboarding-skip-button"
+
+# Create an alarm with the Math (Easy) wake-up challenge.
+- tapOn:
+    id: "add-alarm-fab"
+- assertVisible: "New Alarm"
+- scrollUntilVisible:
+    element:
+      id: "challenge-row"
+    direction: DOWN
+- tapOn:
+    id: "challenge-row"
+- tapOn:
+    id: "challenge-selector-card"
+- tapOn:
+    id: "challenge-option-math"
+- tapOn:
+    id: "challenge-difficulty-Easy"
+- tapOn:
+    id: "challenge-modal-close"
+- tapOn:
+    id: "challenge-sheet-done"
+- tapOn:
+    id: "save-alarm-button"
+- assertVisible:
+    id: "alarm-card-.*"
+
+# Preview the ringing screen from the alarm card action sheet.
+- tapOn:
+    id: "alarm-more-.*"
+- assertVisible: "Preview Alarm Ring"
+- tapOn:
+    id: "preview-alarm-action"
+
+# A challenge alarm replaces the stop/slide controls with the challenge and a snooze button.
+- assertVisible: "Solve to dismiss"
+- tapOn:
+    id: "math-key-1"
+- assertVisible:
+    id: "math-submit-button"
+- tapOn:
+    id: "math-key-backspace"
+
+# Snooze returns to the alarms tab and shows the snooze banner.
+- tapOn:
+    id: "alarm-snooze-button"
+- assertVisible: "Snoozed.*"

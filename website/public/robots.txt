@@ -1,8 +1,0 @@
-# robots.txt for ByDrop Alarm
-User-agent: *
-Allow: /
-Disallow: /api/
-Disallow: /_next/
-Disallow: /static/
-
-Sitemap: https://bydrop.alarm/sitemap.xml

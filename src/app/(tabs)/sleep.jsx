@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -24,19 +24,31 @@ import {
   getNextEnabledAlarm,
 } from '../../utils/time';
 import { loadSettings, saveSettings } from '../../services/storage';
-import { useScreenReader, useReduceMotion, getAccessibilityProps, A11Y_CONFIGS } from '../../hooks/useAccessibility';
 
 const ROUTINE_STEPS = [
   { id: 'dim_lights', name: 'Dim Lights', icon: 'sunny-outline', defaultDuration: 5, color: '#F59E0B' },
   { id: 'no_screens', name: 'No Screens', icon: 'phone-portrait-outline', defaultDuration: 30, color: '#EF4444' },
   { id: 'stretch', name: 'Light Stretch', icon: 'body-outline', defaultDuration: 10, color: '#10B981' },
-  { id: 'breathing', name: 'Breathing Exercise', icon: 'medkit-outline', defaultDuration: 5, color: '#3B82F6' },
+  { id: 'breathing', name: 'Breathing', icon: 'medkit-outline', defaultDuration: 5, color: '#3B82F6' },
   { id: 'reading', name: 'Read a Book', icon: 'book-outline', defaultDuration: 20, color: '#8B5CF6' },
   { id: 'journal', name: 'Journaling', icon: 'create-outline', defaultDuration: 10, color: '#EC4899' },
   { id: 'meditation', name: 'Meditation', icon: 'sparkles-outline', defaultDuration: 10, color: '#06B6D4' },
-  { id: 'skincare', name: 'Skincare Routine', icon: 'sparkles', defaultDuration: 10, color: '#F97316' },
-  { id: 'custom', name: 'Custom Activity', icon: 'add-circle-outline', defaultDuration: 15, color: '#64748B' },
+  { id: 'skincare', name: 'Skincare', icon: 'water-outline', defaultDuration: 10, color: '#F97316' },
 ];
+
+const SOUND_DURATIONS = [15, 30, 45, 60];
+
+const getSleepDurationLabel = (bedH, bedM, wakeH, wakeM) => {
+  const bedTotal = bedH * 60 + bedM;
+  const wakeTotal = wakeH * 60 + wakeM;
+  const diff = (wakeTotal - bedTotal + 1440) % 1440 || 1440;
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+};
+
+const formatDisplayTime = (parts) =>
+  `${parts.time}${parts.period ? ` ${parts.period}` : ''}`;
 
 export default function SleepTabScreen() {
   const insets = useSafeAreaInsets();
@@ -46,35 +58,54 @@ export default function SleepTabScreen() {
   const [nightstandOpen, setNightstandOpen] = useState(false);
   const [cyclesOpen, setCyclesOpen] = useState(false);
   const [routineOpen, setRoutineOpen] = useState(false);
+  const [soundSheetOpen, setSoundSheetOpen] = useState(false);
+
   const [soundPlaying, setSoundPlaying] = useState(false);
   const [selectedSoundId, setSelectedSoundId] = useState('sleep_rain');
   const [soundMins, setSoundMins] = useState(30);
-  const [soundSheetOpen, setSoundSheetOpen] = useState(false);
+  const [previewingId, setPreviewingId] = useState(null);
+  const previewTimerRef = useRef(null);
+
   const [routineSteps, setRoutineSteps] = useState([]);
   const [routineReminderEnabled, setRoutineReminderEnabled] = useState(false);
   const [routineReminderTime, setRoutineReminderTime] = useState({ hour: 21, minute: 30 });
+  const [customStepName, setCustomStepName] = useState('');
 
-  // Load routine from settings on mount
-  React.useEffect(() => {
+  const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
+
+  // Load saved routine on mount
+  useEffect(() => {
+    let mounted = true;
     const loadRoutine = async () => {
       const stored = await loadSettings();
-      if (stored.bedtimeRoutine) {
+      if (mounted && stored?.bedtimeRoutine) {
         setRoutineSteps(stored.bedtimeRoutine.steps || []);
-        setRoutineReminderEnabled(stored.bedtimeRoutine.reminderEnabled || false);
-        setRoutineReminderTime(stored.bedtimeRoutine.reminderTime || { hour: 21, minute: 30 });
+        setRoutineReminderEnabled(Boolean(stored.bedtimeRoutine.reminderEnabled));
+        setRoutineReminderTime(
+          stored.bedtimeRoutine.reminderTime || { hour: 21, minute: 30 }
+        );
       }
     };
     loadRoutine();
+    return () => {
+      mounted = false;
+      if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
+    };
   }, []);
 
-  const saveRoutine = async () => {
+  const persistRoutine = async (
+    nextSteps = routineSteps,
+    nextEnabled = routineReminderEnabled,
+    nextTime = routineReminderTime
+  ) => {
+    const routinePayload = {
+      steps: nextSteps,
+      reminderEnabled: nextEnabled,
+      reminderTime: nextTime,
+    };
     await saveSettings({
       ...settings,
-      bedtimeRoutine: {
-        steps: routineSteps,
-        reminderEnabled: routineReminderEnabled,
-        reminderTime: routineReminderTime,
-      },
+      bedtimeRoutine: routinePayload,
     });
   };
 
@@ -88,6 +119,21 @@ export default function SleepTabScreen() {
     settings.bedtimeHour,
     settings.bedtimeMinute,
     settings.use24Hour
+  );
+  const sleepDurationLabel = useMemo(
+    () =>
+      getSleepDurationLabel(
+        settings.bedtimeHour,
+        settings.bedtimeMinute,
+        settings.wakeTargetHour,
+        settings.wakeTargetMinute
+      ),
+    [
+      settings.bedtimeHour,
+      settings.bedtimeMinute,
+      settings.wakeTargetHour,
+      settings.wakeTargetMinute,
+    ]
   );
 
   const cycles = useMemo(
@@ -120,14 +166,74 @@ export default function SleepTabScreen() {
     });
   };
 
+  const stopPreview = async () => {
+    if (previewTimerRef.current) {
+      clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+    if (previewingId) {
+      setPreviewingId(null);
+      if (!soundPlaying) {
+        await audioEngine.stopSleepAmbience();
+      } else {
+        await audioEngine.startSleepAmbience(selectedSoundId, 0.5, soundMins);
+      }
+    }
+  };
+
+  const handlePreviewSound = async (soundId) => {
+    haptic('light');
+    if (previewTimerRef.current) {
+      clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+
+    if (previewingId === soundId) {
+      await stopPreview();
+      return;
+    }
+
+    setPreviewingId(soundId);
+    await audioEngine.startSleepAmbience(soundId, 0.5, 1);
+    previewTimerRef.current = setTimeout(async () => {
+      setPreviewingId(null);
+      if (!soundPlaying) {
+        await audioEngine.stopSleepAmbience();
+      } else {
+        await audioEngine.startSleepAmbience(selectedSoundId, 0.5, soundMins);
+      }
+    }, 3500);
+  };
+
+  const closeSoundSheet = async () => {
+    await stopPreview();
+    setSoundSheetOpen(false);
+  };
+
   const toggleSound = async () => {
     haptic('medium');
+    if (previewTimerRef.current) {
+      clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+      setPreviewingId(null);
+    }
+
     if (soundPlaying) {
       await audioEngine.stopSleepAmbience();
       setSoundPlaying(false);
     } else {
       await audioEngine.startSleepAmbience(selectedSoundId, 0.5, soundMins);
       setSoundPlaying(true);
+    }
+  };
+
+  const cycleSoundDuration = async () => {
+    haptic('light');
+    const idx = SOUND_DURATIONS.indexOf(soundMins);
+    const nextMins = SOUND_DURATIONS[(idx + 1) % SOUND_DURATIONS.length];
+    setSoundMins(nextMins);
+    if (soundPlaying) {
+      await audioEngine.startSleepAmbience(selectedSoundId, 0.5, nextMins);
     }
   };
 
@@ -145,7 +251,7 @@ export default function SleepTabScreen() {
       snoozeMinutes: 3,
       snoozeOnStop: true,
     });
-    Alert.alert('Alarm Created', `Scheduled for ${wakeParts.time} ${wakeParts.period}`.trim());
+    Alert.alert('Alarm Created', `Scheduled for ${formatDisplayTime(wakeParts)}`);
   };
 
   const routineReminderParts = formatTimeParts(
@@ -156,23 +262,37 @@ export default function SleepTabScreen() {
 
   const addRoutineStep = (stepId) => {
     const stepDef = ROUTINE_STEPS.find((s) => s.id === stepId);
-    if (!stepDef) return;
-    
-    const exists = routineSteps.find((s) => s.id === stepId);
-    if (exists && stepId !== 'custom') return;
-    
+    if (!stepDef || routineSteps.some((s) => s.id === stepId)) return;
+
     haptic('light');
     setRoutineSteps((prev) => [
       ...prev,
       {
-        id: stepId === 'custom' ? `custom_${Date.now()}` : stepId,
+        id: stepDef.id,
         name: stepDef.name,
         icon: stepDef.icon,
         duration: stepDef.defaultDuration,
         color: stepDef.color,
-        custom: stepId === 'custom',
       },
     ]);
+  };
+
+  const addCustomRoutineStep = () => {
+    const trimmed = customStepName.trim();
+    if (!trimmed) return;
+    haptic('light');
+    setRoutineSteps((prev) => [
+      ...prev,
+      {
+        id: `custom_${Date.now()}`,
+        name: trimmed,
+        icon: 'sparkles-outline',
+        duration: 10,
+        color: '#64748B',
+        custom: true,
+      },
+    ]);
+    setCustomStepName('');
   };
 
   const removeRoutineStep = (id) => {
@@ -181,16 +301,30 @@ export default function SleepTabScreen() {
   };
 
   const updateStepDuration = (id, duration) => {
-    setRoutineSteps((prev) => prev.map((s) => s.id === id ? { ...s, duration: Math.max(1, duration) } : s));
+    haptic('light');
+    setRoutineSteps((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, duration: Math.max(1, Math.min(120, duration)) } : s))
+    );
   };
 
   const moveStep = (fromIndex, toIndex) => {
+    if (toIndex < 0 || toIndex >= routineSteps.length) return;
+    haptic('light');
     setRoutineSteps((prev) => {
-      const newSteps = [...prev];
-      const [removed] = newSteps.splice(fromIndex, 1);
-      newSteps.splice(toIndex, 0, removed);
-      return newSteps;
+      const next = [...prev];
+      const [removed] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, removed);
+      return next;
     });
+  };
+
+  const stepRoutineReminder = (deltaMins) => {
+    haptic('light');
+    const total = routineReminderTime.hour * 60 + routineReminderTime.minute + deltaMins;
+    const normalized = ((total % 1440) + 1440) % 1440;
+    const nextTime = { hour: Math.floor(normalized / 60), minute: normalized % 60 };
+    setRoutineReminderTime(nextTime);
+    persistRoutine(routineSteps, routineReminderEnabled, nextTime);
   };
 
   const totalRoutineMinutes = routineSteps.reduce((sum, s) => sum + s.duration, 0);
@@ -201,7 +335,7 @@ export default function SleepTabScreen() {
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 18,
+            paddingTop: Math.max(insets.top, 12) + 14,
             paddingBottom: 40,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
@@ -211,77 +345,266 @@ export default function SleepTabScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Ultra-Minimal Floating Header */}
+        {/* Header */}
         <View style={styles.header}>
-          <Text style={[styles.pageTitle, { color: theme.text }]}>Sleep</Text>
+          <View>
+            <Text style={[styles.pageTitle, { color: theme.text }]}>Sleep</Text>
+            <Text style={[styles.headerSub, { color: theme.textMuted }]}>
+              Target {sleepDurationLabel} · {formatDisplayTime(bedParts)} → {formatDisplayTime(wakeParts)}
+            </Text>
+          </View>
+
           <View style={styles.headerActions}>
             <Pressable
               onPress={() => {
                 haptic('light');
                 setCyclesOpen(true);
               }}
-              hitSlop={10}
-              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.4 : 1 }]}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Sleep cycle calculator"
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  opacity: pressed ? 0.55 : 1,
+                },
+              ]}
             >
-              <Ionicons name="analytics-outline" size={20} color={theme.textSecondary} />
+              <Ionicons name="analytics-outline" size={18} color={theme.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => {
                 haptic('light');
                 setRoutineOpen(true);
               }}
-              hitSlop={10}
-              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.4 : 1 }]}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Bedtime routine"
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  opacity: pressed ? 0.55 : 1,
+                },
+              ]}
             >
-              <Ionicons name="list-outline" size={20} color={theme.textSecondary} />
+              <Ionicons name="list-outline" size={18} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
 
-        {/* Flat Bedside Trigger Row */}
-        <Pressable
-          onPress={() => setNightstandOpen(true)}
-          style={({ pressed }) => [
-            styles.flatRow,
-            { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.55 : 1 },
-          ]}
-        >
-          <View style={styles.leftRow}>
-            <Ionicons name="moon-outline" size={18} color={theme.accent} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>Nightstand Clock</Text>
-              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                Pure black bedside display
+        {/* Sleep Schedule Card */}
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View style={styles.scheduleTop}>
+            <View style={styles.scheduleBlock}>
+              <View style={styles.scheduleLabelRow}>
+                <Ionicons name="bed-outline" size={14} color={theme.accent} />
+                <Text style={[styles.scheduleLabel, { color: theme.textMuted }]}>BEDTIME</Text>
+              </View>
+              <Text style={[styles.scheduleTime, { color: theme.text }]}>
+                {formatDisplayTime(bedParts)}
               </Text>
+              <View style={styles.miniStepper}>
+                <Pressable
+                  onPress={() => stepBedtime(-15)}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.miniStepBtn,
+                    { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  ]}
+                >
+                  <Text style={[styles.miniStepText, { color: theme.textSecondary }]}>-15m</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => stepBedtime(15)}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.miniStepBtn,
+                    { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  ]}
+                >
+                  <Text style={[styles.miniStepText, { color: theme.textSecondary }]}>+15m</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.durationPillWrap}>
+              <View style={[styles.durationPill, { backgroundColor: `${theme.accent}1A` }]}>
+                <Text style={[styles.durationPillText, { color: theme.accent }]}>
+                  {sleepDurationLabel}
+                </Text>
+              </View>
+            </View>
+
+            <View style={[styles.scheduleBlock, { alignItems: 'flex-end' }]}>
+              <View style={styles.scheduleLabelRow}>
+                <Ionicons name="sunny-outline" size={14} color={theme.secondary} />
+                <Text style={[styles.scheduleLabel, { color: theme.textMuted }]}>WAKE UP</Text>
+              </View>
+              <Text style={[styles.scheduleTime, { color: theme.text }]}>
+                {formatDisplayTime(wakeParts)}
+              </Text>
+              <View style={styles.miniStepper}>
+                <Pressable
+                  onPress={() => stepWakeTarget(-15)}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.miniStepBtn,
+                    { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  ]}
+                >
+                  <Text style={[styles.miniStepText, { color: theme.textSecondary }]}>-15m</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => stepWakeTarget(15)}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.miniStepBtn,
+                    { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  ]}
+                >
+                  <Text style={[styles.miniStepText, { color: theme.textSecondary }]}>+15m</Text>
+                </Pressable>
+              </View>
             </View>
           </View>
-          <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.5 }} />
-        </Pressable>
 
-        {/* Weather */}
-        <View style={styles.weatherWrap}>
-          <WeatherCard
-            location={{ city: 'Current Location' }}
-            theme={theme}
-            compact={false}
-            showDetails={true}
-          />
+          <View style={[styles.cardDivider, { backgroundColor: theme.cardBorder }]} />
+
+          <View style={styles.rowBetween}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Bedtime Reminder</Text>
+              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                Daily nudge at {formatDisplayTime(bedParts)}
+              </Text>
+            </View>
+            <GlowSwitch
+              value={settings.bedtimeReminderEnabled}
+              onValueChange={() => {
+                haptic('medium');
+                updateSettings({ bedtimeReminderEnabled: !settings.bedtimeReminderEnabled });
+              }}
+              theme={theme}
+            />
+          </View>
         </View>
 
-        {/* Bedtime Routine Section (Flat Hairline) */}
-        <View style={[styles.sectionBlock, { borderBottomColor: theme.cardBorder }]}>
+        {/* Weather */}
+        <WeatherCard
+          location={{ city: 'Current Location' }}
+          theme={theme}
+          compact={false}
+          showDetails={true}
+        />
+
+        {/* Quick Tools Group: Nightstand + Sleep Sounds */}
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Pressable
-            onPress={() => setRoutineOpen(true)}
-            style={({ pressed }) => [styles.sectionTopRow, { opacity: pressed ? 0.55 : 1 }]}
+            onPress={() => {
+              haptic('light');
+              setNightstandOpen(true);
+            }}
+            style={({ pressed }) => [
+              styles.groupRow,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
             <View style={styles.leftRow}>
-              <Ionicons name="list-outline" size={18} color={theme.textSecondary} />
+              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.accent}1A` }]}>
+                <Ionicons name="moon-outline" size={16} color={theme.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Nightstand Clock</Text>
+                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                  Pure black bedside display
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.55 }} />
+          </Pressable>
+
+          <View style={[styles.groupRow, { borderBottomWidth: 0 }]}>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                setSoundSheetOpen(true);
+              }}
+              style={({ pressed }) => [styles.leftRow, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.secondary}1A` }]}>
+                <Ionicons name="musical-notes-outline" size={16} color={theme.secondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Sleep Sounds</Text>
+                <Text
+                  style={[
+                    styles.rowSub,
+                    { color: soundPlaying ? theme.accent : theme.textMuted },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {getSleepSound(selectedSoundId).name}
+                  {soundPlaying ? ` • Playing (${soundMins}m)` : ''}
+                </Text>
+              </View>
+            </Pressable>
+
+            <View style={styles.soundControls}>
+              <Pressable
+                onPress={cycleSoundDuration}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.durationChip,
+                  { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                ]}
+              >
+                <Text style={[styles.stepText, { color: theme.textSecondary }]}>{soundMins}m</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={toggleSound}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.playCircle,
+                  {
+                    backgroundColor: soundPlaying ? theme.accent : 'transparent',
+                    borderColor: soundPlaying ? theme.accent : theme.cardBorder,
+                    opacity: pressed ? 0.65 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={soundPlaying ? 'pause' : 'play'}
+                  size={14}
+                  color={soundPlaying ? '#FFFFFF' : theme.text}
+                />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+
+        {/* Bedtime Routine Card */}
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              setRoutineOpen(true);
+            }}
+            style={({ pressed }) => [styles.rowBetween, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <View style={styles.leftRow}>
+              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.success}1A` }]}>
+                <Ionicons name="list-outline" size={16} color={theme.success} />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Bedtime Routine</Text>
                 <Text style={[styles.rowSub, { color: theme.textMuted }]}>
                   {routineSteps.length > 0
-                    ? `${routineSteps.length} steps • ${totalRoutineMinutes}m`
-                    : 'Not configured'}
+                    ? `${routineSteps.length} steps • ${totalRoutineMinutes}m wind-down`
+                    : 'Build a wind-down checklist'}
                 </Text>
               </View>
             </View>
@@ -292,10 +615,13 @@ export default function SleepTabScreen() {
 
           {routineSteps.length > 0 && (
             <View style={styles.routinePreview}>
-              {routineSteps.slice(0, 3).map((step) => (
+              {routineSteps.slice(0, 4).map((step) => (
                 <View key={step.id} style={styles.routineStepPreview}>
                   <View style={[styles.stepDot, { backgroundColor: step.color }]} />
-                  <Text style={[styles.stepPreviewName, { color: theme.textSecondary }]} numberOfLines={1}>
+                  <Text
+                    style={[styles.stepPreviewName, { color: theme.textSecondary }]}
+                    numberOfLines={1}
+                  >
                     {step.name}
                   </Text>
                   <Text style={[styles.stepPreviewDuration, { color: theme.textMuted }]}>
@@ -303,106 +629,13 @@ export default function SleepTabScreen() {
                   </Text>
                 </View>
               ))}
-              {routineSteps.length > 3 && (
+              {routineSteps.length > 4 && (
                 <Text style={[styles.stepPreviewMore, { color: theme.textMuted }]}>
-                  +{routineSteps.length - 3} more
+                  +{routineSteps.length - 4} more steps
                 </Text>
               )}
             </View>
           )}
-        </View>
-
-        {/* Bedtime Reminder */}
-        <View style={[styles.flatRow, { borderBottomColor: theme.cardBorder }]}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Bedtime Reminder</Text>
-            <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-              Daily at {bedParts.time} {bedParts.period}
-            </Text>
-          </View>
-          <GlowSwitch
-            value={settings.bedtimeReminderEnabled}
-            onValueChange={() => {
-              haptic('medium');
-              updateSettings({ bedtimeReminderEnabled: !settings.bedtimeReminderEnabled });
-            }}
-            theme={theme}
-          />
-        </View>
-
-        {/* Bedtime Adjust */}
-        <View style={[styles.flatRow, { borderBottomColor: theme.cardBorder }]}>
-          <Text style={[styles.rowTitle, { color: theme.textSecondary }]}>Bedtime</Text>
-          <View style={styles.stepRow}>
-            <Pressable
-              onPress={() => stepBedtime(-15)}
-              hitSlop={10}
-              style={({ pressed }) => [styles.ghostStepBtn, { opacity: pressed ? 0.4 : 1 }]}
-            >
-              <Text style={[styles.stepText, { color: theme.textMuted }]}>-15m</Text>
-            </Pressable>
-            <Text style={[styles.timeVal, { color: theme.text }]}>
-              {bedParts.time} {bedParts.period}
-            </Text>
-            <Pressable
-              onPress={() => stepBedtime(15)}
-              hitSlop={10}
-              style={({ pressed }) => [styles.ghostStepBtn, { opacity: pressed ? 0.4 : 1 }]}
-            >
-              <Text style={[styles.stepText, { color: theme.textMuted }]}>+15m</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Sleep Sounds */}
-        <View style={[styles.flatRow, { borderBottomWidth: 0 }]}>
-          <Pressable
-            onPress={() => setSoundSheetOpen(true)}
-            style={({ pressed }) => [{ flex: 1, paddingRight: 12, opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Sleep Sounds</Text>
-            <Text style={[styles.rowSub, { color: soundPlaying ? theme.accent : theme.textMuted }]} numberOfLines={1}>
-              {getSleepSound(selectedSoundId).name}
-              {soundPlaying ? ` • ${soundMins}m` : ''}
-            </Text>
-          </Pressable>
-
-          <View style={styles.soundControls}>
-            <Pressable
-              onPress={() => setSoundMins((m) => (m === 30 ? 45 : m === 45 ? 60 : 30))}
-              hitSlop={10}
-              style={({ pressed }) => [styles.ghostStepBtn, { opacity: pressed ? 0.4 : 1 }]}
-            >
-              <Text style={[styles.stepText, { color: theme.textMuted }]}>{soundMins}m</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setSoundSheetOpen(true)}
-              hitSlop={10}
-              style={({ pressed }) => [styles.iconBtnSmall, { opacity: pressed ? 0.4 : 1 }]}
-            >
-              <Ionicons name="musical-notes-outline" size={17} color={theme.textSecondary} />
-            </Pressable>
-
-            <Pressable
-              onPress={toggleSound}
-              hitSlop={10}
-              style={({ pressed }) => [
-                styles.playCircle,
-                {
-                  backgroundColor: soundPlaying ? theme.accent : 'transparent',
-                  borderColor: soundPlaying ? theme.accent : theme.cardBorder,
-                  opacity: pressed ? 0.6 : 1,
-                },
-              ]}
-            >
-              <Ionicons
-                name={soundPlaying ? 'pause' : 'play'}
-                size={14}
-                color={soundPlaying ? '#FFFFFF' : theme.text}
-              />
-            </Pressable>
-          </View>
         </View>
       </ScrollView>
 
@@ -410,7 +643,7 @@ export default function SleepTabScreen() {
       <Modal
         visible={cyclesOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setCyclesOpen(false)}
       >
         <Pressable style={styles.backdrop} onPress={() => setCyclesOpen(false)}>
@@ -418,7 +651,11 @@ export default function SleepTabScreen() {
             onPress={() => {}}
             style={[
               styles.sheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              {
+                backgroundColor: theme.bgSecondary,
+                borderColor: theme.cardBorder,
+                paddingBottom: sheetBottomPad,
+              },
             ]}
           >
             <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
@@ -448,7 +685,7 @@ export default function SleepTabScreen() {
                     <Ionicons name="remove" size={16} color={theme.textSecondary} />
                   </Pressable>
                   <Text style={[styles.timeVal, { color: theme.accent }]}>
-                    {wakeParts.time} {wakeParts.period}
+                    {formatDisplayTime(wakeParts)}
                   </Text>
                   <Pressable
                     onPress={() => stepWakeTarget(15)}
@@ -476,8 +713,10 @@ export default function SleepTabScreen() {
                     style={({ pressed }) => [
                       styles.cycleChip,
                       {
-                        borderColor: theme.cardBorder,
-                        opacity: pressed ? 0.55 : 1,
+                        backgroundColor: theme.card,
+                        borderColor:
+                          c.quality === 'Optimal' ? theme.success : theme.cardBorder,
+                        opacity: pressed ? 0.6 : 1,
                       },
                     ]}
                   >
@@ -502,7 +741,7 @@ export default function SleepTabScreen() {
                 ]}
               >
                 <Text style={styles.ctaText}>
-                  Set {wakeParts.time} {wakeParts.period} Alarm
+                  Set {formatDisplayTime(wakeParts)} Alarm
                 </Text>
               </Pressable>
             </View>
@@ -514,7 +753,7 @@ export default function SleepTabScreen() {
       <Modal
         visible={routineOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setRoutineOpen(false)}
       >
         <Pressable style={styles.backdrop} onPress={() => setRoutineOpen(false)}>
@@ -538,24 +777,33 @@ export default function SleepTabScreen() {
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.sheetBody} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              contentContainerStyle={[styles.sheetBody, { paddingBottom: sheetBottomPad }]}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               {/* Current Routine */}
               <View style={styles.routineSection}>
                 <View style={styles.rowBetween}>
-                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>STEPS</Text>
+                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>YOUR STEPS</Text>
                   {routineSteps.length > 0 && (
                     <Text style={[styles.routineTotal, { color: theme.accent }]}>
-                      {totalRoutineMinutes}m
+                      {totalRoutineMinutes}m total
                     </Text>
                   )}
                 </View>
 
                 {routineSteps.length === 0 ? (
                   <Text style={[styles.routineEmptyText, { color: theme.textMuted }]}>
-                    Tap an activity below to add it
+                    Tap an activity below or add a custom one
                   </Text>
                 ) : (
-                  <View>
+                  <View
+                    style={[
+                      styles.routineListBox,
+                      { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                    ]}
+                  >
                     {routineSteps.map((step, idx) => (
                       <View
                         key={step.id}
@@ -567,23 +815,35 @@ export default function SleepTabScreen() {
                           },
                         ]}
                       >
-                        <Pressable
-                          onPress={() => moveStep(idx, idx - 1)}
-                          disabled={idx === 0}
-                          hitSlop={8}
-                          style={{ opacity: idx === 0 ? 0.2 : 0.5 }}
-                        >
-                          <Ionicons name="reorder-two" size={17} color={theme.textMuted} />
-                        </Pressable>
+                        <View style={styles.reorderCol}>
+                          <Pressable
+                            onPress={() => moveStep(idx, idx - 1)}
+                            disabled={idx === 0}
+                            hitSlop={6}
+                            style={{ opacity: idx === 0 ? 0.2 : 0.7 }}
+                          >
+                            <Ionicons name="chevron-up" size={14} color={theme.textMuted} />
+                          </Pressable>
+                          <Pressable
+                            onPress={() => moveStep(idx, idx + 1)}
+                            disabled={idx === routineSteps.length - 1}
+                            hitSlop={6}
+                            style={{ opacity: idx === routineSteps.length - 1 ? 0.2 : 0.7 }}
+                          >
+                            <Ionicons name="chevron-down" size={14} color={theme.textMuted} />
+                          </Pressable>
+                        </View>
+
                         <View style={[styles.stepDot, { backgroundColor: step.color }]} />
                         <Text style={[styles.stepName, { color: theme.text }]} numberOfLines={1}>
                           {step.name}
                         </Text>
+
                         <View style={styles.stepDurationControl}>
                           <Pressable
                             onPress={() => updateStepDuration(step.id, step.duration - 1)}
                             hitSlop={8}
-                            style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.7 })}
+                            style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.75 })}
                           >
                             <Ionicons name="remove" size={15} color={theme.textSecondary} />
                           </Pressable>
@@ -593,15 +853,16 @@ export default function SleepTabScreen() {
                           <Pressable
                             onPress={() => updateStepDuration(step.id, step.duration + 1)}
                             hitSlop={8}
-                            style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.7 })}
+                            style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.75 })}
                           >
                             <Ionicons name="add" size={15} color={theme.textSecondary} />
                           </Pressable>
                         </View>
+
                         <Pressable
                           onPress={() => removeRoutineStep(step.id)}
                           hitSlop={8}
-                          style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.65 })}
+                          style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.7 })}
                         >
                           <Ionicons name="close" size={16} color={theme.danger} />
                         </Pressable>
@@ -616,9 +877,7 @@ export default function SleepTabScreen() {
                 <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ACTIVITIES</Text>
                 <View style={styles.activityGrid}>
                   {ROUTINE_STEPS.map((activity) => {
-                    const isAdded = routineSteps.some(
-                      (s) => s.id === activity.id || (activity.id === 'custom' && s.custom)
-                    );
+                    const isAdded = routineSteps.some((s) => s.id === activity.id);
                     return (
                       <Pressable
                         key={activity.id}
@@ -627,6 +886,7 @@ export default function SleepTabScreen() {
                         style={({ pressed }) => [
                           styles.activityChip,
                           {
+                            backgroundColor: theme.card,
                             borderColor: isAdded ? theme.accent : theme.cardBorder,
                             opacity: isAdded ? 0.45 : pressed ? 0.6 : 1,
                           },
@@ -647,6 +907,39 @@ export default function SleepTabScreen() {
                     );
                   })}
                 </View>
+
+                {/* Custom Activity Input */}
+                <View style={styles.customStepRow}>
+                  <TextInput
+                    value={customStepName}
+                    onChangeText={setCustomStepName}
+                    placeholder="Add custom activity (e.g. Herbal tea)"
+                    placeholderTextColor={theme.textMuted}
+                    returnKeyType="done"
+                    onSubmitEditing={addCustomRoutineStep}
+                    style={[
+                      styles.customStepInput,
+                      {
+                        backgroundColor: theme.card,
+                        borderColor: theme.cardBorder,
+                        color: theme.text,
+                      },
+                    ]}
+                  />
+                  <Pressable
+                    onPress={addCustomRoutineStep}
+                    disabled={!customStepName.trim()}
+                    style={({ pressed }) => [
+                      styles.customStepAddBtn,
+                      {
+                        backgroundColor: theme.accent,
+                        opacity: !customStepName.trim() ? 0.4 : pressed ? 0.8 : 1,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="add" size={18} color="#FFFFFF" />
+                  </Pressable>
+                </View>
               </View>
 
               {/* Routine Reminder */}
@@ -657,8 +950,9 @@ export default function SleepTabScreen() {
                     value={routineReminderEnabled}
                     onValueChange={() => {
                       haptic('medium');
-                      setRoutineReminderEnabled(!routineReminderEnabled);
-                      saveRoutine();
+                      const nextEnabled = !routineReminderEnabled;
+                      setRoutineReminderEnabled(nextEnabled);
+                      persistRoutine(routineSteps, nextEnabled, routineReminderTime);
                     }}
                     theme={theme}
                   />
@@ -666,34 +960,22 @@ export default function SleepTabScreen() {
 
                 {routineReminderEnabled && (
                   <View style={[styles.rowBetween, { marginTop: 14 }]}>
-                    <Text style={[styles.rowSub, { color: theme.textMuted, fontSize: 13 }]}>Time</Text>
+                    <Text style={[styles.rowSub, { color: theme.textMuted, fontSize: 13 }]}>
+                      Reminder Time
+                    </Text>
                     <View style={styles.stepRow}>
                       <Pressable
-                        onPress={() =>
-                          setRoutineReminderTime((t) => {
-                            const total = t.hour * 60 + t.minute - 15;
-                            const newTotal = ((total % 1440) + 1440) % 1440;
-                            saveRoutine();
-                            return { hour: Math.floor(newTotal / 60), minute: newTotal % 60 };
-                          })
-                        }
+                        onPress={() => stepRoutineReminder(-15)}
                         hitSlop={10}
                         style={({ pressed }) => [styles.ghostStepBtn, { opacity: pressed ? 0.4 : 1 }]}
                       >
                         <Text style={[styles.stepText, { color: theme.textMuted }]}>-15m</Text>
                       </Pressable>
                       <Text style={[styles.timeVal, { color: theme.text }]}>
-                        {routineReminderParts.time} {routineReminderParts.period}
+                        {formatDisplayTime(routineReminderParts)}
                       </Text>
                       <Pressable
-                        onPress={() =>
-                          setRoutineReminderTime((t) => {
-                            const total = t.hour * 60 + t.minute + 15;
-                            const newTotal = ((total % 1440) + 1440) % 1440;
-                            saveRoutine();
-                            return { hour: Math.floor(newTotal / 60), minute: newTotal % 60 };
-                          })
-                        }
+                        onPress={() => stepRoutineReminder(15)}
                         hitSlop={10}
                         style={({ pressed }) => [styles.ghostStepBtn, { opacity: pressed ? 0.4 : 1 }]}
                       >
@@ -705,8 +987,8 @@ export default function SleepTabScreen() {
               </View>
 
               <Pressable
-                onPress={() => {
-                  saveRoutine();
+                onPress={async () => {
+                  await persistRoutine();
                   setRoutineOpen(false);
                   haptic('success');
                 }}
@@ -726,10 +1008,10 @@ export default function SleepTabScreen() {
       <Modal
         visible={soundSheetOpen}
         transparent
-        animationType="fade"
-        onRequestClose={() => setSoundSheetOpen(false)}
+        animationType="slide"
+        onRequestClose={closeSoundSheet}
       >
-        <Pressable style={styles.backdrop} onPress={() => setSoundSheetOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={closeSoundSheet}>
           <Pressable
             onPress={() => {}}
             style={[
@@ -742,7 +1024,7 @@ export default function SleepTabScreen() {
             <View style={styles.sheetHeader}>
               <Text style={[styles.sheetTitle, { color: theme.text }]}>Sleep Sounds</Text>
               <Pressable
-                onPress={() => setSoundSheetOpen(false)}
+                onPress={closeSoundSheet}
                 hitSlop={10}
                 style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.65 })}
               >
@@ -751,29 +1033,29 @@ export default function SleepTabScreen() {
             </View>
 
             <ScrollView
-              contentContainerStyle={styles.soundList}
+              contentContainerStyle={[styles.soundList, { paddingBottom: sheetBottomPad }]}
               showsVerticalScrollIndicator={false}
             >
-              {SLEEP_SOUNDS.map((sound, idx) => {
+              {SLEEP_SOUNDS.map((sound) => {
                 const selected = selectedSoundId === sound.id;
-                const isPlaying = soundPlaying && selected;
+                const isPreviewing = previewingId === sound.id;
                 return (
                   <Pressable
                     key={sound.id}
-                    onPress={() => {
+                    onPress={async () => {
                       haptic('light');
                       setSelectedSoundId(sound.id);
                       if (soundPlaying) {
-                        audioEngine.startSleepAmbience(sound.id, 0.5, soundMins);
+                        await audioEngine.startSleepAmbience(sound.id, 0.5, soundMins);
                       }
                     }}
                     style={({ pressed }) => [
                       styles.soundItem,
-                      idx < SLEEP_SOUNDS.length - 1 && {
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                        borderBottomColor: theme.cardBorder,
+                      {
+                        backgroundColor: selected ? theme.card : 'transparent',
+                        borderColor: selected ? theme.cardBorder : 'transparent',
+                        opacity: pressed ? 0.6 : 1,
                       },
-                      { opacity: pressed ? 0.55 : 1 },
                     ]}
                   >
                     <View style={styles.checkCol}>
@@ -798,11 +1080,7 @@ export default function SleepTabScreen() {
                       </Text>
                     </View>
                     <Pressable
-                      onPress={() => {
-                        haptic('light');
-                        audioEngine.startSleepAmbience(sound.id, 0.5, soundMins);
-                        setTimeout(() => audioEngine.stopSleepAmbience(), 3000);
-                      }}
+                      onPress={() => handlePreviewSound(sound.id)}
                       hitSlop={10}
                       style={({ pressed }) => [
                         styles.iconBtnSmall,
@@ -810,9 +1088,9 @@ export default function SleepTabScreen() {
                       ]}
                     >
                       <Ionicons
-                        name={isPlaying ? 'stop' : 'play-outline'}
+                        name={isPreviewing ? 'stop' : 'play-outline'}
                         size={16}
-                        color={isPlaying ? theme.accent : theme.textMuted}
+                        color={isPreviewing ? theme.accent : theme.textMuted}
                       />
                     </Pressable>
                   </Pressable>
@@ -837,26 +1115,34 @@ export default function SleepTabScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 20 },
+  content: { paddingHorizontal: 18, gap: 14 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: 4,
   },
   pageTitle: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 32,
-    letterSpacing: -0.9,
+    letterSpacing: -0.8,
+  },
+  headerSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    marginTop: 2,
+    opacity: 0.75,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   iconBtn: {
     width: 36,
     height: 36,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -866,24 +1152,89 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  flatRow: {
+  card: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+  },
+  groupCard: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+  },
+  groupRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  weatherWrap: {
+  rowIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scheduleTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  scheduleBlock: {
+    flex: 1,
+    gap: 4,
+  },
+  scheduleLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  scheduleLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 10,
+    letterSpacing: 0.7,
+    opacity: 0.75,
+  },
+  scheduleTime: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 20,
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  miniStepper: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 4,
+  },
+  miniStepBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  miniStepText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  durationPillWrap: {
+    paddingHorizontal: 6,
+    alignItems: 'center',
+  },
+  durationPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  durationPillText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  cardDivider: {
+    height: StyleSheet.hairlineWidth,
     marginVertical: 14,
-  },
-  sectionBlock: {
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  sectionTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   leftRow: {
     flexDirection: 'row',
@@ -898,22 +1249,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   rowTitle: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 15,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 14,
   },
   rowSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
     marginTop: 2,
-    opacity: 0.7,
+    opacity: 0.75,
   },
   actionLink: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 13,
   },
   routinePreview: {
-    marginTop: 12,
-    paddingLeft: 30,
+    marginTop: 14,
+    paddingLeft: 46,
     gap: 7,
   },
   routineStepPreview: {
@@ -922,9 +1273,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   stepDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
     flexShrink: 0,
   },
   stepPreviewName: {
@@ -941,7 +1292,7 @@ const styles = StyleSheet.create({
   stepPreviewMore: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    opacity: 0.6,
+    opacity: 0.65,
     marginTop: 2,
   },
   stepRow: {
@@ -954,8 +1305,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   stepText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   timeVal: {
@@ -968,10 +1319,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  durationChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   playCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
@@ -982,19 +1339,18 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   dragHandle: {
-    width: 34,
-    height: 3.5,
+    width: 36,
+    height: 4,
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 14,
-    opacity: 0.5,
+    opacity: 0.55,
   },
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
-    paddingBottom: 34,
   },
   tallSheet: {
     height: '82%',
@@ -1007,7 +1363,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingBottom: 12,
   },
   sheetTitle: {
@@ -1015,16 +1371,15 @@ const styles = StyleSheet.create({
     fontSize: 17,
   },
   sheetBody: {
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     paddingTop: 6,
-    paddingBottom: 34,
-    gap: 20,
+    gap: 18,
   },
   sectionLabel: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
     letterSpacing: 0.8,
-    opacity: 0.65,
+    opacity: 0.7,
   },
   cyclesGrid: {
     flexDirection: 'row',
@@ -1035,7 +1390,7 @@ const styles = StyleSheet.create({
     width: '48.5%',
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
   cycleTime: {
@@ -1069,14 +1424,24 @@ const styles = StyleSheet.create({
   routineEmptyText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    opacity: 0.65,
+    opacity: 0.7,
     paddingVertical: 6,
+  },
+  routineListBox: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
   },
   routineStepRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 11,
+    paddingVertical: 10,
+  },
+  reorderCol: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
   stepName: {
     fontFamily: 'Ubuntu_400Regular',
@@ -1120,18 +1485,43 @@ const styles = StyleSheet.create({
     opacity: 0.65,
     fontVariant: ['tabular-nums'],
   },
+  customStepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  customStepInput: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+  },
+  customStepAddBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   reminderBlock: {
     paddingTop: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   soundList: {
-    paddingHorizontal: 22,
-    paddingBottom: 32,
+    paddingHorizontal: 16,
+    gap: 4,
   },
   soundItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   checkCol: {
     width: 24,

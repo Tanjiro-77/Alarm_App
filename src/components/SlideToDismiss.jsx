@@ -1,70 +1,126 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { Animated, PanResponder, StyleSheet, Text, View, Platform } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Animated, PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const THUMB_WIDTH = 48;
+const TRACK_PADDING = 5;
 
-export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }) {
+export default function SlideToDismiss({
+  onDismiss,
+  label = 'Slide to Wake Up',
+  disabled = false,
+  testID,
+}) {
   const [trackWidth, setTrackWidth] = useState(0);
-  const thumbWidth = 48;
-  const maxSlideRef = useRef(0);
 
+  const maxSlide =
+    trackWidth > 0 ? Math.max(80, trackWidth - THUMB_WIDTH - TRACK_PADDING * 2) : 0;
+
+  const maxSlideRef = useRef(0);
+  maxSlideRef.current = maxSlide;
+
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
+
+  const dismissedRef = useRef(false);
   const panX = useRef(new Animated.Value(0)).current;
 
-  // Update maxSlideRef when trackWidth changes
-  useEffect(() => {
-    if (trackWidth > 0) {
-      maxSlideRef.current = Math.max(100, trackWidth - thumbWidth - 10);
-    }
-  }, [trackWidth]);
+  const resetThumb = () => {
+    Animated.spring(panX, {
+      toValue: 0,
+      friction: 6,
+      tension: 75,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  };
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderMove: (_, gs) => {
-        const clamped = Math.max(0, Math.min(maxSlideRef.current, gs.dx));
-        panX.setValue(clamped);
-      },
-      onPanResponderRelease: (_, gs) => {
-        const threshold = maxSlideRef.current * 0.78;
-        if (gs.dx >= threshold) {
-          Animated.timing(panX, {
-            toValue: maxSlideRef.current,
-            duration: 140,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }).start(() => {
-            onDismiss?.();
-          });
-        } else {
-          Animated.spring(panX, {
-            toValue: 0,
-            friction: 6,
-            tension: 70,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }).start();
-        }
-      },
-    })
-  ).current;
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => !disabledRef.current && !dismissedRef.current,
+        onMoveShouldSetPanResponder: () => !disabledRef.current && !dismissedRef.current,
+        onPanResponderMove: (_, gs) => {
+          const limit = maxSlideRef.current;
+          if (limit <= 0 || dismissedRef.current) return;
+          const clamped = Math.max(0, Math.min(limit, gs.dx));
+          panX.setValue(clamped);
+        },
+        onPanResponderRelease: (_, gs) => {
+          const limit = maxSlideRef.current;
+          if (limit <= 0 || dismissedRef.current) {
+            resetThumb();
+            return;
+          }
 
+          if (gs.dx >= limit * 0.78) {
+            dismissedRef.current = true;
+            Animated.timing(panX, {
+              toValue: limit,
+              duration: 130,
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }).start(() => {
+              onDismissRef.current?.();
+            });
+          } else {
+            resetThumb();
+          }
+        },
+        onPanResponderTerminate: () => {
+          if (!dismissedRef.current) resetThumb();
+        },
+      }),
+    [panX]
+  );
+
+  const fadeEnd = maxSlide > 0 ? maxSlide * 0.55 : 140;
   const labelOpacity = panX.interpolate({
-    inputRange: [0, maxSlideRef.current * 0.5 || 150],
-    outputRange: [1, 0.15],
+    inputRange: [0, fadeEnd],
+    outputRange: [1, 0.12],
+    extrapolate: 'clamp',
+  });
+
+  const chevronShift = panX.interpolate({
+    inputRange: [0, fadeEnd],
+    outputRange: [0, 8],
     extrapolate: 'clamp',
   });
 
   return (
     <View
-      style={styles.track}
+      testID={testID}
+      style={[styles.track, disabled && styles.disabled]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Slide right or double tap to dismiss"
+      accessibilityState={{ disabled }}
+      accessibilityActions={[{ name: 'activate', label }]}
+      onAccessibilityAction={(e) => {
+        if (!disabled && !dismissedRef.current && e.nativeEvent.actionName === 'activate') {
+          dismissedRef.current = true;
+          onDismissRef.current?.();
+        }
+      }}
       onLayout={(e) => {
         const w = e.nativeEvent.layout.width;
-        if (w > 0) setTrackWidth(w);
+        if (w > 0 && w !== trackWidth) setTrackWidth(w);
       }}
     >
-      <Animated.View style={[styles.labelWrap, { opacity: labelOpacity }]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.labelWrap,
+          {
+            opacity: labelOpacity,
+            transform: [{ translateX: chevronShift }],
+          },
+        ]}
+      >
         <Text style={styles.label}>{label}</Text>
-        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.4)" />
+        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.45)" />
       </Animated.View>
 
       <Animated.View
@@ -72,7 +128,7 @@ export default function SlideToDismiss({ onDismiss, label = 'Slide to Wake Up' }
         style={[
           styles.thumb,
           {
-            width: thumbWidth,
+            width: THUMB_WIDTH,
             transform: [{ translateX: panX }],
           },
         ]}
@@ -92,8 +148,11 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255, 255, 255, 0.14)',
     justifyContent: 'center',
-    padding: 5,
+    padding: TRACK_PADDING,
     overflow: 'hidden',
+  },
+  disabled: {
+    opacity: 0.45,
   },
   labelWrap: {
     position: 'absolute',
@@ -107,7 +166,7 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.65)',
+    color: 'rgba(255, 255, 255, 0.7)',
     letterSpacing: 0.3,
   },
   thumb: {
@@ -117,7 +176,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.16,
+    shadowOpacity: 0.18,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,

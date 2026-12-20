@@ -1,152 +1,227 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 let toastIdCounter = 0;
+let isShowing = false;
+let globalToastContainer = null;
+const toastQueue = [];
 
 const TOAST_TYPES = {
-  success: { icon: 'checkmark-circle', color: '#10B981', bg: '#064E3B' },
-  error: { icon: 'close-circle', color: '#EF4444', bg: '#7F1D1D' },
-  warning: { icon: 'alert-circle', color: '#F59E0B', bg: '#78350F' },
-  info: { icon: 'information-circle', color: '#3B82F6', bg: '#1E3A5F' },
+  success: { icon: 'checkmark-circle', color: '#10B981' },
+  error: { icon: 'close-circle', color: '#EF4444' },
+  warning: { icon: 'alert-circle', color: '#F59E0B' },
+  info: { icon: 'information-circle', color: '#3B82F6' },
 };
 
-const toastQueue = [];
-let isShowing = false;
+function processQueue() {
+  if (isShowing || toastQueue.length === 0 || !globalToastContainer) return;
+  isShowing = true;
+  const nextToast = toastQueue.shift();
+  globalToastContainer.showToast(nextToast);
+}
 
 export function showToast(message, type = 'info', duration = 3000) {
+  if (!message) return null;
   const id = ++toastIdCounter;
-  const toast = { id, message, type, duration };
-  toastQueue.push(toast);
+  toastQueue.push({ id, message: String(message), type, duration });
   processQueue();
   return id;
 }
 
-function processQueue() {
-  if (isShowing || toastQueue.length === 0) return;
-  
-  isShowing = true;
-  const toast = toastQueue.shift();
-  
-  // This will be rendered by the ToastContainer
-  if (globalToastContainer) {
-    globalToastContainer.showToast(toast);
-  }
-}
-
-let globalToastContainer = null;
-
 export function ToastContainer({ theme }) {
+  const insets = useSafeAreaInsets();
   const [currentToast, setCurrentToast] = useState(null);
-  const translateY = useRef(new Animated.Value(100)).current;
+
+  const translateY = useRef(new Animated.Value(-36)).current;
   const opacity = useRef(new Animated.Value(0)).current;
+  const hideTimerRef = useRef(null);
+  const dismissingRef = useRef(false);
+
+  const clearHideTimer = useCallback(() => {
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const animateOut = useCallback(() => {
+    if (dismissingRef.current) return;
+    dismissingRef.current = true;
+    clearHideTimer();
+
+    Animated.parallel([
+      Animated.timing(translateY, {
+        toValue: -36,
+        duration: 220,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start(() => {
+      dismissingRef.current = false;
+      setCurrentToast(null);
+      isShowing = false;
+      processQueue();
+    });
+  }, [clearHideTimer, opacity, translateY]);
+
+  const animateIn = useCallback(
+    (toast) => {
+      clearHideTimer();
+      dismissingRef.current = false;
+      translateY.setValue(-36);
+      opacity.setValue(0);
+
+      Animated.parallel([
+        Animated.timing(translateY, {
+          toValue: 0,
+          duration: 260,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]).start(() => {
+        const ms = Math.max(800, Number(toast.duration) || 3000);
+        hideTimerRef.current = setTimeout(animateOut, ms);
+      });
+    },
+    [animateOut, clearHideTimer, opacity, translateY]
+  );
 
   useEffect(() => {
     globalToastContainer = {
       showToast: (toast) => {
         setCurrentToast(toast);
-        animateIn();
+        animateIn(toast);
       },
     };
-    return () => { globalToastContainer = null; };
-  }, []);
+    processQueue();
 
-  const animateIn = () => {
-    translateY.setValue(100);
-    opacity.setValue(0);
-    Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-        easing: Easing.out(Easing.cubic),
-      }),
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      if (currentToast) {
-        setTimeout(animateOut, currentToast.duration);
-      }
-    });
-  };
-
-  const animateOut = () => {
-    Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: -100,
-        duration: 300,
-        useNativeDriver: true,
-        easing: Easing.in(Easing.cubic),
-      }),
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      setCurrentToast(null);
+    return () => {
+      clearHideTimer();
+      globalToastContainer = null;
       isShowing = false;
-      processQueue();
-    });
-  };
+    };
+  }, [animateIn, clearHideTimer]);
 
   if (!currentToast) return null;
 
-  const { icon, color, bg } = TOAST_TYPES[currentToast.type] || TOAST_TYPES.info;
+  const { icon, color } = TOAST_TYPES[currentToast.type] || TOAST_TYPES.info;
+  const surfaceBg = theme?.cardElevated || theme?.card || '#151924';
+  const textColor = theme?.text || '#FFFFFF';
 
   return (
     <Animated.View
+      pointerEvents="box-none"
       style={[
-        styles.toast,
-        { backgroundColor: bg },
-        { transform: [{ translateY }], opacity },
+        styles.wrapper,
+        {
+          top: Math.max(insets.top, 12) + 8,
+          opacity,
+          transform: [{ translateY }],
+        },
       ]}
-      pointerEvents="none"
     >
-      <View style={styles.toastContent}>
-        <Ionicons name={icon} size={20} color={color} />
-        <Text style={[styles.toastMessage, { color: '#FFFFFF' }]}>{currentToast.message}</Text>
-      </View>
+      <Pressable
+        onPress={animateOut}
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        style={[
+          styles.toast,
+          {
+            backgroundColor: surfaceBg,
+            borderColor: `${color}55`,
+          },
+        ]}
+      >
+        <View style={[styles.iconBadge, { backgroundColor: `${color}1F` }]}>
+          <Ionicons name={icon} size={18} color={color} />
+        </View>
+        <Text style={[styles.toastMessage, { color: textColor }]} numberOfLines={3}>
+          {currentToast.message}
+        </Text>
+      </Pressable>
     </Animated.View>
   );
 }
 
-// Hook for easy toast usage
 export function useToast() {
-  const showSuccess = useCallback((message, duration) => showToast(message, 'success', duration), []);
-  const showError = useCallback((message, duration) => showToast(message, 'error', duration), []);
-  const showWarning = useCallback((message, duration) => showToast(message, 'warning', duration), []);
-  const showInfo = useCallback((message, duration) => showToast(message, 'info', duration), []);
-  
+  const showSuccess = useCallback(
+    (message, duration) => showToast(message, 'success', duration),
+    []
+  );
+  const showError = useCallback(
+    (message, duration) => showToast(message, 'error', duration),
+    []
+  );
+  const showWarning = useCallback(
+    (message, duration) => showToast(message, 'warning', duration),
+    []
+  );
+  const showInfo = useCallback(
+    (message, duration) => showToast(message, 'info', duration),
+    []
+  );
+
   return { showSuccess, showError, showWarning, showInfo };
 }
 
 const styles = StyleSheet.create({
-  toast: {
+  wrapper: {
     position: 'absolute',
-    top: 60,
-    left: 20,
-    right: 20,
-    borderRadius: 14,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    left: 18,
+    right: 18,
+    alignItems: 'center',
     zIndex: 9999,
   },
-  toastContent: {
+  toast: {
+    width: '100%',
+    maxWidth: 460,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.24,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  iconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   toastMessage: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 13.5,
+    lineHeight: 19,
     flex: 1,
   },
 });

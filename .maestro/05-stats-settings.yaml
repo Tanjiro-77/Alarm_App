@@ -1,0 +1,28 @@
+appId: com.bydrop.alarm
+name: Stats and settings navigation
+---
+- launchApp:
+    clearState: true
+
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-skip-button"
+    commands:
+      - tapOn:
+          id: "onboarding-skip-button"
+
+# Stats tab renders even with an empty history.
+- tapOn:
+    id: "tab-stats"
+- assertVisible: "Statistics"
+- assertVisible:
+    id: "stats-empty-state"
+
+# Settings screen opens from the alarms tab header.
+- tapOn:
+    id: "tab-alarms"
+- tapOn:
+    id: "open-settings-button"
+- assertVisible: "Settings"
+- back

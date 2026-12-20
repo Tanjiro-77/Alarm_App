@@ -32,10 +32,10 @@ import {
 } from '../services/alarmScheduler';
 import { audioEngine } from '../services/audioEngine';
 import { DEFAULT_WORLD_CITY_IDS } from '../constants/worldCities';
-import { publishWidgetSnapshot } from '../components/widgets/WidgetConfig';
 
 let Notifications: any = null;
 try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   Notifications = require('expo-notifications');
 } catch {
   Notifications = null;
@@ -44,7 +44,17 @@ try {
 // Type definitions
 export type Alarm = typeof DEFAULT_ALARMS[0];
 export type Settings = typeof DEFAULT_SETTINGS;
-export type HistoryItem = { id: string; alarmId: string; timestamp: number; action: 'dismissed' | 'snoozed' | 'stopped' };
+export type HistoryItem = {
+  id: string;
+  alarmId: string;
+  label?: string;
+  dismissedAt: number;
+  snoozeCount: number;
+  onTime: boolean;
+  // Legacy fields kept for data saved by older app versions.
+  timestamp?: number;
+  action?: 'dismissed' | 'snoozed' | 'stopped';
+};
 export type WorldCityId = string;
 export type Timer = typeof DEFAULT_TIMERS[0];
 
@@ -61,20 +71,20 @@ interface AlarmContextValue {
   snoozeTracker: Record<string, number>;
   theme: Theme;
   haptic: (type?: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error') => void;
-  addAlarm: (alarm: Omit<Alarm, 'id'>) => Promise<void>;
+  addAlarm: (alarm: Omit<Alarm, 'id'>) => Promise<Alarm>;
   updateAlarm: (id: string, updates: Partial<Alarm>) => Promise<void>;
   toggleAlarm: (id: string) => Promise<void>;
   toggleSkipNext: (id: string) => Promise<void>;
   duplicateAlarm: (id: string) => Promise<void>;
   deleteAlarm: (id: string) => Promise<void>;
-  createQuickNap: (minutes: number) => Promise<void>;
+  createQuickNap: (minutes: number) => Promise<void | Alarm>;
   triggerRinging: (alarmOrId: Alarm | string) => void;
   dismissActiveAlarm: (alarm: Alarm) => Promise<void>;
   snoozeActiveAlarm: (alarm: Alarm, minutes: number) => Promise<void>;
   cancelSnooze: () => Promise<void>;
   updateSettings: (updates: Partial<Settings>) => Promise<void>;
   toggleWorldCity: (cityId: string) => Promise<void>;
-  addTimer: (timer: Omit<Timer, 'id'>) => Promise<void>;
+  addTimer: (label: string, totalSeconds: number) => Promise<void>;
   toggleTimer: (id: string) => Promise<void>;
   resetTimer: (id: string) => Promise<void>;
   addMinuteToTimer: (id: string) => Promise<void>;
@@ -123,12 +133,6 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     },
     [settings.hapticsEnabled]
   );
-
-  // Keep the widget snapshot in storage whenever alarms/timers/settings change.
-  useEffect(() => {
-    if (!ready) return;
-    publishWidgetSnapshot({ alarms, settings, timers, now: new Date() });
-  }, [ready, alarms, settings, timers]);
 
   // Track app foreground state
   useEffect(() => {
@@ -406,7 +410,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       await persistAlarms(next);
       return newAlarm;
     },
-    [persistAlarms, settings.defaultCrescendo, settings.defaultSnooze, settings.defaultSound]
+    [persistAlarms, settings.defaultCrescendo, settings.defaultSnooze, settings.defaultSound, settings.snoozeOnStop]
   );
 
   const updateAlarm = useCallback(
