@@ -22,6 +22,7 @@ import SmartAlarmSettings from '../components/SmartAlarmSettings';
 import CustomSoundImporter from '../components/CustomSoundImporter';
 import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
 import { audioEngine } from '../services/audioEngine';
+import { getItem } from '../services/storage';
 import { WEEKDAYS, formatRepeatDays } from '../utils/time';
 
 const VOLUME_STEPS = [0.4, 0.7, 0.9, 1.0];
@@ -106,14 +107,30 @@ export default function SetAlarmScreen() {
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
   const [challengeSheetOpen, setChallengeSheetOpen] = useState(false);
   const [previewingId, setPreviewingId] = useState(null);
+  const [customSounds, setCustomSounds] = useState([]);
 
   useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const raw = await getItem('@bydrop_custom_sounds_v1');
+        if (raw && mounted) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setCustomSounds(parsed);
+        }
+      } catch {
+        // ignore
+      }
+    })();
     return () => {
+      mounted = false;
       audioEngine.stopAlarmSound();
     };
   }, []);
 
   const selectedSound = getAlarmSound(soundId);
+  const selectedSoundName =
+    customSounds.find((s) => s.id === soundId)?.name || selectedSound.name;
   const hasChallenge = challengeId && challengeId !== 'none';
   const challengeSummary = useMemo(
     () => formatChallengeLabel(challengeId, challengeDifficulty),
@@ -389,7 +406,7 @@ export default function SetAlarmScreen() {
             </View>
             <View style={styles.rowRight}>
               <Text style={[styles.rowVal, { color: theme.textSecondary }]} numberOfLines={1}>
-                {selectedSound.name}
+                {selectedSoundName}
               </Text>
               <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
             </View>

@@ -8,7 +8,7 @@ import { FONTS } from '../constants/fonts';
 import { AlarmProvider, useAlarmStore } from '../context/AlarmContext';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import OnboardingFlow, { hasCompletedOnboarding } from '../components/OnboardingFlow';
-import { initTelemetry, setTelemetryEnabled } from '../services/telemetry';
+import { attachGlobalErrorHandler, initTelemetry, setTelemetryEnabled } from '../services/telemetry';
 import { useAppShortcuts } from '../hooks/useAppShortcuts';
 
 function RootNavigator() {
@@ -24,6 +24,12 @@ function RootNavigator() {
   useEffect(() => {
     setTelemetryEnabled(settings?.analyticsEnabled === true);
   }, [settings?.analyticsEnabled]);
+
+  // Capture unhandled JS errors once (only reported when the user opts in).
+  useEffect(() => {
+    const detach = attachGlobalErrorHandler();
+    return detach;
+  }, []);
 
   return (
     <>

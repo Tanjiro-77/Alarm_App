@@ -22,7 +22,15 @@ import {
 } from '../services/alarmScheduler';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import { loadAlarms, loadSettings, loadHistory, loadTimers, loadWorldCityIds, saveAlarms, saveSettings, saveHistory, saveTimers, saveWorldCityIds } from '../services/storage';
+import * as FileSystem from 'expo-file-system/legacy';
+import { loadAlarms, loadSettings, loadHistory, loadTimers, loadWorldCityIds, saveAlarms, saveSettings, saveHistory, saveTimers, saveWorldCityIds, getItem, setItem } from '../services/storage';
+
+const EXTRA_DATA_KEYS = [
+  '@bydrop_custom_sounds_v1',
+  '@bydrop_qr_codes_v1',
+  '@bydrop_barcodes_v1',
+  '@bydrop_nfc_tags_v1',
+];
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -80,23 +88,44 @@ export default function SettingsScreen() {
         loadWorldCityIds(),
       ]);
       
+      // Include optional challenge/sound registrations so a backup is complete.
+      const extras = {};
+      await Promise.all(
+        EXTRA_DATA_KEYS.map(async (key) => {
+          const raw = await getItem(key);
+          if (raw) {
+            try {
+              extras[key] = JSON.parse(raw);
+            } catch {
+              // skip malformed entries
+            }
+          }
+        })
+      );
+
       const exportData = {
-        version: '2.0.0',
+        version: '2.1.0',
         exportedAt: new Date().toISOString(),
         alarms,
         settings: settingsData,
         history,
         timers,
         worldCities,
+        extras,
       };
       
       const json = JSON.stringify(exportData, null, 2);
       const uri = await saveToFile(json);
       
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export ByDrop Alarm Data' });
+      if (uri && (await Sharing.isAvailableAsync())) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/json',
+          dialogTitle: 'Export ByDrop Alarm Data',
+        });
+      } else if (uri) {
+        Alert.alert('Export Complete', `Backup saved to:\n${uri}`);
       } else {
-        Alert.alert('Export Complete', 'Data copied to clipboard. Paste into a file to save.');
+        throw new Error('No share target available');
       }
     } catch (e) {
       console.error('Export failed:', e);
@@ -115,8 +144,7 @@ export default function SettingsScreen() {
       if (result.canceled || !result.assets?.[0]) return;
       
       const fileUri = result.assets[0].uri;
-      const response = await fetch(fileUri);
-      const json = await response.text();
+      const json = await FileSystem.readAsStringAsync(fileUri);
       const data = JSON.parse(json);
       
       if (!data.alarms || !Array.isArray(data.alarms)) {
@@ -133,13 +161,25 @@ export default function SettingsScreen() {
             text: 'Import', 
             onPress: async () => {
               await Promise.all([
-                data.alarms && saveAlarms(data.alarms),
+                saveAlarms(data.alarms),
                 data.settings && saveSettings(data.settings),
                 data.history && saveHistory(data.history),
                 data.timers && saveTimers(data.timers),
                 data.worldCities && saveWorldCityIds(data.worldCities),
               ]);
-              Alert.alert('Import Complete', 'Data imported successfully. Restart app to see changes.');
+              if (data.extras && typeof data.extras === 'object') {
+                await Promise.all(
+                  EXTRA_DATA_KEYS.map(async (key) => {
+                    if (data.extras[key] !== undefined) {
+                      await setItem(key, JSON.stringify(data.extras[key]));
+                    }
+                  })
+                );
+              }
+              Alert.alert(
+                'Import Complete',
+                'Data imported successfully. Restart the app to see all changes.'
+              );
             }
           },
         ]
@@ -151,13 +191,25 @@ export default function SettingsScreen() {
   };
 
   const saveToFile = async (content) => {
-    // For web, we'll use a blob URL
-    if (typeof window !== 'undefined' && window.Blob) {
+    // Web: trigger a browser download and report no share URI.
+    if (typeof window !== 'undefined' && window.Blob && typeof document !== 'undefined') {
       const blob = new Blob([content], { type: 'application/json' });
-      return URL.createObjectURL(blob);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bydrop-alarm-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return null;
     }
-    // For native, we'd use FileSystem but for simplicity return content URI
-    return `data:application/json;base64,${btoa(content)}`;
+    // Native: write a real file the share sheet can open.
+    const fileName = `bydrop-alarm-backup-${Date.now()}.json`;
+    const fileUri = `${FileSystem.cacheDirectory}${fileName}`;
+    await FileSystem.writeAsStringAsync(fileUri, content, {
+      encoding: FileSystem.EncodingType.UTF8,
+    });
+    return fileUri;
   };
 
   const activeThemeName = (THEMES[settings.themeId] || THEMES.obsidian).name;

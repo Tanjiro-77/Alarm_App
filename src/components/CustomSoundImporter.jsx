@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../services/audioEngine';
 import { getItem, setItem } from '../services/storage';
@@ -108,6 +109,20 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
         custom: true,
         createdAt: Date.now(),
       };
+
+      // Copy the picked file into persistent app storage so it survives cache
+      // clears and remains playable for alarms and previews.
+      try {
+        const ext = (asset.name?.match(/\.[^/.]+$/)?.[0]) || '.audio';
+        const dir = `${FileSystem.documentDirectory}custom-sounds`;
+        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+        const dest = `${dir}/${newSound.id}${ext}`;
+        await FileSystem.copyAsync({ from: asset.uri, to: dest });
+        newSound.uri = dest;
+        newSound.persistent = true;
+      } catch {
+        // Fall back to the picker's cache URI if copying fails.
+      }
 
       const updated = [newSound, ...customSounds];
       await setItem(STORAGE_KEY, JSON.stringify(updated));

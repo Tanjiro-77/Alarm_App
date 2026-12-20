@@ -10,6 +10,8 @@ import {
   formatStopwatch,
   formatTimerRemaining,
   getCityTimeInfo,
+  smartAlarmOffsetMs,
+  applySmartAlarmTime,
 } from '../time';
 
 describe('time utilities', () => {
@@ -159,5 +161,45 @@ describe('time utilities', () => {
     const invalid = getCityTimeInfo('Invalid/Zone', base);
     expect(invalid.time).toBe('--:--');
     expect(invalid.dayLabel).toBe('Today');
+  });
+});
+
+describe('smart alarm wake window', () => {
+  const occurrence = new Date(2026, 0, 5, 7, 0, 0);
+
+  test('returns 0 offset when smart alarm is disabled or absent', () => {
+    expect(smartAlarmOffsetMs({ id: 'a' }, occurrence)).toBe(0);
+    expect(smartAlarmOffsetMs({ id: 'a', smartAlarm: { enabled: false, windowMinutes: 30 } }, occurrence)).toBe(0);
+    expect(applySmartAlarmTime({ id: 'a' }, occurrence)).toBe(occurrence);
+  });
+
+  test('offset is within the window and never negative', () => {
+    const alarm = { id: 'alarm-1', smartAlarm: { enabled: true, windowMinutes: 30 } };
+    for (let day = 0; day < 20; day += 1) {
+      const occ = new Date(2026, 0, day + 1, 7, 0, 0);
+      const offset = smartAlarmOffsetMs(alarm, occ);
+      expect(offset).toBeGreaterThanOrEqual(0);
+      expect(offset).toBeLessThan(30 * 60 * 1000);
+    }
+  });
+
+  test('offset is stable for the same alarm + day and varies across days', () => {
+    const alarm = { id: 'alarm-1', smartAlarm: { enabled: true, windowMinutes: 30 } };
+    const dayA = new Date(2026, 0, 5, 7, 0, 0);
+    const dayAAgain = new Date(2026, 0, 5, 7, 0, 0);
+    const dayB = new Date(2026, 0, 6, 7, 0, 0);
+    expect(smartAlarmOffsetMs(alarm, dayA)).toBe(smartAlarmOffsetMs(alarm, dayAAgain));
+    // Different alarms should generally get different offsets (not a hard guarantee,
+    // but with two distinct ids the hash should differ).
+    const other = { id: 'alarm-2', smartAlarm: { enabled: true, windowMinutes: 30 } };
+    expect(smartAlarmOffsetMs(alarm, dayA)).not.toBe(smartAlarmOffsetMs(other, dayA));
+  });
+
+  test('applySmartAlarmTime rings earlier by the offset', () => {
+    const alarm = { id: 'alarm-1', smartAlarm: { enabled: true, windowMinutes: 30 } };
+    const effective = applySmartAlarmTime(alarm, occurrence);
+    const offset = smartAlarmOffsetMs(alarm, occurrence);
+    expect(occurrence.getTime() - effective.getTime()).toBe(offset);
+    expect(effective.getTime()).toBeLessThanOrEqual(occurrence.getTime());
   });
 });

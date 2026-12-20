@@ -17,6 +17,9 @@ import { useAlarmStore } from '../../context/AlarmContext';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
+import { getItem, setItem } from '../../services/storage';
+
+const FOCUS_STORAGE_KEY = '@bydrop_focus_sessions_v1';
 
 const POMODORO_PRESETS = [
   { name: 'Classic', work: 25, break: 5, longBreak: 15, sessions: 4, color: '#FF3B5C' },
@@ -58,6 +61,33 @@ export default function FocusTabScreen() {
   const [customSessions, setCustomSessions] = useState('4');
   const [showStats, setShowStats] = useState(false);
   const [completedTimer, setCompletedTimer] = useState(null);
+
+  // Restore persisted focus history on mount.
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const raw = await getItem(FOCUS_STORAGE_KEY);
+        if (raw && mounted) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed?.sessions)) setFocusSessions(parsed.sessions);
+          if (typeof parsed?.completedSessions === 'number') {
+            setCompletedSessions(parsed.completedSessions);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Persist focus history whenever it changes.
+  useEffect(() => {
+    setItem(FOCUS_STORAGE_KEY, JSON.stringify({ sessions: focusSessions, completedSessions }));
+  }, [focusSessions, completedSessions]);
 
   const size = 240;
   const stroke = 6;

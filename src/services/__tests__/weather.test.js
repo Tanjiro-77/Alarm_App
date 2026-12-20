@@ -24,20 +24,16 @@ describe('weather service', () => {
     expect(weather.getWeatherConditionInfo('Nope')).toMatchObject({ icon: 'sunny' });
   });
 
-  test('falls back to deterministic demo data without an API key', async () => {
+  test('reports configuration state', () => {
+    expect(loadModule(undefined).isWeatherConfigured()).toBe(false);
+    expect(loadModule('test-key').isWeatherConfigured()).toBe(true);
+  });
+
+  test('throws a descriptive error without an API key (no fake data)', async () => {
     const weather = loadModule(undefined);
-    const current = await weather.getCurrentWeather(12.34, 56.78);
-    expect(current).toMatchObject({ city: 'Demo City', country: 'US', pressure: 1013 });
-    expect(typeof current.temperature).toBe('number');
-    expect(current.sunset).toBeGreaterThan(current.sunrise);
-
-    const byCity = await weather.getWeatherByCity('London');
-    expect(byCity.city).toBe('Demo City');
-
-    const forecast = await weather.getForecast(12.34, 56.78);
-    expect(forecast).toHaveLength(5);
-    expect(forecast[0]).toHaveProperty('minTemp');
-    expect(forecast[0]).toHaveProperty('maxTemp');
+    await expect(weather.getCurrentWeather(12.34, 56.78)).rejects.toThrow(/API key/i);
+    await expect(weather.getWeatherByCity('London')).rejects.toThrow(/API key/i);
+    await expect(weather.getForecast(12.34, 56.78)).rejects.toThrow(/API key/i);
   });
 
   test('fetches and processes live weather, with caching', async () => {
@@ -108,16 +104,11 @@ describe('weather service', () => {
     expect(forecast[0]).toMatchObject({ minTemp: 10, maxTemp: 10, condition: 'Rain', icon: 'rainy' });
   });
 
-  test('falls back to demo data when requests fail', async () => {
+  test('propagates request failures instead of returning fake data', async () => {
     const weather = loadModule('test-key');
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 });
 
-    const current = await weather.getWeatherByCity('Paris');
-    expect(current.city).toBe('Demo City');
-
-    const forecast = await weather.getForecast(1, 2);
-    expect(forecast).toHaveLength(5);
-    expect(warn).toHaveBeenCalled();
+    await expect(weather.getWeatherByCity('Paris')).rejects.toThrow(/Weather API error/i);
+    await expect(weather.getForecast(1, 2)).rejects.toThrow(/Weather API error/i);
   });
 });

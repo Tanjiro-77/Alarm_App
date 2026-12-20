@@ -106,6 +106,43 @@ export function getUpcomingOccurrences(alarm, count = 7, now = new Date()) {
   return dates;
 }
 
+/**
+ * Smart Alarm (wake window).
+ *
+ * When an alarm has `smartAlarm.enabled`, it should ring at a stable,
+ * pseudo-random moment inside the window just before the nominal alarm time
+ * (e.g. anywhere in the 30 minutes before 7:00). The offset is derived from a
+ * hash of the alarm id + occurrence date, so it stays the same across app
+ * restarts and re-syncs (the alarm does not "move" every time the app opens),
+ * but differs between alarms and days.
+ *
+ * Returns the number of milliseconds to ring *before* the nominal time.
+ */
+export function smartAlarmOffsetMs(alarm, occurrenceTime) {
+  const windowMinutes = Number(alarm?.smartAlarm?.windowMinutes) || 0;
+  if (!alarm?.smartAlarm?.enabled || windowMinutes <= 0 || !occurrenceTime) return 0;
+
+  const d = new Date(occurrenceTime);
+  const seed = `${alarm.id || 'alarm'}-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  const fraction = (hash % 1000) / 1000; // 0 .. 0.999
+  const minutesEarly = Math.floor(fraction * windowMinutes); // 0 .. windowMinutes-1
+  return minutesEarly * 60 * 1000;
+}
+
+/**
+ * Returns the effective ring time for an occurrence, accounting for the smart
+ * wake window. Identical to the occurrence when smart alarm is off.
+ */
+export function applySmartAlarmTime(alarm, occurrence) {
+  if (!occurrence) return occurrence;
+  const offset = smartAlarmOffsetMs(alarm, occurrence.getTime());
+  return offset > 0 ? new Date(occurrence.getTime() - offset) : occurrence;
+}
+
 export function formatCountdown(targetDate, now = new Date()) {
   if (!targetDate) return 'No upcoming ring';
   const diffMs = Math.max(0, targetDate.getTime() - now.getTime());

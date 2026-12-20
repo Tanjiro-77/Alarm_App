@@ -20,6 +20,9 @@ let sentry = null;
 let currentScreen = null;
 let eventQueue = [];
 let maxQueueSize = 50;
+let analyticsEndpoint = null;
+let flushTimer = null;
+const FLUSH_DEBOUNCE_MS = 4000;
 
 function readEnv(name) {
   try {
@@ -70,7 +73,13 @@ export function isTelemetryEnabled() {
 
 export function setTelemetryEnabled(nextEnabled) {
   enabled = !!nextEnabled;
-  if (!enabled) eventQueue = [];
+  if (!enabled) {
+    eventQueue = [];
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+  }
 }
 
 export function getTelemetryQueue() {
@@ -81,10 +90,12 @@ export function clearTelemetryQueue() {
   eventQueue = [];
 }
 
-export function initTelemetry({ dsn, analyticsEndpoint, analyticsEnabled = false } = {}) {
+export function initTelemetry({ dsn, analyticsEndpoint: endpointOverride, analyticsEnabled = false } = {}) {
   const sentryDsn = dsn ?? readEnv('EXPO_PUBLIC_SENTRY_DSN');
-  const endpoint = analyticsEndpoint ?? readEnv('EXPO_PUBLIC_ANALYTICS_ENDPOINT');
-  enabled = !!analyticsEnabled || !!endpoint;
+  analyticsEndpoint = endpointOverride ?? readEnv('EXPO_PUBLIC_ANALYTICS_ENDPOINT') ?? null;
+  // Privacy: telemetry is ONLY on when the user explicitly opts in. A configured
+  // endpoint alone must never enable collection.
+  enabled = !!analyticsEnabled;
   initialized = true;
 
   if (sentryDsn && !sentry) {
@@ -94,10 +105,11 @@ export function initTelemetry({ dsn, analyticsEndpoint, analyticsEnabled = false
         dsn: sentryDsn,
         tracesSampleRate: 0.1,
         sendDefaultPii: false,
-        enabled: enabled || !!sentryDsn,
+        enabled: !!enabled,
       });
       sentry = Sentry;
     } catch {
+      // @sentry/react-native is an optional dependency; skip if not installed.
       sentry = null;
     }
   }
@@ -105,7 +117,7 @@ export function initTelemetry({ dsn, analyticsEndpoint, analyticsEnabled = false
   return {
     enabled,
     sentryReady: !!sentry,
-    analyticsEndpoint: endpoint || null,
+    analyticsEndpoint: analyticsEndpoint || null,
   };
 }
 
@@ -115,6 +127,11 @@ export function resetTelemetryForTests() {
   sentry = null;
   currentScreen = null;
   eventQueue = [];
+  analyticsEndpoint = null;
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
 }
 
 export function captureException(error, context = {}) {
@@ -141,7 +158,37 @@ export function trackEvent(name, properties = {}) {
     timestamp: Date.now(),
   };
   eventQueue = [...eventQueue, event].slice(-maxQueueSize);
+  scheduleFlush();
   return event;
+}
+
+function scheduleFlush() {
+  if (!analyticsEndpoint || flushTimer) return;
+  if (typeof setTimeout !== 'function') return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    flushTelemetry();
+  }, FLUSH_DEBOUNCE_MS);
+}
+
+/**
+ * Sends any queued events to the configured analytics endpoint. No-op (and no
+ * network traffic) unless an endpoint is configured and telemetry is enabled.
+ */
+export async function flushTelemetry() {
+  if (!enabled || !analyticsEndpoint || eventQueue.length === 0) return;
+  const batch = [...eventQueue];
+  try {
+    await fetch(analyticsEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events: batch }),
+    });
+    // Drop only the events we actually sent; keep any appended during the request.
+    eventQueue = eventQueue.slice(batch.length);
+  } catch {
+    // Keep the queue so events retry on the next flush.
+  }
 }
 
 export function trackScreen(screenName) {

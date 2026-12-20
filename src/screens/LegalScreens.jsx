@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAlarmStore } from '../context/AlarmContext';
 
-export const PRIVACY_CONTACT_EMAIL = 'privacy@bydropalarm.app';
-export const LEGAL_CONTACT_EMAIL = 'legal@bydropalarm.app';
+export const PRIVACY_CONTACT_EMAIL = 'arnavkhari.77@gmail.com';
+export const LEGAL_CONTACT_EMAIL = 'arnavkhari.77@gmail.com';
 
 const LAST_UPDATED = 'December 2026';
 const LegalThemeContext = createContext(null);

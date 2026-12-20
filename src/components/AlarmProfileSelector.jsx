@@ -187,7 +187,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
         description,
       };
       await saveProfiles([...profiles, newProfile]);
-      onProfileChange?.(newProfile.id);
+      onProfileChange?.(newProfile);
     }
 
     closeCustomModal();
@@ -209,7 +209,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
           const nextProfiles = profiles.filter((p) => p.id !== target.id);
           await saveProfiles(nextProfiles);
           if (profile === target.id && nextProfiles[0]) {
-            onProfileChange?.(nextProfiles[0].id);
+            onProfileChange?.(nextProfiles[0]);
           }
           closeCustomModal();
         },
@@ -303,7 +303,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
                       key={p.id}
                       onPress={() => {
                         haptic('light');
-                        onProfileChange?.(p.id);
+                        onProfileChange?.(p);
                         setShowManageModal(false);
                       }}
                       style={({ pressed }) => [
@@ -360,7 +360,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
                         key={p.id}
                         onPress={() => {
                           haptic('light');
-                          onProfileChange?.(p.id);
+                          onProfileChange?.(p);
                           setShowManageModal(false);
                         }}
                         onLongPress={() => openEditModal(p)}

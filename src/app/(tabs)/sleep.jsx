@@ -23,7 +23,7 @@ import {
   formatTimeParts,
   getNextEnabledAlarm,
 } from '../../utils/time';
-import { loadSettings, saveSettings } from '../../services/storage';
+import { loadSettings } from '../../services/storage';
 
 const ROUTINE_STEPS = [
   { id: 'dim_lights', name: 'Dim Lights', icon: 'sunny-outline', defaultDuration: 5, color: '#F59E0B' },
@@ -98,14 +98,14 @@ export default function SleepTabScreen() {
     nextEnabled = routineReminderEnabled,
     nextTime = routineReminderTime
   ) => {
-    const routinePayload = {
-      steps: nextSteps,
-      reminderEnabled: nextEnabled,
-      reminderTime: nextTime,
-    };
-    await saveSettings({
-      ...settings,
-      bedtimeRoutine: routinePayload,
+    // Go through the shared context so the routine is kept in sync with the
+    // rest of settings (and never clobbered by other settings updates).
+    await updateSettings({
+      bedtimeRoutine: {
+        steps: nextSteps,
+        reminderEnabled: nextEnabled,
+        reminderTime: nextTime,
+      },
     });
   };
 
@@ -494,7 +494,7 @@ export default function SleepTabScreen() {
 
         {/* Weather */}
         <WeatherCard
-          location={{ city: 'Current Location' }}
+          location={{ autoLocation: true }}
           theme={theme}
           compact={false}
           showDetails={true}

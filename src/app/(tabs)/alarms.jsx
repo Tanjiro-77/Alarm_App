@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -44,12 +44,25 @@ export default function AlarmsTabScreen() {
     createQuickNap,
     triggerRinging,
     cancelSnooze,
+    updateSettings,
   } = useAlarmStore();
 
   const [nightstandOpen, setNightstandOpen] = useState(false);
   const [napModalOpen, setNapModalOpen] = useState(false);
   const [actionAlarm, setActionAlarm] = useState(null);
-  const [activeProfile, setActiveProfile] = useState('work');
+  const [activeProfile, setActiveProfile] = useState(null);
+
+  // Restore the persisted alarm profile once settings have loaded.
+  useEffect(() => {
+    if (settings.activeProfile) setActiveProfile(settings.activeProfile);
+  }, [settings.activeProfile]);
+
+  const handleProfileChange = (profile) => {
+    if (!profile) return;
+    haptic('light');
+    setActiveProfile(profile);
+    updateSettings({ activeProfile: profile });
+  };
 
   const nextAlarmInfo = useMemo(() => getNextEnabledAlarm(alarms, now), [alarms, now]);
 
@@ -57,6 +70,18 @@ export default function AlarmsTabScreen() {
     () => [...alarms].sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute)),
     [alarms]
   );
+
+  // The active profile filters the list to alarms that repeat on its days.
+  // One-time alarms (no repeat days) are always shown; an empty profile shows all.
+  const profileDays = activeProfile?.days;
+  const visibleAlarms = useMemo(() => {
+    if (!profileDays || profileDays.length === 0) return sortedAlarms;
+    return sortedAlarms.filter((a) => {
+      const repeat = Array.isArray(a.repeatDays) ? a.repeatDays : [];
+      if (repeat.length === 0) return true;
+      return repeat.some((d) => profileDays.includes(d));
+    });
+  }, [sortedAlarms, profileDays]);
 
   const enabledCount = useMemo(
     () => alarms.filter((a) => a.enabled).length,
@@ -223,11 +248,8 @@ export default function AlarmsTabScreen() {
         {/* Alarm Profile Selector */}
         <View style={styles.profileWrap}>
           <AlarmProfileSelector
-            profile={activeProfile}
-            onProfileChange={(next) => {
-              haptic('light');
-              setActiveProfile(next);
-            }}
+            profile={activeProfile?.id || 'work'}
+            onProfileChange={handleProfileChange}
             theme={theme}
           />
         </View>
@@ -278,10 +300,10 @@ export default function AlarmsTabScreen() {
         )}
 
         {/* Section Count Header */}
-        {sortedAlarms.length > 0 && (
+        {visibleAlarms.length > 0 && (
           <View style={styles.listMetaRow}>
             <Text style={[styles.listMetaText, { color: theme.textMuted }]}>
-              SCHEDULED ({sortedAlarms.length})
+              SCHEDULED ({visibleAlarms.length})
             </Text>
             <Text style={[styles.listMetaText, { color: theme.textMuted }]}>
               {enabledCount} active
@@ -290,7 +312,7 @@ export default function AlarmsTabScreen() {
         )}
 
         {/* Alarm List / Responsive Grid */}
-        {sortedAlarms.length === 0 ? (
+        {visibleAlarms.length === 0 ? (
           <View style={styles.emptyState}>
             <View
               style={[
@@ -301,10 +323,12 @@ export default function AlarmsTabScreen() {
               <Ionicons name="alarm-outline" size={28} color={theme.textMuted} />
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              No alarms scheduled
+              {sortedAlarms.length > 0 ? 'No alarms in this profile' : 'No alarms scheduled'}
             </Text>
             <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
-              Tap + to create your first alarm or start a quick power nap
+              {sortedAlarms.length > 0
+                ? 'This profile hides alarms that do not repeat on its days. Switch profiles to see them.'
+                : 'Tap + to create your first alarm or start a quick power nap'}
             </Text>
             <Pressable
               onPress={() => {
@@ -325,7 +349,7 @@ export default function AlarmsTabScreen() {
           </View>
         ) : (
           <View style={isMultiCol ? styles.alarmGrid : styles.alarmList}>
-            {sortedAlarms.map((alarm) => (
+            {visibleAlarms.map((alarm) => (
               <View key={alarm.id} style={isMultiCol ? styles.gridItem : undefined}>
                 <AlarmCard
                   alarm={alarm}

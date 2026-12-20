@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Location from 'expo-location';
 import {
   getCurrentWeather,
+  getForecast,
   getWeatherByCity,
   getWeatherConditionInfo,
+  isWeatherConfigured,
 } from '../services/weather';
 
 const formatClockTime = (value) => {
@@ -13,6 +16,8 @@ const formatClockTime = (value) => {
   if (Number.isNaN(date.getTime())) return '--:--';
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
+
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function WeatherCard({
   location,
@@ -24,10 +29,12 @@ export default function WeatherCard({
   const lat = location?.lat;
   const lon = location?.lon;
   const city = location?.city;
+  const autoLocation = Boolean(location?.autoLocation);
   const hasCoords = typeof lat === 'number' && typeof lon === 'number';
-  const hasLocation = hasCoords || Boolean(city);
+  const hasLocation = hasCoords || Boolean(city) || autoLocation;
 
   const [weather, setWeather] = useState(null);
+  const [forecast, setForecast] = useState([]);
   const [loading, setLoading] = useState(hasLocation);
   const [error, setError] = useState(null);
   const requestIdRef = useRef(0);
@@ -45,23 +52,52 @@ export default function WeatherCard({
     setError(null);
 
     try {
-      const data = hasCoords
-        ? await getCurrentWeather(lat, lon)
-        : await getWeatherByCity(city);
+      let data;
+      let coords = null;
 
-      if (reqId === requestIdRef.current) {
-        setWeather(data);
+      if (hasCoords) {
+        coords = { lat, lon };
+        data = await getCurrentWeather(lat, lon);
+      } else if (autoLocation) {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          throw new Error('Location permission is needed to show local weather.');
+        }
+        const position = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        coords = {
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+        };
+        data = await getCurrentWeather(coords.lat, coords.lon);
+      } else {
+        data = await getWeatherByCity(city);
+      }
+
+      if (reqId !== requestIdRef.current) return;
+      setWeather(data);
+
+      // 5-day forecast needs coordinates; load when we have them.
+      if (coords) {
+        try {
+          const days = await getForecast(coords.lat, coords.lon);
+          if (reqId === requestIdRef.current) setForecast(days);
+        } catch {
+          if (reqId === requestIdRef.current) setForecast([]);
+        }
       }
     } catch (e) {
       if (reqId === requestIdRef.current) {
         setError(e?.message || 'Weather unavailable');
+        setForecast([]);
       }
     } finally {
       if (reqId === requestIdRef.current) {
         setLoading(false);
       }
     }
-  }, [hasLocation, hasCoords, lat, lon, city]);
+  }, [hasLocation, hasCoords, lat, lon, city, autoLocation]);
 
   useEffect(() => {
     fetchWeather();
@@ -126,7 +162,7 @@ export default function WeatherCard({
         onPress={onPress}
         style={({ pressed }) => [
           styles.compactPill,
-          { borderColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+          { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
         ]}
       >
         {compactContent}
@@ -144,44 +180,45 @@ export default function WeatherCard({
           { backgroundColor: theme.card, borderColor: theme.cardBorder },
         ]}
       >
-        <ActivityIndicator size="small" color={theme.textMuted} />
+        <ActivityIndicator size="small" color={theme.accent} />
       </View>
     );
   }
 
-  // Full Weather Card: Error / Retry
+  // Full Weather Card: Error / Retry (honest message, no fake data)
   if (error || !weather) {
+    const notConfigured = !isWeatherConfigured();
     return (
       <Pressable
         onPress={fetchWeather}
         accessibilityRole="button"
         accessibilityLabel="Weather unavailable. Tap to retry"
-        style={({ pressed }) => [
+        style={[
           styles.fullCard,
           styles.centeredCard,
-          {
-            backgroundColor: theme.card,
-            borderColor: theme.cardBorder,
-            opacity: pressed ? 0.7 : 1,
-          },
+          { backgroundColor: theme.card, borderColor: theme.cardBorder },
         ]}
       >
         <Ionicons
-          name="cloud-offline-outline"
+          name={notConfigured ? 'key-outline' : 'cloud-offline-outline'}
           size={24}
           color={theme.textMuted}
-          style={{ opacity: 0.55 }}
         />
         <Text style={[styles.errorText, { color: theme.textMuted }]}>
-          Weather unavailable · Tap to retry
+          {notConfigured
+            ? 'Add an OpenWeatherMap API key to enable weather.'
+            : error || 'Weather unavailable'}
         </Text>
+        {!notConfigured && (
+          <Text style={[styles.retryText, { color: theme.accent }]}>Tap to retry</Text>
+        )}
       </Pressable>
     );
   }
 
   const locationTitle = [weather.city, weather.country].filter(Boolean).join(', ');
   const description = weather.description
-    ? weather.description.charAt(0).toUpperCase() + weather.description.slice(1)
+    ? weather.charAt(0).toUpperCase() + weather.description.slice(1)
     : 'Clear';
   const Container = onPress ? Pressable : View;
 
@@ -192,11 +229,8 @@ export default function WeatherCard({
         onPress
           ? ({ pressed }) => [
               styles.fullCard,
-              {
-                backgroundColor: theme.card,
-                borderColor: theme.cardBorder,
-                opacity: pressed ? 0.8 : 1,
-              },
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              pressed && { opacity: 0.8 },
             ]
           : [
               styles.fullCard,
@@ -266,6 +300,34 @@ export default function WeatherCard({
         )}
       </View>
 
+      {/* 5-Day Forecast */}
+      {showDetails && forecast.length > 0 && (
+        <View style={[styles.forecastRow, { borderTopColor: theme.cardBorder }]}>
+          {forecast.slice(0, 5).map((day, idx) => {
+            const dayName =
+              idx === 0
+                ? 'Today'
+                : WEEKDAY[new Date(day.date).getDay()] || day.date.slice(0, 3);
+            return (
+              <View key={day.date} style={styles.forecastDay}>
+                <Text style={[styles.forecastDayName, { color: theme.textMuted }]}>{dayName}</Text>
+                <Ionicons
+                  name={getForecastIconName(day.icon)}
+                  size={18}
+                  color={theme.textSecondary}
+                />
+                <Text style={[styles.forecastTemp, { color: theme.text }]}>
+                  {day.maxTemp}°
+                </Text>
+                <Text style={[styles.forecastTempLow, { color: theme.textMuted }]}>
+                  {day.minTemp}°
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
       {/* Optional Extra Details */}
       {showDetails && (
         <View style={[styles.extraDetails, { borderTopColor: theme.cardBorder }]}>
@@ -293,10 +355,25 @@ export default function WeatherCard({
   );
 }
 
+// Map weather.js icon names to Ionicons names.
+function getForecastIconName(icon) {
+  const map = {
+    sunny: 'sunny-outline',
+    moon: 'moon-outline',
+    'partly-cloudy': 'partly-sunny-outline',
+    'partly-cloudy-night': 'partly-sunny-outline',
+    cloud: 'cloud-outline',
+    rainy: 'rainy-outline',
+    thunderstorm: 'thunderstorm-outline',
+    snow: 'snow-outline',
+  };
+  return map[icon] || 'partly-sunny-outline';
+}
+
 function WeatherDetail({ label, value, icon, color, theme }) {
   return (
     <View style={styles.detailCol}>
-      <Ionicons name={icon} size={13} color={color} style={{ opacity: 0.75 }} />
+      <Ionicons name={icon} size={13} color={color} style={{ opacity: 0.8 }} />
       <Text style={[styles.detailValue, { color: theme.text }]}>{value}</Text>
       <Text style={[styles.detailLabel, { color: theme.textMuted }]}>{label}</Text>
     </View>
@@ -333,7 +410,7 @@ const styles = StyleSheet.create({
   },
   weatherHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
   cityName: {
@@ -343,32 +420,28 @@ const styles = StyleSheet.create({
   conditionInline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginTop: 4,
+    gap: 4,
+    marginTop: 3,
+    flexWrap: 'wrap',
   },
   conditionText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    flexShrink: 1,
+    fontSize: 12.5,
   },
   weatherTime: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    opacity: 0.7,
-    fontVariant: ['tabular-nums'],
   },
   mainTemp: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 40,
-    letterSpacing: -1.5,
+    letterSpacing: -1,
     fontVariant: ['tabular-nums'],
   },
   detailRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 8,
+    paddingTop: 14,
   },
   detailCol: {
     flex: 1,
@@ -378,19 +451,39 @@ const styles = StyleSheet.create({
   detailValue: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 13,
-    fontVariant: ['tabular-nums'],
   },
   detailLabel: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 10,
-    opacity: 0.75,
+  },
+  forecastRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 14,
+    gap: 6,
+  },
+  forecastDay: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  forecastDayName: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 10,
+  },
+  forecastTemp: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+  },
+  forecastTempLow: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
   },
   extraDetails: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 8,
+    paddingTop: 12,
   },
   detailItem: {
     flex: 1,
@@ -401,5 +494,10 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12.5,
     textAlign: 'center',
+    paddingHorizontal: 12,
+  },
+  retryText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
   },
 });

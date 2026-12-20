@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
-import { getUpcomingOccurrences } from '../utils/time';
+import { applySmartAlarmTime, getUpcomingOccurrences } from '../utils/time';
 
 let Notifications = null;
 try {
@@ -289,7 +289,8 @@ export async function syncAllAlarms(alarms) {
         : soundDef.fileName || false;
 
       for (let i = 0; i < occurrences.length; i++) {
-        const triggerDate = occurrences[i];
+        // Smart Alarm rings at a stable earlier moment inside its wake window.
+        const triggerDate = applySmartAlarmTime(alarm, occurrences[i]);
         await Notifications.scheduleNotificationAsync({
           content: {
             title: `⏰ ${alarm.label || 'ByDrop Alarm'}`,
@@ -473,6 +474,39 @@ export async function syncBedtimeReminder(enabled, hour, minute) {
         body: 'Your target bedtime is here. Dim lights and rest well.',
         sound: isExpoGoRuntime() ? true : 'alarm_zen.wav',
         data: { kind: 'bedtime' },
+      },
+      trigger:
+        Platform.OS === 'android'
+          ? { type: dailyType, hour, minute, channelId: BEDTIME_CHANNEL_ID }
+          : { type: dailyType, hour, minute },
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function syncRoutineReminder(enabled, hour, minute) {
+  if (Platform.OS === 'web' || !Notifications) return;
+  await initializeAlarmScheduler();
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of scheduled) {
+      if (item?.content?.data?.kind === 'routine') {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+    if (!enabled) return;
+
+    const perms = await Notifications.getPermissionsAsync();
+    if (!perms.granted) return;
+
+    const dailyType = Notifications?.SchedulableTriggerInputTypes?.DAILY ?? 'daily';
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: '🌙 Bedtime Routine',
+        body: 'Time to start winding down.',
+        sound: isExpoGoRuntime() ? true : 'alarm_zen.wav',
+        data: { kind: 'routine' },
       },
       trigger:
         Platform.OS === 'android'

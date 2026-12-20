@@ -29,9 +29,12 @@ import {
   scheduleTimerNotification,
   syncAllAlarms,
   syncBedtimeReminder,
+  syncRoutineReminder,
 } from '../services/alarmScheduler';
 import { audioEngine } from '../services/audioEngine';
 import { DEFAULT_WORLD_CITY_IDS } from '../constants/worldCities';
+import { applySmartAlarmTime, getUpcomingOccurrences } from '../utils/time';
+import { trackEvent } from '../services/telemetry';
 
 let Notifications: any = null;
 try {
@@ -177,6 +180,10 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         loadedSettings.bedtimeHour,
         loadedSettings.bedtimeMinute
       );
+      if (loadedSettings.bedtimeRoutine?.reminderEnabled) {
+        const t = loadedSettings.bedtimeRoutine.reminderTime || { hour: 21, minute: 30 };
+        await syncRoutineReminder(true, t.hour, t.minute);
+      }
     })();
     return () => {
       mounted = false;
@@ -233,13 +240,23 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         const minuteKey = `${current.getFullYear()}-${current.getMonth()}-${current.getDate()}-${current.getHours()}:${current.getMinutes()}`;
         // Check within first 3 seconds of the minute to catch the alarm time
         if (current.getSeconds() <= 3 && lastFiredMinuteRef.current !== minuteKey) {
-          const day = current.getDay();
+          // Match against the alarm's effective ring time (Smart Alarm rings at a
+          // stable earlier moment inside its wake window). skipNext is handled
+          // below, so occurrences are computed as if it were not set.
+          const windowStart = new Date(current.getTime() - 60 * 1000);
           const matched = alarmsRef.current.find((a) => {
             if (!a.enabled) return false;
-            if (a.hour !== current.getHours() || a.minute !== current.getMinutes()) return false;
-            const repeat = Array.isArray(a.repeatDays) ? a.repeatDays : [];
-            if (repeat.length > 0 && !repeat.includes(day)) return false;
-            return true;
+            const occurrences = getUpcomingOccurrences({ ...a, skipNext: false }, 2, windowStart);
+            return occurrences.some((occ) => {
+              const effective = applySmartAlarmTime(a, occ);
+              return (
+                effective.getFullYear() === current.getFullYear() &&
+                effective.getMonth() === current.getMonth() &&
+                effective.getDate() === current.getDate() &&
+                effective.getHours() === current.getHours() &&
+                effective.getMinutes() === current.getMinutes()
+              );
+            });
           });
 
           if (matched) {
@@ -404,10 +421,12 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         flipToSnooze: alarmInput.flipToSnooze ?? true,
         challengeId: alarmInput.challengeId ?? 'none',
         challengeDifficulty: alarmInput.challengeDifficulty ?? null,
+        smartAlarm: alarmInput.smartAlarm ?? null,
         createdAt: Date.now(),
       };
       const next = [newAlarm, ...alarmsRef.current];
       await persistAlarms(next);
+      trackEvent('alarm_created', { challenge: newAlarm.challengeId });
       return newAlarm;
     },
     [persistAlarms, settings.defaultCrescendo, settings.defaultSnooze, settings.defaultSound, settings.snoozeOnStop]
@@ -509,6 +528,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         const nextHistory = [entry, ...history].slice(0, 50);
         setHistory(nextHistory);
         await saveHistory(nextHistory);
+        trackEvent('alarm_dismissed', { snoozed: count > 0 });
 
         // Disable one-time alarms automatically after ringing
         const exists = alarmsRef.current.find((a) => a.id === alarm.id);
@@ -538,6 +558,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       setActiveSnooze({ alarm, targetAt });
       await scheduleSnoozeNotification(alarm, mins);
       setActiveRingingAlarm(null);
+      trackEvent('alarm_snoozed', { minutes: mins });
     },
     [settings.defaultSnooze]
   );
@@ -562,6 +583,15 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
           next.bedtimeReminderEnabled,
           next.bedtimeHour,
           next.bedtimeMinute
+        );
+      }
+      if (partial.bedtimeRoutine !== undefined) {
+        const routine = next.bedtimeRoutine || {};
+        const t = routine.reminderTime || { hour: 21, minute: 30 };
+        await syncRoutineReminder(
+          Boolean(routine.reminderEnabled),
+          t.hour,
+          t.minute
         );
       }
     },

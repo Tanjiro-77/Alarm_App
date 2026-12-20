@@ -1,9 +1,19 @@
-// Weather service using OpenWeatherMap API.
-// Set EXPO_PUBLIC_OPENWEATHER_API_KEY in your local .env / EAS environment.
-// Without a key the service falls back to deterministic demo data.
+// Weather service using the OpenWeatherMap API.
+//
+// Set EXPO_PUBLIC_OPENWEATHER_API_KEY in your local .env / EAS environment to
+// enable real weather. Weather is an optional feature: when no key is configured
+// (or a request fails) these functions throw a descriptive error so the UI can
+// show an honest "weather unavailable" state instead of fake data.
 
 const WEATHER_API_KEY = process.env.EXPO_PUBLIC_OPENWEATHER_API_KEY || '';
 const BASE_URL = 'https://api.openweathermap.org/data/2.5';
+
+const NOT_CONFIGURED_MESSAGE =
+  'Weather needs an OpenWeatherMap API key. Add EXPO_PUBLIC_OPENWEATHER_API_KEY to enable it.';
+
+export function isWeatherConfigured() {
+  return Boolean(WEATHER_API_KEY);
+}
 
 const WEATHER_CONDITIONS = {
   Clear: { icon: 'sunny', color: '#F59E0B', bg: 'linear-gradient(135deg, #F59E0B, #FBBF24)' },
@@ -40,95 +50,70 @@ const WEATHER_ICONS = {
 let weatherCache = new Map();
 const CACHE_DURATION = 30 * 60 * 1000; // 30 minutes
 
+function ensureConfigured() {
+  if (!WEATHER_API_KEY) {
+    throw new Error(NOT_CONFIGURED_MESSAGE);
+  }
+}
+
+async function fetchJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Weather API error (${response.status})`);
+  }
+  return response.json();
+}
+
 export async function getCurrentWeather(lat, lon) {
-  const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  ensureConfigured();
+  const cacheKey = `coords:${lat.toFixed(2)},${lon.toFixed(2)}`;
   const cached = weatherCache.get(cacheKey);
-  
+
   if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
     return cached.data;
   }
 
-  if (!WEATHER_API_KEY) {
-    // Return mock data for demo
-    return getMockWeather();
-  }
-
-  try {
-    const response = await fetch(
-      `${BASE_URL}/weather?lat=${lat}&lon=${lon}&units=metric&appid=${WEATHER_API_KEY}`
-    );
-    
-    if (!response.ok) throw new Error('Weather API error');
-    
-    const data = await response.json();
-    const processed = processWeatherData(data);
-    
-    weatherCache.set(cacheKey, { data: processed, timestamp: Date.now() });
-    return processed;
-  } catch (error) {
-    console.warn('Weather fetch failed:', error);
-    return getMockWeather();
-  }
+  const data = await fetchJson(
+    `${BASE_URL}/weather?lat=${lat}&lon=${lon}&units=metric&appid=${WEATHER_API_KEY}`
+  );
+  const processed = processWeatherData(data);
+  weatherCache.set(cacheKey, { data: processed, timestamp: Date.now() });
+  return processed;
 }
 
 export async function getWeatherByCity(city) {
-  const cacheKey = city.toLowerCase();
+  ensureConfigured();
+  const cacheKey = `city:${String(city).toLowerCase()}`;
   const cached = weatherCache.get(cacheKey);
-  
+
   if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
     return cached.data;
   }
 
-  if (!WEATHER_API_KEY) {
-    return getMockWeather();
-  }
-
-  try {
-    const response = await fetch(
-      `${BASE_URL}/weather?q=${encodeURIComponent(city)}&units=metric&appid=${WEATHER_API_KEY}`
-    );
-    
-    if (!response.ok) throw new Error('Weather API error');
-    
-    const data = await response.json();
-    const processed = processWeatherData(data);
-    
-    weatherCache.set(cacheKey, { data: processed, timestamp: Date.now() });
-    return processed;
-  } catch (error) {
-    console.warn('Weather fetch failed:', error);
-    return getMockWeather();
-  }
+  const data = await fetchJson(
+    `${BASE_URL}/weather?q=${encodeURIComponent(city)}&units=metric&appid=${WEATHER_API_KEY}`
+  );
+  const processed = processWeatherData(data);
+  weatherCache.set(cacheKey, { data: processed, timestamp: Date.now() });
+  return processed;
 }
 
 export async function getForecast(lat, lon) {
-  if (!WEATHER_API_KEY) {
-    return getMockForecast();
-  }
-
-  try {
-    const response = await fetch(
-      `${BASE_URL}/forecast?lat=${lat}&lon=${lon}&units=metric&appid=${WEATHER_API_KEY}`
-    );
-    
-    if (!response.ok) throw new Error('Weather API error');
-    
-    const data = await response.json();
-    return processForecastData(data);
-  } catch (error) {
-    console.warn('Forecast fetch failed:', error);
-    return getMockForecast();
-  }
+  ensureConfigured();
+  const data = await fetchJson(
+    `${BASE_URL}/forecast?lat=${lat}&lon=${lon}&units=metric&appid=${WEATHER_API_KEY}`
+  );
+  return processForecastData(data);
 }
 
 function processWeatherData(data) {
   const condition = data.weather[0].main;
   const conditionInfo = WEATHER_CONDITIONS[condition] || WEATHER_CONDITIONS.Clear;
-  
+
   return {
     temperature: Math.round(data.main.temp),
     feelsLike: Math.round(data.main.feels_like),
-    condition: condition,
+    condition,
     description: data.weather[0].description,
     icon: conditionInfo.icon,
     iconColor: conditionInfo.color,
@@ -146,7 +131,7 @@ function processWeatherData(data) {
 
 function processForecastData(data) {
   const daily = {};
-  
+
   data.list.forEach((item) => {
     const date = new Date(item.dt * 1000).toDateString();
     if (!daily[date]) {
@@ -161,7 +146,7 @@ function processForecastData(data) {
     daily[date].conditions.push(item.weather[0].main);
     daily[date].icons.push(item.weather[0].icon);
   });
-  
+
   return Object.values(daily).slice(0, 5).map((day) => ({
     date: day.date,
     minTemp: Math.round(Math.min(...day.temps)),
@@ -169,53 +154,6 @@ function processForecastData(data) {
     condition: day.conditions[0],
     icon: WEATHER_ICONS[day.icons[0]] || 'sunny',
   }));
-}
-
-// Stable demo data shown when no API key is configured or a request fails.
-function getMockWeather() {
-  const condition = 'Clear';
-  const conditionInfo = WEATHER_CONDITIONS[condition];
-  const now = Date.now();
-
-  return {
-    temperature: 21,
-    feelsLike: 20,
-    condition,
-    description: 'clear sky',
-    icon: conditionInfo.icon,
-    iconColor: conditionInfo.color,
-    humidity: 55,
-    windSpeed: 8,
-    pressure: 1013,
-    visibility: 10,
-    sunrise: now - 2 * 60 * 60 * 1000,
-    sunset: now + 8 * 60 * 60 * 1000,
-    city: 'Demo City',
-    country: 'US',
-    timestamp: now,
-  };
-}
-
-function getMockForecast() {
-  const conditions = ['Clear', 'Clouds', 'Rain', 'Clear', 'Clouds'];
-  const temps = [
-    [14, 23],
-    [15, 24],
-    [13, 20],
-    [14, 22],
-    [16, 25],
-  ];
-  return conditions.map((condition, i) => {
-    const date = new Date();
-    date.setDate(date.getDate() + i);
-    return {
-      date: date.toDateString(),
-      minTemp: temps[i][0],
-      maxTemp: temps[i][1],
-      condition,
-      icon: WEATHER_CONDITIONS[condition]?.icon || 'sunny',
-    };
-  });
 }
 
 export function getWeatherIcon(condition) {

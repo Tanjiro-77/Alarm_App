@@ -28,7 +28,7 @@ const ONBOARDING_STEPS = [
     color: '#FF3B5C',
     features: [
       'Wake-up challenges (Math, Memory, Shake)',
-      'Smart alarm detects light sleep',
+      'Smart wake window rings you earlier',
       'NFC/QR/Barcode dismiss options',
     ],
   },
