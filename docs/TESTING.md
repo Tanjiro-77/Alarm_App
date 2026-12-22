@@ -39,7 +39,7 @@ Flows live in `.maestro/`:
 
 Requirements:
 
-- A development/production build installed on an iOS simulator or Android emulator with app id `com.bydrop.alarm`.
+- A development/production build installed on an iOS simulator or Android emulator with app id `com.mornix.app`.
 - [Maestro CLI](https://maestro.mobile.dev/) installed.
 
 Run all flows:

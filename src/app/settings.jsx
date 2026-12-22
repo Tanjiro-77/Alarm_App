@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -9,11 +8,14 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
+import { showAlert } from '../components/AppAlert';
 import GlowSwitch from '../components/GlowSwitch';
 import { THEMES, THEME_LIST } from '../constants/themes';
+import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
 import {
   getSchedulerDiagnostics,
   requestAlarmPermissions,
@@ -35,7 +37,7 @@ const EXTRA_DATA_KEYS = [
 export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { alarms, settings, history, theme, haptic, updateSettings } = useAlarmStore();
+  const { alarms, settings, history, theme, haptic, updateSettings, reloadFromStorage, clearHistory, resetAllData } = useAlarmStore();
 
   const [diag, setDiag] = useState({
     permissionStatus: 'checking',
@@ -43,6 +45,7 @@ export default function SettingsScreen() {
     isExpoGo: false,
   });
   const [themeModalOpen, setThemeModalOpen] = useState(false);
+  const [soundModalOpen, setSoundModalOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
 
   const refreshDiagnostics = useCallback(async () => {
@@ -68,12 +71,12 @@ export default function SettingsScreen() {
     const id = await scheduleTestAlarmInSeconds(5, settings.defaultSound || 'morning_clock');
     await refreshDiagnostics();
     if (id) {
-      Alert.alert(
+      showAlert(
         '5-Second Alarm Test Armed',
         'Lock your screen or close the app now — the alarm notification will fire in 5 seconds.'
       );
     } else {
-      Alert.alert('Permission Needed', 'Please allow notifications first.');
+      showAlert('Permission Needed', 'Please allow notifications first.');
     }
   };
 
@@ -104,7 +107,7 @@ export default function SettingsScreen() {
       );
 
       const exportData = {
-        version: '2.1.0',
+        version: '1.0.0',
         exportedAt: new Date().toISOString(),
         alarms,
         settings: settingsData,
@@ -115,21 +118,23 @@ export default function SettingsScreen() {
       };
       
       const json = JSON.stringify(exportData, null, 2);
-      const uri = await saveToFile(json);
+      const result = await saveToFile(json);
       
-      if (uri && (await Sharing.isAvailableAsync())) {
-        await Sharing.shareAsync(uri, {
+      if (result.downloaded) {
+        showAlert('Export Complete', 'Backup downloaded as mornix-backup.json.');
+      } else if (result.uri && (await Sharing.isAvailableAsync())) {
+        await Sharing.shareAsync(result.uri, {
           mimeType: 'application/json',
-          dialogTitle: 'Export ByDrop Alarm Data',
+          dialogTitle: 'Export Mornix Data',
         });
-      } else if (uri) {
-        Alert.alert('Export Complete', `Backup saved to:\n${uri}`);
+      } else if (result.uri) {
+        showAlert('Export Complete', `Backup saved to:\n${result.uri}`);
       } else {
         throw new Error('No share target available');
       }
     } catch (e) {
       console.error('Export failed:', e);
-      Alert.alert('Export Failed', 'Could not export data. Please try again.');
+      showAlert('Export Failed', 'Could not export data. Please try again.');
     }
   };
 
@@ -148,11 +153,11 @@ export default function SettingsScreen() {
       const data = JSON.parse(json);
       
       if (!data.alarms || !Array.isArray(data.alarms)) {
-        Alert.alert('Import Failed', 'Invalid backup file format.');
+        showAlert('Import Failed', 'Invalid backup file format.');
         return;
       }
       
-      Alert.alert(
+      showAlert(
         'Import Data',
         `Import ${data.alarms.length} alarms and overwrite current data?`,
         [
@@ -162,12 +167,14 @@ export default function SettingsScreen() {
             onPress: async () => {
               await Promise.all([
                 saveAlarms(data.alarms),
-                data.settings && saveSettings(data.settings),
-                data.history && saveHistory(data.history),
-                data.timers && saveTimers(data.timers),
-                data.worldCities && saveWorldCityIds(data.worldCities),
+                data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)
+                  ? saveSettings(data.settings)
+                  : null,
+                Array.isArray(data.history) ? saveHistory(data.history) : null,
+                Array.isArray(data.timers) ? saveTimers(data.timers) : null,
+                Array.isArray(data.worldCities) ? saveWorldCityIds(data.worldCities) : null,
               ]);
-              if (data.extras && typeof data.extras === 'object') {
+              if (data.extras && typeof data.extras === 'object' && !Array.isArray(data.extras)) {
                 await Promise.all(
                   EXTRA_DATA_KEYS.map(async (key) => {
                     if (data.extras[key] !== undefined) {
@@ -176,9 +183,10 @@ export default function SettingsScreen() {
                   })
                 );
               }
-              Alert.alert(
+              await reloadFromStorage?.();
+              showAlert(
                 'Import Complete',
-                'Data imported successfully. Restart the app to see all changes.'
+                'Data imported and alarms re-synced successfully.'
               );
             }
           },
@@ -186,36 +194,44 @@ export default function SettingsScreen() {
       );
     } catch (e) {
       console.error('Import failed:', e);
-      Alert.alert('Import Failed', 'Could not import data. Please check the file and try again.');
+      showAlert('Import Failed', 'Could not import data. Please check the file and try again.');
     }
   };
 
   const saveToFile = async (content) => {
-    // Web: trigger a browser download and report no share URI.
+    // Web: trigger a browser download and report downloaded: true.
     if (typeof window !== 'undefined' && window.Blob && typeof document !== 'undefined') {
       const blob = new Blob([content], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'bydrop-alarm-backup.json';
+      a.download = 'mornix-backup.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      return null;
+      URL.revokeObjectURL(url);
+      return { downloaded: true, uri: null };
     }
     // Native: write a real file the share sheet can open.
-    const fileName = `bydrop-alarm-backup-${Date.now()}.json`;
+    const fileName = `mornix-backup-${Date.now()}.json`;
     const fileUri = `${FileSystem.cacheDirectory}${fileName}`;
     await FileSystem.writeAsStringAsync(fileUri, content, {
       encoding: FileSystem.EncodingType.UTF8,
     });
-    return fileUri;
+    return { downloaded: false, uri: fileUri };
   };
 
   const activeThemeName = (THEMES[settings.themeId] || THEMES.obsidian).name;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${theme.accent}1C`, 'transparent']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+      />
       {/* Borderless Floating Header */}
       <View
         style={[
@@ -241,6 +257,88 @@ export default function SettingsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {/* Flagship App Status & Theme Hero Banner */}
+        <View
+          style={{
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: `${theme.accent}40`,
+            backgroundColor: theme.card,
+            paddingHorizontal: 18,
+            paddingVertical: 16,
+            marginBottom: 16,
+            overflow: 'hidden',
+            position: 'relative',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+          }}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}26`, `${theme.secondary}0F`, 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 22,
+              right: 22,
+              height: 1,
+              backgroundColor: `${theme.text}24`,
+            }}
+          />
+          <View
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 15,
+              backgroundColor: `${theme.accent}26`,
+              borderWidth: 1,
+              borderColor: `${theme.accent}4D`,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="alarm" size={24} color={theme.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: 'Ubuntu_700Bold', fontSize: 16, color: theme.text }}>
+              Mornix <Text style={{ color: theme.accent }}>v1.0.0</Text>
+            </Text>
+            <Text style={{ fontFamily: 'Ubuntu_400Regular', fontSize: 12.5, color: theme.textSecondary, marginTop: 2 }}>
+              {diag.scheduledCount} armed · {activeThemeName}
+            </Text>
+          </View>
+          <View
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              borderRadius: 999,
+              backgroundColor:
+                diag.permissionStatus === 'granted' ? `${theme.success}22` : `${theme.secondary}22`,
+              borderWidth: 1,
+              borderColor:
+                diag.permissionStatus === 'granted' ? `${theme.success}48` : `${theme.secondary}48`,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: 'Ubuntu_700Bold',
+                fontSize: 10,
+                letterSpacing: 0.6,
+                color: diag.permissionStatus === 'granted' ? theme.success : theme.secondary,
+              }}
+            >
+              {diag.permissionStatus === 'granted' ? 'READY' : 'SETUP'}
+            </Text>
+          </View>
+        </View>
+
         {/* Group 1: Background Reliability */}
         <Text style={[styles.groupLabel, { color: theme.textMuted, marginTop: 4 }]}>ALARM ENGINE</Text>
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
@@ -330,6 +428,63 @@ export default function SettingsScreen() {
             />
           </View>
 
+          <Pressable
+            onPress={() => setSoundModalOpen(true)}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Default Ringtone</Text>
+            <View style={styles.rowRight}>
+              <Text style={[styles.rowVal, { color: theme.textSecondary }]}>
+                {getAlarmSound(settings.defaultSound).name}
+              </Text>
+              <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
+            </View>
+          </Pressable>
+
+          <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Default Snooze</Text>
+            <View style={styles.segRow}>
+              {[3, 5, 10, 15].map((m) => {
+                const active = (settings.defaultSnooze || 3) === m;
+                return (
+                  <Pressable
+                    key={m}
+                    onPress={() => {
+                      haptic('light');
+                      updateSettings({ defaultSnooze: m });
+                    }}
+                    style={({ pressed }) => [
+                      styles.segChip,
+                      {
+                        backgroundColor: active ? theme.accent : 'transparent',
+                        borderColor: active ? theme.accent : theme.cardBorder,
+                        opacity: pressed ? 0.6 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.segText, { color: active ? '#FFFFFF' : theme.textSecondary }]}>
+                      {m}m
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
+            <Text style={[styles.rowTitle, { color: theme.text }]}>Default Volume Fade-In</Text>
+            <GlowSwitch
+              value={settings.defaultCrescendo !== false}
+              onValueChange={() =>
+                updateSettings({ defaultCrescendo: !(settings.defaultCrescendo !== false) })
+              }
+              theme={theme}
+            />
+          </View>
+
           <View style={[styles.row, { borderBottomWidth: 0 }]}>
             <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Share Anonymous Diagnostics</Text>
@@ -347,7 +502,59 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* Group 3: History & Privacy */}
+        {/* Group 3: Extra Tools */}
+        <Text style={[styles.groupLabel, { color: theme.textMuted }]}>TOOLS</Text>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              router.push('/(tabs)/stopwatch');
+            }}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: `${theme.accent}1A` }]}>
+                <Ionicons name="stopwatch-outline" size={17} color={theme.accent} />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Stopwatch</Text>
+                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                  Chronograph with lap splits
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              haptic('light');
+              router.push('/(tabs)/world');
+            }}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomWidth: 0, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: `${theme.secondary}1A` }]}>
+                <Ionicons name="globe-outline" size={17} color={theme.secondary} />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>World Clock</Text>
+                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                  Time zones, scrubber & city weather
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
+          </Pressable>
+        </View>
+
+        {/* Group 4: History & Privacy */}
         <Text style={[styles.groupLabel, { color: theme.textMuted }]}>INFO & LOGS</Text>
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Pressable
@@ -368,7 +575,7 @@ export default function SettingsScreen() {
             <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>100% Offline & Private</Text>
               <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                Local-first, opt-in diagnostics, v2.0.0
+                Local-first, opt-in diagnostics, v1.0.0
               </Text>
             </View>
             <Ionicons name="lock-closed-outline" size={16} color={theme.textMuted} style={{ opacity: 0.6 }} />
@@ -398,7 +605,7 @@ export default function SettingsScreen() {
             onPress={handleImportData}
             style={({ pressed }) => [
               styles.row,
-              { borderBottomWidth: 0, opacity: pressed ? 0.6 : 1 },
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
             ]}
           >
             <View style={styles.rowTextWrap}>
@@ -408,6 +615,39 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Ionicons name="push-outline" size={17} color={theme.textSecondary} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              showAlert(
+                'Reset All Data',
+                'Delete all alarms, timers, wake history, and reset settings to defaults? This cannot be undone.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Reset Everything',
+                    style: 'destructive',
+                    onPress: async () => {
+                      await resetAllData();
+                      await refreshDiagnostics();
+                      showAlert('Reset Complete', 'All app data has been cleared.');
+                    },
+                  },
+                ]
+              );
+            }}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomWidth: 0, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={styles.rowTextWrap}>
+              <Text style={[styles.rowTitle, { color: theme.danger }]}>Reset All Data</Text>
+              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                Clear all alarms, history, timers & settings
+              </Text>
+            </View>
+            <Ionicons name="trash-outline" size={17} color={theme.danger} />
           </Pressable>
         </View>
 
@@ -501,6 +741,69 @@ export default function SettingsScreen() {
         </Pressable>
       </Modal>
 
+      {/* Default Ringtone Picker Modal */}
+      <Modal
+        visible={soundModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSoundModalOpen(false)}
+      >
+        <Pressable style={styles.backdrop} onPress={() => setSoundModalOpen(false)}>
+          <Pressable
+            onPress={() => {}}
+            style={[
+              styles.tallSheet,
+              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+            ]}
+          >
+            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <View style={styles.sheetHeader}>
+              <Text style={[styles.sheetTitle, { color: theme.text, marginBottom: 0 }]}>
+                Default Ringtone
+              </Text>
+              <Pressable
+                onPress={() => setSoundModalOpen(false)}
+                hitSlop={10}
+                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+              >
+                <Ionicons name="close" size={20} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.histList}>
+              {ALARM_SOUNDS.map((s) => {
+                const active = (settings.defaultSound || 'morning_clock') === s.id;
+                return (
+                  <Pressable
+                    key={s.id}
+                    onPress={() => {
+                      haptic('light');
+                      updateSettings({ defaultSound: s.id });
+                      setSoundModalOpen(false);
+                    }}
+                    style={({ pressed }) => [
+                      styles.themeRow,
+                      {
+                        backgroundColor: active ? theme.card : 'transparent',
+                        borderColor: active ? theme.cardBorder : 'transparent',
+                        opacity: pressed ? 0.6 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.rowTitle, { color: theme.text }]}>{s.name}</Text>
+                      <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                        {s.tag} • {s.intensity}
+                      </Text>
+                    </View>
+                    {active && <Ionicons name="checkmark" size={18} color={theme.accent} />}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Wake History Modal */}
       <Modal
         visible={historyModalOpen}
@@ -521,13 +824,31 @@ export default function SettingsScreen() {
               <Text style={[styles.sheetTitle, { color: theme.text, marginBottom: 0 }]}>
                 Wake-Up History
               </Text>
-              <Pressable
-                onPress={() => setHistoryModalOpen(false)}
-                hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
-              >
-                <Ionicons name="close" size={20} color={theme.textSecondary} />
-              </Pressable>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                {history.length > 0 && (
+                  <Pressable
+                    onPress={() => {
+                      showAlert('Clear History', 'Remove all wake-up history logs?', [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Clear', style: 'destructive', onPress: clearHistory },
+                      ]);
+                    }}
+                    hitSlop={8}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+                  >
+                    <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 13, color: theme.danger }}>
+                      Clear
+                    </Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => setHistoryModalOpen(false)}
+                  hitSlop={10}
+                  style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+                >
+                  <Ionicons name="close" size={20} color={theme.textSecondary} />
+                </Pressable>
+              </View>
             </View>
             <ScrollView
               showsVerticalScrollIndicator={false}
@@ -608,8 +929,8 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   groupCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 16,
   },
   row: {
@@ -736,5 +1057,27 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 28,
     opacity: 0.75,
+  },
+  segRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  segChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+  },
+  segText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+  },
+  toolBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Easing,
   KeyboardAvoidingView,
@@ -19,6 +18,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../../services/audioEngine';
 import { getItem, setItem } from '../../services/storage';
+import { showAlert } from '../AppAlert';
 
 const STORAGE_KEY = '@bydrop_barcodes_v1';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
@@ -101,7 +101,7 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
     if (!trimmedData) return false;
 
     if (savedBarcodes.some((c) => c.data === trimmedData)) {
-      Alert.alert('Already Saved', 'This barcode is already registered.');
+      showAlert('Already Saved', 'This barcode is already registered.');
       return false;
     }
 
@@ -118,13 +118,13 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
       setCustomLabel('');
       return true;
     } catch {
-      Alert.alert('Error', 'Failed to save barcode.');
+      showAlert('Error', 'Failed to save barcode.');
       return false;
     }
   };
 
   const handleDeleteBarcode = (code) => {
-    Alert.alert('Remove Barcode', `Remove "${code.label}"?`, [
+    showAlert('Remove Barcode', `Remove "${code.label}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -160,7 +160,7 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
     audioEngine.triggerHaptic?.('error');
 
     if (savedBarcodes.length === 0) {
-      Alert.alert(
+      showAlert(
         'No Barcodes Registered',
         `Register "${data}" as your wake-up product and dismiss this alarm?`,
         [
@@ -184,7 +184,7 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
       return;
     }
 
-    Alert.alert(
+    showAlert(
       'Barcode Not Recognized',
       'This barcode is not registered. Please scan one of your saved products.',
       [

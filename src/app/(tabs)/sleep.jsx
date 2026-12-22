@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -10,8 +9,17 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, {
+  Circle as SvgCircle,
+  Defs as SvgDefs,
+  LinearGradient as SvgLinearGradient,
+  Path as SvgPath,
+  Stop as SvgStop,
+} from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAlarmStore } from '../../context/AlarmContext';
+import { useAlarmStore, useClock } from '../../context/AlarmContext';
+import { showToast } from '../../components/Toast';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
 import GlowSwitch from '../../components/GlowSwitch';
 import NightstandModal from '../../components/NightstandModal';
@@ -53,7 +61,8 @@ const formatDisplayTime = (parts) =>
 export default function SleepTabScreen() {
   const insets = useSafeAreaInsets();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
-  const { now, alarms, settings, theme, haptic, addAlarm, updateSettings } = useAlarmStore();
+  const now = useClock();
+  const { alarms, settings, theme, haptic, addAlarm, updateSettings } = useAlarmStore();
 
   const [nightstandOpen, setNightstandOpen] = useState(false);
   const [cyclesOpen, setCyclesOpen] = useState(false);
@@ -251,7 +260,7 @@ export default function SleepTabScreen() {
       snoozeMinutes: 3,
       snoozeOnStop: true,
     });
-    Alert.alert('Alarm Created', `Scheduled for ${formatDisplayTime(wakeParts)}`);
+    showToast(`Alarm set for ${formatDisplayTime(wakeParts)}`, 'success', 2400);
   };
 
   const routineReminderParts = formatTimeParts(
@@ -324,19 +333,29 @@ export default function SleepTabScreen() {
     const normalized = ((total % 1440) + 1440) % 1440;
     const nextTime = { hour: Math.floor(normalized / 60), minute: normalized % 60 };
     setRoutineReminderTime(nextTime);
-    persistRoutine(routineSteps, routineReminderEnabled, nextTime);
+    const savedSteps = settings.bedtimeRoutine?.steps || [];
+    persistRoutine(savedSteps, routineReminderEnabled, nextTime);
   };
 
   const totalRoutineMinutes = routineSteps.reduce((sum, s) => sum + s.duration, 0);
 
+  const dockHeight = Math.max(insets.bottom, 10) + 62;
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${theme.accent}1B`, `${theme.secondary}0A`, 'transparent']}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
+      />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
             paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: 40,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -396,8 +415,105 @@ export default function SleepTabScreen() {
           </View>
         </View>
 
-        {/* Sleep Schedule Card */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        {/* Sleep Schedule Hero Card */}
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.card,
+              borderColor: `${theme.accent}35`,
+              overflow: 'hidden',
+              position: 'relative',
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}22`, 'transparent', `${theme.secondary}1A`]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 24,
+              right: 24,
+              height: 1,
+              backgroundColor: `${theme.text}22`,
+            }}
+          />
+
+          {/* Nocturnal Twilight Horizon Arc */}
+          <View style={{ alignItems: 'center', marginBottom: 4 }}>
+            <Svg width="100%" height={70} viewBox="0 0 320 70">
+              <SvgDefs>
+                <SvgLinearGradient id="sleepArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <SvgStop offset="0%" stopColor={theme.accent} />
+                  <SvgStop offset="50%" stopColor="#818CF8" />
+                  <SvgStop offset="100%" stopColor={theme.secondary} />
+                </SvgLinearGradient>
+              </SvgDefs>
+              {/* Soft base arc */}
+              <SvgPath
+                d="M 28 58 Q 160 -18 292 58"
+                stroke={theme.cardBorder}
+                strokeWidth={5}
+                strokeLinecap="round"
+                fill="none"
+              />
+              {/* Halo arc */}
+              <SvgPath
+                d="M 28 58 Q 160 -18 292 58"
+                stroke="url(#sleepArcGrad)"
+                strokeOpacity={0.28}
+                strokeWidth={11}
+                strokeLinecap="round"
+                fill="none"
+              />
+              {/* Main twilight arc */}
+              <SvgPath
+                d="M 28 58 Q 160 -18 292 58"
+                stroke="url(#sleepArcGrad)"
+                strokeWidth={4.5}
+                strokeLinecap="round"
+                fill="none"
+              />
+              {/* Bedtime moon node */}
+              <SvgCircle cx={28} cy={58} r={9} fill={theme.accent} fillOpacity={0.28} />
+              <SvgCircle cx={28} cy={58} r={4.5} fill={theme.accent} />
+              {/* Wake sun node */}
+              <SvgCircle cx={292} cy={58} r={9} fill={theme.secondary} fillOpacity={0.28} />
+              <SvgCircle cx={292} cy={58} r={4.5} fill={theme.secondary} />
+            </Svg>
+            <View
+              style={{
+                position: 'absolute',
+                bottom: 6,
+                paddingHorizontal: 14,
+                paddingVertical: 5,
+                borderRadius: 999,
+                backgroundColor: `${theme.accent}1F`,
+                borderWidth: 1,
+                borderColor: `${theme.accent}44`,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: 'Ubuntu_700Bold',
+                  fontSize: 12,
+                  letterSpacing: 0.6,
+                  color: theme.text,
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {sleepDurationLabel} SLEEP
+              </Text>
+            </View>
+          </View>
+
           <View style={styles.scheduleTop}>
             <View style={styles.scheduleBlock}>
               <View style={styles.scheduleLabelRow}>
@@ -432,11 +548,7 @@ export default function SleepTabScreen() {
             </View>
 
             <View style={styles.durationPillWrap}>
-              <View style={[styles.durationPill, { backgroundColor: `${theme.accent}1A` }]}>
-                <Text style={[styles.durationPillText, { color: theme.accent }]}>
-                  {sleepDurationLabel}
-                </Text>
-              </View>
+              <Ionicons name="arrow-forward" size={16} color={theme.textMuted} />
             </View>
 
             <View style={[styles.scheduleBlock, { alignItems: 'flex-end' }]}>
@@ -952,7 +1064,8 @@ export default function SleepTabScreen() {
                       haptic('medium');
                       const nextEnabled = !routineReminderEnabled;
                       setRoutineReminderEnabled(nextEnabled);
-                      persistRoutine(routineSteps, nextEnabled, routineReminderTime);
+                      const savedSteps = settings.bedtimeRoutine?.steps || [];
+                      persistRoutine(savedSteps, nextEnabled, routineReminderTime);
                     }}
                     theme={theme}
                   />
@@ -991,6 +1104,7 @@ export default function SleepTabScreen() {
                   await persistRoutine();
                   setRoutineOpen(false);
                   haptic('success');
+                  showToast('Bedtime routine saved', 'success', 2000);
                 }}
                 style={({ pressed }) => [
                   styles.ctaBtn,
@@ -1153,13 +1267,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   card: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
   },
   groupCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 16,
   },
   groupRow: {

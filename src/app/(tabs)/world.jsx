@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,9 +11,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAlarmStore } from '../../context/AlarmContext';
+import { useAlarmStore, useClock } from '../../context/AlarmContext';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
+import { showAlert } from '../../components/AppAlert';
 import WeatherCard from '../../components/WeatherCard';
 import { WORLD_CITIES } from '../../constants/worldCities';
 import { getCityTimeInfo } from '../../utils/time';
@@ -33,9 +35,11 @@ const formatOffsetLabel = (mins) => {
 };
 
 export default function WorldTabScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
-  const { now, settings, theme, worldCityIds, toggleWorldCity, haptic } = useAlarmStore();
+  const now = useClock();
+  const { settings, theme, worldCityIds, toggleWorldCity, haptic } = useAlarmStore();
 
   const [offsetMinutes, setOffsetMinutes] = useState(0);
   const [cityModalOpen, setCityModalOpen] = useState(false);
@@ -82,7 +86,7 @@ export default function WorldTabScreen() {
 
   const handleConfirmRemove = (city) => {
     haptic('medium');
-    Alert.alert('Remove City', `Remove ${city.city} from your world clock?`, [
+    showAlert('Remove City', `Remove ${city.city} from your world clock?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -97,14 +101,23 @@ export default function WorldTabScreen() {
     setSearch('');
   };
 
+  const dockHeight = Math.max(insets.bottom, 10) + 62;
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${theme.accent}1A`, `${theme.secondary}0A`, 'transparent']}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+      />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
             paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: 36,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -115,17 +128,39 @@ export default function WorldTabScreen() {
       >
         {/* Header */}
         <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>World</Text>
-            <Text
-              style={[
-                styles.pageSub,
-                { color: isPreviewing ? theme.accent : theme.textMuted },
+          <View style={[styles.headerLeft, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                if (router.canGoBack()) router.back();
+                else router.replace('/(tabs)/alarms');
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  opacity: pressed ? 0.55 : 1,
+                },
               ]}
-              numberOfLines={1}
             >
-              {headerSubText}
-            </Text>
+              <Ionicons name="chevron-back" size={19} color={theme.text} />
+            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.pageTitle, { color: theme.text }]}>World</Text>
+              <Text
+                style={[
+                  styles.pageSub,
+                  { color: isPreviewing ? theme.accent : theme.textMuted },
+                ]}
+                numberOfLines={1}
+              >
+                {headerSubText}
+              </Text>
+            </View>
           </View>
 
           <View style={styles.headerActions}>
@@ -170,16 +205,25 @@ export default function WorldTabScreen() {
           </View>
         </View>
 
-        {/* Local Anchor Card */}
+        {/* Local Anchor Hero Card */}
         <View
           style={[
             styles.localCard,
             {
               backgroundColor: theme.card,
-              borderColor: isPreviewing ? theme.accent : theme.cardBorder,
+              borderColor: isPreviewing ? theme.accent : `${theme.accent}35`,
+              overflow: 'hidden',
+              position: 'relative',
             },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}1C`, 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.localCardLeft}>
             <View style={styles.localLabelRow}>
               <View

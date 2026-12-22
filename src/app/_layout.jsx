@@ -3,11 +3,13 @@ import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FONTS } from '../constants/fonts';
 import { AlarmProvider, useAlarmStore } from '../context/AlarmContext';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import OnboardingFlow, { hasCompletedOnboarding } from '../components/OnboardingFlow';
+import { ToastContainer } from '../components/Toast';
+import { AlertContainer } from '../components/AppAlert';
 import { attachGlobalErrorHandler, initTelemetry, setTelemetryEnabled } from '../services/telemetry';
 import { useAppShortcuts } from '../hooks/useAppShortcuts';
 
@@ -65,6 +67,8 @@ function RootNavigator() {
           }}
         />
       </Stack>
+      <ToastContainer theme={theme} />
+      <AlertContainer theme={theme} />
     </>
   );
 }
@@ -91,7 +95,7 @@ function RootContent() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#06070C' }} edges={['top', 'bottom', 'left', 'right']}>
+      <View style={{ flex: 1, backgroundColor: '#06070C' }}>
         <AlarmProvider>
           {showOnboarding ? (
             <OnboardingFlow 
@@ -102,7 +106,7 @@ function RootContent() {
             <RootNavigator />
           )}
         </AlarmProvider>
-      </SafeAreaView>
+      </View>
     </SafeAreaProvider>
   );
 }

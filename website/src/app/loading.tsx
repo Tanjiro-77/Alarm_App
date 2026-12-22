@@ -131,7 +131,7 @@ export default function Loading() {
             <div className="bl-arc" />
             <div className="bl-core" />
           </div>
-          <p className="bl-title">Loading ByDrop Alarm</p>
+          <p className="bl-title">Loading Mornix</p>
           <p className="bl-sub">Preparing your experience…</p>
         </div>
       </main>

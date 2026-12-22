@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,7 +13,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
-import { loadSettings, saveSettings } from '../services/storage';
+import { showAlert } from './AppAlert';
+import { loadSettings } from '../services/storage';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -47,6 +47,14 @@ const PROFILE_COLORS = [
 ];
 
 const DEFAULT_PROFILES = [
+  {
+    id: 'all',
+    name: 'All Alarms',
+    icon: 'alarm-outline',
+    color: '#FF3B5C',
+    days: [],
+    description: 'Every alarm',
+  },
   {
     id: 'work',
     name: 'Work Week',
@@ -86,7 +94,7 @@ const formatDaysDescription = (days) =>
 
 export default function AlarmProfileSelector({ profile, onProfileChange, theme }) {
   const insets = useSafeAreaInsets();
-  const { haptic } = useAlarmStore();
+  const { haptic, updateSettings } = useAlarmStore();
 
   const [profiles, setProfiles] = useState(DEFAULT_PROFILES);
   const [showManageModal, setShowManageModal] = useState(false);
@@ -119,11 +127,9 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
   }, []);
 
   const saveProfiles = async (newProfiles) => {
-    const stored = await loadSettings();
-    await saveSettings({
-      ...stored,
-      alarmProfiles: newProfiles,
-    });
+    // Go through the shared context so profiles stay in sync with the rest of
+    // settings and are not clobbered by other settings updates.
+    await updateSettings({ alarmProfiles: newProfiles });
     setProfiles(newProfiles);
   };
 
@@ -195,11 +201,11 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
 
   const handleConfirmDelete = (target) => {
     if (profiles.length <= 1) {
-      Alert.alert('Cannot Delete', 'You must keep at least one alarm profile.');
+      showAlert('Cannot Delete', 'You must keep at least one alarm profile.');
       return;
     }
 
-    Alert.alert('Delete Profile', `Delete "${target.name}"?`, [
+    showAlert('Delete Profile', `Delete "${target.name}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -230,7 +236,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
           setShowManageModal(true);
         }}
         accessibilityRole="button"
-        accessibilityLabel={`Active profile: ${currentProfile?.name || 'Work Week'}`}
+        accessibilityLabel={`Active profile: ${currentProfile?.name || 'All Alarms'}`}
         style={({ pressed }) => [
           styles.quickSwitcher,
           {
@@ -253,7 +259,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
           />
         </View>
         <Text style={[styles.quickSwitcherName, { color: theme.text }]} numberOfLines={1}>
-          {currentProfile?.name || 'Work Week'}
+          {currentProfile?.name || 'All Alarms'}
         </Text>
         <Text style={[styles.quickSwitcherDesc, { color: theme.textMuted }]} numberOfLines={1}>
           {currentProfile?.description || 'Switch'}

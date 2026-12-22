@@ -2,261 +2,184 @@ import React from 'react'
 import Link from 'next/link'
 
 const SUPPORT_EMAIL = (
-  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@bydropalarm.app'
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'arnavkhari.77@gmail.com'
 ).trim()
-const GITHUB_URL = (process.env.NEXT_PUBLIC_GITHUB_URL || '')
-  .trim()
-  .replace(/\/$/, '')
+const GITHUB_URL = (process.env.NEXT_PUBLIC_GITHUB_URL || '').trim().replace(/\/$/, '')
 const TWITTER_URL = (process.env.NEXT_PUBLIC_TWITTER_URL || '').trim()
 
-interface FooterLink {
-  label: string
-  href: string
-  external?: boolean
-}
-
 export default function Footer() {
-  const currentYear = new Date().getFullYear()
-
-  const footerLinks: Record<string, FooterLink[]> = {
-    Product: [
-      { label: 'Features', href: '/#features' },
-      { label: 'Wake-Up Challenges', href: '/#features' },
-      { label: 'Download', href: '/#download' },
-    ],
-    Legal: [
-      { label: 'Privacy Policy', href: '/privacy' },
-      { label: 'Terms of Service', href: '/terms' },
-    ],
-    Support: [
-      { label: 'Email Support', href: `mailto:${SUPPORT_EMAIL}`, external: true },
-      ...(GITHUB_URL
-        ? [{ label: 'Report a Bug', href: `${GITHUB_URL}/issues`, external: true }]
-        : []),
-    ],
-  }
-
-  const socialLinks = [
-    ...(TWITTER_URL ? [{ name: 'Twitter', href: TWITTER_URL }] : []),
-    ...(GITHUB_URL ? [{ name: 'GitHub', href: GITHUB_URL }] : []),
-    { name: 'Email', href: `mailto:${SUPPORT_EMAIL}` },
-  ]
+  const year = new Date().getFullYear()
 
   return (
     <footer className="bfo-root" role="contentinfo">
       <style>{`
         .bfo-root {
-          position: relative;
-          background: #06080f;
-          color: #e2e8f0;
-          border-top: 1px solid rgba(255, 255, 255, 0.08);
-          font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-        .bfo-container {
-          max-width: 1120px;
-          margin: 0 auto;
-          padding: 64px 20px 32px;
+          background: var(--bg-secondary);
+          border-top: 1px solid var(--border);
+          color: var(--text-secondary);
+          padding: 58px 0 30px;
         }
         .bfo-grid {
           display: grid;
           grid-template-columns: minmax(240px, 1.5fr) repeat(3, minmax(0, 1fr));
-          gap: 40px;
-          padding-bottom: 48px;
+          gap: 36px;
+          padding-bottom: 40px;
         }
         .bfo-brand {
           display: inline-flex;
           align-items: center;
           gap: 10px;
-          font-size: 18px;
+          font-size: 17px;
           font-weight: 700;
-          color: #ffffff;
-          text-decoration: none;
-          letter-spacing: -0.02em;
-          margin-bottom: 16px;
+          color: var(--text);
+          margin-bottom: 14px;
+        }
+        .bfo-mark {
+          width: 30px;
+          height: 30px;
+          border-radius: 9px;
+          background: var(--gradient-accent);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
         }
         .bfo-desc {
           max-width: 300px;
-          font-size: 14px;
+          font-size: 13.5px;
           line-height: 1.65;
-          color: #94a3b8;
-          margin: 0 0 22px;
+          color: var(--text-muted);
+          margin-bottom: 18px;
         }
-        .bfo-socials {
+        .bfo-pills {
           display: flex;
           flex-wrap: wrap;
-          gap: 10px;
+          gap: 8px;
         }
-        .bfo-social-pill {
-          display: inline-flex;
-          align-items: center;
-          padding: 7px 14px;
+        .bfo-pill {
+          padding: 6px 13px;
           border-radius: 9999px;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          background: rgba(255, 255, 255, 0.03);
-          color: #cbd5e1;
-          font-size: 13px;
-          font-weight: 500;
-          text-decoration: none;
-          transition: all 150ms ease;
+          border: 1px solid var(--border-strong);
+          background: var(--card);
+          font-size: 12.5px;
+          font-weight: 600;
+          color: var(--text-secondary);
+          transition: border-color 150ms ease, color 150ms ease;
         }
-        .bfo-social-pill:hover {
-          background: rgba(255, 59, 92, 0.16);
-          border-color: rgba(255, 59, 92, 0.45);
-          color: #ffffff;
+        .bfo-pill:hover {
+          border-color: var(--accent);
+          color: var(--text);
         }
-        .bfo-col-title {
-          font-size: 12px;
+        .bfo-h {
+          font-size: 11.5px;
           font-weight: 700;
           text-transform: uppercase;
-          letter-spacing: 0.08em;
-          color: #ffffff;
-          margin: 0 0 16px;
+          letter-spacing: 0.1em;
+          color: var(--text);
+          margin-bottom: 14px;
         }
         .bfo-list {
           list-style: none;
-          padding: 0;
-          margin: 0;
           display: flex;
           flex-direction: column;
-          gap: 11px;
+          gap: 10px;
+          font-size: 13.5px;
         }
-        .bfo-link {
-          font-size: 14px;
-          color: #94a3b8;
-          text-decoration: none;
-          transition: color 150ms ease;
-        }
-        .bfo-link:hover {
-          color: #67e8f9;
-        }
-        .bfo-brand:focus-visible,
-        .bfo-social-pill:focus-visible,
-        .bfo-link:focus-visible {
-          outline: 2px solid #22d3ee;
-          outline-offset: 2px;
-          border-radius: 6px;
+        .bfo-list a:hover {
+          color: var(--accent);
         }
         .bfo-bottom {
-          border-top: 1px solid rgba(255, 255, 255, 0.08);
-          padding-top: 24px;
+          border-top: 1px solid var(--border);
+          padding-top: 22px;
           display: flex;
           flex-wrap: wrap;
-          align-items: center;
           justify-content: space-between;
           gap: 12px;
-          font-size: 13px;
-          color: #64748b;
+          font-size: 12.5px;
+          color: var(--text-muted);
         }
-        .bfo-bottom p {
-          margin: 0;
+        @media (max-width: 860px) {
+          .bfo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .bfo-brand-col { grid-column: 1 / -1; }
         }
-        @media (max-width: 900px) {
-          .bfo-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-          .bfo-brand-col {
-            grid-column: 1 / -1;
-          }
-        }
-        @media (max-width: 540px) {
-          .bfo-container {
-            padding: 48px 20px 28px;
-          }
-          .bfo-grid {
-            grid-template-columns: 1fr;
-            gap: 32px;
-          }
-          .bfo-bottom {
-            flex-direction: column;
-            text-align: center;
-          }
+        @media (max-width: 520px) {
+          .bfo-grid { grid-template-columns: 1fr; gap: 28px; }
+          .bfo-bottom { flex-direction: column; text-align: center; }
         }
         @media print {
-          .bfo-root {
-            display: none !important;
-          }
+          .bfo-root { display: none !important; }
         }
       `}</style>
 
-      <div className="bfo-container">
+      <div className="bda-container">
         <div className="bfo-grid">
           <div className="bfo-brand-col">
-            <Link href="/" className="bfo-brand" aria-label="ByDrop Alarm Home">
-              <svg
-                width="30"
-                height="30"
-                viewBox="0 0 32 32"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-              >
-                <rect width="32" height="32" rx="8" fill="#FF3B5C" />
-                <path
-                  d="M16 8V16M16 16L20 12M16 16L12 12"
-                  stroke="white"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span>ByDrop Alarm</span>
+            <Link href="/" className="bfo-brand">
+              <span className="bfo-mark" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="13" r="8" />
+                  <path d="M12 9v4l2.5 2.5" />
+                  <path d="M5 3 2 6" />
+                  <path d="m22 6-3-3" />
+                </svg>
+              </span>
+              Mornix
             </Link>
-
             <p className="bfo-desc">
-              Wake up refreshed with smart alarms, wake-up challenges, and focus timers. Your
-              personal sleep &amp; productivity companion.
+              Offline-first smart alarms, wake-up challenges, focus timers, and sleep tools designed
+              for better mornings.
             </p>
-
-            <div className="bfo-socials">
-              {socialLinks.map((social) => (
-                <a
-                  key={social.name}
-                  href={social.href}
-                  className="bfo-social-pill"
-                  aria-label={social.name}
-                  {...(social.href.startsWith('http')
-                    ? { target: '_blank', rel: 'noopener noreferrer' }
-                    : {})}
-                >
-                  {social.name}
+            <div className="bfo-pills">
+              {TWITTER_URL && (
+                <a href={TWITTER_URL} target="_blank" rel="noopener noreferrer" className="bfo-pill">
+                  Twitter
                 </a>
-              ))}
+              )}
+              {GITHUB_URL && (
+                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="bfo-pill">
+                  GitHub
+                </a>
+              )}
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="bfo-pill">
+                Email
+              </a>
             </div>
           </div>
 
-          {Object.entries(footerLinks).map(([category, links]) => (
-            <div key={category}>
-              <h3 className="bfo-col-title">{category}</h3>
-              <nav aria-label={`${category} links`}>
-                <ul className="bfo-list">
-                  {links.map((link) => (
-                    <li key={link.label}>
-                      {link.external ? (
-                        <a
-                          href={link.href}
-                          className="bfo-link"
-                          {...(link.href.startsWith('http')
-                            ? { target: '_blank', rel: 'noopener noreferrer' }
-                            : {})}
-                        >
-                          {link.label}
-                        </a>
-                      ) : (
-                        <Link href={link.href} className="bfo-link">
-                          {link.label}
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            </div>
-          ))}
+          <div>
+            <h3 className="bfo-h">Product</h3>
+            <ul className="bfo-list">
+              <li><Link href="/#features">Features</Link></li>
+              <li><Link href="/#compare">Compare</Link></li>
+              <li><Link href="/#download">Download</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="bfo-h">Legal</h3>
+            <ul className="bfo-list">
+              <li><Link href="/privacy">Privacy Policy</Link></li>
+              <li><Link href="/terms">Terms of Service</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="bfo-h">Support</h3>
+            <ul className="bfo-list">
+              <li><a href={`mailto:${SUPPORT_EMAIL}`}>Email Support</a></li>
+              {GITHUB_URL && (
+                <li>
+                  <a href={`${GITHUB_URL}/issues`} target="_blank" rel="noopener noreferrer">
+                    Report a Bug
+                  </a>
+                </li>
+              )}
+            </ul>
+          </div>
         </div>
 
         <div className="bfo-bottom">
-          <p>© {currentYear} ByDrop Alarm. All rights reserved.</p>
-          <p>Made with care for better mornings.</p>
+          <p>© {year} Mornix v1.0.0 · All rights reserved.</p>
+          <p>PhonePe Indus Appstore · Google Play Coming Soon · Zero ads.</p>
         </div>
       </div>
     </footer>

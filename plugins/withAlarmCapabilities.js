@@ -58,7 +58,7 @@ module.exports = function withAlarmCapabilities(config) {
     }
     mod.modResults.UIBackgroundModes = bgModes;
     mod.modResults.NFCReaderUsageDescription =
-      'Allow ByDrop Alarm to scan NFC tags to dismiss wake-up challenges.';
+      'Allow Mornix to scan NFC tags to dismiss wake-up challenges.';
     return mod;
   });
 

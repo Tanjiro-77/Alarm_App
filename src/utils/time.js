@@ -244,37 +244,29 @@ export function getCityTimeInfo(tz, baseDate = new Date(), use24Hour = false) {
     const second = parseInt(map.second, 10);
     const formatted = formatTimeParts(hour24, minute, use24Hour);
 
-    // Local vs city offset comparison
-    const localDay = baseDate.getDate();
+    // Local vs city offset comparison using exact calendar dates in both zones
+    const cityYear = parseInt(map.year, 10);
+    const cityMonth = new Date(`${map.month} 1, ${cityYear}`).getMonth();
     const cityDay = parseInt(map.day, 10);
+    const cityDateKey = Date.UTC(cityYear, cityMonth, cityDay);
+    const localDateKey = Date.UTC(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
     let dayLabel = 'Today';
-    if (cityDay !== localDay) {
-      // Rough difference in UTC representation
-      const cityUtcApprox = Date.UTC(
-        baseDate.getFullYear(),
-        baseDate.getMonth(),
-        cityDay,
-        hour24,
-        minute
-      );
-      const localUtcApprox = Date.UTC(
-        baseDate.getFullYear(),
-        baseDate.getMonth(),
-        localDay,
-        baseDate.getHours(),
-        baseDate.getMinutes()
-      );
-      dayLabel = cityUtcApprox > localUtcApprox ? 'Tomorrow' : 'Yesterday';
-    }
+    if (cityDateKey > localDateKey) dayLabel = 'Tomorrow';
+    else if (cityDateKey < localDateKey) dayLabel = 'Yesterday';
 
     const isDaytime = hour24 >= 6 && hour24 < 19;
 
-    // Exact hour offset string
-    const cityAsLocal = new Date(
-      baseDate.toLocaleString('en-US', { timeZone: tz })
+    // Exact hour offset string derived from formatted wall-clock parts (no locale reparsing)
+    const cityWallUtcMs = Date.UTC(cityYear, cityMonth, cityDay, hour24, minute, second);
+    const localWallUtcMs = Date.UTC(
+      baseDate.getFullYear(),
+      baseDate.getMonth(),
+      baseDate.getDate(),
+      baseDate.getHours(),
+      baseDate.getMinutes(),
+      baseDate.getSeconds()
     );
-    const localAsDate = new Date(baseDate.toLocaleString('en-US'));
-    const diffMins = Math.round((cityAsLocal.getTime() - localAsDate.getTime()) / 60000);
+    const diffMins = Math.round((cityWallUtcMs - localWallUtcMs) / 60000);
     const sign = diffMins >= 0 ? '+' : '-';
     const absMins = Math.abs(diffMins);
     const offH = Math.floor(absMins / 60);

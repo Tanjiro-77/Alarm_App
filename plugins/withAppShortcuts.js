@@ -10,35 +10,35 @@ const path = require('path');
 const SHORTCUTS = [
   {
     id: 'new-alarm',
-    type: 'com.bydrop.alarm.shortcut.NEW_ALARM',
+    type: 'com.mornix.app.shortcut.NEW_ALARM',
     title: 'New Alarm',
     subtitle: 'Set an alarm quickly',
     iosIcon: 'UIApplicationShortcutIconTypeAdd',
-    url: 'bydropalarm://set-alarm',
+    url: 'mornix://set-alarm',
   },
   {
     id: 'start-timer',
-    type: 'com.bydrop.alarm.shortcut.START_TIMER',
+    type: 'com.mornix.app.shortcut.START_TIMER',
     title: 'Start Timer',
     subtitle: 'Open timers',
     iosIcon: 'UIApplicationShortcutIconTypePlay',
-    url: 'bydropalarm://timer',
+    url: 'mornix://timer',
   },
   {
     id: 'focus',
-    type: 'com.bydrop.alarm.shortcut.FOCUS',
+    type: 'com.mornix.app.shortcut.FOCUS',
     title: 'Focus Session',
     subtitle: 'Start a Pomodoro',
     iosIcon: 'UIApplicationShortcutIconTypeAlarm',
-    url: 'bydropalarm://focus',
+    url: 'mornix://focus',
   },
   {
     id: 'stats',
-    type: 'com.bydrop.alarm.shortcut.STATS',
+    type: 'com.mornix.app.shortcut.STATS',
     title: 'Wake Stats',
     subtitle: 'View sleep analytics',
     iosIcon: 'UIApplicationShortcutIconTypeSearch',
-    url: 'bydropalarm://stats',
+    url: 'mornix://stats',
   },
 ];
 
@@ -53,7 +53,7 @@ function escapeXml(value) {
 function buildAndroidShortcutsXml() {
   const items = SHORTCUTS.map((shortcut, index) => {
     const rank = index;
-    const dataUri = shortcut.url.replace(/^bydropalarm:\/\//, 'bydropalarm://');
+    const dataUri = shortcut.url.replace(/^mornix:\/\//, 'mornix://');
     return `    <shortcut
         android:shortcutId="${escapeXml(shortcut.id)}"
         android:enabled="true"
@@ -64,8 +64,8 @@ function buildAndroidShortcutsXml() {
       <intent
           android:action="android.intent.action.VIEW"
           android:data="${escapeXml(dataUri)}"
-          android:targetClass="com.bydrop.alarm.MainActivity"
-          android:targetPackage="com.bydrop.alarm" />
+          android:targetClass="com.mornix.app.MainActivity"
+          android:targetPackage="com.mornix.app" />
     </shortcut>`;
   }).join('\n');
 
@@ -175,7 +175,7 @@ module.exports = function withAppShortcuts(config) {
     }
 
     const helper = `
-  // ByDrop Alarm: forward home-screen quick actions to the JS router.
+  // Mornix: forward home-screen quick actions to the JS router.
   private func handleShortcutUrl(_ url: URL) {
     let options: [UIApplication.OpenURLOptionsKey: Any] = [:]
     RCTLinkingManager.application(UIApplication.shared, open: url, options: options)

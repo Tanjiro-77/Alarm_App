@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { THEMES, Theme } from '../constants/themes';
 import {
   generateId,
+  getItem,
   loadAlarms,
   loadHistory,
   loadSettings,
@@ -14,6 +15,7 @@ import {
   saveSettings,
   saveTimers,
   saveWorldCityIds,
+  setItem,
   DEFAULT_ALARMS,
   DEFAULT_SETTINGS,
   DEFAULT_TIMERS,
@@ -63,7 +65,6 @@ export type Timer = typeof DEFAULT_TIMERS[0];
 
 interface AlarmContextValue {
   ready: boolean;
-  now: Date;
   alarms: Alarm[];
   settings: Settings;
   history: HistoryItem[];
@@ -92,9 +93,16 @@ interface AlarmContextValue {
   resetTimer: (id: string) => Promise<void>;
   addMinuteToTimer: (id: string) => Promise<void>;
   deleteTimer: (id: string) => Promise<void>;
+  reloadFromStorage: () => Promise<void>;
+  setAllAlarmsEnabled: (enabled: boolean) => Promise<void>;
+  clearHistory: () => Promise<void>;
+  resetAllData: () => Promise<void>;
 }
 
+const SNOOZE_TRACKER_KEY = '@bydrop_snooze_tracker_v1';
+
 const AlarmContext = createContext<AlarmContextValue | null>(null);
+const ClockContext = createContext<Date>(new Date());
 
 // Track alarms that have been triggered by notification in the current minute to avoid duplicate foreground triggering
 const triggeredByNotificationRef = { current: new Set() };
@@ -124,6 +132,46 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
   activeSnoozeRef.current = activeSnooze;
   const alarmsRef = useRef<Alarm[]>(alarms);
   alarmsRef.current = alarms;
+  const settingsRef = useRef<Settings>(settings);
+  settingsRef.current = settings;
+  const historyRef = useRef<HistoryItem[]>(history);
+  historyRef.current = history;
+  const snoozeTrackerRef = useRef<Record<string, number>>(snoozeTracker);
+  snoozeTrackerRef.current = snoozeTracker;
+  const timersRef = useRef<Timer[]>(timers);
+  timersRef.current = timers;
+  const dismissActiveAlarmRef = useRef<((alarm: Alarm) => Promise<void>) | null>(null);
+
+  const updateSnoozeTracker = useCallback((updater: (prev: Record<string, number>) => Record<string, number>) => {
+    setSnoozeTracker((prev) => {
+      const next = updater(prev);
+      snoozeTrackerRef.current = next;
+      setItem(SNOOZE_TRACKER_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const expireSkippedOneTimeAlarms = useCallback(async (list: Alarm[]) => {
+    const current = new Date();
+    let changed = false;
+    const next = list.map((a) => {
+      if (!a.enabled || !a.skipNext) return a;
+      if (Array.isArray(a.repeatDays) && a.repeatDays.length > 0) return a;
+      // If a one-time skipped alarm's time has already passed today (within last 12h),
+      // consume skipNext and disable it so it does not stay stuck enabled forever.
+      const candidate = new Date(current);
+      candidate.setHours(a.hour, a.minute, 0, 0);
+      if (candidate.getTime() <= current.getTime() && current.getTime() - candidate.getTime() <= 12 * 3600 * 1000) {
+        changed = true;
+        return { ...a, enabled: false, skipNext: false };
+      }
+      return a;
+    });
+    if (changed) {
+      await saveAlarms(next);
+    }
+    return next;
+  }, []);
 
   const theme = useMemo(
     () => (THEMES as Record<string, Theme>)[settings.themeId] || THEMES.obsidian,
@@ -143,6 +191,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       const isActive = state === 'active';
       setAppForeground(isActive);
       if (isActive) {
+        setNow(new Date());
         // Clear the notification-triggered set when app comes to foreground
         triggeredByNotificationRef.current.clear();
         syncAllAlarms(alarmsRef.current);
@@ -151,70 +200,111 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     return () => sub.remove();
   }, []);
 
+  const reloadFromStorage = useCallback(async () => {
+    const [loadedAlarms, loadedSettings, loadedHistory, loadedCities, loadedTimers, rawTracker] =
+      await Promise.all([
+        loadAlarms(),
+        loadSettings(),
+        loadHistory(),
+        loadWorldCityIds(),
+        loadTimers(),
+        getItem(SNOOZE_TRACKER_KEY),
+      ]);
+
+    const cleanedAlarms = await expireSkippedOneTimeAlarms(loadedAlarms);
+    setAlarms(cleanedAlarms);
+    alarmsRef.current = cleanedAlarms;
+    setSettings(loadedSettings);
+    settingsRef.current = loadedSettings;
+    setHistory(loadedHistory);
+    historyRef.current = loadedHistory;
+    setWorldCityIds(loadedCities);
+    setTimers(loadedTimers);
+
+    if (rawTracker) {
+      try {
+        const parsed = JSON.parse(rawTracker);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          setSnoozeTracker(parsed);
+          snoozeTrackerRef.current = parsed;
+        }
+      } catch {
+        // ignore malformed tracker
+      }
+    }
+
+    await initializeAlarmScheduler();
+    await requestAlarmPermissions();
+    await syncAllAlarms(cleanedAlarms);
+    await syncBedtimeReminder(
+      loadedSettings.bedtimeReminderEnabled,
+      loadedSettings.bedtimeHour,
+      loadedSettings.bedtimeMinute
+    );
+    const routine = loadedSettings.bedtimeRoutine;
+    const t = routine?.reminderTime || { hour: 21, minute: 30 };
+    await syncRoutineReminder(Boolean(routine?.reminderEnabled), t.hour, t.minute);
+  }, [expireSkippedOneTimeAlarms]);
+
   // Initial load from AsyncStorage + scheduler setup
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const [loadedAlarms, loadedSettings, loadedHistory, loadedCities, loadedTimers] =
-        await Promise.all([
-          loadAlarms(),
-          loadSettings(),
-          loadHistory(),
-          loadWorldCityIds(),
-          loadTimers(),
-        ]);
-
-      if (!mounted) return;
-      setAlarms(loadedAlarms);
-      setSettings(loadedSettings);
-      setHistory(loadedHistory);
-      setWorldCityIds(loadedCities);
-      setTimers(loadedTimers);
-      setReady(true);
-
-      await initializeAlarmScheduler();
-      await requestAlarmPermissions();
-      await syncAllAlarms(loadedAlarms);
-      await syncBedtimeReminder(
-        loadedSettings.bedtimeReminderEnabled,
-        loadedSettings.bedtimeHour,
-        loadedSettings.bedtimeMinute
-      );
-      if (loadedSettings.bedtimeRoutine?.reminderEnabled) {
-        const t = loadedSettings.bedtimeRoutine.reminderTime || { hour: 21, minute: 30 };
-        await syncRoutineReminder(true, t.hour, t.minute);
-      }
+      await reloadFromStorage();
+      if (mounted) setReady(true);
     })();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [reloadFromStorage]);
 
   const triggerRinging = useCallback(
     (alarmOrId: Alarm | string) => {
-      const target =
-        typeof alarmOrId === 'string'
-          ? alarmsRef.current.find((a) => a.id === alarmOrId) || {
-              id: alarmOrId,
-              hour: new Date().getHours(),
-              minute: new Date().getMinutes(),
-              label: 'ByDrop Alarm',
-              soundId: 'morning_clock',
-              volume: 0.9,
-              crescendo: true,
-              vibrate: true,
-              vibrationPattern: 'pulse',
-              sunriseGlow: true,
-              snoozeMinutes: 3,
-              snoozeOnStop: true,
-              maxSnoozes: 5,
-              flipToSnooze: true,
-            }
-          : alarmOrId;
+      const resolveAndOpen = (target: Alarm) => {
+        if (!target) return;
+        const alreadyRinging = activeRingingRef.current?.id === target.id;
+        setActiveRingingAlarm(target);
+        if (!alreadyRinging) {
+          router.push('/alarm-ringing');
+        }
+      };
 
-      if (!target) return;
-      setActiveRingingAlarm(target);
-      router.push('/alarm-ringing');
+      if (typeof alarmOrId !== 'string') {
+        resolveAndOpen(alarmOrId);
+        return;
+      }
+
+      const found = alarmsRef.current.find((a) => a.id === alarmOrId);
+      if (found) {
+        resolveAndOpen(found);
+        return;
+      }
+
+      // Cold-launch race: alarms may not have finished loading into memory yet.
+      loadAlarms().then((stored) => {
+        const match = stored.find((a) => a.id === alarmOrId);
+        resolveAndOpen(
+          match || {
+            id: alarmOrId,
+            hour: new Date().getHours(),
+            minute: new Date().getMinutes(),
+            label: 'Mornix',
+            soundId: settingsRef.current.defaultSound || 'morning_clock',
+            volume: 0.9,
+            crescendo: true,
+            vibrate: true,
+            vibrationPattern: 'pulse',
+            sunriseGlow: true,
+            snoozeMinutes: settingsRef.current.defaultSnooze || 3,
+            snoozeOnStop: true,
+            maxSnoozes: 5,
+            flipToSnooze: true,
+            challengeId: 'none',
+            challengeDifficulty: null,
+            smartAlarm: null,
+          }
+        );
+      });
     },
     [router]
   );
@@ -223,7 +313,9 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
   useEffect(() => {
     const interval = setInterval(() => {
       const current = new Date();
-      setNow(current);
+      if (appForeground) {
+        setNow(current);
+      }
 
       // Check pending 3-minute snooze completion while foregrounded
       if (!activeRingingRef.current && activeSnoozeRef.current) {
@@ -238,8 +330,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       // Only run if app is in foreground and no alarm is currently ringing
       if (appForeground && !activeRingingRef.current) {
         const minuteKey = `${current.getFullYear()}-${current.getMonth()}-${current.getDate()}-${current.getHours()}:${current.getMinutes()}`;
-        // Check within first 3 seconds of the minute to catch the alarm time
-        if (current.getSeconds() <= 3 && lastFiredMinuteRef.current !== minuteKey) {
+        if (lastFiredMinuteRef.current !== minuteKey) {
           // Match against the alarm's effective ring time (Smart Alarm rings at a
           // stable earlier moment inside its wake window). skipNext is handled
           // below, so occurrences are computed as if it were not set.
@@ -293,33 +384,40 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         }
       }
 
-      // Update running timers
-      setTimers((prev) => {
-        let changed = false;
-        const next = prev.map((t) => {
-          if (!t.running || !t.endAt) return t;
-          const rem = Math.max(0, Math.ceil((t.endAt - current.getTime()) / 1000));
-          if (rem !== t.remainingSeconds) changed = true;
-          if (rem <= 0) {
-            changed = true;
-            // Timer completed - mark as completed, stop running
-            // Only play sound if app is in background (TimerTabScreen handles foreground)
-            if (!appForeground) {
-              audioEngine.startAlarmSound({
-                soundId: 'radar',
-                volume: 0.85,
-                crescendo: false,
-                vibrate: true,
-                vibrationPattern: 'pulse',
-                loop: true,
-              });
+      // Update running timers (skip state cycle completely when idle)
+      if (timersRef.current.some((t) => t.running)) {
+        setTimers((prev) => {
+          let changed = false;
+          let completedAny = false;
+          const next = prev.map((t) => {
+            if (!t.running || !t.endAt) return t;
+            const rem = Math.max(0, Math.ceil((t.endAt - current.getTime()) / 1000));
+            if (rem !== t.remainingSeconds) changed = true;
+            if (rem <= 0) {
+              changed = true;
+              completedAny = true;
+              // Timer completed - mark as completed, stop running
+              // Only play sound if app is in background (TimerTabScreen handles foreground)
+              if (!appForeground) {
+                audioEngine.startAlarmSound({
+                  soundId: settingsRef.current.defaultSound || 'morning_clock',
+                  volume: 0.85,
+                  crescendo: false,
+                  vibrate: true,
+                  vibrationPattern: 'pulse',
+                  loop: true,
+                });
+              }
+              return { ...t, remainingSeconds: 0, running: false, endAt: null, completed: true };
             }
-            return { ...t, remainingSeconds: 0, running: false, endAt: null, completed: true };
+            return { ...t, remainingSeconds: rem };
+          });
+          if (completedAny) {
+            saveTimers(next);
           }
-          return { ...t, remainingSeconds: rem };
+          return changed ? next : prev;
         });
-        return changed ? next : prev;
-      });
+      }
     }, 1000);
 
     return () => clearInterval(interval);
@@ -337,12 +435,12 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
 
       if (actionId === 'SNOOZE') {
         await cancelAlarmBackupNotifications(data.alarmId);
-        const mins = Number(data.snoozeMinutes) || 5;
+        const mins = Number(data.snoozeMinutes) || settingsRef.current.defaultSnooze || 3;
         await scheduleSnoozeNotification(
           {
             id: data.alarmId,
             label: data.label || 'Alarm',
-            soundId: data.soundId || 'radar',
+            soundId: data.soundId || settingsRef.current.defaultSound || 'morning_clock',
             snoozeMinutes: mins,
           },
           mins
@@ -351,8 +449,20 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       }
 
       if (actionId === 'DISMISS') {
-        await cancelAlarmBackupNotifications(data.alarmId);
-        await audioEngine.stopAlarmSound();
+        const storedAlarms = alarmsRef.current.length ? alarmsRef.current : await loadAlarms();
+        const match = storedAlarms.find((a) => a.id === data.alarmId);
+        // Never allow bypassing a wake-up challenge directly from the notification shade.
+        if (match?.challengeId && match.challengeId !== 'none') {
+          triggerRinging(match);
+          return;
+        }
+        await dismissActiveAlarmRef.current?.(
+          match || ({
+            id: data.alarmId,
+            label: data.label || 'Alarm',
+            repeatDays: [],
+          } as Alarm)
+        );
         return;
       }
 
@@ -516,7 +626,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       setActiveSnooze(null);
       if (alarm?.id) {
         await cancelAlarmBackupNotifications(alarm.id);
-        const count = snoozeTracker[alarm.id] || 0;
+        const count = snoozeTrackerRef.current[alarm.id] || 0;
         const entry = {
           id: generateId('log'),
           alarmId: alarm.id,
@@ -525,7 +635,8 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
           snoozeCount: count,
           onTime: count === 0,
         };
-        const nextHistory = [entry, ...history].slice(0, 50);
+        const nextHistory = [entry, ...historyRef.current].slice(0, 50);
+        historyRef.current = nextHistory;
         setHistory(nextHistory);
         await saveHistory(nextHistory);
         trackEvent('alarm_dismissed', { snoozed: count > 0 });
@@ -535,12 +646,13 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         if (exists && (!exists.repeatDays || exists.repeatDays.length === 0)) {
           await updateAlarm(alarm.id, { enabled: false });
         }
-        setSnoozeTracker((prev) => ({ ...prev, [alarm.id]: 0 }));
+        updateSnoozeTracker((prev) => ({ ...prev, [alarm.id]: 0 }));
       }
       setActiveRingingAlarm(null);
     },
-    [history, snoozeTracker, updateAlarm]
+    [updateAlarm, updateSnoozeTracker]
   );
+  dismissActiveAlarmRef.current = dismissActiveAlarm;
 
   const snoozeActiveAlarm = useCallback(
     async (alarm, customMinutes) => {
@@ -549,7 +661,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       const mins = customMinutes || alarm.snoozeMinutes || settings.defaultSnooze || 3;
       if (alarm.id) {
         await cancelAlarmBackupNotifications(alarm.id);
-        setSnoozeTracker((prev) => ({
+        updateSnoozeTracker((prev) => ({
           ...prev,
           [alarm.id]: (prev[alarm.id] || 0) + 1,
         }));
@@ -560,7 +672,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       setActiveRingingAlarm(null);
       trackEvent('alarm_snoozed', { minutes: mins });
     },
-    [settings.defaultSnooze]
+    [settings.defaultSnooze, updateSnoozeTracker]
   );
 
   const cancelSnooze = useCallback(async () => {
@@ -714,10 +826,62 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     [haptic, persistTimers, timers]
   );
 
+  const setAllAlarmsEnabled = useCallback(
+    async (enabled: boolean) => {
+      haptic('medium');
+      const next = alarmsRef.current.map((a) => ({
+        ...a,
+        enabled,
+        skipNext: false,
+      }));
+      await persistAlarms(next);
+    },
+    [haptic, persistAlarms]
+  );
+
+  const clearHistory = useCallback(async () => {
+    haptic('warning');
+    historyRef.current = [];
+    setHistory([]);
+    await saveHistory([]);
+  }, [haptic]);
+
+  const resetAllData = useCallback(async () => {
+    haptic('warning');
+    await audioEngine.stopAlarmSound();
+    await audioEngine.stopSleepAmbience();
+    await cancelSnoozeNotifications();
+    await Promise.all([
+      ...alarmsRef.current.map((a) => cancelAlarmNotifications(a.id)),
+      ...timers.map((t) => cancelTimerNotification(t.id)),
+    ]);
+    await Promise.all([
+      saveAlarms([]),
+      saveSettings(DEFAULT_SETTINGS),
+      saveHistory([]),
+      saveTimers([]),
+      saveWorldCityIds(DEFAULT_WORLD_CITY_IDS),
+      setItem(SNOOZE_TRACKER_KEY, JSON.stringify({})),
+    ]);
+    alarmsRef.current = [];
+    setAlarms([]);
+    settingsRef.current = DEFAULT_SETTINGS;
+    setSettings(DEFAULT_SETTINGS);
+    historyRef.current = [];
+    setHistory([]);
+    setTimers([]);
+    setWorldCityIds(DEFAULT_WORLD_CITY_IDS);
+    setActiveSnooze(null);
+    setActiveRingingAlarm(null);
+    snoozeTrackerRef.current = {};
+    setSnoozeTracker({});
+    await syncBedtimeReminder(false, DEFAULT_SETTINGS.bedtimeHour, DEFAULT_SETTINGS.bedtimeMinute);
+    await syncRoutineReminder(false, 21, 30);
+  }, [haptic, timers]);
+
   const value = useMemo(
     () => ({
       ready,
-      now,
       alarms,
       settings,
       theme,
@@ -746,10 +910,13 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       resetTimer,
       addMinuteToTimer,
       deleteTimer,
+      reloadFromStorage,
+      setAllAlarmsEnabled,
+      clearHistory,
+      resetAllData,
     }),
     [
       ready,
-      now,
       alarms,
       settings,
       theme,
@@ -778,10 +945,22 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       resetTimer,
       addMinuteToTimer,
       deleteTimer,
+      reloadFromStorage,
+      setAllAlarmsEnabled,
+      clearHistory,
+      resetAllData,
     ]
   );
 
-  return <AlarmContext.Provider value={value}>{children}</AlarmContext.Provider>;
+  return (
+    <AlarmContext.Provider value={value}>
+      <ClockContext.Provider value={now}>{children}</ClockContext.Provider>
+    </AlarmContext.Provider>
+  );
+}
+
+export function useClock(): Date {
+  return useContext(ClockContext);
 }
 
 export function useAlarmStore(): AlarmContextValue {

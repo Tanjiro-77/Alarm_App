@@ -1,6 +1,7 @@
 import React, { createContext, useContext } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAlarmStore } from '../context/AlarmContext';
@@ -27,6 +28,13 @@ function LegalScreenLayout({ title, children }) {
   return (
     <LegalThemeContext.Provider value={theme}>
       <View style={[styles.container, { backgroundColor: theme.bg }]}>
+        <LinearGradient
+          pointerEvents="none"
+          colors={[`${theme.accent}18`, 'transparent']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 200 }}
+        />
         <View
           style={[
             styles.header,
@@ -81,7 +89,7 @@ export function PrivacyPolicyScreen() {
     <LegalScreenLayout title="Privacy Policy">
       <LegalSection title="1. Data We Collect">
         <LegalParagraph>
-          ByDrop Alarm is designed with privacy as a core principle. We collect minimal data, and
+          Mornix is designed with privacy as a core principle. We collect minimal data, and
           all data stays on your device.
         </LegalParagraph>
         <LegalParagraph>
@@ -175,8 +183,8 @@ export function PrivacyPolicyScreen() {
         <LegalParagraph>
           The app does not include advertising or third-party tracking SDKs. If you opt in to
           optional diagnostics, Sentry may process crash reports under its privacy policy. Weather
-          data, when you choose to load it, is fetched from OpenWeatherMap. No data is shared with
-          any other third party.
+          data, when you choose to load it, is fetched from Open-Meteo (or OpenWeatherMap if
+          configured). No data is shared with any other third party.
         </LegalParagraph>
       </LegalSection>
 
@@ -194,7 +202,7 @@ export function PrivacyPolicyScreen() {
 
       <LegalSection title="7. Children's Privacy">
         <LegalParagraph>
-          ByDrop Alarm is not directed at children under 13. We do not knowingly collect personal
+          Mornix is not directed at children under 13. We do not knowingly collect personal
           information from children. If you believe a child has provided personal information,
           please contact us.
         </LegalParagraph>
@@ -231,7 +239,7 @@ export function TermsOfServiceScreen() {
     <LegalScreenLayout title="Terms of Service">
       <LegalSection title="1. Acceptance of Terms">
         <LegalParagraph>
-          By downloading and using ByDrop Alarm ("the App"), you agree to these Terms of Service
+          By downloading and using Mornix ("the App"), you agree to these Terms of Service
           ("Terms"). If you do not agree, do not use the App.
         </LegalParagraph>
       </LegalSection>
@@ -259,7 +267,7 @@ export function TermsOfServiceScreen() {
 
       <LegalSection title="4. Alarm Reliability Disclaimer">
         <LegalParagraph>
-          <BoldText>IMPORTANT:</BoldText> ByDrop Alarm is a software application that relies on
+          <BoldText>IMPORTANT:</BoldText> Mornix is a software application that relies on
           the operating system's alarm and notification systems. While we strive for reliability,
           we cannot guarantee 100% alarm delivery due to factors including but not limited to:
         </LegalParagraph>
@@ -278,7 +286,7 @@ export function TermsOfServiceScreen() {
 
       <LegalSection title="5. Health & Safety">
         <LegalParagraph>
-          Motion sensors are used only for optional shake-to-dismiss alarm challenges. ByDrop
+          Motion sensors are used only for optional shake-to-dismiss alarm challenges. Mornix
           Alarm is not a medical device and should not be used for diagnosis or treatment. Consult
           a healthcare professional for sleep disorders.
         </LegalParagraph>
@@ -287,7 +295,7 @@ export function TermsOfServiceScreen() {
       <LegalSection title="6. Intellectual Property">
         <LegalParagraph>
           The App, including all code, design, text, graphics, and sounds, is owned by or licensed
-          to ByDrop Alarm and protected by copyright, trademark, and other intellectual property
+          to Mornix and protected by copyright, trademark, and other intellectual property
           laws. The built-in alarm sounds are licensed from their respective creators. Custom
           sounds you import remain your property.
         </LegalParagraph>
@@ -303,7 +311,7 @@ export function TermsOfServiceScreen() {
 
       <LegalSection title="8. Limitation of Liability">
         <LegalParagraph>
-          TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL BYDROP ALARM BE LIABLE FOR ANY
+          TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL MORNIX BE LIABLE FOR ANY
           INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING WITHOUT
           LIMITATION, LOSS OF PROFITS, DATA, OR USE, ARISING OUT OF OR RELATED TO YOUR USE OF THE
           APP.
@@ -312,7 +320,7 @@ export function TermsOfServiceScreen() {
 
       <LegalSection title="9. Indemnification">
         <LegalParagraph>
-          You agree to indemnify and hold harmless ByDrop Alarm from any claims, damages, or
+          You agree to indemnify and hold harmless Mornix from any claims, damages, or
           expenses arising from your use of the App in violation of these Terms or applicable law.
         </LegalParagraph>
       </LegalSection>

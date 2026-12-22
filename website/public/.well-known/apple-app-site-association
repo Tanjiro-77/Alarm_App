@@ -3,7 +3,7 @@
     "apps": [],
     "details": [
       {
-        "appIDs": ["TEAMID.com.bydrop.alarm"],
+        "appIDs": ["TEAMID.com.mornix.app"],
         "components": [
           { "/": "/alarms*", "comment": "Open alarms" },
           { "/": "/timer*", "comment": "Open timer" },
@@ -14,9 +14,9 @@
     ]
   },
   "activitycontinuation": {
-    "apps": ["TEAMID.com.bydrop.alarm"]
+    "apps": ["TEAMID.com.mornix.app"]
   },
   "webcredentials": {
-    "apps": ["TEAMID.com.bydrop.alarm"]
+    "apps": ["TEAMID.com.mornix.app"]
   }
 }

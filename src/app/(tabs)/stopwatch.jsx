@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Line } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
@@ -30,6 +32,7 @@ const DIAL_TICKS = Array.from({ length: 60 }, (_, i) => {
 });
 
 export default function StopwatchTabScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const { theme, haptic } = useAlarmStore();
@@ -115,14 +118,23 @@ export default function StopwatchTabScreen() {
     ? `Paused · ${laps.length} ${laps.length === 1 ? 'lap' : 'laps'}`
     : 'Ready';
 
+  const dockHeight = Math.max(insets.bottom, 10) + 62;
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${theme.accent}1C`, 'transparent']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+      />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
             paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: 36,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -133,16 +145,64 @@ export default function StopwatchTabScreen() {
       >
         {/* Header */}
         <View style={styles.headerRow}>
-          <View>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>Chronograph</Text>
-            <Text style={[styles.headerSub, { color: running ? theme.accent : theme.textMuted }]}>
-              {statusText}
-            </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                if (router.canGoBack()) router.back();
+                else router.replace('/(tabs)/timer');
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              style={({ pressed }) => [
+                {
+                  width: 36,
+                  height: 36,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: theme.cardBorder,
+                  backgroundColor: theme.card,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: pressed ? 0.55 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="chevron-back" size={19} color={theme.text} />
+            </Pressable>
+            <View>
+              <Text style={[styles.pageTitle, { color: theme.text }]}>Chronograph</Text>
+              <Text style={[styles.headerSub, { color: running ? theme.accent : theme.textMuted }]}>
+                {statusText}
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Dial + Digital Readout */}
-        <View style={styles.dialSection}>
+        {/* Dial + Digital Readout Hero Card */}
+        <View
+          style={[
+            styles.dialSection,
+            {
+              backgroundColor: theme.card,
+              borderColor: running ? `${theme.accent}44` : theme.cardBorder,
+              borderWidth: 1,
+              borderRadius: 26,
+              paddingVertical: 24,
+              paddingHorizontal: 18,
+              overflow: 'hidden',
+              position: 'relative',
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}1A`, 'transparent']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 0.85 }}
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.dialWrap}>
             <Svg width={DIAL_SIZE} height={DIAL_SIZE}>
               <Circle
@@ -166,17 +226,37 @@ export default function StopwatchTabScreen() {
                 />
               ))}
               <G transform={`rotate(${secondAngle} ${CX} ${CY})`}>
+                {/* Soft hand halo */}
                 <Line
                   x1={CX}
                   y1={CY + 14}
                   x2={CX}
-                  y2={CY - RADIUS + 14}
+                  y2={CY - RADIUS + 12}
                   stroke={theme.accent}
-                  strokeWidth={2}
+                  strokeOpacity={0.28}
+                  strokeWidth={6}
                   strokeLinecap="round"
                 />
+                <Line
+                  x1={CX}
+                  y1={CY + 14}
+                  x2={CX}
+                  y2={CY - RADIUS + 12}
+                  stroke={theme.accent}
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                />
+                <Circle
+                  cx={CX}
+                  cy={CY - RADIUS + 12}
+                  r={4.5}
+                  fill="#FFFFFF"
+                  stroke={theme.accent}
+                  strokeWidth={2}
+                />
               </G>
-              <Circle cx={CX} cy={CY} r={4} fill={theme.accent} />
+              <Circle cx={CX} cy={CY} r={6} fill={theme.accent} />
+              <Circle cx={CX} cy={CY} r={2.5} fill="#FFFFFF" />
             </Svg>
           </View>
 

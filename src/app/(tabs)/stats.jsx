@@ -9,11 +9,13 @@ import {
 } from 'react-native';
 import Svg, { Line, Text as SvgText, Rect, G } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
 import EmptyState from '../../components/EmptyState';
 import GlassCard from '../../components/GlassCard';
+import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { getAnalyticsSummary } from '../../utils/wakeAnalytics';
 
 const TONE_COLORS = {
@@ -32,21 +34,24 @@ const RANGE_OPTIONS = [
 const HEATMAP_HOURS = Array.from({ length: 24 }, (_, i) => i);
 const HEATMAP_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export default function StatsTabScreen() {
+function StatsTabContent() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const { contentPadding, maxContentWidth, columns } = useResponsiveLayout();
   const { history, alarms, theme, haptic } = useAlarmStore();
   const [timeRange, setTimeRange] = useState('week');
 
+  const safeHistory = useMemo(() => (Array.isArray(history) ? history : []), [history]);
+  const safeAlarms = useMemo(() => (Array.isArray(alarms) ? alarms : []), [alarms]);
+
   const analytics = useMemo(
     () =>
-      getAnalyticsSummary(history, {
+      getAnalyticsSummary(safeHistory, {
         range: timeRange,
-        alarms,
+        alarms: safeAlarms,
         now: Date.now(),
       }),
-    [history, alarms, timeRange]
+    [safeHistory, safeAlarms, timeRange]
   );
 
   const filteredHistory = analytics.filteredHistory;
@@ -79,11 +84,11 @@ export default function StatsTabScreen() {
 
   const alarmStats = useMemo(
     () =>
-      analytics.alarmEffectiveness.map((alarm) => ({
+      (Array.isArray(analytics.alarmEffectiveness) ? analytics.alarmEffectiveness : []).map((alarm) => ({
         ...alarm,
         rateNum: Number(alarm.rate) || 0,
-        rate: String(alarm.rate),
-        avgSnoozes: alarm.avgSnoozes.toFixed(1),
+        rate: String(Number(alarm.rate) || 0),
+        avgSnoozes: (Number(alarm.avgSnoozes) || 0).toFixed(1),
       })),
     [analytics.alarmEffectiveness]
   );
@@ -108,14 +113,23 @@ export default function StatsTabScreen() {
   );
   const statMinWidth = columns >= 3 ? '30%' : '46%';
 
+  const dockHeight = Math.max(insets.bottom, 10) + 62;
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${theme.success}16`, `${theme.accent}0E`, 'transparent']}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
+      />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
             paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: 36,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             width: '100%',
             maxWidth: typeof maxContentWidth === 'number' ? maxContentWidth : undefined,
@@ -171,7 +185,7 @@ export default function StatsTabScreen() {
           </View>
         </View>
 
-        {history.length === 0 ? (
+        {safeHistory.length === 0 ? (
           <EmptyState
             icon="analytics-outline"
             title="No wake-up data yet"
@@ -181,6 +195,91 @@ export default function StatsTabScreen() {
           />
         ) : (
           <>
+            {/* Flagship Wake Score Hero Card */}
+            <View
+              style={{
+                borderRadius: 24,
+                borderWidth: 1,
+                borderColor: `${theme.accent}42`,
+                backgroundColor: theme.card,
+                paddingHorizontal: 20,
+                paddingVertical: 18,
+                overflow: 'hidden',
+                position: 'relative',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 14,
+              }}
+            >
+              <LinearGradient
+                pointerEvents="none"
+                colors={[`${theme.accent}24`, `${theme.secondary}12`, 'transparent']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 24,
+                  right: 24,
+                  height: 1,
+                  backgroundColor: `${theme.text}22`,
+                }}
+              />
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: 'Ubuntu_700Bold',
+                    fontSize: 10,
+                    letterSpacing: 1.4,
+                    color: theme.accent,
+                  }}
+                >
+                  WAKE-UP SCORE
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
+                  <Text
+                    style={{
+                      fontFamily: 'Ubuntu_500Medium',
+                      fontSize: 48,
+                      lineHeight: 52,
+                      letterSpacing: -2,
+                      color: theme.text,
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    {Math.max(0, Math.min(100, Math.round(((Number(stats.onTimeRate) || 0) + (Number(stats.wakeConsistency) || 0)) / 2)))}
+                  </Text>
+                  <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 16, color: theme.textMuted }}>
+                    / 100
+                  </Text>
+                </View>
+                <Text style={{ fontFamily: 'Ubuntu_400Regular', fontSize: 12.5, color: theme.textSecondary, marginTop: 2 }}>
+                  {stats.streak > 0
+                    ? `${stats.streak}-day streak active · Best ${stats.bestStreak}d`
+                    : `Dismiss on time to start a streak`}
+                </Text>
+              </View>
+              <View
+                style={{
+                  width: 58,
+                  height: 58,
+                  borderRadius: 18,
+                  backgroundColor: `${theme.secondary}22`,
+                  borderWidth: 1,
+                  borderColor: `${theme.secondary}48`,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="flame" size={28} color={theme.secondary} />
+              </View>
+            </View>
+
             {/* Key Metrics Grid */}
             <View style={styles.metricsGrid}>
               <StatCard
@@ -453,6 +552,15 @@ export default function StatsTabScreen() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+export default function StatsTabScreen() {
+  const { theme } = useAlarmStore();
+  return (
+    <ErrorBoundary theme={theme}>
+      <StatsTabContent />
+    </ErrorBoundary>
   );
 }
 
@@ -794,14 +902,14 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   chartCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
     gap: 12,
   },
   listCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 16,
   },
   chartContainer: {

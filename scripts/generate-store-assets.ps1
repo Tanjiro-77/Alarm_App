@@ -61,6 +61,6 @@ function New-CardCanvas {
 }
 
 $root = Split-Path -Parent $PSScriptRoot
-New-CardCanvas 1200 630 'ByDrop Alarm' 'Wake up on your terms' 'Smart alarms, wake-up challenges, focus timer' '#FF3B5C' (Join-Path $root 'website\public\og-image.png')
-New-CardCanvas 1024 500 'ByDrop Alarm' 'Wake up on your terms' 'Smart alarms · Wake-up challenges · Focus timer' '#FF3B5C' (Join-Path $root 'store-assets\play-feature-graphic-1024x500.png')
+New-CardCanvas 1200 630 'Mornix' 'Wake up on your terms' 'Smart alarms, wake-up challenges, focus timer' '#FF3B5C' (Join-Path $root 'website\public\og-image.png')
+New-CardCanvas 1024 500 'Mornix' 'Wake up on your terms' 'Smart alarms · Wake-up challenges · Focus timer' '#FF3B5C' (Join-Path $root 'store-assets\play-feature-graphic-1024x500.png')
 Write-Output 'Generated OG image and Play feature graphic.'

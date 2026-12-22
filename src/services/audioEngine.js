@@ -1,5 +1,12 @@
-import { Platform, Vibration, Asset } from 'react-native';
+import { Platform, Vibration } from 'react-native';
 import { getAlarmSound } from '../constants/sounds';
+
+let ExpoAsset = null;
+try {
+  ExpoAsset = require('expo-asset').Asset;
+} catch {
+  ExpoAsset = null;
+}
 
 let ExpoAudio = null;
 try {
@@ -31,8 +38,9 @@ async function getSoundUri(soundDef) {
   if (cached) return cached;
   
   try {
+    if (!ExpoAsset?.fromModule) return soundDef.asset;
     // For expo-audio, we need a URI. Asset.fromModule returns the resolved URI.
-    const asset = Asset.fromModule(soundDef.asset);
+    const asset = ExpoAsset.fromModule(soundDef.asset);
     await asset.downloadAsync();
     const uri = asset.localUri || asset.uri;
     soundUriCache.set(soundDef.id, uri);
@@ -302,16 +310,37 @@ class AlarmAudioEngine {
 
     const { getSleepSound } = require('../constants/sounds');
     const soundDef = getSleepSound(soundId);
+    if (!soundDef?.asset) return;
+
+    const safeVolume = Math.max(0.05, Math.min(1, volume));
+    let started = false;
 
     if (ExpoAudio?.createAudioPlayer) {
       try {
-        const uri = await getSoundUri(soundDef);
+        const uri = (await getSoundUri(soundDef)) || soundDef.asset;
         const player = ExpoAudio.createAudioPlayer(uri);
         player.loop = true;
-        player.volume = Math.max(0.05, Math.min(1, volume));
+        player.volume = safeVolume;
         player.play();
         this.sleepPlayer = player;
         this.currentSleepSoundId = soundId;
+        started = true;
+      } catch {
+        // Fallback to web Audio below if available
+      }
+    }
+
+    if (!started && Platform.OS === 'web' && typeof Audio !== 'undefined') {
+      try {
+        const uri = await getSoundUri(soundDef);
+        if (typeof uri === 'string') {
+          const audio = new Audio(uri);
+          audio.loop = true;
+          audio.volume = safeVolume;
+          audio.play().catch(() => {});
+          this.sleepPlayer = audio;
+          this.currentSleepSoundId = soundId;
+        }
       } catch {
         // ignore
       }

@@ -1,5 +1,16 @@
 import type { Metadata, Viewport } from 'next'
+import localFont from 'next/font/local'
 import './globals.css'
+
+const ubuntu = localFont({
+  src: [
+    { path: './fonts/Ubuntu_400Regular.ttf', weight: '400', style: 'normal' },
+    { path: './fonts/Ubuntu_500Medium.ttf', weight: '500', style: 'normal' },
+    { path: './fonts/Ubuntu_700Bold.ttf', weight: '700', style: 'normal' },
+  ],
+  variable: '--font-ubuntu',
+  display: 'swap',
+})
 
 const rawSiteUrl = (
   process.env.NEXT_PUBLIC_SITE_URL || 'https://bydrop-alarm.vercel.app'
@@ -14,33 +25,34 @@ const siteUrl = /^https?:\/\//i.test(rawSiteUrl)
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
 
 export const viewport: Viewport = {
-  themeColor: '#06080f',
-  colorScheme: 'dark',
+  themeColor: '#090B10',
+  colorScheme: 'dark light',
   width: 'device-width',
   initialScale: 1,
 }
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  applicationName: 'ByDrop Alarm',
+  applicationName: 'Mornix',
   title: {
-    default: 'ByDrop Alarm - Smart Alarm Clock with Wake-Up Challenges',
-    template: '%s | ByDrop Alarm',
+    default: 'Mornix — Smart Alarm Clock with Wake-Up Challenges',
+    template: '%s | Mornix',
   },
   description:
-    'Wake up refreshed with ByDrop Alarm. Smart alarm clock featuring wake-up challenges, wake-up analytics, focus timer, and more. Available on iOS and Android.',
+    'Wake up refreshed with Mornix for Android. Available on Google Play Store and PhonePe Indus Appstore with 6 wake-up challenges, smart wake windows, Pomodoro focus timer, 90-min sleep cycles, sleep sounds, and wake-up analytics.',
   keywords: [
     'alarm clock',
-    'wake up',
-    'sleep',
-    'pomodoro',
-    'focus timer',
+    'wake up challenge',
+    'math alarm',
+    'nfc alarm',
+    'qr alarm',
+    'sleep cycles',
+    'pomodoro timer',
     'smart alarm',
-    'wake up challenges',
   ],
-  authors: [{ name: 'ByDrop' }],
-  creator: 'ByDrop',
-  publisher: 'ByDrop',
+  authors: [{ name: 'Mornix' }],
+  creator: 'Mornix',
+  publisher: 'Mornix',
   alternates: { canonical: '/' },
   robots: {
     index: true,
@@ -53,11 +65,11 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'ByDrop Alarm - Smart Alarm Clock',
+    title: 'Mornix — Smart Alarm Clock',
     description:
-      'Wake up refreshed with ByDrop Alarm. Smart alarm clock featuring wake-up challenges, wake-up analytics, focus timer, and more.',
+      'Offline-first alarm clock with 6 wake-up challenges, smart wake windows, focus timer, sleep sounds, and wake-up analytics.',
     url: siteUrl,
-    siteName: 'ByDrop Alarm',
+    siteName: 'Mornix',
     type: 'website',
     locale: 'en_US',
     images: [
@@ -65,15 +77,15 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'ByDrop Alarm App',
+        alt: 'Mornix App',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'ByDrop Alarm',
+    title: 'Mornix',
     description:
-      'Smart alarm clock with wake-up challenges, wake-up analytics, and focus timer.',
+      'Smart alarm clock with 6 wake-up challenges, wake-up analytics, sleep sounds, and focus timer.',
     images: ['/og-image.png'],
   },
   ...(googleVerification
@@ -87,12 +99,9 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body className="min-h-screen bg-[#06080f] text-slate-200 antialiased">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[10000] focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-950"
-        >
+    <html lang="en" data-theme="obsidian" className={ubuntu.variable} suppressHydrationWarning>
+      <body>
+        <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
         {children}

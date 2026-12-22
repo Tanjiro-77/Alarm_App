@@ -111,4 +111,81 @@ describe('weather service', () => {
     await expect(weather.getWeatherByCity('Paris')).rejects.toThrow(/Weather API error/i);
     await expect(weather.getForecast(1, 2)).rejects.toThrow(/Weather API error/i);
   });
+
+  test('falls back to keyless Open-Meteo for coords and upgrades cached label', async () => {
+    const weather = loadModule(undefined);
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        current: {
+          temperature_2m: 28.4,
+          relative_humidity_2m: 62,
+          apparent_temperature: 30.1,
+          weather_code: 2,
+          surface_pressure: 1009.6,
+          wind_speed_10m: 3.4,
+        },
+        daily: {
+          time: ['2026-12-22', '2026-12-23'],
+          weather_code: [2, 61],
+          temperature_2m_max: [30.2, 27.8],
+          temperature_2m_min: [22.1, 21.3],
+          sunrise: ['2026-12-22T06:58', '2026-12-23T06:59'],
+          sunset: ['2026-12-22T18:05', '2026-12-23T18:05'],
+        },
+      }),
+    });
+    global.fetch = fetchMock;
+
+    const first = await weather.getLiveWeatherByCoords(19.07, 72.87);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain('api.open-meteo.com');
+    expect(first.weather).toMatchObject({
+      temperature: 28,
+      feelsLike: 30,
+      condition: 'Clouds',
+      description: 'partly cloudy',
+      humidity: 62,
+      windSpeed: 3,
+      pressure: 1010,
+      visibility: null,
+      city: 'Local Weather',
+    });
+    expect(first.forecast).toHaveLength(2);
+    expect(first.forecast[1]).toMatchObject({ condition: 'Rain', minTemp: 21, maxTemp: 28 });
+
+    const labeled = await weather.getLiveWeatherByCoords(19.07, 72.87, 'Mumbai', 'IN');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(labeled.weather.city).toBe('Mumbai');
+    expect(labeled.weather.country).toBe('IN');
+  });
+
+  test('geocodes cities via Open-Meteo and rejects unknown cities', async () => {
+    const weather = loadModule(undefined);
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          results: [{ name: 'Tokyo', country_code: 'JP', latitude: 35.68, longitude: 139.65 }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          current: { temperature_2m: 9.2, weather_code: 0 },
+          daily: { time: ['2026-12-22'], weather_code: [0], temperature_2m_max: [12], temperature_2m_min: [4] },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ results: [] }),
+      });
+    global.fetch = fetchMock;
+
+    const tokyo = await weather.getLiveWeatherByCity('Tokyo');
+    expect(tokyo.weather).toMatchObject({ city: 'Tokyo', country: 'JP', temperature: 9, condition: 'Clear' });
+
+    await expect(weather.getLiveWeatherByCity('NoSuchCityXYZ')).rejects.toThrow(/City not found/i);
+  });
 });

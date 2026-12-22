@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,9 +13,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../../services/audioEngine';
 import { getItem, setItem } from '../../services/storage';
+import { showAlert } from '../AppAlert';
 
 const STORAGE_KEY = '@bydrop_qr_codes_v1';
 
@@ -75,7 +76,7 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
     if (!trimmedData) return false;
 
     if (savedQrCodes.some((c) => c.data === trimmedData)) {
-      Alert.alert('Already Saved', 'This QR code is already registered.');
+      showAlert('Already Saved', 'This QR code is already registered.');
       return false;
     }
 
@@ -92,13 +93,13 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
       setCustomQrLabel('');
       return true;
     } catch {
-      Alert.alert('Error', 'Failed to save QR code.');
+      showAlert('Error', 'Failed to save QR code.');
       return false;
     }
   };
 
   const handleDeleteQrCode = (code) => {
-    Alert.alert('Remove QR Code', `Remove "${code.label}"?`, [
+    showAlert('Remove QR Code', `Remove "${code.label}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -134,7 +135,7 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
     audioEngine.triggerHaptic?.('error');
 
     if (savedQrCodes.length === 0) {
-      Alert.alert(
+      showAlert(
         'No QR Codes Registered',
         'Register this QR code as your wake-up code and dismiss this alarm?',
         [
@@ -158,7 +159,7 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
       return;
     }
 
-    Alert.alert(
+    showAlert(
       'QR Code Not Recognized',
       'This QR code is not registered. Please scan one of your saved codes.',
       [
@@ -176,7 +177,7 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
   const generateQrCode = () => {
     const timestamp = Date.now();
     const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-    return `BYDROP_ALARM_${timestamp}_${random}`;
+    return `MORNIX_ALARM_${timestamp}_${random}`;
   };
 
   const handleSaveCustomQr = async () => {
@@ -266,7 +267,7 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
               onPress={() => {
                 onTick?.();
                 setScanned(true);
-                setScannedData('BYDROP_ALARM_TEST_123');
+                setScannedData('MORNIX_ALARM_TEST_123');
                 triggerComplete();
               }}
               style={({ pressed }) => [
@@ -406,6 +407,20 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
                       },
                     ]}
                   />
+                  {customQrData.trim() ? (
+                    <View style={styles.qrPreviewWrap}>
+                      <QRCode
+                        value={customQrData.trim()}
+                        size={150}
+                        backgroundColor="#FFFFFF"
+                        color="#000000"
+                      />
+                      <Text style={[styles.qrPreviewHint, { color: theme.textMuted }]}>
+                        This is a real, scannable QR code for the text above. Display it on
+                        another screen to scan it, or save it as your wake-up code.
+                      </Text>
+                    </View>
+                  ) : null}
                   <Pressable
                     onPress={handleSaveCustomQr}
                     disabled={!customQrData.trim()}
@@ -730,6 +745,23 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
     color: '#FFFFFF',
+  },
+  qrPreviewWrap: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    marginVertical: 4,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.08)',
+  },
+  qrPreviewHint: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    textAlign: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 4,
   },
   savedListCard: {
     borderRadius: 14,

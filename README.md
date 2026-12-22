@@ -1,10 +1,10 @@
-# ByDrop Alarm
+# Mornix
 
 Smart alarm clock for iOS and Android built with **Expo SDK 58**, **React Native 0.88**, **Expo Router** and **JavaScript/TypeScript**.
 
-ByDrop Alarm helps you wake up on time with wake-up challenges, smart wake windows, bedtime routines, sleep sounds, focus sessions, timers, world clocks and wake-history analytics. Everything is stored locally on device by default.
+Mornix helps you wake up on time with wake-up challenges, smart wake windows, bedtime routines, sleep sounds, focus sessions, timers, world clocks and wake-history analytics. Everything is stored locally on device by default.
 
-![ByDrop Alarm](./showcase.jpg)
+![Mornix](./showcase.jpg)
 
 ## Features
 

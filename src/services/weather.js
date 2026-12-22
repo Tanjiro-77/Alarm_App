@@ -16,14 +16,14 @@ export function isWeatherConfigured() {
 }
 
 const WEATHER_CONDITIONS = {
-  Clear: { icon: 'sunny', color: '#F59E0B', bg: 'linear-gradient(135deg, #F59E0B, #FBBF24)' },
-  Clouds: { icon: 'cloud', color: '#64748B', bg: 'linear-gradient(135deg, #64748B, #94A3B8)' },
-  Rain: { icon: 'rainy', color: '#3B82F6', bg: 'linear-gradient(135deg, #3B82F6, #60A5FA)' },
-  Drizzle: { icon: 'rainy', color: '#3B82F6', bg: 'linear-gradient(135deg, #3B82F6, #60A5FA)' },
-  Thunderstorm: { icon: 'thunderstorm', color: '#8B5CF6', bg: 'linear-gradient(135deg, #8B5CF6, #A78BFA)' },
-  Snow: { icon: 'snow', color: '#60A5FA', bg: 'linear-gradient(135deg, #60A5FA, #93C5FD)' },
-  Mist: { icon: 'cloud', color: '#94A3B8', bg: 'linear-gradient(135deg, #94A3B8, #CBD5E1)' },
-  Fog: { icon: 'cloud', color: '#94A3B8', bg: 'linear-gradient(135deg, #94A3B8, #CBD5E1)' },
+  Clear: { icon: 'sunny', color: '#F59E0B' },
+  Clouds: { icon: 'cloud', color: '#64748B' },
+  Rain: { icon: 'rainy', color: '#3B82F6' },
+  Drizzle: { icon: 'rainy', color: '#3B82F6' },
+  Thunderstorm: { icon: 'thunderstorm', color: '#8B5CF6' },
+  Snow: { icon: 'snow', color: '#60A5FA' },
+  Mist: { icon: 'cloud', color: '#94A3B8' },
+  Fog: { icon: 'cloud', color: '#94A3B8' },
 };
 
 const WEATHER_ICONS = {
@@ -162,4 +162,123 @@ export function getWeatherIcon(condition) {
 
 export function getWeatherConditionInfo(condition) {
   return WEATHER_CONDITIONS[condition] || WEATHER_CONDITIONS.Clear;
+}
+
+// ── Keyless live weather fallback via Open-Meteo (free, no API key required) ──
+
+const WMO_MAP = {
+  0: { condition: 'Clear', description: 'clear sky', icon: 'sunny' },
+  1: { condition: 'Clear', description: 'mainly clear', icon: 'partly-cloudy' },
+  2: { condition: 'Clouds', description: 'partly cloudy', icon: 'partly-cloudy' },
+  3: { condition: 'Clouds', description: 'overcast', icon: 'cloud' },
+  45: { condition: 'Fog', description: 'fog', icon: 'cloud' },
+  48: { condition: 'Fog', description: 'rime fog', icon: 'cloud' },
+  51: { condition: 'Drizzle', description: 'light drizzle', icon: 'rainy' },
+  53: { condition: 'Drizzle', description: 'drizzle', icon: 'rainy' },
+  55: { condition: 'Drizzle', description: 'dense drizzle', icon: 'rainy' },
+  61: { condition: 'Rain', description: 'light rain', icon: 'rainy' },
+  63: { condition: 'Rain', description: 'rain', icon: 'rainy' },
+  65: { condition: 'Rain', description: 'heavy rain', icon: 'rainy' },
+  71: { condition: 'Snow', description: 'light snow', icon: 'snow' },
+  73: { condition: 'Snow', description: 'snow', icon: 'snow' },
+  75: { condition: 'Snow', description: 'heavy snow', icon: 'snow' },
+  80: { condition: 'Rain', description: 'rain showers', icon: 'rainy' },
+  81: { condition: 'Rain', description: 'moderate showers', icon: 'rainy' },
+  82: { condition: 'Rain', description: 'heavy showers', icon: 'rainy' },
+  95: { condition: 'Thunderstorm', description: 'thunderstorm', icon: 'thunderstorm' },
+  96: { condition: 'Thunderstorm', description: 'thunderstorm with hail', icon: 'thunderstorm' },
+  99: { condition: 'Thunderstorm', description: 'severe thunderstorm', icon: 'thunderstorm' },
+};
+
+function mapWmo(code) {
+  return WMO_MAP[Number(code)] || { condition: 'Clear', description: 'clear sky', icon: 'sunny' };
+}
+
+async function fetchOpenMeteoBundle(lat, lon, cityLabel = '', countryLabel = '') {
+  const cacheKey = `om:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const cached = weatherCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    if (cityLabel && cached.data.weather.city === 'Local Weather') {
+      return {
+        ...cached.data,
+        weather: {
+          ...cached.data.weather,
+          city: cityLabel,
+          country: countryLabel || cached.data.weather.country,
+        },
+      };
+    }
+    return cached.data;
+  }
+
+  const url =
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset` +
+    `&wind_speed_unit=ms&timezone=auto&forecast_days=5`;
+
+  const raw = await fetchJson(url);
+  const current = raw.current || {};
+  const daily = raw.daily || {};
+  const wmo = mapWmo(current.weather_code);
+  const conditionInfo = getWeatherConditionInfo(wmo.condition);
+
+  const weather = {
+    temperature: Math.round(current.temperature_2m ?? 0),
+    feelsLike: Math.round(current.apparent_temperature ?? current.temperature_2m ?? 0),
+    condition: wmo.condition,
+    description: wmo.description,
+    icon: conditionInfo.icon,
+    iconColor: conditionInfo.color,
+    humidity: Math.round(current.relative_humidity_2m ?? 0),
+    windSpeed: Math.round(current.wind_speed_10m ?? 0),
+    pressure: current.surface_pressure != null ? Math.round(current.surface_pressure) : null,
+    visibility: null,
+    sunrise: daily.sunrise?.[0] ? new Date(daily.sunrise[0]).getTime() : null,
+    sunset: daily.sunset?.[0] ? new Date(daily.sunset[0]).getTime() : null,
+    city: cityLabel || 'Local Weather',
+    country: countryLabel || '',
+    timestamp: Date.now(),
+  };
+
+  const forecast = (daily.time || []).slice(0, 5).map((isoDate, i) => {
+    const dayWmo = mapWmo(daily.weather_code?.[i]);
+    return {
+      date: new Date(`${isoDate}T12:00:00`).toDateString(),
+      minTemp: Math.round(daily.temperature_2m_min?.[i] ?? 0),
+      maxTemp: Math.round(daily.temperature_2m_max?.[i] ?? 0),
+      condition: dayWmo.condition,
+      icon: dayWmo.icon,
+    };
+  });
+
+  const bundle = { weather, forecast };
+  weatherCache.set(cacheKey, { data: bundle, timestamp: Date.now() });
+  return bundle;
+}
+
+export async function getLiveWeatherByCoords(lat, lon, cityLabel = '', countryLabel = '') {
+  if (WEATHER_API_KEY) {
+    const [weather, forecast] = await Promise.all([
+      getCurrentWeather(lat, lon),
+      getForecast(lat, lon).catch(() => []),
+    ]);
+    return { weather, forecast };
+  }
+  return fetchOpenMeteoBundle(lat, lon, cityLabel, countryLabel);
+}
+
+export async function getLiveWeatherByCity(city) {
+  if (WEATHER_API_KEY) {
+    const weather = await getWeatherByCity(city);
+    return { weather, forecast: [] };
+  }
+  const geo = await fetchJson(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`
+  );
+  const place = geo?.results?.[0];
+  if (!place) {
+    throw new Error(`City not found: ${city}`);
+  }
+  return fetchOpenMeteoBundle(place.latitude, place.longitude, place.name, place.country_code || '');
 }

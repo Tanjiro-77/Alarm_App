@@ -15,13 +15,30 @@ const TABS = [
 
 function TabIcon({ name, color, focused, accent }) {
   return (
-    <View
-      style={[
-        styles.iconWrap,
-        focused && { backgroundColor: `${accent}1F` },
-      ]}
-    >
-      <Ionicons name={name} size={22} color={color} />
+    <View style={styles.iconOuter}>
+      <View
+        style={[
+          styles.iconWrap,
+          focused && {
+            backgroundColor: `${accent}22`,
+            borderColor: `${accent}44`,
+            borderWidth: 1,
+          },
+        ]}
+      >
+        <Ionicons name={name} size={20} color={color} />
+      </View>
+      {focused && (
+        <View
+          style={[
+            styles.activeDot,
+            {
+              backgroundColor: accent,
+              shadowColor: accent,
+            },
+          ]}
+        />
+      )}
     </View>
   );
 }
@@ -29,7 +46,12 @@ function TabIcon({ name, color, focused, accent }) {
 export default function TabsLayout() {
   const { theme, haptic } = useAlarmStore();
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, 10);
+  const bottomOffset = Math.max(insets.bottom, 10);
+
+  const dockBg = theme.isDark ? 'rgba(15, 18, 28, 0.94)' : 'rgba(255, 255, 255, 0.96)';
+  const dockBorder = theme.isDark
+    ? 'rgba(255, 255, 255, 0.13)'
+    : 'rgba(15, 23, 42, 0.10)';
 
   return (
     <Tabs
@@ -41,25 +63,34 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: theme.textMuted,
         tabBarLabelStyle: {
           fontFamily: 'Ubuntu_500Medium',
-          fontSize: 10,
+          fontSize: 9.5,
+          letterSpacing: 0.2,
           marginTop: 2,
         },
         tabBarStyle: {
-          backgroundColor: theme.tabBar,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.cardBorder,
-          height: 58 + bottomPad,
+          position: 'absolute',
+          left: 14,
+          right: 14,
+          bottom: bottomOffset,
+          backgroundColor: dockBg,
+          borderTopWidth: 1,
+          borderWidth: 1,
+          borderColor: dockBorder,
+          borderTopColor: dockBorder,
+          borderRadius: 24,
+          height: 62,
           paddingTop: 6,
-          paddingBottom: bottomPad,
-          paddingHorizontal: 8,
-          elevation: Platform.OS === 'android' ? 10 : 0,
+          paddingBottom: 6,
+          paddingHorizontal: 6,
+          elevation: Platform.OS === 'android' ? 18 : 0,
           shadowColor: '#000',
-          shadowOpacity: 0.12,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: theme.isDark ? 0.45 : 0.14,
+          shadowRadius: 22,
+          shadowOffset: { width: 0, height: 10 },
         },
         tabBarItemStyle: {
           paddingHorizontal: 2,
+          height: 50,
         },
       }}
       screenListeners={{
@@ -84,16 +115,33 @@ export default function TabsLayout() {
           }}
         />
       ))}
+      <Tabs.Screen name="stopwatch" options={{ href: null }} />
+      <Tabs.Screen name="world" options={{ href: null }} />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
+  iconOuter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
   iconWrap: {
     width: 44,
     height: 28,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  activeDot: {
+    position: 'absolute',
+    top: -4,
+    width: 14,
+    height: 2.5,
+    borderRadius: 2,
+    shadowOpacity: 0.9,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 0 },
   },
 });

@@ -2,6 +2,6 @@
   <rect width="1200" height="630" fill="#090B10"/>
   <rect x="400" y="165" width="400" height="300" rx="40" fill="#FF3B5C"/>
   <path d="M600 315V405M600 405L650 375M600 405L550 375" stroke="white" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
-  <text x="600" y="500" font-family="system-ui, sans-serif" font-size="36" font-weight="700" fill="white" text-anchor="middle">ByDrop Alarm</text>
+  <text x="600" y="500" font-family="system-ui, sans-serif" font-size="36" font-weight="700" fill="white" text-anchor="middle">Mornix</text>
   <text x="600" y="550" font-family="system-ui, sans-serif" font-size="20" fill="#94A3B8" text-anchor="middle">Smart Alarm Clock</text>
 </svg>

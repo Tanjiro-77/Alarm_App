@@ -131,7 +131,7 @@ export default function MathChallenge({
       setInputValue('');
       setProblems((prev) => {
         const updated = [...prev];
-        const replacement = generateMathProblem(difficulty)?.[0];
+        const replacement = generateMathProblem(difficulty, 1)?.[0];
         if (replacement) {
           updated[currentIndex] = { ...replacement, id: currentProblem.id };
         }

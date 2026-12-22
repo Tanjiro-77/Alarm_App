@@ -9,15 +9,18 @@ Legend: `[x]` implemented in repo (code/config/docs), `[ ]` still open (mostly m
 - [x] Wake-up challenges: Math, Memory, Shake, QR, NFC, Barcode
 - [x] Barcode/QR migrated from deprecated `expo-barcode-scanner` to `expo-camera` `CameraView`
 - [x] NFC challenge via `react-native-nfc-manager` with iOS NFC usage description/entitlement and Android NFC permission
-- [x] Smart alarm / sleep phase detection
-- [x] Focus/Pomodoro with statistics, Timer, Stopwatch, World Clock
-- [x] Alarm profiles/groups, bedtime routine builder, sleep sounds, custom sound import
+- [x] Smart Wake Window (real: rings at a stable, per-day earlier moment inside a 10–60 min window; no fake sensors; unit-tested)
+- [x] Focus/Pomodoro with statistics (now persisted across restarts), Timer, Stopwatch, World Clock
+- [x] Alarm profiles/groups (now persist + filter the alarm list by their days), bedtime routine builder (reminder now schedules a real daily notification), sleep sounds, custom sound import (now copied to persistent storage + correct name shown)
 - [x] Wake history analytics (on-time rate, streaks, consistency, snooze breakdown, per-alarm effectiveness)
 - [x] App shortcuts (iOS `UIApplicationShortcutItems` + AppDelegate forwarding, Android `res/xml/shortcuts.xml`, JS handling via `src/services/appShortcuts.js` / `useAppShortcuts`)
 - [x] Responsive container padding/max-width across tabs, tablet/landscape/foldable hooks
 - [x] Visual polish: EmptyState, GlassCard, loading/error states, animated components
 - [x] Accessibility: real WCAG contrast ratio, real font scale hook, PanResponder AccessibleSlider, screen-reader/reduce-motion hooks
-- [x] Privacy/telemetry: opt-in diagnostics default off, sanitized events, lazy Sentry facade, weather key via env with demo fallback
+- [x] Privacy/telemetry: opt-in diagnostics default off, sanitized events, real event batching/sending when an endpoint is configured, lazy Sentry facade, global error handler wired
+- [x] Weather: honest state (no fake "Demo City"); real GPS location on Sleep; 5-day forecast wired; requires `EXPO_PUBLIC_OPENWEATHER_API_KEY`
+- [x] Data export/import: writes/reads a real JSON file via `expo-file-system/legacy` (incl. custom sounds, QR/NFC/barcode registrations)
+- [x] QR challenge "Auto-Generate" now renders a real, scannable QR preview (`react-native-qrcode-svg`)
 - [x] Removed misleading permissions (microphone, Face ID, Android body sensors/foreground service); kept camera, motion, NFC and alarm permissions only
 - [x] Removed experimental widget code, config plugin references and widget assets (`assets/widgets/`, `src/components/widgets/`)
 
@@ -42,13 +45,12 @@ Legend: `[x]` implemented in repo (code/config/docs), `[ ]` still open (mostly m
 
 ### Accounts, domain and store
 - [ ] Confirm Expo account/project ownership (`owner`/`projectId` in `app.json`) and log in with EAS
-- [ ] Buy/configure real domain + DNS + hosting; deploy `website/` (`npm ci && npm run build`, publish `out/`)
+- [ ] Buy/configure real domain + DNS + hosting; deploy `website/` via Vercel (root directory `website/`; static export disabled so Vercel's Next.js pipeline works)
 - [ ] Replace `TEAMID` in `website/public/.well-known/apple-app-site-association` with real Apple Team ID
 - [ ] Replace `REPLACE_WITH_ANDROID_SHA256_FINGERPRINT` in `website/public/.well-known/assetlinks.json` with Play App Signing SHA-256
 - [ ] Set `EXPO_PUBLIC_APP_DOMAIN` and other env vars in EAS; verify hosted privacy/terms URLs
 - [ ] Configure Sentry (`npx expo install @sentry/react-native` + real DSN) and/or analytics endpoint if desired
-- [ ] Provide OpenWeatherMap API key for live weather (otherwise demo data is shown)
-- [ ] Obtain a real OpenWeatherMap key; remove/rotate the old hardcoded key that was previously in source (now removed) if it was real
+- [ ] Provide an OpenWeatherMap API key (`EXPO_PUBLIC_OPENWEATHER_API_KEY`) for live weather; without it the app shows an honest "add API key" state (no fake data)
 
 ### Builds & store submission
 - [ ] Run `eas build --profile development` and test on physical iOS/Android devices

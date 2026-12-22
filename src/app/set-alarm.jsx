@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,9 +11,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
+import { showToast } from '../components/Toast';
+import { showAlert } from '../components/AppAlert';
 import TimeWheelPicker from '../components/TimeWheelPicker';
 import GlowSwitch from '../components/GlowSwitch';
 import ChallengeSelector from '../components/challenges/ChallengeSelector';
@@ -23,7 +25,7 @@ import CustomSoundImporter from '../components/CustomSoundImporter';
 import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
 import { audioEngine } from '../services/audioEngine';
 import { getItem } from '../services/storage';
-import { WEEKDAYS, formatRepeatDays } from '../utils/time';
+import { WEEKDAYS, formatRepeatDays, formatTimeParts } from '../utils/time';
 
 const VOLUME_STEPS = [0.4, 0.7, 0.9, 1.0];
 const VIBRATION_MODES = ['pulse', 'heartbeat', 'sos', 'intense'];
@@ -35,11 +37,26 @@ const REPEAT_PRESETS = [
   { label: 'Every day', days: [0, 1, 2, 3, 4, 5, 6] },
 ];
 
+const QUICK_TEMPLATES = [
+  { id: 'early', label: 'Early Rise', hour: 6, minute: 0, days: [1, 2, 3, 4, 5], soundId: 'sunrise', challengeId: 'math', diff: 'Easy' },
+  { id: 'gym', label: 'Gym', hour: 6, minute: 30, days: [1, 3, 5], soundId: 'radar', challengeId: 'shake', diff: 'Medium' },
+  { id: 'work', label: 'Workday', hour: 7, minute: 0, days: [1, 2, 3, 4, 5], soundId: 'morning_clock', challengeId: 'none', diff: null },
+  { id: 'study', label: 'Deep Study', hour: 8, minute: 0, days: [1, 2, 3, 4, 5], soundId: 'classic_alarm', challengeId: 'memory', diff: 'Easy' },
+  { id: 'weekend', label: 'Weekend', hour: 9, minute: 0, days: [0, 6], soundId: 'zen', challengeId: 'none', diff: null },
+  { id: 'nap', label: 'Nap +20m', offsetMinutes: 20, days: [], soundId: 'sunrise', challengeId: 'none', diff: null },
+];
+
+const CHALLENGE_ACRONYMS = { qr: 'QR', nfc: 'NFC', id: 'ID' };
+
 const formatChallengeLabel = (challengeId, difficulty) => {
   if (!challengeId || challengeId === 'none') return 'Off';
   const name = String(challengeId)
     .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+    .replace(/\b\w+/g, (word) => {
+      const lower = word.toLowerCase();
+      if (CHALLENGE_ACRONYMS[lower]) return CHALLENGE_ACRONYMS[lower];
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    });
   if (!difficulty) return name;
   const diff = String(difficulty).replace(/\b\w/g, (c) => c.toUpperCase());
   return `${name} · ${diff}`;
@@ -85,6 +102,7 @@ export default function SetAlarmScreen() {
   const { alarms, settings, theme, haptic, addAlarm, updateAlarm, deleteAlarm } = useAlarmStore();
 
   const existing = id ? alarms.find((a) => a.id === String(id)) : null;
+  const hydratedIdRef = React.useRef(null);
 
   const [hour, setHour] = useState(existing?.hour ?? 7);
   const [minute, setMinute] = useState(existing?.minute ?? 0);
@@ -109,24 +127,46 @@ export default function SetAlarmScreen() {
   const [previewingId, setPreviewingId] = useState(null);
   const [customSounds, setCustomSounds] = useState([]);
 
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const raw = await getItem('@bydrop_custom_sounds_v1');
-        if (raw && mounted) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) setCustomSounds(parsed);
-        }
-      } catch {
-        // ignore
+  const refreshCustomSounds = React.useCallback(async () => {
+    try {
+      const raw = await getItem('@bydrop_custom_sounds_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setCustomSounds(parsed);
       }
-    })();
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshCustomSounds();
     return () => {
-      mounted = false;
       audioEngine.stopAlarmSound();
     };
-  }, []);
+  }, [refreshCustomSounds]);
+
+  // Sync form fields once if editing an alarm that loaded asynchronously
+  useEffect(() => {
+    if (!existing || hydratedIdRef.current === existing.id) return;
+    hydratedIdRef.current = existing.id;
+    setHour(existing.hour ?? 7);
+    setMinute(existing.minute ?? 0);
+    setLabel(existing.label ?? '');
+    setRepeatDays(existing.repeatDays ?? []);
+    setSoundId(existing.soundId ?? settings.defaultSound ?? 'morning_clock');
+    setVolume(existing.volume ?? 0.9);
+    setCrescendo(existing.crescendo ?? settings.defaultCrescendo);
+    setVibrate(existing.vibrate ?? true);
+    setVibrationPattern(existing.vibrationPattern ?? 'pulse');
+    setSunriseGlow(existing.sunriseGlow ?? true);
+    setFlipToSnooze(existing.flipToSnooze ?? true);
+    setSnoozeOnStop(existing.snoozeOnStop ?? settings.snoozeOnStop ?? true);
+    setSnoozeMinutes(existing.snoozeMinutes ?? settings.defaultSnooze ?? 3);
+    setChallengeId(existing.challengeId ?? 'none');
+    setChallengeDifficulty(existing.challengeDifficulty ?? null);
+    setSmartAlarm(existing.smartAlarm ?? null);
+  }, [existing, settings.defaultCrescendo, settings.defaultSnooze, settings.defaultSound, settings.snoozeOnStop]);
 
   const selectedSound = getAlarmSound(soundId);
   const selectedSoundName =
@@ -172,12 +212,9 @@ export default function SetAlarmScreen() {
     await audioEngine.previewAlarmSound(sId, volume);
   };
 
-  const handleSmartAlarmUpdate = (alarmId, updates) => {
+  const handleSmartAlarmUpdate = (_alarmId, updates) => {
     if (updates?.smartAlarm !== undefined) {
       setSmartAlarm(updates.smartAlarm);
-    }
-    if (existing) {
-      updateAlarm(alarmId, updates);
     }
   };
 
@@ -188,7 +225,7 @@ export default function SetAlarmScreen() {
       hour,
       minute,
       label: label.trim() || 'Alarm',
-      category: 'Schedule',
+      category: existing?.category || 'Schedule',
       enabled: true,
       skipNext: false,
       repeatDays,
@@ -201,7 +238,7 @@ export default function SetAlarmScreen() {
       flipToSnooze,
       snoozeOnStop,
       snoozeMinutes,
-      maxSnoozes: 5,
+      maxSnoozes: existing?.maxSnoozes ?? 5,
       challengeId,
       challengeDifficulty,
       ...(smartAlarm ? { smartAlarm } : {}),
@@ -212,12 +249,18 @@ export default function SetAlarmScreen() {
     } else {
       await addAlarm(payload);
     }
+    const p = formatTimeParts(hour, minute, settings.use24Hour);
+    showToast(
+      `${existing ? 'Alarm updated' : 'Alarm set'} · ${p.time}${p.period ? ` ${p.period}` : ''}`,
+      'success',
+      2200
+    );
     router.back();
   };
 
   const handleDelete = () => {
     if (!existing) return;
-    Alert.alert('Delete Alarm', 'Are you sure you want to delete this alarm?', [
+    showAlert('Delete Alarm', 'Are you sure you want to delete this alarm?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -237,6 +280,13 @@ export default function SetAlarmScreen() {
       style={[styles.root, { backgroundColor: theme.bg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${theme.accent}1D`, 'transparent']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+      />
       {/* Floating Header */}
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
@@ -270,7 +320,15 @@ export default function SetAlarmScreen() {
           accessibilityLabel="Save alarm"
           style={({ pressed }) => [
             styles.saveBtn,
-            { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
+            {
+              backgroundColor: theme.accent,
+              shadowColor: theme.accent,
+              shadowOpacity: 0.42,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 4 },
+              elevation: 5,
+              opacity: pressed ? 0.8 : 1,
+            },
           ]}
         >
           <Text style={styles.saveText}>Save</Text>
@@ -286,17 +344,94 @@ export default function SetAlarmScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <TimeWheelPicker
-          hour={hour}
-          minute={minute}
-          use24Hour={settings.use24Hour}
-          theme={theme}
-          onTick={() => haptic('light')}
-          onChange={(h, m) => {
-            setHour(h);
-            setMinute(m);
-          }}
-        />
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.card,
+              borderColor: `${theme.accent}30`,
+              overflow: 'hidden',
+              position: 'relative',
+              paddingVertical: 10,
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}24`, `${theme.secondary}0C`, 'transparent']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 24,
+              right: 24,
+              height: 1,
+              backgroundColor: `${theme.text}26`,
+            }}
+          />
+          <TimeWheelPicker
+            hour={hour}
+            minute={minute}
+            use24Hour={settings.use24Hour}
+            theme={theme}
+            onTick={() => haptic('light')}
+            onChange={(h, m) => {
+              setHour(h);
+              setMinute(m);
+            }}
+          />
+        </View>
+
+        {/* Quick Templates (new alarm only) */}
+        {!existing && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+          >
+            {QUICK_TEMPLATES.map((tpl) => (
+              <Pressable
+                key={tpl.id}
+                onPress={() => {
+                  haptic('light');
+                  if (tpl.offsetMinutes) {
+                    const target = new Date(Date.now() + tpl.offsetMinutes * 60 * 1000);
+                    setHour(target.getHours());
+                    setMinute(target.getMinutes());
+                    setLabel(`${tpl.offsetMinutes}m Power Nap`);
+                  } else {
+                    setHour(tpl.hour);
+                    setMinute(tpl.minute);
+                    setLabel(tpl.label);
+                  }
+                  setRepeatDays(tpl.days);
+                  setSoundId(tpl.soundId);
+                  setChallengeId(tpl.challengeId);
+                  setChallengeDifficulty(tpl.diff);
+                }}
+                style={({ pressed }) => [
+                  styles.presetChip,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.cardBorder,
+                    paddingVertical: 7,
+                    paddingHorizontal: 12,
+                    opacity: pressed ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.presetText, { color: theme.textSecondary, fontSize: 12 }]}>
+                  {tpl.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
 
         {/* Repeat Card */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
@@ -872,6 +1007,9 @@ export default function SetAlarmScreen() {
               theme={theme}
               haptic={haptic}
               onSoundImported={(sound) => {
+                setCustomSounds((prev) =>
+                  prev.some((s) => s.id === sound.id) ? prev : [sound, ...prev]
+                );
                 setSoundId(sound.id);
                 closeSoundSheet();
               }}
@@ -925,8 +1063,8 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   card: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 15,
   },
@@ -977,8 +1115,8 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   groupCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 16,
   },
   listRow: {

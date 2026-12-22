@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -15,6 +14,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../services/audioEngine';
 import { getItem, setItem } from '../services/storage';
+import { showAlert } from './AppAlert';
 
 const STORAGE_KEY = '@bydrop_custom_sounds_v1';
 const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
@@ -94,7 +94,7 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
       const asset = result.assets[0];
       if (asset.size && asset.size > MAX_FILE_BYTES) {
         setImporting(false);
-        Alert.alert('File Too Large', 'Please choose an audio file under 50 MB.');
+        showAlert('File Too Large', 'Please choose an audio file under 50 MB.');
         return;
       }
 
@@ -137,12 +137,12 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
     } catch (error) {
       console.error('Import failed:', error);
       setImporting(false);
-      Alert.alert('Import Failed', 'Could not import the audio file. Please try again.');
+      showAlert('Import Failed', 'Could not import the audio file. Please try again.');
     }
   };
 
   const handleDelete = (sound) => {
-    Alert.alert('Delete Custom Sound', `Delete "${sound.name}"?`, [
+    showAlert('Delete Custom Sound', `Delete "${sound.name}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -278,7 +278,8 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
                 </Pressable>
 
                 <Text style={[styles.formatText, { color: theme.textMuted }]}>
-                  MP3, WAV, M4A, AAC, OGG, FLAC • Max 50 MB
+                  MP3, WAV, M4A, AAC, OGG, FLAC • Max 50 MB{'\n'}
+                  Plays when ringing in-app (background alerts use Morning Clock)
                 </Text>
               </View>
 

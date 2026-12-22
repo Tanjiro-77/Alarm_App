@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -10,16 +10,19 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
+import { cancelTimerNotification, scheduleTimerNotification } from '../../services/alarmScheduler';
 import { getItem, setItem } from '../../services/storage';
+import PrecisionRing from '../../components/PrecisionRing';
 
 const FOCUS_STORAGE_KEY = '@bydrop_focus_sessions_v1';
+const FOCUS_TIMER_ID = 'focus_pomodoro_active';
 
 const POMODORO_PRESETS = [
   { name: 'Classic', work: 25, break: 5, longBreak: 15, sessions: 4, color: '#FF3B5C' },
@@ -45,7 +48,7 @@ const formatHours = (minutes) => {
 export default function FocusTabScreen() {
   const insets = useSafeAreaInsets();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
-  const { theme, haptic } = useAlarmStore();
+  const { settings, theme, haptic } = useAlarmStore();
 
   const [focusSessions, setFocusSessions] = useState([]);
   const [currentPreset, setCurrentPreset] = useState(POMODORO_PRESETS[0]);
@@ -53,6 +56,7 @@ export default function FocusTabScreen() {
   const [timeRemaining, setTimeRemaining] = useState(POMODORO_PRESETS[0].work * 60);
   const [isRunning, setIsRunning] = useState(false);
   const [completedSessions, setCompletedSessions] = useState(0);
+  const endAtRef = useRef(null);
 
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [customWork, setCustomWork] = useState('25');
@@ -89,10 +93,8 @@ export default function FocusTabScreen() {
     setItem(FOCUS_STORAGE_KEY, JSON.stringify({ sessions: focusSessions, completedSessions }));
   }, [focusSessions, completedSessions]);
 
-  const size = 240;
-  const stroke = 6;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
+  const size = 256;
+  const stroke = 9;
 
   const totalPhaseTime =
     phase === 'work'
@@ -103,7 +105,7 @@ export default function FocusTabScreen() {
 
   const progress =
     totalPhaseTime > 0 ? Math.max(0, Math.min(1, timeRemaining / totalPhaseTime)) : 0;
-  const strokeDashoffset = circumference * (1 - progress);
+  const dockHeight = Math.max(insets.bottom, 10) + 62;
 
   const phaseColors = useMemo(
     () => ({
@@ -128,18 +130,28 @@ export default function FocusTabScreen() {
     };
   }, []);
 
-  // 1-second countdown tick
+  // 1-second timestamp-based countdown tick (accurate across background/sleep)
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning) {
+      endAtRef.current = null;
+      return;
+    }
+    if (!endAtRef.current) {
+      endAtRef.current = Date.now() + timeRemaining * 1000;
+    }
     const interval = setInterval(() => {
-      setTimeRemaining((prev) => Math.max(0, prev - 1));
-    }, 1000);
+      const rem = Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000));
+      setTimeRemaining(rem);
+    }, 500);
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRunning]);
 
   const handlePhaseComplete = useCallback(() => {
+    endAtRef.current = null;
+    cancelTimerNotification(FOCUS_TIMER_ID);
     audioEngine.startAlarmSound({
-      soundId: 'radar',
+      soundId: settings.defaultSound || 'morning_clock',
       volume: 0.85,
       crescendo: false,
       vibrate: true,
@@ -149,6 +161,13 @@ export default function FocusTabScreen() {
 
     haptic('success');
     setIsRunning(false);
+
+    const finishedDuration =
+      phase === 'work'
+        ? currentPreset.work
+        : phase === 'break'
+        ? currentPreset.break
+        : currentPreset.longBreak;
 
     if (phase === 'work') {
       const nextCompleted = completedSessions + 1;
@@ -178,9 +197,9 @@ export default function FocusTabScreen() {
     setCompletedTimer({
       phase,
       preset: currentPreset.name,
-      duration: currentPreset.work,
+      duration: finishedDuration,
     });
-  }, [phase, completedSessions, currentPreset, haptic]);
+  }, [phase, completedSessions, currentPreset, haptic, settings.defaultSound]);
 
   // Trigger completion safely outside the state updater
   useEffect(() => {
@@ -199,16 +218,28 @@ export default function FocusTabScreen() {
     haptic('medium');
     await audioEngine.stopAlarmSound();
     setCompletedTimer(null);
+    endAtRef.current = Date.now() + timeRemaining * 1000;
+    scheduleTimerNotification(FOCUS_TIMER_ID, PHASE_LABELS[phase], timeRemaining);
     setIsRunning(true);
   };
 
   const toggleTimer = () => {
     haptic('medium');
-    setIsRunning((prev) => !prev);
+    if (isRunning) {
+      endAtRef.current = null;
+      cancelTimerNotification(FOCUS_TIMER_ID);
+      setIsRunning(false);
+    } else {
+      endAtRef.current = Date.now() + timeRemaining * 1000;
+      scheduleTimerNotification(FOCUS_TIMER_ID, PHASE_LABELS[phase], timeRemaining);
+      setIsRunning(true);
+    }
   };
 
   const resetTimer = (presetOverride = currentPreset) => {
     haptic('light');
+    endAtRef.current = null;
+    cancelTimerNotification(FOCUS_TIMER_ID);
     setIsRunning(false);
     setPhase('work');
     setCompletedSessions(0);
@@ -218,6 +249,8 @@ export default function FocusTabScreen() {
   // Skip cleanly without ringing alarm or logging an incomplete focus session
   const skipPhase = () => {
     haptic('light');
+    endAtRef.current = null;
+    cancelTimerNotification(FOCUS_TIMER_ID);
     setIsRunning(false);
 
     if (phase === 'work') {
@@ -297,12 +330,19 @@ export default function FocusTabScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${activeColor}20`, `${activeColor}06`, 'transparent']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
+      />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
             paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: 36,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -400,8 +440,29 @@ export default function FocusTabScreen() {
           })}
         </ScrollView>
 
-        {/* Focus Ring */}
-        <View style={styles.ringSection}>
+        {/* Focus Ring Hero Card */}
+        <View
+          style={[
+            styles.ringSection,
+            {
+              backgroundColor: theme.card,
+              borderColor: `${activeColor}38`,
+              borderWidth: 1,
+              borderRadius: 26,
+              paddingVertical: 24,
+              paddingHorizontal: 16,
+              overflow: 'hidden',
+              position: 'relative',
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${activeColor}20`, 'transparent']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 0.85 }}
+            style={StyleSheet.absoluteFill}
+          />
           <View style={styles.phaseIndicator}>
             <View style={[styles.phaseDot, { backgroundColor: activeColor }]} />
             <Text style={[styles.phaseLabel, { color: activeColor }]}>
@@ -438,36 +499,27 @@ export default function FocusTabScreen() {
           </View>
 
           <View style={styles.ringWrap}>
-            <Svg width={size} height={size}>
-              <Circle
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                stroke={theme.cardBorder}
-                strokeWidth={stroke}
-                fill="none"
-              />
-              <Circle
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                stroke={activeColor}
-                strokeWidth={stroke}
-                fill="none"
-                strokeDasharray={`${circumference} ${circumference}`}
-                strokeDashoffset={strokeDashoffset}
-                strokeLinecap="round"
-                transform={`rotate(-90 ${size / 2} ${size / 2})`}
-              />
-            </Svg>
-            <View style={styles.ringCenter}>
-              <Text style={[styles.ringDigits, { color: theme.text }]}>
-                {formatTimerRemaining(timeRemaining)}
-              </Text>
-              <Text style={[styles.ringStatus, { color: activeColor }]}>
-                {isRunning ? 'In Focus' : 'Paused'}
-              </Text>
-            </View>
+            <PrecisionRing
+              size={size}
+              strokeWidth={stroke}
+              progress={progress}
+              color={activeColor}
+              secondaryColor={phase === 'work' ? theme.secondary : '#38BDF8'}
+              trackColor={theme.cardBorder}
+              tickColor={theme.textMuted}
+              majorTickColor={theme.textSecondary}
+              active={isRunning}
+              gradientId={`focusRing-${phase}`}
+            >
+              <View style={styles.ringCenter}>
+                <Text style={[styles.ringDigits, { color: theme.text }]}>
+                  {formatTimerRemaining(timeRemaining)}
+                </Text>
+                <Text style={[styles.ringStatus, { color: activeColor }]}>
+                  {isRunning ? 'IN FOCUS' : 'PAUSED'}
+                </Text>
+              </View>
+            </PrecisionRing>
           </View>
 
           <View style={styles.ringActions}>

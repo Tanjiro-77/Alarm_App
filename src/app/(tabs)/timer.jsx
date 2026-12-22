@@ -8,13 +8,15 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
+import PrecisionRing from '../../components/PrecisionRing';
 
 const PRESETS = [
   { label: '1m', secs: 60 },
@@ -26,10 +28,12 @@ const PRESETS = [
 ];
 
 export default function TimerTabScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const {
     timers,
+    settings,
     theme,
     haptic,
     addTimer,
@@ -47,32 +51,29 @@ export default function TimerTabScreen() {
 
   const activeTimer = timers.find((t) => t.id === selectedId) || timers[0] || null;
 
-  const size = 236;
-  const stroke = 4;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
+  const size = 256;
+  const stroke = 9;
   const progress =
     activeTimer && activeTimer.totalSeconds > 0
       ? Math.max(0, Math.min(1, activeTimer.remainingSeconds / activeTimer.totalSeconds))
       : 0;
-  const strokeDashoffset = circumference * (1 - progress);
+  const dockHeight = Math.max(insets.bottom, 10) + 62;
 
   // Watch for timer completion in the timers array (set by AlarmContext)
   useEffect(() => {
     const justCompleted = timers.find(
-      (t) => t.completed && t.id === selectedId
+      (t) => t.completed && t.id === activeTimer?.id
     );
     if (justCompleted && !completedTimer) {
       setCompletedTimer(justCompleted);
     }
-  }, [timers, selectedId, completedTimer]);
+  }, [timers, activeTimer?.id, completedTimer]);
 
   // Play sound when completedTimer is set (foreground only - background handled by AlarmContext)
   useEffect(() => {
-    let mounted = true;
-    if (completedTimer && mounted) {
+    if (completedTimer) {
       audioEngine.startAlarmSound({
-        soundId: 'radar',
+        soundId: settings.defaultSound || 'morning_clock',
         volume: 0.85,
         crescendo: false,
         vibrate: true,
@@ -81,12 +82,11 @@ export default function TimerTabScreen() {
       });
     }
     return () => {
-      mounted = false;
       if (completedTimer) {
         audioEngine.stopAlarmSound();
       }
     };
-  }, [completedTimer]);
+  }, [completedTimer, settings.defaultSound]);
 
   const dismissCompletedTimer = async () => {
     await audioEngine.stopAlarmSound();
@@ -103,12 +103,19 @@ export default function TimerTabScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${activeTimer?.completed ? theme.success : theme.accent}1C`, 'transparent']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+      />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 16,
-            paddingBottom: 36,
+            paddingTop: Math.max(insets.top, 12) + 14,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -121,6 +128,18 @@ export default function TimerTabScreen() {
         <View style={styles.headerRow}>
           <Text style={[styles.pageTitle, { color: theme.text }]}>Timer</Text>
           <View style={styles.headerBtns}>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                router.push('/(tabs)/stopwatch');
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Open stopwatch"
+              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.45 : 1 }]}
+            >
+              <Ionicons name="stopwatch-outline" size={20} color={theme.textSecondary} />
+            </Pressable>
             <Pressable
               onPress={() => audioEngine.stopAlarmSound()}
               hitSlop={8}
@@ -144,8 +163,29 @@ export default function TimerTabScreen() {
           </View>
         </View>
 
-        {/* Borderless Floating Hero Ring */}
-        <View style={styles.ringSection}>
+        {/* Elevated Floating Hero Ring Card */}
+        <View
+          style={[
+            styles.ringSection,
+            {
+              backgroundColor: theme.card,
+              borderColor: activeTimer?.running ? `${theme.accent}44` : theme.cardBorder,
+              borderWidth: 1,
+              borderRadius: 26,
+              paddingVertical: 28,
+              paddingHorizontal: 16,
+              overflow: 'hidden',
+              position: 'relative',
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}1C`, 'transparent']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 0.85 }}
+            style={StyleSheet.absoluteFill}
+          />
           {activeTimer && (
             <Text style={[styles.activeLabel, { color: theme.textMuted }]} numberOfLines={1}>
               {activeTimer.label}
@@ -153,54 +193,43 @@ export default function TimerTabScreen() {
           )}
 
           <View style={styles.ringWrap}>
-            <Svg width={size} height={size}>
-              <Circle
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                stroke={theme.cardBorder}
-                strokeWidth={stroke}
-                fill="none"
-              />
-              {activeTimer && (
-                <Circle
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={radius}
-                  stroke={activeTimer.completed ? theme.success : theme.accent}
-                  strokeWidth={stroke}
-                  fill="none"
-                  strokeDasharray={`${circumference} ${circumference}`}
-                  strokeDashoffset={strokeDashoffset}
-                  strokeLinecap="round"
-                  transform={`rotate(-90 ${size / 2} ${size / 2})`}
-                />
-              )}
-            </Svg>
-            <View style={styles.ringCenter}>
-              <Text
-                style={[
-                  styles.ringDigits,
-                  { color: activeTimer ? theme.text : theme.textMuted },
-                ]}
-              >
-                {activeTimer ? formatTimerRemaining(activeTimer.remainingSeconds) : '00:00'}
-              </Text>
-              <Text
-                style={[
-                  styles.ringStatus,
-                  { color: activeTimer ? theme.accent : theme.textMuted },
-                ]}
-              >
-                {activeTimer
-                  ? activeTimer.completed
-                    ? 'Completed'
-                    : activeTimer.running
-                    ? 'Running'
-                    : 'Paused'
-                  : 'Select preset'}
-              </Text>
-            </View>
+            <PrecisionRing
+              size={size}
+              strokeWidth={stroke}
+              progress={progress}
+              color={activeTimer?.completed ? theme.success : theme.accent}
+              secondaryColor={activeTimer?.completed ? theme.success : theme.secondary}
+              trackColor={theme.cardBorder}
+              tickColor={theme.textMuted}
+              majorTickColor={theme.textSecondary}
+              active={Boolean(activeTimer?.running)}
+              gradientId="timerRingGrad"
+            >
+              <View style={styles.ringCenter}>
+                <Text
+                  style={[
+                    styles.ringDigits,
+                    { color: activeTimer ? theme.text : theme.textMuted },
+                  ]}
+                >
+                  {activeTimer ? formatTimerRemaining(activeTimer.remainingSeconds) : '00:00'}
+                </Text>
+                <Text
+                  style={[
+                    styles.ringStatus,
+                    { color: activeTimer?.completed ? theme.success : activeTimer ? theme.accent : theme.textMuted },
+                  ]}
+                >
+                  {activeTimer
+                    ? activeTimer.completed
+                      ? 'Completed'
+                      : activeTimer.running
+                      ? 'Running'
+                      : 'Paused'
+                    : 'Select preset'}
+                </Text>
+              </View>
+            </PrecisionRing>
           </View>
 
           {activeTimer && (
@@ -549,8 +578,8 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   listCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    borderWidth: 1,
     paddingHorizontal: 16,
   },
   timerRow: {

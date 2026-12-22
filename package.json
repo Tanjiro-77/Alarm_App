@@ -1,6 +1,6 @@
 {
-  "name": "bydrop-alarm",
-  "version": "2.0.0",
+  "name": "mornix",
+  "version": "1.0.0",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {

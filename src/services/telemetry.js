@@ -199,9 +199,9 @@ export function trackScreen(screenName) {
 export function attachGlobalErrorHandler() {
   if (typeof global === 'undefined') return () => {};
   const ErrorUtilsRef = global.ErrorUtils;
-  if (!ErrorUtilsRef?.setGlobalHandler || ErrorUtilsRef.__bydropPatched) return () => {};
+  if (!ErrorUtilsRef?.setGlobalHandler || ErrorUtilsRef.__mornixPatched) return () => {};
   const previousHandler = ErrorUtilsRef.getGlobalHandler?.();
-  ErrorUtilsRef.__bydropPatched = true;
+  ErrorUtilsRef.__mornixPatched = true;
   ErrorUtilsRef.setGlobalHandler((error, isFatal) => {
     captureException(error, { fatal: !!isFatal, source: 'global' });
     if (previousHandler) previousHandler(error, isFatal);
@@ -210,6 +210,6 @@ export function attachGlobalErrorHandler() {
     if (ErrorUtilsRef?.setGlobalHandler) {
       ErrorUtilsRef.setGlobalHandler(previousHandler || (() => {}));
     }
-    ErrorUtilsRef.__bydropPatched = false;
+    ErrorUtilsRef.__mornixPatched = false;
   };
 }

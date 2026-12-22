@@ -5,7 +5,7 @@ import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 
 const LAST_UPDATED = 'December 20, 2026'
-const LEGAL_EMAIL = 'legal@bydropalarm.app'
+const LEGAL_EMAIL = 'legal@mornix.app'
 
 interface TocSection {
   id: string
@@ -730,7 +730,7 @@ export default function TermsPage() {
                     copyToClipboard(
                       typeof window !== 'undefined'
                         ? window.location.href
-                        : 'https://bydropalarm.app/terms',
+                        : 'https://mornix.app/terms',
                       'Terms link copied to clipboard'
                     )
                   }
@@ -757,7 +757,7 @@ export default function TermsPage() {
             </h1>
 
             <p className="bp-subtitle">
-              Please read these Terms of Service carefully before downloading or using ByDrop Alarm.
+              Please read these Terms of Service carefully before downloading or using Mornix.
             </p>
 
             <div className="bp-stats">
@@ -892,7 +892,7 @@ export default function TermsPage() {
                     <h2 className="bp-h2">Acceptance of Terms</h2>
                   </div>
                   <p className="bp-p">
-                    By downloading and using ByDrop Alarm (&ldquo;the App&rdquo;), you agree to these Terms of Service
+                    By downloading and using Mornix (&ldquo;the App&rdquo;), you agree to these Terms of Service
                     (&ldquo;Terms&rdquo;). If you do not agree, do not use the App.
                   </p>
                 </section>
@@ -939,7 +939,7 @@ export default function TermsPage() {
                     <h2 className="bp-h2">Alarm Reliability Disclaimer</h2>
                   </div>
                   <p className="bp-p">
-                    <strong style={{ color: '#ffffff' }}>IMPORTANT:</strong> ByDrop Alarm is a software application
+                    <strong style={{ color: '#ffffff' }}>IMPORTANT:</strong> Mornix is a software application
                     that relies on the operating system&apos;s alarm and notification systems. While we strive for
                     reliability, we cannot guarantee 100% alarm delivery due to factors including but not limited to:
                   </p>
@@ -967,7 +967,7 @@ export default function TermsPage() {
                   </div>
                   <p className="bp-p">
                     Motion sensors are used only for optional shake-to-dismiss alarm challenges and optional
-                    smart-alarm sleep-phase detection. ByDrop Alarm is not a medical device and should not be used for
+                    smart-alarm sleep-phase detection. Mornix is not a medical device and should not be used for
                     diagnosis or treatment. Consult a healthcare professional for sleep disorders.
                   </p>
                 </section>
@@ -981,7 +981,7 @@ export default function TermsPage() {
                     <h2 className="bp-h2">Intellectual Property</h2>
                   </div>
                   <p className="bp-p">
-                    The App, including all code, design, text, graphics, and sounds, is owned by or licensed to ByDrop
+                    The App, including all code, design, text, graphics, and sounds, is owned by or licensed to Mornix
                     Alarm and protected by copyright, trademark, and other intellectual property laws. The built-in
                     alarm sounds are licensed from their respective creators. Custom sounds you import remain your
                     property.
@@ -1012,7 +1012,7 @@ export default function TermsPage() {
                     <h2 className="bp-h2">Limitation of Liability</h2>
                   </div>
                   <p className="bp-legal-caps">
-                    TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL BYDROP ALARM BE LIABLE FOR ANY INDIRECT,
+                    TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL MORNIX BE LIABLE FOR ANY INDIRECT,
                     INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING WITHOUT LIMITATION, LOSS OF
                     PROFITS, DATA, OR USE, ARISING OUT OF OR RELATED TO YOUR USE OF THE APP.
                   </p>
@@ -1027,7 +1027,7 @@ export default function TermsPage() {
                     <h2 className="bp-h2">Indemnification</h2>
                   </div>
                   <p className="bp-p">
-                    You agree to indemnify and hold harmless ByDrop Alarm from any claims, damages, or expenses arising
+                    You agree to indemnify and hold harmless Mornix from any claims, damages, or expenses arising
                     from your use of the App in violation of these Terms or applicable law.
                   </p>
                 </section>

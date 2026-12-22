@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   Easing,
   KeyboardAvoidingView,
@@ -17,12 +16,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../../services/audioEngine';
 import { getItem, setItem } from '../../services/storage';
+import { showAlert } from '../AppAlert';
 
 let NfcManager = null;
+let NfcTech = null;
 try {
-  NfcManager = require('react-native-nfc-manager').default;
+  const nfcModule = require('react-native-nfc-manager');
+  NfcManager = nfcModule.default;
+  NfcTech = nfcModule.NfcTech || null;
 } catch {
   NfcManager = null;
+  NfcTech = null;
 }
 
 const STORAGE_KEY = '@bydrop_nfc_tags_v1';
@@ -63,7 +67,6 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
 
     if (!NfcManager) return;
     try {
-      await NfcManager.setEventListener('onTagDiscovered', null);
       await NfcManager.cancelTechnologyRequest();
     } catch {
       // Ignore cleanup errors when no session is active
@@ -141,7 +144,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
     if (!trimmedId) return false;
 
     if (savedTagsRef.current.some((t) => t.tagId === trimmedId)) {
-      Alert.alert('Already Saved', 'This NFC tag is already registered.');
+      showAlert('Already Saved', 'This NFC tag is already registered.');
       return false;
     }
 
@@ -158,13 +161,13 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
       setCustomTagLabel('');
       return true;
     } catch {
-      Alert.alert('Error', 'Failed to save NFC tag.');
+      showAlert('Error', 'Failed to save NFC tag.');
       return false;
     }
   }, [persistTags]);
 
   const handleDeleteTag = (tag) => {
-    Alert.alert('Remove NFC Tag', `Remove "${tag.label}"?`, [
+    showAlert('Remove NFC Tag', `Remove "${tag.label}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -212,7 +215,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
       audioEngine.triggerHaptic?.('error');
 
       if (currentSaved.length === 0) {
-        Alert.alert(
+        showAlert(
           'No NFC Tags Registered',
           'Register this tag as your wake-up tag and dismiss the alarm?',
           [
@@ -229,31 +232,47 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
         return;
       }
 
-      Alert.alert(
+      showAlert(
         'NFC Tag Not Recognized',
         'This tag is not registered. Please tap one of your saved tags.',
         [{ text: 'Try Again', onPress: () => startScan() }]
       );
     };
 
-    try {
-      await NfcManager.setEventListener('onTagDiscovered', handleTagDiscovered);
-      await NfcManager.requestTechnology([
-        'NfcA',
-        'NfcB',
-        'NfcF',
-        'NfcV',
-        'MifareClassic',
-        'MifareUltralight',
-      ]);
+    const techs = NfcTech
+      ? [
+          NfcTech.Ndef,
+          NfcTech.NfcA,
+          NfcTech.NfcB,
+          NfcTech.NfcF,
+          NfcTech.NfcV,
+          NfcTech.MifareClassic,
+          NfcTech.MifareUltralight,
+        ].filter(Boolean)
+      : ['Ndef', 'NfcA', 'NfcB', 'NfcF', 'NfcV', 'MifareClassic', 'MifareUltralight'];
 
-      scanTimeoutRef.current = setTimeout(() => {
-        stopScan();
-      }, 30000);
+    scanTimeoutRef.current = setTimeout(() => {
+      stopScan();
+    }, 30000);
+
+    try {
+      await NfcManager.requestTechnology(techs);
+      if (!isScanningRef.current) {
+        await stopScan();
+        return;
+      }
+      const tag = await NfcManager.getTag();
+      if (!tag) {
+        throw new Error('No NFC tag detected');
+      }
+      handleTagDiscovered(tag);
     } catch {
-      isScanningRef.current = false;
-      setIsScanning(false);
-      Alert.alert('Scan Failed', 'Could not start NFC scan. Make sure NFC is enabled.');
+      // Only alert if the user did not manually cancel or time out
+      const wasActive = isScanningRef.current;
+      await stopScan();
+      if (wasActive) {
+        showAlert('Scan Failed', 'Could not read an NFC tag. Make sure NFC is enabled and try again.');
+      }
     }
   }, [onTick, saveTag, stopScan, triggerComplete]);
 

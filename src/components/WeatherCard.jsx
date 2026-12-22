@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import {
-  getCurrentWeather,
-  getForecast,
-  getWeatherByCity,
+  getLiveWeatherByCity,
+  getLiveWeatherByCoords,
   getWeatherConditionInfo,
-  isWeatherConfigured,
 } from '../services/weather';
 
 const formatClockTime = (value) => {
@@ -52,12 +51,10 @@ export default function WeatherCard({
     setError(null);
 
     try {
-      let data;
-      let coords = null;
+      let bundle;
 
       if (hasCoords) {
-        coords = { lat, lon };
-        data = await getCurrentWeather(lat, lon);
+        bundle = await getLiveWeatherByCoords(lat, lon);
       } else if (autoLocation) {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') {
@@ -66,27 +63,33 @@ export default function WeatherCard({
         const position = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Balanced,
         });
-        coords = {
-          lat: position.coords.latitude,
-          lon: position.coords.longitude,
-        };
-        data = await getCurrentWeather(coords.lat, coords.lon);
+        let cityLabel = '';
+        let countryLabel = '';
+        try {
+          const [place] = await Location.reverseGeocodeAsync({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          });
+          if (place) {
+            cityLabel = place.city || place.subregion || place.region || '';
+            countryLabel = place.isoCountryCode || '';
+          }
+        } catch {
+          // Reverse geocoding is optional
+        }
+        bundle = await getLiveWeatherByCoords(
+          position.coords.latitude,
+          position.coords.longitude,
+          cityLabel,
+          countryLabel
+        );
       } else {
-        data = await getWeatherByCity(city);
+        bundle = await getLiveWeatherByCity(city);
       }
 
       if (reqId !== requestIdRef.current) return;
-      setWeather(data);
-
-      // 5-day forecast needs coordinates; load when we have them.
-      if (coords) {
-        try {
-          const days = await getForecast(coords.lat, coords.lon);
-          if (reqId === requestIdRef.current) setForecast(days);
-        } catch {
-          if (reqId === requestIdRef.current) setForecast([]);
-        }
-      }
+      setWeather(bundle.weather);
+      setForecast(Array.isArray(bundle.forecast) ? bundle.forecast : []);
     } catch (e) {
       if (reqId === requestIdRef.current) {
         setError(e?.message || 'Weather unavailable');
@@ -185,9 +188,8 @@ export default function WeatherCard({
     );
   }
 
-  // Full Weather Card: Error / Retry (honest message, no fake data)
+  // Full Weather Card: Error / Retry (no API key required)
   if (error || !weather) {
-    const notConfigured = !isWeatherConfigured();
     return (
       <Pressable
         onPress={fetchWeather}
@@ -199,27 +201,20 @@ export default function WeatherCard({
           { backgroundColor: theme.card, borderColor: theme.cardBorder },
         ]}
       >
-        <Ionicons
-          name={notConfigured ? 'key-outline' : 'cloud-offline-outline'}
-          size={24}
-          color={theme.textMuted}
-        />
+        <Ionicons name="cloud-offline-outline" size={24} color={theme.textMuted} />
         <Text style={[styles.errorText, { color: theme.textMuted }]}>
-          {notConfigured
-            ? 'Add an OpenWeatherMap API key to enable weather.'
-            : error || 'Weather unavailable'}
+          {error || 'Weather unavailable'}
         </Text>
-        {!notConfigured && (
-          <Text style={[styles.retryText, { color: theme.accent }]}>Tap to retry</Text>
-        )}
+        <Text style={[styles.retryText, { color: theme.accent }]}>Tap to retry</Text>
       </Pressable>
     );
   }
 
   const locationTitle = [weather.city, weather.country].filter(Boolean).join(', ');
   const description = weather.description
-    ? weather.charAt(0).toUpperCase() + weather.description.slice(1)
+    ? weather.description.charAt(0).toUpperCase() + weather.description.slice(1)
     : 'Clear';
+  const auraColor = conditionInfo?.color || theme.accent;
   const Container = onPress ? Pressable : View;
 
   return (
@@ -229,15 +224,28 @@ export default function WeatherCard({
         onPress
           ? ({ pressed }) => [
               styles.fullCard,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-              pressed && { opacity: 0.8 },
+              { backgroundColor: theme.card, borderColor: `${auraColor}3D` },
+              pressed && { opacity: 0.85 },
             ]
           : [
               styles.fullCard,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              { backgroundColor: theme.card, borderColor: `${auraColor}3D` },
             ]
       }
     >
+      {/* Living Atmospheric Sky Gradient */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${auraColor}28`, `${auraColor}08`, 'transparent']}
+        start={{ x: 1, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View
+        pointerEvents="none"
+        style={[styles.topRim, { backgroundColor: `${theme.text}22` }]}
+      />
+
       {/* Top Header: City + Condition + Big Temp */}
       <View style={styles.weatherHeader}>
         <View style={{ flex: 1, paddingRight: 12 }}>
@@ -245,11 +253,18 @@ export default function WeatherCard({
             {locationTitle || 'Local Weather'}
           </Text>
           <View style={styles.conditionInline}>
-            <Ionicons
-              name={conditionInfo?.icon || 'sunny-outline'}
-              size={13}
-              color={conditionInfo?.color || theme.accent}
-            />
+            <View
+              style={[
+                styles.conditionIconWrap,
+                { backgroundColor: `${auraColor}26`, borderColor: `${auraColor}44` },
+              ]}
+            >
+              <Ionicons
+                name={conditionInfo?.icon || 'sunny-outline'}
+                size={13}
+                color={auraColor}
+              />
+            </View>
             <Text style={[styles.conditionText, { color: theme.textSecondary }]} numberOfLines={1}>
               {description}
             </Text>
@@ -396,11 +411,28 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   fullCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 16,
-    paddingVertical: 15,
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
     gap: 14,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  topRim: {
+    position: 'absolute',
+    top: 0,
+    left: 22,
+    right: 22,
+    height: 1,
+  },
+  conditionIconWrap: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   centeredCard: {
     alignItems: 'center',
@@ -434,8 +466,8 @@ const styles = StyleSheet.create({
   },
   mainTemp: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 40,
-    letterSpacing: -1,
+    fontSize: 46,
+    letterSpacing: -1.8,
     fontVariant: ['tabular-nums'],
   },
   detailRow: {

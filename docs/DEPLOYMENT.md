@@ -1,6 +1,6 @@
-# ByDrop Alarm — Deployment & Release Guide
+# Mornix — Deployment & Release Guide
 
-This guide covers everything needed to ship ByDrop Alarm from this repository. Items marked **MANUAL** require accounts, domain ownership, store credentials or physical devices that cannot be completed from code.
+This guide covers everything needed to ship Mornix from this repository. Items marked **MANUAL** require accounts, domain ownership, store credentials or physical devices that cannot be completed from code.
 
 ## 1. Prerequisites
 
@@ -8,16 +8,16 @@ This guide covers everything needed to ship ByDrop Alarm from this repository. I
 - Expo account with access to the project owner `arnav5569` (or override with `EXPO_OWNER`)
 - EAS CLI: `npm install -g eas-cli` (or use `npx eas-cli`)
 - Apple Developer Program membership and an App Store Connect app record
-- Google Play Console account with the `com.bydrop.alarm` app record
-- A domain you control (examples use `bydropalarm.app`; replace with your real domain)
+- Google Play Console account with the `com.mornix.app` app record
+- A domain you control (examples use `mornix.app`; replace with your real domain)
 
 ## 2. Verify app identity and EAS project
 
 `app.json` currently contains:
 
-- iOS bundle identifier: `com.bydrop.alarm`
-- Android package: `com.bydrop.alarm`
-- URL scheme: `bydropalarm`
+- iOS bundle identifier: `com.mornix.app`
+- Android package: `com.mornix.app`
+- URL scheme: `mornix`
 - `owner: "arnav5569"` and `extra.eas.projectId: "aad8c00a-b344-42a6-8bd3-0511a6ac45fc"`
 
 **MANUAL:** Confirm you own these identifiers and the EAS project:
@@ -36,7 +36,7 @@ Copy `.env.example` to `.env.local` for local builds. In EAS, create environment
 
 | Variable | Required | Notes |
 |---|---|---|
-| `EXPO_PUBLIC_APP_DOMAIN` | For Universal/App Links | Host only, e.g. `bydropalarm.app`. Adds `ios.associatedDomains` and an auto-verify Android App Link intent filter in `app.config.js`. |
+| `EXPO_PUBLIC_APP_DOMAIN` | For Universal/App Links | Host only, e.g. `mornix.app`. Adds `ios.associatedDomains` and an auto-verify Android App Link intent filter in `app.config.js`. |
 | `EXPO_PUBLIC_OPENWEATHER_API_KEY` | Optional | Without it weather uses deterministic demo data. |
 | `EXPO_PUBLIC_SENTRY_DSN` | Optional | Crash reporting. Install `@sentry/react-native` first (see below). Nothing sends unless the user enables anonymous diagnostics in Settings. |
 | `EXPO_PUBLIC_ANALYTICS_ENDPOINT` | Optional | Receives privacy-sanitized usage events only when the user opts in. |
@@ -80,13 +80,13 @@ The website lives in `website/` (Next.js 14, App Router). Every page is statical
 ```bash
 cd website
 npm ci
-NEXT_PUBLIC_SITE_URL=https://bydropalarm.app npm run build
+NEXT_PUBLIC_SITE_URL=https://mornix.app npm run build
 # connect the repo to Vercel (root directory: website/) or deploy .next/ per your host
 ```
 
 The site contains templates under `website/public/.well-known/` which are served from the site root:
 
-- `apple-app-site-association` — replace `TEAMID` with your Apple Developer Team ID (`TEAMID.com.bydrop.alarm`). Must be served over HTTPS at `/.well-known/apple-app-site-association` with `Content-Type: application/json` and no redirects.
+- `apple-app-site-association` — replace `TEAMID` with your Apple Developer Team ID (`TEAMID.com.mornix.app`). Must be served over HTTPS at `/.well-known/apple-app-site-association` with `Content-Type: application/json` and no redirects.
 - `assetlinks.json` — replace `REPLACE_WITH_ANDROID_SHA256_FINGERPRINT` with the SHA-256 signing certificate fingerprint (Play App Signing certificate from Play Console → Setup → App signing, or `keytool -list -v -keystore <keystore>` for local upload keys).
 
 **MANUAL steps:**

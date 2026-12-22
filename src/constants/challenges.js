@@ -95,9 +95,10 @@ export function getChallengeType(challengeId) {
   return CHALLENGE_TYPES.find((c) => c.id === challengeId) || CHALLENGE_TYPES[0];
 }
 
-export function generateMathProblem(difficulty = 'Medium') {
+export function generateMathProblem(difficulty = 'Medium', countOverride) {
   const config = MATH_DIFFICULTY[difficulty] || MATH_DIFFICULTY.Medium;
-  const { min, max, operators, count } = config;
+  const { min, max, operators } = config;
+  const count = countOverride ?? config.count;
   
   const problems = [];
   for (let i = 0; i < count; i++) {

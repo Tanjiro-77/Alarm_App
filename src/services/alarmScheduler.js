@@ -24,14 +24,14 @@ try {
   TaskManager = null;
 }
 
-export const ALARM_CATEGORY_ID = 'BYDROP_ALARM_ACTIONS';
-export const TIMER_CHANNEL_ID = 'bydrop-timers-v1';
-export const BEDTIME_CHANNEL_ID = 'bydrop-bedtime-v1';
-export const BACKGROUND_NOTIFICATION_TASK = 'BYDROP_NOTIFICATION_TASK';
+export const ALARM_CATEGORY_ID = 'MORNIX_ALARM_ACTIONS';
+export const TIMER_CHANNEL_ID = 'mornix-timers-v1';
+export const BEDTIME_CHANNEL_ID = 'mornix-bedtime-v1';
+export const BACKGROUND_NOTIFICATION_TASK = 'MORNIX_NOTIFICATION_TASK';
 
 export function getChannelIdForSound(soundId) {
   const valid = ALARM_SOUNDS.find((s) => s.id === soundId);
-  return `bydrop-alarm-${valid ? valid.id : 'radar'}-v2`;
+  return `mornix-${valid ? valid.id : 'radar'}-v2`;
 }
 
 export function isExpoGoRuntime() {
@@ -153,7 +153,7 @@ export async function initializeAlarmScheduler() {
     await Notifications.setNotificationCategoryAsync(ALARM_CATEGORY_ID, [
       {
         identifier: 'SNOOZE',
-        buttonTitle: 'Snooze 3m',
+        buttonTitle: 'Snooze',
         options: { opensAppToForeground: false },
       },
       {
@@ -293,7 +293,7 @@ export async function syncAllAlarms(alarms) {
         const triggerDate = applySmartAlarmTime(alarm, occurrences[i]);
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: `⏰ ${alarm.label || 'ByDrop Alarm'}`,
+            title: `⏰ ${alarm.label || 'Mornix'}`,
             body: 'Tap to open alarm screen • Wake-up active',
             sound: soundProp,
             categoryIdentifier: ALARM_CATEGORY_ID,
@@ -382,7 +382,7 @@ export async function scheduleSnoozeNotification(alarm, snoozeMinutes = 3) {
   }
 }
 
-export async function scheduleTestAlarmInSeconds(seconds = 5, soundId = 'radar') {
+export async function scheduleTestAlarmInSeconds(seconds = 5, soundId = 'morning_clock') {
   if (Platform.OS === 'web' || !Notifications) return null;
   await initializeAlarmScheduler();
   const perms = await requestAlarmPermissions();

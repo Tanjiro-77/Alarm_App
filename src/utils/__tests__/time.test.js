@@ -161,6 +161,12 @@ describe('time utilities', () => {
     const invalid = getCityTimeInfo('Invalid/Zone', base);
     expect(invalid.time).toBe('--:--');
     expect(invalid.dayLabel).toBe('Today');
+
+    // New Year rollover: 2026-12-31 23:30 UTC is already 2027-01-01 in Asia/Tokyo (+9h)
+    const nyeUtc = new Date(Date.UTC(2026, 11, 31, 23, 30, 0));
+    const tokyo = getCityTimeInfo('Asia/Tokyo', nyeUtc, true);
+    expect(tokyo.dateLabel).toContain('Jan 1');
+    expect(tokyo.time).toBe('08:30');
   });
 });
 
@@ -187,7 +193,6 @@ describe('smart alarm wake window', () => {
     const alarm = { id: 'alarm-1', smartAlarm: { enabled: true, windowMinutes: 30 } };
     const dayA = new Date(2026, 0, 5, 7, 0, 0);
     const dayAAgain = new Date(2026, 0, 5, 7, 0, 0);
-    const dayB = new Date(2026, 0, 6, 7, 0, 0);
     expect(smartAlarmOffsetMs(alarm, dayA)).toBe(smartAlarmOffsetMs(alarm, dayAAgain));
     // Different alarms should generally get different offsets (not a hard guarantee,
     // but with two distinct ids the hash should differ).

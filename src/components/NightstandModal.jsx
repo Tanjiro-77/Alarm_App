@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatCountdown, formatTimeParts, pad2 } from '../utils/time';
@@ -156,6 +157,13 @@ export default function NightstandModal({
           },
         ]}
       >
+        <LinearGradient
+          pointerEvents="none"
+          colors={[`${theme.accent}16`, 'transparent', `${theme.accent}10`]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
         {/* Top Bar */}
         <View style={styles.topBar}>
           <View style={styles.statusRow}>

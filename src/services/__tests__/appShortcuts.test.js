@@ -14,34 +14,34 @@ describe('app shortcuts', () => {
       'focus',
       'stats',
     ]);
-    expect(APP_SHORTCUTS.every((shortcut) => shortcut.url.startsWith('bydropalarm://'))).toBe(true);
+    expect(APP_SHORTCUTS.every((shortcut) => shortcut.url.startsWith('mornix://'))).toBe(true);
   });
 
   test('parses supported shortcut URLs', () => {
-    expect(parseShortcutUrl('bydropalarm://set-alarm')).toEqual({
+    expect(parseShortcutUrl('mornix://set-alarm')).toEqual({
       pathname: '/set-alarm',
       params: {},
     });
-    expect(parseShortcutUrl('bydropalarm://timer?foo=bar')).toEqual({
+    expect(parseShortcutUrl('mornix://timer?foo=bar')).toEqual({
       pathname: '/(tabs)/timer',
       params: { foo: 'bar' },
     });
-    expect(parseShortcutUrl('bydropalarm://focus').pathname).toBe('/(tabs)/focus');
-    expect(parseShortcutUrl('bydropalarm://stats').pathname).toBe('/(tabs)/stats');
-    expect(parseShortcutUrl('https://bydropalarm.app/sleep').pathname).toBe('/(tabs)/sleep');
-    expect(parseShortcutUrl('bydropalarm://new-alarm').pathname).toBe('/set-alarm');
-    expect(parseShortcutUrl('bydropalarm://alarms').pathname).toBe('/(tabs)/alarms');
+    expect(parseShortcutUrl('mornix://focus').pathname).toBe('/(tabs)/focus');
+    expect(parseShortcutUrl('mornix://stats').pathname).toBe('/(tabs)/stats');
+    expect(parseShortcutUrl('https://mornix.app/sleep').pathname).toBe('/(tabs)/sleep');
+    expect(parseShortcutUrl('mornix://new-alarm').pathname).toBe('/set-alarm');
+    expect(parseShortcutUrl('mornix://alarms').pathname).toBe('/(tabs)/alarms');
   });
 
   test('rejects unknown or invalid URLs', () => {
     expect(parseShortcutUrl('')).toBeNull();
     expect(parseShortcutUrl(null)).toBeNull();
-    expect(parseShortcutUrl('bydropalarm://unknown')).toBeNull();
+    expect(parseShortcutUrl('mornix://unknown')).toBeNull();
     expect(parseShortcutUrl('not a url')).toBeNull();
   });
 
   test('reads initial shortcut URL', async () => {
-    Linking.getInitialURL.mockResolvedValueOnce('bydropalarm://timer');
+    Linking.getInitialURL.mockResolvedValueOnce('mornix://timer');
     await expect(getInitialShortcutHref()).resolves.toEqual({
       pathname: '/(tabs)/timer',
       params: {},
@@ -58,9 +58,9 @@ describe('app shortcuts', () => {
     const callback = jest.fn();
     const unsubscribe = subscribeToShortcuts(callback);
     const listener = Linking.addEventListener.mock.calls.at(-1)[1];
-    listener({ url: 'bydropalarm://stats' });
+    listener({ url: 'mornix://stats' });
     expect(callback).toHaveBeenCalledWith({ pathname: '/(tabs)/stats', params: {} });
-    listener({ url: 'bydropalarm://unknown' });
+    listener({ url: 'mornix://unknown' });
     expect(callback).toHaveBeenCalledTimes(1);
     unsubscribe();
     expect(remove).toHaveBeenCalled();

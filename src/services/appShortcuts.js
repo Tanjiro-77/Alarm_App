@@ -2,10 +2,10 @@
  * Home-screen app shortcut handling.
  *
  * Native shortcuts are declared by plugins/withAppShortcuts.js:
- *   bydropalarm://set-alarm
- *   bydropalarm://timer
- *   bydropalarm://focus
- *   bydropalarm://stats
+ *   mornix://set-alarm
+ *   mornix://timer
+ *   mornix://focus
+ *   mornix://stats
  *
  * On Android these launch the app through a VIEW intent; on iOS the
  * AppDelegate forwards the shortcut's URL to RCTLinkingManager. Both paths
@@ -14,10 +14,10 @@
 import * as Linking from 'expo-linking';
 
 export const APP_SHORTCUTS = [
-  { id: 'new-alarm', title: 'New Alarm', subtitle: 'Set an alarm quickly', url: 'bydropalarm://set-alarm' },
-  { id: 'start-timer', title: 'Start Timer', subtitle: 'Open timers', url: 'bydropalarm://timer' },
-  { id: 'focus', title: 'Focus Session', subtitle: 'Start a Pomodoro', url: 'bydropalarm://focus' },
-  { id: 'stats', title: 'Wake Stats', subtitle: 'View sleep analytics', url: 'bydropalarm://stats' },
+  { id: 'new-alarm', title: 'New Alarm', subtitle: 'Set an alarm quickly', url: 'mornix://set-alarm' },
+  { id: 'start-timer', title: 'Start Timer', subtitle: 'Open timers', url: 'mornix://timer' },
+  { id: 'focus', title: 'Focus Session', subtitle: 'Start a Pomodoro', url: 'mornix://focus' },
+  { id: 'stats', title: 'Wake Stats', subtitle: 'View sleep analytics', url: 'mornix://stats' },
 ];
 
 /**

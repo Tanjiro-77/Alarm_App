@@ -5,7 +5,7 @@ import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 
 const LAST_UPDATED = 'December 20, 2026'
-const PRIVACY_EMAIL = 'privacy@bydropalarm.app'
+const PRIVACY_EMAIL = 'privacy@mornix.app'
 
 interface TocSection {
   id: string
@@ -78,7 +78,7 @@ const SECTIONS: TocSection[] = [
     id: 'contact-us',
     number: '09',
     title: 'Contact Us',
-    keywords: 'email privacy@bydropalarm.app questions support data practices',
+    keywords: 'email privacy@mornix.app questions support data practices',
   },
 ]
 
@@ -916,7 +916,7 @@ export default function PrivacyPage() {
                     copyToClipboard(
                       typeof window !== 'undefined'
                         ? window.location.href
-                        : 'https://bydropalarm.app/privacy',
+                        : 'https://mornix.app/privacy',
                       'Policy link copied to clipboard'
                     )
                   }
@@ -943,7 +943,7 @@ export default function PrivacyPage() {
             </h1>
 
             <p className="bp-subtitle">
-              ByDrop Alarm is designed with privacy as a core principle. We collect minimal data, and all data stays on
+              Mornix is designed with privacy as a core principle. We collect minimal data, and all data stays on
               your device.
             </p>
 
@@ -1079,7 +1079,7 @@ export default function PrivacyPage() {
                     <h2 className="bp-h2">Data We Collect</h2>
                   </div>
                   <p className="bp-p">
-                    ByDrop Alarm is designed with privacy as a core principle. We collect minimal data, and all data
+                    Mornix is designed with privacy as a core principle. We collect minimal data, and all data
                     stays on your device.
                   </p>
 
@@ -1259,7 +1259,7 @@ export default function PrivacyPage() {
                     <h2 className="bp-h2">Children&apos;s Privacy</h2>
                   </div>
                   <p className="bp-p">
-                    ByDrop Alarm is not directed at children under 13. We do not knowingly collect personal information
+                    Mornix is not directed at children under 13. We do not knowingly collect personal information
                     from children. If you believe a child has provided personal information, please contact us.
                   </p>
                 </section>

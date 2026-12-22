@@ -68,6 +68,10 @@ export const DEFAULT_SETTINGS = {
   wakeTargetMinute: 45,
   sleepGoalHours: 8,
   analyticsEnabled: false,
+  // Selected alarm profile (object with id/days) used to filter the alarm list.
+  activeProfile: null,
+  // Bedtime routine steps + optional daily reminder notification.
+  bedtimeRoutine: null,
 };
 
 export const DEFAULT_TIMERS = [];

@@ -294,7 +294,7 @@ function getDifficultyDescription(challengeId, difficulty) {
     shake: {
       Light: '~15 shakes, 3 seconds',
       Medium: '~25 shakes, 5 seconds',
-      Intense: '~35 shakes, 8 seconds',
+      Intense: '~40 shakes, 8 seconds',
     },
   };
   return descriptions[challengeId]?.[difficulty] || '';

@@ -11,9 +11,10 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAlarmStore } from '../context/AlarmContext';
+import { useAlarmStore, useClock } from '../context/AlarmContext';
 import SlideToDismiss from '../components/SlideToDismiss';
 import ChallengeScreen from '../components/challenges/ChallengeScreen';
 import { audioEngine } from '../services/audioEngine';
@@ -41,7 +42,15 @@ try {
 }
 
 export default function AlarmRingingScreen() {
+  const router = useRouter();
   const { activeRingingAlarm } = useAlarmStore();
+
+  useEffect(() => {
+    if (!activeRingingAlarm) {
+      if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)/alarms');
+    }
+  }, [activeRingingAlarm, router]);
 
   if (!activeRingingAlarm) {
     return null;
@@ -53,8 +62,8 @@ export default function AlarmRingingScreen() {
 function AlarmRingingContent({ alarm }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const now = useClock();
   const {
-    now,
     settings,
     theme,
     snoozeTracker,
@@ -123,30 +132,38 @@ function AlarmRingingContent({ alarm }) {
   }, [showChallenge, wave1, wave2]);
 
   // Audio, keep-awake, and sunrise brightness ramp (with cleanup/restore)
+  const alarmRef = useRef(alarm);
+  alarmRef.current = alarm;
   useEffect(() => {
+    const active = alarmRef.current;
+    let cleanedUp = false;
     let originalBrightness = null;
     if (Platform.OS !== 'web') {
       KeepAwake?.activateKeepAwakeAsync?.('alarm_ringing').catch?.(() => {});
-      if (alarm.sunriseGlow && Brightness?.getBrightnessAsync) {
+      if (active.sunriseGlow && Brightness?.getBrightnessAsync) {
         Brightness.getBrightnessAsync()
           .then((val) => {
-            originalBrightness = val;
+            if (cleanedUp) {
+              Brightness?.setBrightnessAsync?.(val).catch?.(() => {});
+            } else {
+              originalBrightness = val;
+            }
           })
           .catch(() => {});
       }
     }
 
     audioEngine.startAlarmSound({
-      soundId: alarm.soundId || 'morning_clock',
-      volume: alarm.volume ?? 0.9,
-      crescendo: alarm.crescendo ?? true,
-      vibrate: alarm.vibrate ?? true,
-      vibrationPattern: alarm.vibrationPattern || 'pulse',
+      soundId: active.soundId || 'morning_clock',
+      volume: active.volume ?? 0.9,
+      crescendo: active.crescendo ?? true,
+      vibrate: active.vibrate ?? true,
+      vibrationPattern: active.vibrationPattern || 'pulse',
       loop: true,
     });
 
     let sunriseTimer = null;
-    if (alarm.sunriseGlow) {
+    if (active.sunriseGlow) {
       let step = 0;
       sunriseTimer = setInterval(() => {
         step += 1;
@@ -160,6 +177,7 @@ function AlarmRingingContent({ alarm }) {
     }
 
     return () => {
+      cleanedUp = true;
       if (sunriseTimer) clearInterval(sunriseTimer);
       audioEngine.stopAlarmSound();
       if (Platform.OS !== 'web') {
@@ -169,7 +187,7 @@ function AlarmRingingContent({ alarm }) {
         }
       }
     };
-  }, [alarm]);
+  }, [alarm.id]);
 
   const handleTurnOffCompletely = useCallback(async () => {
     if (actionLockRef.current) return;
@@ -260,6 +278,14 @@ function AlarmRingingContent({ alarm }) {
         },
       ]}
     >
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${theme.accent}42`, `${theme.accent}10`, 'transparent', `${theme.accent}24`]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+
       {alarm.sunriseGlow && (
         <View
           pointerEvents="none"
@@ -300,8 +326,20 @@ function AlarmRingingContent({ alarm }) {
                 },
               ]}
             />
-            <View style={[styles.bellCore, { backgroundColor: theme.accent }]}>
-              <Ionicons name="alarm-outline" size={30} color="#FFFFFF" />
+            <View
+              style={[
+                styles.bellCore,
+                {
+                  backgroundColor: theme.accent,
+                  shadowColor: theme.accent,
+                  shadowOpacity: 0.75,
+                  shadowRadius: 24,
+                  shadowOffset: { width: 0, height: 0 },
+                  elevation: 14,
+                },
+              ]}
+            >
+              <Ionicons name="alarm" size={32} color="#FFFFFF" />
             </View>
           </View>
         )}

@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAlarmStore } from '../context/AlarmContext';
@@ -22,7 +23,7 @@ const ONBOARDING_KEY = '@bydrop_onboarding_complete_v1';
 const ONBOARDING_STEPS = [
   {
     id: 'welcome',
-    title: 'Welcome to ByDrop Alarm',
+    title: 'Welcome to Mornix',
     subtitle: 'Smart alarms that actually wake you up',
     illustration: 'alarm-outline',
     color: '#FF3B5C',
@@ -40,7 +41,7 @@ const ONBOARDING_STEPS = [
     color: '#3B82F6',
     features: [
       'Exact alarm scheduling (Android)',
-      'Critical alerts (iOS) - bypass silent mode',
+      'Priority alarm channel — bypasses silent mode',
       'Background audio playback',
     ],
     action: 'grant_permissions',
@@ -255,6 +256,13 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
         },
       ]}
     >
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${step.color}24`, 'transparent']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 0.65 }}
+        style={StyleSheet.absoluteFill}
+      />
       {/* Top Progress Bar */}
       <View style={styles.progressContainer}>
         <View style={[styles.progressTrack, { backgroundColor: theme.cardBorder }]}>
