@@ -51,16 +51,14 @@ function escapeXml(value) {
 }
 
 function buildAndroidShortcutsXml() {
-  const items = SHORTCUTS.map((shortcut, index) => {
-    const rank = index;
+  const items = SHORTCUTS.map((shortcut) => {
     const dataUri = shortcut.url.replace(/^mornix:\/\//, 'mornix://');
     return `    <shortcut
         android:shortcutId="${escapeXml(shortcut.id)}"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
         android:shortcutShortLabel="@string/shortcut_${shortcut.id.replace(/-/g, '_')}_short"
-        android:shortcutLongLabel="@string/shortcut_${shortcut.id.replace(/-/g, '_')}_long"
-        android:rank="${rank}">
+        android:shortcutLongLabel="@string/shortcut_${shortcut.id.replace(/-/g, '_')}_long">
       <intent
           android:action="android.intent.action.VIEW"
           android:data="${escapeXml(dataUri)}"
