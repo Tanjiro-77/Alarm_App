@@ -29,7 +29,7 @@ try {
   NfcTech = null;
 }
 
-const STORAGE_KEY = '@bydrop_nfc_tags_v1';
+const STORAGE_KEY = '@mornix_nfc_tags_v1';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 const extractTagId = (tag) => {

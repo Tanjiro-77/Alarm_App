@@ -18,7 +18,7 @@ import Svg, {
   Stop as SvgStop,
 } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAlarmStore, useClock } from '../../context/AlarmContext';
+import { useAlarmStore, useClock, useMinuteClock } from '../../context/AlarmContext';
 import { showToast } from '../../components/Toast';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
 import GlowSwitch from '../../components/GlowSwitch';
@@ -58,10 +58,15 @@ const getSleepDurationLabel = (bedH, bedM, wakeH, wakeM) => {
 const formatDisplayTime = (parts) =>
   `${parts.time}${parts.period ? ` ${parts.period}` : ''}`;
 
+const LiveNightstandModal = React.memo(function LiveNightstandModal(props) {
+  const now = useClock();
+  return <NightstandModal {...props} now={now} />;
+});
+
 export default function SleepTabScreen() {
   const insets = useSafeAreaInsets();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
-  const now = useClock();
+  const now = useMinuteClock();
   const { alarms, settings, theme, haptic, addAlarm, updateSettings } = useAlarmStore();
 
   const [nightstandOpen, setNightstandOpen] = useState(false);
@@ -1215,14 +1220,15 @@ export default function SleepTabScreen() {
         </Pressable>
       </Modal>
 
-      <NightstandModal
-        visible={nightstandOpen}
-        onClose={() => setNightstandOpen(false)}
-        now={now}
-        use24Hour={settings.use24Hour}
-        nextAlarmInfo={nextAlarmInfo}
-        theme={theme}
-      />
+      {nightstandOpen && (
+        <LiveNightstandModal
+          visible={nightstandOpen}
+          onClose={() => setNightstandOpen(false)}
+          use24Hour={settings.use24Hour}
+          nextAlarmInfo={nextAlarmInfo}
+          theme={theme}
+        />
+      )}
     </View>
   );
 }

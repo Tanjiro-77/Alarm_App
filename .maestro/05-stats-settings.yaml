@@ -1,4 +1,4 @@
-appId: com.bydrop.alarm
+appId: com.mornix.app
 name: Stats and settings navigation
 ---
 - launchApp:

@@ -44,8 +44,8 @@ function AlarmCard({
 
   return (
     <Pressable
-      onPress={onEdit}
-      onLongPress={onMore}
+      onPress={() => onEdit?.(alarm.id)}
+      onLongPress={() => onMore?.(alarm)}
       testID={`alarm-card-${alarm.id}`}
       accessibilityRole="button"
       accessibilityLabel={`${alarm.label || 'Alarm'} at ${parts.time} ${parts.period || ''}`.trim()}
@@ -54,12 +54,8 @@ function AlarmCard({
         {
           backgroundColor: theme.card,
           borderColor: alarm.enabled ? `${theme.accent}42` : theme.cardBorder,
-          transform: [{ scale: pressed ? 0.982 : 1 }],
+          transform: [{ scale: pressed ? 0.985 : 1 }],
           opacity: pressed ? 0.92 : 1,
-          shadowColor: alarm.enabled ? theme.accent : '#000',
-          shadowOpacity: alarm.enabled ? 0.14 : 0,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 6 },
         },
       ]}
     >
@@ -127,7 +123,7 @@ function AlarmCard({
           <Pressable
             onPress={(e) => {
               e?.stopPropagation?.();
-              onMore?.();
+              onMore?.(alarm);
             }}
             hitSlop={12}
             testID={`alarm-more-${alarm.id}`}
@@ -156,7 +152,7 @@ function AlarmCard({
           )}
         </View>
 
-        <GlowSwitch value={alarm.enabled} onValueChange={onToggle} theme={theme} />
+        <GlowSwitch value={alarm.enabled} onValueChange={() => onToggle?.(alarm.id)} theme={theme} />
       </View>
 
       {/* Bottom Row: Repeat Days + Sound Meta */}
@@ -237,9 +233,6 @@ const styles = StyleSheet.create({
     width: 3.5,
     borderTopRightRadius: 4,
     borderBottomRightRadius: 4,
-    shadowOpacity: 0.8,
-    shadowRadius: 8,
-    shadowOffset: { width: 2, height: 0 },
   },
   dimmed: {
     opacity: 0.45,

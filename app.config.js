@@ -2,7 +2,7 @@
  * Dynamic Expo config layered on top of app.json.
  *
  * Environment variables (set locally or in EAS build environment):
- *   EXPO_PUBLIC_APP_DOMAIN    e.g. "bydropalarm.app" - enables Universal Links
+ *   EXPO_PUBLIC_APP_DOMAIN    e.g. "mornix.app" - enables Universal Links
  *                             (iOS associatedDomains) and Android App Links.
  *   EAS_PROJECT_ID            real EAS project UUID (optional override).
  *   EXPO_OWNER                Expo account/organization name (optional override).

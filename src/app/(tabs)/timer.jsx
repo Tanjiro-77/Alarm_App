@@ -255,7 +255,16 @@ export default function TimerTabScreen() {
                 accessibilityLabel={activeTimer.running ? 'Pause timer' : 'Start timer'}
                 style={({ pressed }) => [
                   styles.mainPlayBtn,
-                  { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                  {
+                    backgroundColor: activeTimer.running ? theme.danger : theme.accent,
+                    shadowColor: activeTimer.running ? theme.danger : theme.accent,
+                    shadowOpacity: 0.44,
+                    shadowRadius: 14,
+                    shadowOffset: { width: 0, height: 6 },
+                    elevation: 7,
+                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                    opacity: pressed ? 0.88 : 1,
+                  },
                 ]}
               >
                 <Ionicons
@@ -313,7 +322,17 @@ export default function TimerTabScreen() {
 
         {/* Saved Timers (only if user has created timers) */}
         {timers.length > 0 && (
-          <View style={[styles.listCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.listCard,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.cardBorder,
+                borderWidth: 1,
+                borderRadius: 22,
+              },
+            ]}
+          >
             {timers.map((t, idx) => {
               const isSelected = activeTimer?.id === t.id;
               const isLast = idx === timers.length - 1;

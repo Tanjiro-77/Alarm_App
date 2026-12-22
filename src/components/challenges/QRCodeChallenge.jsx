@@ -19,7 +19,7 @@ import { audioEngine } from '../../services/audioEngine';
 import { getItem, setItem } from '../../services/storage';
 import { showAlert } from '../AppAlert';
 
-const STORAGE_KEY = '@bydrop_qr_codes_v1';
+const STORAGE_KEY = '@mornix_qr_codes_v1';
 
 export default function QRCodeChallenge({ onComplete, theme, onTick }) {
   const insets = useSafeAreaInsets();

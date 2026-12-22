@@ -46,19 +46,47 @@ export default function Hero() {
           opacity: 0.42;
         }
         .bhr-orb-1 {
-          width: 560px;
-          height: 360px;
-          top: -120px;
-          left: -80px;
+          width: 620px;
+          height: 400px;
+          top: -130px;
+          left: -90px;
           background: var(--accent);
+          animation: bdaOrbDrift 14s ease-in-out infinite alternate;
         }
         .bhr-orb-2 {
-          width: 440px;
-          height: 360px;
-          bottom: -100px;
-          right: -60px;
+          width: 520px;
+          height: 400px;
+          bottom: -110px;
+          right: -70px;
           background: var(--accent-2);
-          opacity: 0.28;
+          opacity: 0.34;
+          animation: bdaOrbDrift 18s ease-in-out infinite alternate-reverse;
+        }
+        @keyframes bdaOrbDrift {
+          0% { transform: translate(0, 0) scale(1); }
+          100% { transform: translate(38px, 26px) scale(1.08); }
+        }
+        .bhr-brand-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          padding: 5px 14px 5px 6px;
+          border-radius: 9999px;
+          border: 1px solid color-mix(in srgb, var(--accent-2) 40%, var(--border-strong));
+          background: color-mix(in srgb, var(--card) 86%, transparent);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          box-shadow: 0 12px 32px -12px var(--accent-glow);
+          font-size: 12.5px;
+          font-weight: 700;
+          color: var(--text);
+        }
+        .bhr-brand-pill img {
+          width: 24px;
+          height: 24px;
+          border-radius: 7px;
+          display: block;
+          border: 1px solid rgba(255, 255, 255, 0.16);
         }
         .bhr-layout {
           position: relative;
@@ -90,9 +118,14 @@ export default function Hero() {
           align-items: center;
         }
         .bhr-metrics {
-          margin-top: 44px;
-          padding-top: 26px;
-          border-top: 1px solid var(--border);
+          margin-top: 38px;
+          padding: 20px 22px;
+          border-radius: 22px;
+          border: 1px solid var(--border-strong);
+          background: color-mix(in srgb, var(--card) 78%, transparent);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--shadow-card);
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 16px;
@@ -161,7 +194,9 @@ export default function Hero() {
 
       <div className="bda-container bhr-layout">
         <div className="bhr-copy">
-          <span className="bda-chip">
+          <span className="bhr-brand-pill">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="Mornix" width={24} height={24} />
             <span className="bda-status-dot" aria-hidden="true" />
             {greeting}
           </span>

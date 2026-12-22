@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { generateMathProblem } from '../../constants/challenges';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
@@ -164,11 +165,25 @@ export default function MathChallenge({
       <View
         style={[
           styles.problemCard,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
+          {
+            backgroundColor: theme.card,
+            borderColor: `${theme.accent}42`,
+            borderWidth: 1,
+            borderRadius: 24,
+            overflow: 'hidden',
+            position: 'relative',
+          },
         ]}
       >
-        <Text style={[styles.problemLabel, { color: theme.textMuted }]}>
-          Solve to dismiss
+        <LinearGradient
+          pointerEvents="none"
+          colors={[`${theme.accent}20`, 'transparent']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <Text style={[styles.problemLabel, { color: theme.accent, letterSpacing: 1.1, fontFamily: 'Ubuntu_700Bold', fontSize: 10 }]}>
+          SOLVE TO DISMISS
         </Text>
         <Animated.View
           style={[styles.problemDisplay, { transform: [{ translateX: shakeAnim }] }]}
@@ -219,10 +234,13 @@ export default function MathChallenge({
                     styles.key,
                     {
                       backgroundColor: isAction
-                        ? theme.cardElevated || theme.card
+                        ? `${theme.accent}1A`
                         : theme.card,
-                      borderColor: theme.cardBorder,
-                      opacity: pressed ? 0.65 : 1,
+                      borderColor: isAction ? `${theme.accent}40` : theme.cardBorder,
+                      borderWidth: 1,
+                      borderRadius: 16,
+                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                      opacity: pressed ? 0.78 : 1,
                     },
                   ]}
                   android_ripple={{ color: `${theme.accent}33` }}

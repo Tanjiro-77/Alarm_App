@@ -56,9 +56,10 @@ function WheelColumn({ items, selectedIndex, onSelect, theme, width = 88, labelP
           {
             top: ITEM_HEIGHT,
             height: ITEM_HEIGHT,
-            backgroundColor: theme.card,
-            borderTopColor: theme.cardBorder,
-            borderBottomColor: theme.cardBorder,
+            backgroundColor: `${theme.accent}1A`,
+            borderTopColor: `${theme.accent}44`,
+            borderBottomColor: `${theme.accent}44`,
+            borderRadius: 14,
           },
         ]}
       />
@@ -115,9 +116,10 @@ function WheelColumn({ items, selectedIndex, onSelect, theme, width = 88, labelP
                   styles.wheelText,
                   {
                     color: active ? theme.text : theme.textMuted,
-                    fontSize: active ? 38 : 20,
-                    opacity: active ? 1 : 0.28,
-                    letterSpacing: active ? -1 : 0,
+                    fontSize: active ? 42 : 20,
+                    fontFamily: active ? 'Ubuntu_700Bold' : 'Ubuntu_400Regular',
+                    opacity: active ? 1 : 0.26,
+                    letterSpacing: active ? -1.4 : 0,
                   },
                 ]}
               >

@@ -40,11 +40,11 @@ export async function setItem(key, value) {
 }
 
 const KEYS = {
-  ALARMS: '@bydrop_alarms_v3',
-  SETTINGS: '@bydrop_settings_v3',
-  HISTORY: '@bydrop_history_v3',
-  WORLD_CITIES: '@bydrop_world_cities_v3',
-  TIMERS: '@bydrop_timers_v3',
+  ALARMS: '@mornix_alarms_v3',
+  SETTINGS: '@mornix_settings_v3',
+  HISTORY: '@mornix_history_v3',
+  WORLD_CITIES: '@mornix_world_cities_v3',
+  TIMERS: '@mornix_timers_v3',
 };
 
 export function generateId(prefix = 'alm') {

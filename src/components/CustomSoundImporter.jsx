@@ -16,7 +16,7 @@ import { audioEngine } from '../services/audioEngine';
 import { getItem, setItem } from '../services/storage';
 import { showAlert } from './AppAlert';
 
-const STORAGE_KEY = '@bydrop_custom_sounds_v1';
+const STORAGE_KEY = '@mornix_custom_sounds_v1';
 const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
 
 function formatFileSize(bytes) {

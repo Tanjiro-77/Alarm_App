@@ -71,8 +71,11 @@ export default function ChallengeSelector({
           styles.selectorCard,
           {
             backgroundColor: theme.card,
-            borderColor: theme.cardBorder,
+            borderColor: withAlpha(selectedChallenge.color, '40'),
+            borderWidth: 1,
+            borderRadius: 18,
             opacity: pressed ? 0.78 : 1,
+            transform: [{ scale: pressed ? 0.985 : 1 }],
           },
         ]}
       >
@@ -80,7 +83,11 @@ export default function ChallengeSelector({
           <View
             style={[
               styles.challengeIcon,
-              { backgroundColor: withAlpha(selectedChallenge.color, '1F') },
+              {
+                backgroundColor: withAlpha(selectedChallenge.color, '24'),
+                borderWidth: 1,
+                borderColor: withAlpha(selectedChallenge.color, '4A'),
+              },
             ]}
           >
             <Ionicons

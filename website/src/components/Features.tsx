@@ -52,8 +52,8 @@ const BENTO_PILLARS = [
     span: 1,
     tag: 'v1.0.0 Engine',
     title: 'Zero-Lag OLED Performance',
-    desc: 'Dedicated ClockContext isolates live 1-second ticks from the rest of the app, AlarmCards only update once per minute, and idle timers skip background work.',
-    chips: ['No Wasted Renders', 'Toast Feedback'],
+    desc: 'MinuteClockContext & lazy frozen tabs keep Alarms, Sleep, and World at 1 render/min with custom Mornix medallion alerts and floating glass dock.',
+    chips: ['Custom Alerts', '60x Fewer Renders'],
     accent: '#38BDF8',
   },
 ]
@@ -61,7 +61,7 @@ const BENTO_PILLARS = [
 const MORE_FEATURES = [
   {
     title: 'Wake-Up Analytics',
-    desc: 'On-time rates, current & best streaks, consistency score, snooze breakdown, alarm effectiveness, and wake-time heatmaps.',
+    desc: 'Wake-Up Score (/100), on-time rates, current & best streaks, consistency, snooze breakdown, and theme-matched wake-time heatmaps.',
     tag: 'Stats',
   },
   {
@@ -124,9 +124,16 @@ export default function Features() {
           gap: 18px;
         }
         .bft-bento-card {
-          padding: 30px;
+          padding: 32px;
           display: flex;
           flex-direction: column;
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--shadow-card);
+          transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 240ms ease;
+        }
+        .bft-bento-card:hover {
+          transform: translateY(-4px);
+          border-color: var(--border-strong);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 28px 64px -26px var(--accent-glow);
         }
         .bft-bento-card.span-2 {
           grid-column: span 2;

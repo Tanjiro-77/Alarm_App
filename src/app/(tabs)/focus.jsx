@@ -21,7 +21,7 @@ import { cancelTimerNotification, scheduleTimerNotification } from '../../servic
 import { getItem, setItem } from '../../services/storage';
 import PrecisionRing from '../../components/PrecisionRing';
 
-const FOCUS_STORAGE_KEY = '@bydrop_focus_sessions_v1';
+const FOCUS_STORAGE_KEY = '@mornix_focus_sessions_v1';
 const FOCUS_TIMER_ID = 'focus_pomodoro_active';
 
 const POMODORO_PRESETS = [
@@ -65,8 +65,9 @@ export default function FocusTabScreen() {
   const [customSessions, setCustomSessions] = useState('4');
   const [showStats, setShowStats] = useState(false);
   const [completedTimer, setCompletedTimer] = useState(null);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
 
-  // Restore persisted focus history on mount.
+  // Restore persisted focus history on mount (before enabling persistence!).
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -81,6 +82,8 @@ export default function FocusTabScreen() {
         }
       } catch {
         // ignore
+      } finally {
+        if (mounted) setHistoryLoaded(true);
       }
     })();
     return () => {
@@ -88,10 +91,11 @@ export default function FocusTabScreen() {
     };
   }, []);
 
-  // Persist focus history whenever it changes.
+  // Persist focus history only after initial hydration completes (prevents wiping saved data!).
   useEffect(() => {
+    if (!historyLoaded) return;
     setItem(FOCUS_STORAGE_KEY, JSON.stringify({ sessions: focusSessions, completedSessions }));
-  }, [focusSessions, completedSessions]);
+  }, [historyLoaded, focusSessions, completedSessions]);
 
   const size = 256;
   const stroke = 9;
@@ -550,6 +554,11 @@ export default function FocusTabScreen() {
                 styles.mainPlayBtn,
                 {
                   backgroundColor: isRunning ? theme.danger : activeColor,
+                  shadowColor: isRunning ? theme.danger : activeColor,
+                  shadowOpacity: 0.44,
+                  shadowRadius: 14,
+                  shadowOffset: { width: 0, height: 6 },
+                  elevation: 7,
                   transform: [{ scale: pressed ? 0.97 : 1 }],
                   opacity: pressed ? 0.88 : 1,
                 },
@@ -585,7 +594,12 @@ export default function FocusTabScreen() {
         <View
           style={[
             styles.quickStats,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.cardBorder,
+              borderWidth: 1,
+              borderRadius: 22,
+            },
           ]}
         >
           <StatItem

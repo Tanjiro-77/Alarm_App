@@ -21,7 +21,7 @@ try {
   Brightness = null;
 }
 
-const NIGHTSTAND_KEY = '@bydrop_nightstand_v1';
+const NIGHTSTAND_KEY = '@mornix_nightstand_v1';
 const DIM_LEVELS = [0.25, 0.5, 0.75, 1.0];
 
 export default function NightstandModal({

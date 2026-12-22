@@ -1,4 +1,4 @@
-appId: com.bydrop.alarm
+appId: com.mornix.app
 name: Create an alarm
 ---
 - launchApp:

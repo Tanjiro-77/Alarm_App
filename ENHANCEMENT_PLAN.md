@@ -1,4 +1,4 @@
-# ByDrop Alarm - Enhancement Plan (Historical)
+# Mornix - Enhancement Plan (Historical)
 
 > Historical planning document. Home-screen widget work was cancelled and removed; `expo-barcode-scanner` was migrated to `expo-camera` `CameraView`, and NFC uses `react-native-nfc-manager`. See [`TODO.md`](../TODO.md) for the current remaining manual work.
 

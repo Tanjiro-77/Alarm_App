@@ -7,7 +7,15 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Line, Text as SvgText, Rect, G } from 'react-native-svg';
+import Svg, {
+  Defs,
+  G,
+  Line,
+  LinearGradient as SvgLinearGradient,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -564,7 +572,7 @@ export default function StatsTabScreen() {
   );
 }
 
-function StatCard({ title, value, subtitle, icon, color, trend, theme, minWidth }) {
+const StatCard = React.memo(function StatCard({ title, value, subtitle, icon, color, trend, theme, minWidth }) {
   const trendColor =
     trend === 'up' ? theme.success : trend === 'down' ? theme.danger : theme.textMuted;
 
@@ -592,9 +600,9 @@ function StatCard({ title, value, subtitle, icon, color, trend, theme, minWidth 
       </Text>
     </GlassCard>
   );
-}
+});
 
-function SnoozeBreakdown({ buckets, theme }) {
+const SnoozeBreakdown = React.memo(function SnoozeBreakdown({ buckets, theme }) {
   const maxCount = Math.max(1, ...buckets.map((bucket) => bucket.count));
   return (
     <View style={styles.snoozeBreakdown} testID="snooze-breakdown">
@@ -619,9 +627,9 @@ function SnoozeBreakdown({ buckets, theme }) {
       ))}
     </View>
   );
-}
+});
 
-function DailyChart({ data, theme, width = 320 }) {
+const DailyChart = React.memo(function DailyChart({ data, theme, width = 320 }) {
   if (!data || data.length === 0) return null;
 
   const height = 136;
@@ -635,6 +643,16 @@ function DailyChart({ data, theme, width = 320 }) {
   return (
     <View style={styles.chartContainer}>
       <Svg width={width} height={height}>
+        <Defs>
+          <SvgLinearGradient id="statBarOnTime" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={theme.success} stopOpacity="1" />
+            <Stop offset="100%" stopColor={theme.success} stopOpacity="0.45" />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="statBarSnoozed" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={theme.accent} stopOpacity="1" />
+            <Stop offset="100%" stopColor={theme.danger} stopOpacity="0.55" />
+          </SvgLinearGradient>
+        </Defs>
         {/* Grid lines */}
         {[0, 0.5, 1].map((ratio) => (
           <Line
@@ -670,10 +688,9 @@ function DailyChart({ data, theme, width = 320 }) {
                     y={baseY - onTimeHeight}
                     width={barWidth}
                     height={onTimeHeight}
-                    fill={theme.success}
-                    fillOpacity={0.82}
-                    rx={3}
-                    ry={3}
+                    fill="url(#statBarOnTime)"
+                    rx={4}
+                    ry={4}
                   />
                 )}
                 {snoozedHeight > 0 && (
@@ -681,11 +698,10 @@ function DailyChart({ data, theme, width = 320 }) {
                     x={x}
                     y={topY}
                     width={barWidth}
-                    height={Math.max(2, snoozedHeight - (onTimeHeight > 0 ? 1.5 : 0))}
-                    fill={theme.danger}
-                    fillOpacity={0.82}
-                    rx={3}
-                    ry={3}
+                    height={Math.max(3, snoozedHeight - (onTimeHeight > 0 ? 2 : 0))}
+                    fill="url(#statBarSnoozed)"
+                    rx={4}
+                    ry={4}
                   />
                 )}
                 {d.total > 0 && data.length <= 14 && (
@@ -738,9 +754,9 @@ function DailyChart({ data, theme, width = 320 }) {
       </View>
     </View>
   );
-}
+});
 
-function WakeTimeHeatmap({ history, theme }) {
+const WakeTimeHeatmap = React.memo(function WakeTimeHeatmap({ history, theme }) {
   const { frequency, maxFreq } = useMemo(() => {
     const freq = {};
     history.forEach((h) => {
@@ -754,13 +770,16 @@ function WakeTimeHeatmap({ history, theme }) {
     };
   }, [history]);
 
+  const hex = /^#[0-9A-Fa-f]{6}$/.test(theme.accent || '') ? theme.accent : '#FF3B5C';
+  const accentR = parseInt(hex.slice(1, 3), 16);
+  const accentG = parseInt(hex.slice(3, 5), 16);
+  const accentB = parseInt(hex.slice(5, 7), 16);
+
   const getColor = (day, hour) => {
     const freq = frequency[`${day}-${hour}`] || 0;
-    if (freq === 0) return theme.cardBorder;
+    if (freq === 0) return theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
     const intensity = freq / maxFreq;
-    const r = Math.round(255 * intensity);
-    const g = Math.round(255 * (1 - intensity * 0.5));
-    return `rgba(${r}, ${g}, 59, ${0.3 + intensity * 0.7})`;
+    return `rgba(${accentR}, ${accentG}, ${accentB}, ${(0.24 + intensity * 0.76).toFixed(2)})`;
   };
 
   return (
@@ -806,10 +825,10 @@ function WakeTimeHeatmap({ history, theme }) {
                 {
                   backgroundColor:
                     v === 0
-                      ? theme.cardBorder
-                      : `rgba(${Math.round(255 * v)}, ${Math.round(
-                          255 * (1 - v * 0.5)
-                        )}, 59, ${0.3 + v * 0.7})`,
+                      ? theme.isDark
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(15,23,42,0.06)'
+                      : `rgba(${accentR}, ${accentG}, ${accentB}, ${(0.24 + v * 0.76).toFixed(2)})`,
                 },
               ]}
             />
@@ -819,7 +838,7 @@ function WakeTimeHeatmap({ history, theme }) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

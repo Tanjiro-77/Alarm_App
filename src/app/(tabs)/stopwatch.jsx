@@ -303,6 +303,11 @@ export default function StopwatchTabScreen() {
                 styles.primaryBtn,
                 {
                   backgroundColor: running ? theme.danger : theme.accent,
+                  shadowColor: running ? theme.danger : theme.accent,
+                  shadowOpacity: 0.42,
+                  shadowRadius: 14,
+                  shadowOffset: { width: 0, height: 6 },
+                  elevation: 7,
                   transform: [{ scale: pressed ? 0.97 : 1 }],
                   opacity: pressed ? 0.88 : 1,
                 },
@@ -340,7 +345,12 @@ export default function StopwatchTabScreen() {
             <View
               style={[
                 styles.lapsCard,
-                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  borderWidth: 1,
+                  borderRadius: 22,
+                },
               ]}
             >
               {/* Column Header */}

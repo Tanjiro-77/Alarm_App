@@ -20,7 +20,7 @@ import { audioEngine } from '../../services/audioEngine';
 import { getItem, setItem } from '../../services/storage';
 import { showAlert } from '../AppAlert';
 
-const STORAGE_KEY = '@bydrop_barcodes_v1';
+const STORAGE_KEY = '@mornix_barcodes_v1';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const FRAME_HEIGHT = 140;
 const LINE_HEIGHT = 3;

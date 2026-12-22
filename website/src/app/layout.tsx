@@ -13,7 +13,7 @@ const ubuntu = localFont({
 })
 
 const rawSiteUrl = (
-  process.env.NEXT_PUBLIC_SITE_URL || 'https://bydrop-alarm.vercel.app'
+  process.env.NEXT_PUBLIC_SITE_URL || 'https://mornix.app'
 )
   .trim()
   .replace(/\/$/, '')

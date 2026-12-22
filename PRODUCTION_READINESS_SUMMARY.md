@@ -1,4 +1,4 @@
-# ByDrop Alarm - Production Readiness Summary
+# Mornix - Production Readiness Summary
 
 > Historical summary replaced. It previously claimed widget/Live Activity/StandBy implementations that were subsequently removed.
 

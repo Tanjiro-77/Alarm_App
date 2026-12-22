@@ -1,4 +1,4 @@
-appId: com.bydrop.alarm
+appId: com.mornix.app
 name: Alarm ringing with math challenge
 ---
 - launchApp:

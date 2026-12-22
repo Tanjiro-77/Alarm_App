@@ -38,10 +38,18 @@ export default function Footer() {
           width: 30px;
           height: 30px;
           border-radius: 9px;
-          background: var(--gradient-accent);
+          background: #040713;
+          border: 1px solid rgba(255, 255, 255, 0.14);
           display: inline-flex;
           align-items: center;
           justify-content: center;
+          overflow: hidden;
+        }
+        .bfo-mark img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
         }
         .bfo-desc {
           max-width: 300px;
@@ -115,12 +123,8 @@ export default function Footer() {
           <div className="bfo-brand-col">
             <Link href="/" className="bfo-brand">
               <span className="bfo-mark" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="13" r="8" />
-                  <path d="M12 9v4l2.5 2.5" />
-                  <path d="M5 3 2 6" />
-                  <path d="m22 6-3-3" />
-                </svg>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logo.png" alt="" width={30} height={30} />
               </span>
               Mornix
             </Link>
@@ -151,6 +155,7 @@ export default function Footer() {
               <li><Link href="/#features">Features</Link></li>
               <li><Link href="/#compare">Compare</Link></li>
               <li><Link href="/#download">Download</Link></li>
+              <li><Link href="/about">About</Link></li>
             </ul>
           </div>
 

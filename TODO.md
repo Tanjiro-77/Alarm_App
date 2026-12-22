@@ -1,4 +1,4 @@
-# ByDrop Alarm — Status & Remaining Work
+# Mornix — Status & Remaining Work
 
 Legend: `[x]` implemented in repo (code/config/docs), `[ ]` still open (mostly manual account/device/store work). See `docs/DEPLOYMENT.md`, `docs/STORE_SUBMISSION_CHECKLIST.md` and `docs/TESTING.md` for details.
 

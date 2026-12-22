@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Image,
   Modal,
   Pressable,
   RefreshControl,
@@ -13,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAlarmStore, useClock } from '../../context/AlarmContext';
+import { useAlarmStore, useClock, useMinuteClock } from '../../context/AlarmContext';
 import { showToast } from '../../components/Toast';
 import { showAlert } from '../../components/AppAlert';
 import AlarmCard from '../../components/AlarmCard';
@@ -30,11 +31,81 @@ import {
 
 const NAP_PRESETS = [15, 25, 30, 45, 60];
 
+// Isolated 1-second ticker so the rest of AlarmsTabScreen only re-renders once per minute!
+const LiveSecondsPill = React.memo(function LiveSecondsPill({ theme }) {
+  const now = useClock();
+  return (
+    <View style={[styles.liveSecPill, { borderColor: `${theme.text}1A` }]}>
+      <Text style={[styles.liveSecText, { color: theme.textSecondary }]}>
+        {pad2(now.getSeconds())}s
+      </Text>
+    </View>
+  );
+});
+
+const LiveNightstandModal = React.memo(function LiveNightstandModal(props) {
+  const now = useClock();
+  return <NightstandModal {...props} now={now} />;
+});
+
+const LiveSnoozeBanner = React.memo(function LiveSnoozeBanner({
+  activeSnooze,
+  theme,
+  onCancel,
+}) {
+  const now = useClock();
+  const remainingSecs = activeSnooze
+    ? Math.max(0, Math.ceil((activeSnooze.targetAt - now.getTime()) / 1000))
+    : 0;
+  if (!activeSnooze || remainingSecs <= 0) return null;
+
+  return (
+    <View
+      style={[
+        styles.snoozeBanner,
+        {
+          backgroundColor: theme.card,
+          borderColor: theme.accent,
+        },
+      ]}
+    >
+      <View style={styles.snoozeBannerLeft}>
+        <View style={[styles.snoozeIconWrap, { backgroundColor: `${theme.accent}1F` }]}>
+          <Ionicons name="bed-outline" size={17} color={theme.accent} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.snoozeBannerTitle, { color: theme.text }]} numberOfLines={1}>
+            Snoozed • {activeSnooze.alarm?.label || 'Alarm'}
+          </Text>
+          <Text style={[styles.snoozeBannerSub, { color: theme.textSecondary }]}>
+            Ringing again in {formatTimerRemaining(remainingSecs)}
+          </Text>
+        </View>
+      </View>
+
+      <Pressable
+        onPress={onCancel}
+        style={({ pressed }) => [
+          styles.dismissSnoozeBtn,
+          {
+            backgroundColor: `${theme.accent}1F`,
+            opacity: pressed ? 0.55 : 1,
+          },
+        ]}
+      >
+        <Text style={[styles.dismissSnoozeText, { color: theme.accent }]}>
+          Turn Off
+        </Text>
+      </Pressable>
+    </View>
+  );
+});
+
 export default function AlarmsTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { columns, contentPadding, maxContentWidth } = useResponsiveLayout();
-  const now = useClock();
+  const now = useMinuteClock();
   const {
     alarms,
     settings,
@@ -118,7 +189,6 @@ export default function AlarmsTabScreen() {
   );
 
   const liveClock = formatTimeParts(now.getHours(), now.getMinutes(), settings.use24Hour);
-  const liveSecs = pad2(now.getSeconds());
 
   const nextSubtitle = useMemo(() => {
     if (!nextAlarmInfo) return 'No active alarms';
@@ -131,9 +201,18 @@ export default function AlarmsTabScreen() {
     return `Next ring ${formatCountdown(nextAlarmInfo.nextDate, now)} • ${timeStr}`;
   }, [nextAlarmInfo, now, settings.use24Hour]);
 
-  const snoozeRemainingSecs = activeSnooze
-    ? Math.max(0, Math.ceil((activeSnooze.targetAt - now.getTime()) / 1000))
-    : 0;
+  const handleCardToggle = useCallback((id) => toggleAlarm(id), [toggleAlarm]);
+  const handleCardEdit = useCallback(
+    (id) => router.push({ pathname: '/set-alarm', params: { id } }),
+    [router]
+  );
+  const handleCardMore = useCallback(
+    (alarm) => {
+      haptic('light');
+      setActionAlarm(alarm);
+    },
+    [haptic]
+  );
 
   const isMultiCol = columns >= 2;
   const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
@@ -220,7 +299,14 @@ export default function AlarmsTabScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Text style={[styles.eyebrowLabel, { color: theme.accent }]}>MORNIX</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+              <Image
+                source={require('../../../assets/icon.png')}
+                style={{ width: 18, height: 18, borderRadius: 5, borderWidth: 1, borderColor: `${theme.text}22` }}
+                resizeMode="cover"
+              />
+              <Text style={[styles.eyebrowLabel, { color: theme.accent, marginBottom: 0 }]}>MORNIX</Text>
+            </View>
             <Text style={[styles.pageTitle, { color: theme.text }]}>Alarms</Text>
           </View>
 
@@ -350,11 +436,7 @@ export default function AlarmsTabScreen() {
               </Text>
             </View>
 
-            <View style={[styles.liveSecPill, { borderColor: `${theme.text}1A` }]}>
-              <Text style={[styles.liveSecText, { color: theme.textSecondary }]}>
-                {liveSecs}s
-              </Text>
-            </View>
+            <LiveSecondsPill theme={theme} />
           </View>
 
           <View style={styles.commandClockRow}>
@@ -446,49 +528,16 @@ export default function AlarmsTabScreen() {
           />
         </View>
 
-        {/* Active Snooze Strip */}
-        {activeSnooze && snoozeRemainingSecs > 0 && (
-          <View
-            style={[
-              styles.snoozeBanner,
-              {
-                backgroundColor: theme.card,
-                borderColor: theme.accent,
-              },
-            ]}
-          >
-            <View style={styles.snoozeBannerLeft}>
-              <View style={[styles.snoozeIconWrap, { backgroundColor: `${theme.accent}1F` }]}>
-                <Ionicons name="bed-outline" size={17} color={theme.accent} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.snoozeBannerTitle, { color: theme.text }]} numberOfLines={1}>
-                  Snoozed • {activeSnooze.alarm?.label || 'Alarm'}
-                </Text>
-                <Text style={[styles.snoozeBannerSub, { color: theme.textSecondary }]}>
-                  Ringing again in {formatTimerRemaining(snoozeRemainingSecs)}
-                </Text>
-              </View>
-            </View>
-
-            <Pressable
-              onPress={() => {
-                haptic('medium');
-                cancelSnooze();
-              }}
-              style={({ pressed }) => [
-                styles.dismissSnoozeBtn,
-                {
-                  backgroundColor: `${theme.accent}1F`,
-                  opacity: pressed ? 0.55 : 1,
-                },
-              ]}
-            >
-              <Text style={[styles.dismissSnoozeText, { color: theme.accent }]}>
-                Turn Off
-              </Text>
-            </Pressable>
-          </View>
+        {/* Active Snooze Strip (isolated 1s ticker) */}
+        {activeSnooze && (
+          <LiveSnoozeBanner
+            activeSnooze={activeSnooze}
+            theme={theme}
+            onCancel={() => {
+              haptic('medium');
+              cancelSnooze();
+            }}
+          />
         )}
 
         {/* Section Count Header */}
@@ -589,14 +638,9 @@ export default function AlarmsTabScreen() {
                   now={now}
                   use24Hour={settings.use24Hour}
                   theme={theme}
-                  onToggle={() => toggleAlarm(alarm.id)}
-                  onEdit={() =>
-                    router.push({ pathname: '/set-alarm', params: { id: alarm.id } })
-                  }
-                  onMore={() => {
-                    haptic('light');
-                    setActionAlarm(alarm);
-                  }}
+                  onToggle={handleCardToggle}
+                  onEdit={handleCardEdit}
+                  onMore={handleCardMore}
                 />
               </View>
             ))}
@@ -659,14 +703,18 @@ export default function AlarmsTabScreen() {
                   style={({ pressed }) => [
                     styles.napBtn,
                     {
-                      backgroundColor: theme.card,
-                      borderColor: theme.cardBorder,
-                      opacity: pressed ? 0.6 : 1,
+                      backgroundColor: `${theme.accent}14`,
+                      borderColor: `${theme.accent}38`,
+                      borderWidth: 1,
+                      borderRadius: 18,
+                      transform: [{ scale: pressed ? 0.95 : 1 }],
+                      opacity: pressed ? 0.72 : 1,
                     },
                   ]}
                 >
+                  <Ionicons name="flash" size={14} color={theme.accent} style={{ marginBottom: 2 }} />
                   <Text style={[styles.napBtnVal, { color: theme.text }]}>{m}m</Text>
-                  <Text style={[styles.napBtnTime, { color: theme.textMuted }]}>
+                  <Text style={[styles.napBtnTime, { color: theme.accent }]}>
                     {getNapTargetLabel(m)}
                   </Text>
                 </Pressable>
@@ -790,14 +838,15 @@ export default function AlarmsTabScreen() {
         </Pressable>
       </Modal>
 
-      <NightstandModal
-        visible={nightstandOpen}
-        onClose={() => setNightstandOpen(false)}
-        now={now}
-        use24Hour={settings.use24Hour}
-        nextAlarmInfo={nextAlarmInfo}
-        theme={theme}
-      />
+      {nightstandOpen && (
+        <LiveNightstandModal
+          visible={nightstandOpen}
+          onClose={() => setNightstandOpen(false)}
+          use24Hour={settings.use24Hour}
+          nextAlarmInfo={nextAlarmInfo}
+          theme={theme}
+        />
+      )}
     </View>
   );
 }

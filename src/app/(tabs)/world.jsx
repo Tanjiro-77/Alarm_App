@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAlarmStore, useClock } from '../../context/AlarmContext';
+import { useAlarmStore, useMinuteClock } from '../../context/AlarmContext';
 import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { showAlert } from '../../components/AppAlert';
 import WeatherCard from '../../components/WeatherCard';
@@ -38,7 +38,7 @@ export default function WorldTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
-  const now = useClock();
+  const now = useMinuteClock();
   const { settings, theme, worldCityIds, toggleWorldCity, haptic } = useAlarmStore();
 
   const [offsetMinutes, setOffsetMinutes] = useState(0);
@@ -311,7 +311,12 @@ export default function WorldTabScreen() {
             <View
               style={[
                 styles.listCard,
-                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  borderWidth: 1,
+                  borderRadius: 22,
+                },
               ]}
             >
               {selectedCities.map((city, idx) => {
@@ -333,11 +338,24 @@ export default function WorldTabScreen() {
                     <View style={styles.cityMainContent}>
                       <View style={styles.cityLeft}>
                         <View style={styles.cityNameRow}>
-                          <Ionicons
-                            name={info.isDaytime ? 'sunny-outline' : 'moon-outline'}
-                            size={14}
-                            color={info.isDaytime ? theme.secondary : theme.textMuted}
-                          />
+                          <View
+                            style={{
+                              width: 26,
+                              height: 26,
+                              borderRadius: 8,
+                              backgroundColor: info.isDaytime ? `${theme.secondary}22` : '#6366F122',
+                              borderWidth: 1,
+                              borderColor: info.isDaytime ? `${theme.secondary}44` : '#6366F144',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Ionicons
+                              name={info.isDaytime ? 'sunny' : 'moon'}
+                              size={13}
+                              color={info.isDaytime ? theme.secondary : '#818CF8'}
+                            />
+                          </View>
                           <Text style={[styles.cityName, { color: theme.text }]} numberOfLines={1}>
                             {city.city}
                           </Text>

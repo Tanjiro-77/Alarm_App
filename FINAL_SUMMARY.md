@@ -1,4 +1,4 @@
-# ByDrop Alarm - Status Summary
+# Mornix - Status Summary
 
 This document previously listed experimental home-screen widget, Live Activity and StandBy code as implemented. That code, its dependencies and assets were **removed**.
 

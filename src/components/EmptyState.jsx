@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const FALLBACK_THEME = {
   text: '#F8FAFC',
@@ -51,19 +52,24 @@ export default function EmptyState({
       >
         <View
           style={[
-            styles.iconRing,
-            compact && styles.iconRingCompact,
-            { backgroundColor: accentSoft, borderColor: t.cardBorder },
+            styles.iconHalo,
+            compact && styles.iconHaloCompact,
+            { backgroundColor: accentSoft, borderColor: `${t.accent}3D` },
           ]}
         >
           <View
             style={[
-              styles.iconGlow,
-              compact && styles.iconGlowCompact,
-              { backgroundColor: t.accent },
+              styles.iconRing,
+              compact && styles.iconRingCompact,
+              {
+                backgroundColor: `${t.accent}24`,
+                borderColor: `${t.accent}52`,
+                shadowColor: t.accent,
+              },
             ]}
-          />
-          <Ionicons name={icon} size={compact ? 22 : 26} color={t.accent} />
+          >
+            <Ionicons name={icon} size={compact ? 22 : 28} color={t.accent} />
+          </View>
         </View>
 
         {!!title && (
@@ -87,14 +93,21 @@ export default function EmptyState({
             styles.action,
             compact && styles.actionCompact,
             {
-              backgroundColor: t.accent,
+              shadowColor: t.accent,
               transform: [{ scale: pressed ? 0.97 : 1 }],
-              opacity: pressed ? 0.85 : 1,
+              opacity: pressed ? 0.88 : 1,
             },
           ]}
         >
-          {!!actionIcon && <Ionicons name={actionIcon} size={17} color="#FFFFFF" />}
-          <Text style={styles.actionText}>{actionLabel}</Text>
+          <LinearGradient
+            colors={[t.accent, t.secondary || t.accent]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[styles.actionFill, compact && styles.actionFillCompact]}
+          >
+            {!!actionIcon && <Ionicons name={actionIcon} size={17} color="#FFFFFF" />}
+            <Text style={styles.actionText}>{actionLabel}</Text>
+          </LinearGradient>
         </Pressable>
       )}
     </View>
@@ -113,21 +126,37 @@ const styles = StyleSheet.create({
   summaryWrap: {
     alignItems: 'center',
   },
+  iconHalo: {
+    width: 82,
+    height: 82,
+    borderRadius: 28,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  iconHaloCompact: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
+    marginBottom: 12,
+  },
   iconRing: {
     width: 60,
     height: 60,
-    borderRadius: 18,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 14,
-    overflow: 'hidden',
+    borderWidth: 1,
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
   iconRingCompact: {
     width: 48,
     height: 48,
-    borderRadius: 14,
-    marginBottom: 10,
+    borderRadius: 16,
   },
   iconGlow: {
     position: 'absolute',
@@ -159,18 +188,27 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   action: {
+    borderRadius: 999,
+    marginTop: 20,
+    overflow: 'hidden',
+    shadowOpacity: 0.38,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 6,
+  },
+  actionCompact: {
+    marginTop: 14,
+  },
+  actionFill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 20,
-    paddingVertical: 11,
-    borderRadius: 999,
-    marginTop: 18,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
   },
-  actionCompact: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    marginTop: 14,
+  actionFillCompact: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
   },
   actionText: {
     fontFamily: 'Ubuntu_500Medium',

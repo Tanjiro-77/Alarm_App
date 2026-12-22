@@ -59,12 +59,17 @@ export default function MemoryChallenge({
       setPhase(PHASES.SHOWING);
       setShowingIndex(-1);
 
-      // Step through each color in the sequence one by one
+      // Step through each color in the sequence one by one (with a brief off-gap so
+      // consecutive identical colors flash distinctly)
       newSeq.forEach((_, idx) => {
-        const timerId = setTimeout(() => {
+        const startAt = 350 + idx * displayTime;
+        const onTimer = setTimeout(() => {
           setShowingIndex(idx);
-        }, 350 + idx * displayTime);
-        playbackTimersRef.current.push(timerId);
+        }, startAt);
+        const offTimer = setTimeout(() => {
+          setShowingIndex(-1);
+        }, startAt + Math.max(220, displayTime - 130));
+        playbackTimersRef.current.push(onTimer, offTimer);
       });
 
       // Transition to input phase after the final color finishes displaying

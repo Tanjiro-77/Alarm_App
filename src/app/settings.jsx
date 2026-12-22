@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -28,10 +29,10 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { loadAlarms, loadSettings, loadHistory, loadTimers, loadWorldCityIds, saveAlarms, saveSettings, saveHistory, saveTimers, saveWorldCityIds, getItem, setItem } from '../services/storage';
 
 const EXTRA_DATA_KEYS = [
-  '@bydrop_custom_sounds_v1',
-  '@bydrop_qr_codes_v1',
-  '@bydrop_barcodes_v1',
-  '@bydrop_nfc_tags_v1',
+  '@mornix_custom_sounds_v1',
+  '@mornix_qr_codes_v1',
+  '@mornix_barcodes_v1',
+  '@mornix_nfc_tags_v1',
 ];
 
 export default function SettingsScreen() {
@@ -297,14 +298,19 @@ export default function SettingsScreen() {
               width: 48,
               height: 48,
               borderRadius: 15,
-              backgroundColor: `${theme.accent}26`,
+              backgroundColor: '#040713',
               borderWidth: 1,
               borderColor: `${theme.accent}4D`,
+              overflow: 'hidden',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Ionicons name="alarm" size={24} color={theme.accent} />
+            <Image
+              source={require('../../assets/icon.png')}
+              style={{ width: '100%', height: '100%' }}
+              resizeMode="cover"
+            />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: 'Ubuntu_700Bold', fontSize: 16, color: theme.text }}>
@@ -343,6 +349,21 @@ export default function SettingsScreen() {
         <Text style={[styles.groupLabel, { color: theme.textMuted, marginTop: 4 }]}>ALARM ENGINE</Text>
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: `${theme.success}1F`,
+                borderWidth: 1,
+                borderColor: `${theme.success}40`,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 12,
+              }}
+            >
+              <Ionicons name="shield-checkmark-outline" size={16} color={theme.success} />
+            </View>
             <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Closed-App Alarms</Text>
               <Text style={[styles.rowSub, { color: theme.textMuted }]}>
@@ -372,13 +393,28 @@ export default function SettingsScreen() {
               { borderBottomWidth: 0, opacity: pressed ? 0.6 : 1 },
             ]}
           >
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: `${theme.accent}1F`,
+                borderWidth: 1,
+                borderColor: `${theme.accent}40`,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 12,
+              }}
+            >
+              <Ionicons name="flash-outline" size={16} color={theme.accent} />
+            </View>
             <View style={styles.rowTextWrap}>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Test Alarm in 5 Seconds</Text>
               <Text style={[styles.rowSub, { color: theme.textMuted }]}>
                 Verify ring when locked or closed
               </Text>
             </View>
-            <Ionicons name="flash-outline" size={17} color={theme.accent} />
+            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
           </Pressable>
         </View>
 
@@ -392,15 +428,57 @@ export default function SettingsScreen() {
               { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Theme</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: `${theme.accent}1F`,
+                  borderWidth: 1,
+                  borderColor: `${theme.accent}40`,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="color-palette-outline" size={16} color={theme.accent} />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Theme</Text>
+            </View>
             <View style={styles.rowRight}>
+              <View
+                style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: theme.accent,
+                  borderWidth: 1,
+                  borderColor: `${theme.text}33`,
+                }}
+              />
               <Text style={[styles.rowVal, { color: theme.textSecondary }]}>{activeThemeName}</Text>
               <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
             </View>
           </Pressable>
 
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>24-Hour Clock</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: '#3B82F61F',
+                  borderWidth: 1,
+                  borderColor: '#3B82F640',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="time-outline" size={16} color="#3B82F6" />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>24-Hour Clock</Text>
+            </View>
             <GlowSwitch
               value={settings.use24Hour}
               onValueChange={() => updateSettings({ use24Hour: !settings.use24Hour })}
@@ -409,7 +487,23 @@ export default function SettingsScreen() {
           </View>
 
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>3-Min Snooze on Stop</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: `${theme.secondary}1F`,
+                  borderWidth: 1,
+                  borderColor: `${theme.secondary}40`,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="bed-outline" size={16} color={theme.secondary} />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>3-Min Snooze on Stop</Text>
+            </View>
             <GlowSwitch
               value={settings.snoozeOnStop !== false}
               onValueChange={() =>
@@ -420,7 +514,23 @@ export default function SettingsScreen() {
           </View>
 
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Haptic Feedback</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: '#8B5CF61F',
+                  borderWidth: 1,
+                  borderColor: '#8B5CF640',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="phone-portrait-outline" size={16} color="#8B5CF6" />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Haptic Feedback</Text>
+            </View>
             <GlowSwitch
               value={settings.hapticsEnabled}
               onValueChange={() => updateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
@@ -435,7 +545,23 @@ export default function SettingsScreen() {
               { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Default Ringtone</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: '#10B9811F',
+                  borderWidth: 1,
+                  borderColor: '#10B98140',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="musical-notes-outline" size={16} color="#10B981" />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Default Ringtone</Text>
+            </View>
             <View style={styles.rowRight}>
               <Text style={[styles.rowVal, { color: theme.textSecondary }]}>
                 {getAlarmSound(settings.defaultSound).name}
@@ -558,13 +684,42 @@ export default function SettingsScreen() {
         <Text style={[styles.groupLabel, { color: theme.textMuted }]}>INFO & LOGS</Text>
         <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Pressable
+            onPress={() => {
+              haptic('light');
+              router.push('/about');
+            }}
+            style={({ pressed }) => [
+              styles.row,
+              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: `${theme.accent}1F`, borderWidth: 1, borderColor: `${theme.accent}44` }]}>
+                <Ionicons name="sparkles-outline" size={16} color={theme.accent} />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>About Mornix & Developer</Text>
+                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                  Arnav Khari · Architecture & haptics
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
+          </Pressable>
+
+          <Pressable
             onPress={() => setHistoryModalOpen(true)}
             style={({ pressed }) => [
               styles.row,
               { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Wake-Up History</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: '#3B82F61F', borderWidth: 1, borderColor: '#3B82F640' }]}>
+                <Ionicons name="analytics-outline" size={16} color="#3B82F6" />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Wake-Up History</Text>
+            </View>
             <View style={styles.rowRight}>
               <Text style={[styles.rowVal, { color: theme.textMuted }]}>{history.length}</Text>
               <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
@@ -572,13 +727,18 @@ export default function SettingsScreen() {
           </Pressable>
 
           <View style={[styles.row, { borderBottomWidth: 0 }]}>
-            <View style={styles.rowTextWrap}>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>100% Offline & Private</Text>
-              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                Local-first, opt-in diagnostics, v1.0.0
-              </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: `${theme.success}1F`, borderWidth: 1, borderColor: `${theme.success}40` }]}>
+                <Ionicons name="lock-closed-outline" size={16} color={theme.success} />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>100% Offline & Private</Text>
+                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                  Local-first, opt-in diagnostics, v1.0.0
+                </Text>
+              </View>
             </View>
-            <Ionicons name="lock-closed-outline" size={16} color={theme.textMuted} style={{ opacity: 0.6 }} />
+            <Ionicons name="checkmark-circle" size={18} color={theme.success} />
           </View>
         </View>
 
@@ -592,13 +752,18 @@ export default function SettingsScreen() {
               { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <View style={styles.rowTextWrap}>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>Export All Data</Text>
-              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                Backup alarms, settings & timers to JSON
-              </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: `${theme.secondary}1F`, borderWidth: 1, borderColor: `${theme.secondary}40` }]}>
+                <Ionicons name="download-outline" size={16} color={theme.secondary} />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Export All Data</Text>
+                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                  Backup alarms, settings & timers to JSON
+                </Text>
+              </View>
             </View>
-            <Ionicons name="download-outline" size={17} color={theme.textSecondary} />
+            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
           </Pressable>
 
           <Pressable
@@ -608,13 +773,18 @@ export default function SettingsScreen() {
               { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <View style={styles.rowTextWrap}>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>Import Data</Text>
-              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                Restore from a previous backup file
-              </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: '#8B5CF61F', borderWidth: 1, borderColor: '#8B5CF640' }]}>
+                <Ionicons name="push-outline" size={16} color="#8B5CF6" />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>Import Data</Text>
+                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                  Restore from a previous backup file
+                </Text>
+              </View>
             </View>
-            <Ionicons name="push-outline" size={17} color={theme.textSecondary} />
+            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
           </Pressable>
 
           <Pressable
@@ -641,13 +811,18 @@ export default function SettingsScreen() {
               { borderBottomWidth: 0, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <View style={styles.rowTextWrap}>
-              <Text style={[styles.rowTitle, { color: theme.danger }]}>Reset All Data</Text>
-              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                Clear all alarms, history, timers & settings
-              </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: `${theme.danger}1F`, borderWidth: 1, borderColor: `${theme.danger}44` }]}>
+                <Ionicons name="trash-outline" size={16} color={theme.danger} />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text style={[styles.rowTitle, { color: theme.danger }]}>Reset All Data</Text>
+                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                  Clear all alarms, history, timers & settings
+                </Text>
+              </View>
             </View>
-            <Ionicons name="trash-outline" size={17} color={theme.danger} />
+            <Ionicons name="chevron-forward" size={15} color={theme.danger} style={{ opacity: 0.7 }} />
           </Pressable>
         </View>
 
@@ -661,7 +836,12 @@ export default function SettingsScreen() {
               { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Privacy Policy</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: `${theme.textMuted}1A`, borderWidth: 1, borderColor: `${theme.textMuted}33` }]}>
+                <Ionicons name="document-text-outline" size={16} color={theme.textSecondary} />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Privacy Policy</Text>
+            </View>
             <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
           </Pressable>
 
@@ -672,7 +852,12 @@ export default function SettingsScreen() {
               { borderBottomWidth: 0, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Terms of Service</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={[styles.toolBadge, { backgroundColor: `${theme.textMuted}1A`, borderWidth: 1, borderColor: `${theme.textMuted}33` }]}>
+                <Ionicons name="shield-outline" size={16} color={theme.textSecondary} />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Terms of Service</Text>
+            </View>
             <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
           </Pressable>
         </View>

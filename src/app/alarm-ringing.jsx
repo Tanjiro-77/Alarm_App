@@ -405,18 +405,36 @@ function AlarmRingingContent({ alarm }) {
               style={({ pressed }) => [
                 styles.stopBtn,
                 {
-                  backgroundColor: theme.accent,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                  opacity: pressed ? 0.88 : 1,
+                  overflow: 'hidden',
+                  paddingVertical: 0,
+                  shadowColor: theme.accent,
+                  shadowOpacity: 0.48,
+                  shadowRadius: 18,
+                  shadowOffset: { width: 0, height: 8 },
+                  elevation: 10,
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
+                  opacity: pressed ? 0.9 : 1,
                 },
               ]}
             >
-              <Text style={styles.stopBtnText}>
-                {snoozeOnStop && canSnooze ? 'Stop' : 'Turn Off'}
-              </Text>
-              {snoozeOnStop && canSnooze && (
-                <Text style={styles.stopSubText}>{snoozeSubLabel}</Text>
-              )}
+              <LinearGradient
+                colors={[theme.accent, theme.secondary || theme.accent]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  width: '100%',
+                  paddingVertical: 17,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={styles.stopBtnText}>
+                  {snoozeOnStop && canSnooze ? 'Stop' : 'Turn Off'}
+                </Text>
+                {snoozeOnStop && canSnooze && (
+                  <Text style={styles.stopSubText}>{snoozeSubLabel}</Text>
+                )}
+              </LinearGradient>
             </Pressable>
 
             <SlideToDismiss
@@ -441,10 +459,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   statusDot: {
     width: 6,

@@ -1,4 +1,4 @@
-# ByDrop Alarm - Enhancement Summary (Historical)
+# Mornix - Enhancement Summary (Historical)
 
 > Historical summary. It previously listed home-screen widgets as a planned/implemented enhancement; widget code and assets were removed. See [`TODO.md`](../TODO.md) and [`README.md`](../README.md) for the current status.
 

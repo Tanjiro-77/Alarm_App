@@ -1,6 +1,6 @@
-# ByDrop Alarm - Website
+# Mornix - Website
 
-Marketing site for ByDrop Alarm built with Next.js 14 (App Router), TypeScript and CSS variables. Every page is statically prerendered and served through Vercel's native Next.js pipeline (no `output: 'export'` — Vercel's framework preset requires `.next/routes-manifest.json`, which static export does not produce).
+Marketing site for Mornix built with Next.js 14 (App Router), TypeScript and CSS variables. Every page is statically prerendered and served through Vercel's native Next.js pipeline (no `output: 'export'` — Vercel's framework preset requires `.next/routes-manifest.json`, which static export does not produce).
 
 ## Pages
 
@@ -34,7 +34,7 @@ Copy `.env.example` to `.env.local` and adjust values. Nothing is a secret: all 
 | `NEXT_PUBLIC_PRIVACY_EMAIL`, `NEXT_PUBLIC_LEGAL_EMAIL`, `NEXT_PUBLIC_SUPPORT_EMAIL` | Contact addresses shown in legal pages and footer |
 | `NEXT_PUBLIC_TWITTER_URL`, `NEXT_PUBLIC_GITHUB_URL` | Optional social links (hidden when blank) |
 
-The default domain in examples is `bydropalarm.app`; replace it with your real domain in `.env.local` and in the app's `EXPO_PUBLIC_APP_DOMAIN`.
+The default domain in examples is `mornix.app`; replace it with your real domain in `.env.local` and in the app's `EXPO_PUBLIC_APP_DOMAIN`.
 
 ## Build and deploy
 

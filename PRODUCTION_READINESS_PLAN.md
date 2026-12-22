@@ -1,4 +1,4 @@
-# ByDrop Alarm - Production Readiness Plan (Historical)
+# Mornix - Production Readiness Plan (Historical)
 
 > This planning document originally proposed home-screen widgets, Live Activities and StandBy support. Those plans were cancelled and the experimental widget code/assets were removed at the user's request. For the current plan and remaining manual work, use [`TODO.md`](../TODO.md), [`docs/DEPLOYMENT.md`](../docs/DEPLOYMENT.md), [`docs/STORE_SUBMISSION_CHECKLIST.md`](../docs/STORE_SUBMISSION_CHECKLIST.md) and [`docs/TESTING.md`](../docs/TESTING.md).
 

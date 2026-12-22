@@ -99,10 +99,11 @@ interface AlarmContextValue {
   resetAllData: () => Promise<void>;
 }
 
-const SNOOZE_TRACKER_KEY = '@bydrop_snooze_tracker_v1';
+const SNOOZE_TRACKER_KEY = '@mornix_snooze_tracker_v1';
 
 const AlarmContext = createContext<AlarmContextValue | null>(null);
 const ClockContext = createContext<Date>(new Date());
+const MinuteClockContext = createContext<Date>(new Date());
 
 // Track alarms that have been triggered by notification in the current minute to avoid duplicate foreground triggering
 const triggeredByNotificationRef = { current: new Set() };
@@ -952,15 +953,25 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     ]
   );
 
+  const minuteBucket = Math.floor(now.getTime() / 60000);
+  // Stable Date reference that only changes once per minute (eliminates 60x/min re-renders!)
+  const minuteNow = useMemo(() => new Date(minuteBucket * 60000), [minuteBucket]);
+
   return (
     <AlarmContext.Provider value={value}>
-      <ClockContext.Provider value={now}>{children}</ClockContext.Provider>
+      <MinuteClockContext.Provider value={minuteNow}>
+        <ClockContext.Provider value={now}>{children}</ClockContext.Provider>
+      </MinuteClockContext.Provider>
     </AlarmContext.Provider>
   );
 }
 
 export function useClock(): Date {
   return useContext(ClockContext);
+}
+
+export function useMinuteClock(): Date {
+  return useContext(MinuteClockContext);
 }
 
 export function useAlarmStore(): AlarmContextValue {

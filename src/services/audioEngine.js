@@ -81,23 +81,46 @@ class AlarmAudioEngine {
   }
 
   triggerHaptic(type = 'light', enabled = true) {
-    if (!enabled || !Haptics) return;
+    if (!enabled || Platform.OS === 'web') return;
     try {
+      if (Platform.OS === 'android' && Haptics?.performAndroidHapticsAsync) {
+        const A = Haptics.AndroidHaptics;
+        const map = {
+          success: A?.Confirm,
+          warning: A?.Reject,
+          error: A?.Reject,
+          heavy: A?.Long_Press,
+          medium: A?.Context_Click,
+          light: A?.Clock_Tick,
+        };
+        const effect = map[type] || A?.Clock_Tick;
+        if (effect) {
+          Promise.resolve(Haptics.performAndroidHapticsAsync(effect)).catch(() => {
+            Vibration.vibrate(type === 'heavy' ? 40 : type === 'medium' ? 22 : 12);
+          });
+          return;
+        }
+      }
+
       if (type === 'success') {
-        Haptics.notificationAsync?.(Haptics.NotificationFeedbackType?.Success);
+        Haptics?.notificationAsync?.(Haptics.NotificationFeedbackType?.Success);
       } else if (type === 'warning') {
-        Haptics.notificationAsync?.(Haptics.NotificationFeedbackType?.Warning);
+        Haptics?.notificationAsync?.(Haptics.NotificationFeedbackType?.Warning);
       } else if (type === 'error') {
-        Haptics.notificationAsync?.(Haptics.NotificationFeedbackType?.Error);
+        Haptics?.notificationAsync?.(Haptics.NotificationFeedbackType?.Error);
       } else if (type === 'medium') {
-        Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle?.Medium);
+        Haptics?.impactAsync?.(Haptics.ImpactFeedbackStyle?.Medium);
       } else if (type === 'heavy') {
-        Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle?.Heavy);
+        Haptics?.impactAsync?.(Haptics.ImpactFeedbackStyle?.Heavy);
       } else {
-        Haptics.selectionAsync?.();
+        Haptics?.selectionAsync?.();
       }
     } catch {
-      // ignore
+      try {
+        Vibration.vibrate(type === 'heavy' ? 40 : type === 'medium' ? 22 : 12);
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -216,7 +239,7 @@ class AlarmAudioEngine {
         } else if (isCustomSound) {
           // Try to find the custom sound in storage
           const { getItem } = require('../services/storage');
-          const raw = await getItem('@bydrop_custom_sounds_v1');
+          const raw = await getItem('@mornix_custom_sounds_v1');
           if (raw) {
             const customSounds = JSON.parse(raw);
             const customSound = customSounds.find((s) => s.id === soundId);
@@ -226,6 +249,9 @@ class AlarmAudioEngine {
           uri = await getSoundUri(soundDef);
         }
         
+        if (!uri && isCustomSound) {
+          uri = await getSoundUri(getAlarmSound('morning_clock'));
+        }
         if (!uri) return;
         
         const player = ExpoAudio.createAudioPlayer(uri);
@@ -268,7 +294,7 @@ class AlarmAudioEngine {
           uri = customUri;
         } else if (isCustomSound) {
           const { getItem } = require('../services/storage');
-          const raw = await getItem('@bydrop_custom_sounds_v1');
+          const raw = await getItem('@mornix_custom_sounds_v1');
           if (raw) {
             const customSounds = JSON.parse(raw);
             const customSound = customSounds.find((s) => s.id === soundId);

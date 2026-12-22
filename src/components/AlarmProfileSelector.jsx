@@ -241,30 +241,59 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
           styles.quickSwitcher,
           {
             backgroundColor: theme.card,
-            borderColor: theme.cardBorder,
-            opacity: pressed ? 0.72 : 1,
+            borderColor: `${currentProfile?.color || theme.accent}38`,
+            borderRadius: 18,
+            paddingVertical: 11,
+            paddingHorizontal: 14,
+            opacity: pressed ? 0.78 : 1,
+            transform: [{ scale: pressed ? 0.985 : 1 }],
           },
         ]}
       >
         <View
           style={[
             styles.iconBadge,
-            { backgroundColor: `${currentProfile?.color || theme.accent}1F` },
+            {
+              width: 32,
+              height: 32,
+              borderRadius: 10,
+              backgroundColor: `${currentProfile?.color || theme.accent}24`,
+              borderWidth: 1,
+              borderColor: `${currentProfile?.color || theme.accent}44`,
+            },
           ]}
         >
           <Ionicons
             name={currentProfile?.icon || 'alarm-outline'}
-            size={15}
+            size={16}
             color={currentProfile?.color || theme.accent}
           />
         </View>
         <Text style={[styles.quickSwitcherName, { color: theme.text }]} numberOfLines={1}>
           {currentProfile?.name || 'All Alarms'}
         </Text>
-        <Text style={[styles.quickSwitcherDesc, { color: theme.textMuted }]} numberOfLines={1}>
-          {currentProfile?.description || 'Switch'}
-        </Text>
-        <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.6 }} />
+        <View
+          style={{
+            paddingHorizontal: 9,
+            paddingVertical: 3.5,
+            borderRadius: 999,
+            backgroundColor: `${theme.text}0D`,
+            borderWidth: 1,
+            borderColor: `${theme.text}14`,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: 'Ubuntu_700Bold',
+              fontSize: 9.5,
+              letterSpacing: 0.7,
+              color: theme.textSecondary,
+            }}
+          >
+            SWITCH
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.7 }} />
       </Pressable>
 
       {/* Manage / Switch Profiles Modal */}

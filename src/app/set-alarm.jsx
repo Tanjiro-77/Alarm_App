@@ -126,10 +126,18 @@ export default function SetAlarmScreen() {
   const [challengeSheetOpen, setChallengeSheetOpen] = useState(false);
   const [previewingId, setPreviewingId] = useState(null);
   const [customSounds, setCustomSounds] = useState([]);
+  const previewTimerRef = React.useRef(null);
+
+  const clearPreviewTimer = React.useCallback(() => {
+    if (previewTimerRef.current) {
+      clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+  }, []);
 
   const refreshCustomSounds = React.useCallback(async () => {
     try {
-      const raw = await getItem('@bydrop_custom_sounds_v1');
+      const raw = await getItem('@mornix_custom_sounds_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setCustomSounds(parsed);
@@ -142,9 +150,10 @@ export default function SetAlarmScreen() {
   useEffect(() => {
     refreshCustomSounds();
     return () => {
+      clearPreviewTimer();
       audioEngine.stopAlarmSound();
     };
-  }, [refreshCustomSounds]);
+  }, [refreshCustomSounds, clearPreviewTimer]);
 
   // Sync form fields once if editing an alarm that loaded asynchronously
   useEffect(() => {
@@ -182,6 +191,7 @@ export default function SetAlarmScreen() {
   );
 
   const closeSoundSheet = () => {
+    clearPreviewTimer();
     audioEngine.stopAlarmSound();
     setPreviewingId(null);
     setSoundSheetOpen(false);
@@ -203,6 +213,7 @@ export default function SetAlarmScreen() {
 
   const handlePreviewSound = async (sId) => {
     haptic('light');
+    clearPreviewTimer();
     if (previewingId === sId) {
       await audioEngine.stopAlarmSound();
       setPreviewingId(null);
@@ -210,6 +221,10 @@ export default function SetAlarmScreen() {
     }
     setPreviewingId(sId);
     await audioEngine.previewAlarmSound(sId, volume);
+    previewTimerRef.current = setTimeout(() => {
+      setPreviewingId(null);
+      previewTimerRef.current = null;
+    }, 3550);
   };
 
   const handleSmartAlarmUpdate = (_alarmId, updates) => {
@@ -241,7 +256,7 @@ export default function SetAlarmScreen() {
       maxSnoozes: existing?.maxSnoozes ?? 5,
       challengeId,
       challengeDifficulty,
-      ...(smartAlarm ? { smartAlarm } : {}),
+      smartAlarm: smartAlarm ?? null,
     };
 
     if (existing) {
@@ -508,7 +523,9 @@ export default function SetAlarmScreen() {
           {/* Label */}
           <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
             <View style={styles.rowLeft}>
-              <Ionicons name="pricetag-outline" size={16} color={theme.textMuted} />
+              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.secondary}1F`, borderColor: `${theme.secondary}40` }]}>
+                <Ionicons name="pricetag-outline" size={15} color={theme.secondary} />
+              </View>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Label</Text>
             </View>
             <TextInput
@@ -536,7 +553,9 @@ export default function SetAlarmScreen() {
             ]}
           >
             <View style={styles.rowLeft}>
-              <Ionicons name="musical-notes-outline" size={16} color={theme.textMuted} />
+              <View style={[styles.rowIconBadge, { backgroundColor: '#10B9811F', borderColor: '#10B98140' }]}>
+                <Ionicons name="musical-notes-outline" size={15} color="#10B981" />
+              </View>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Sound</Text>
             </View>
             <View style={styles.rowRight}>
@@ -562,11 +581,21 @@ export default function SetAlarmScreen() {
             ]}
           >
             <View style={styles.rowLeft}>
-              <Ionicons
-                name="flash-outline"
-                size={16}
-                color={hasChallenge ? theme.accent : theme.textMuted}
-              />
+              <View
+                style={[
+                  styles.rowIconBadge,
+                  {
+                    backgroundColor: hasChallenge ? `${theme.accent}24` : `${theme.textMuted}1A`,
+                    borderColor: hasChallenge ? `${theme.accent}52` : `${theme.textMuted}33`,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="flash"
+                  size={15}
+                  color={hasChallenge ? theme.accent : theme.textMuted}
+                />
+              </View>
               <View>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Wake-Up Challenge</Text>
                 <Text style={[styles.rowHint, { color: theme.textMuted }]}>
@@ -601,7 +630,9 @@ export default function SetAlarmScreen() {
           {/* Safety Snooze */}
           <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
             <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
-              <Ionicons name="shield-checkmark-outline" size={16} color={theme.textMuted} />
+              <View style={[styles.rowIconBadge, { backgroundColor: '#3B82F61F', borderColor: '#3B82F640' }]}>
+                <Ionicons name="shield-checkmark-outline" size={15} color="#3B82F6" />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Safety Snooze on Stop</Text>
                 <Text style={[styles.rowHint, { color: theme.textMuted }]}>
@@ -1129,6 +1160,14 @@ const styles = StyleSheet.create({
   blockRow: {
     width: '100%',
     paddingVertical: 14,
+  },
+  rowIconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   rowLeft: {
     flexDirection: 'row',

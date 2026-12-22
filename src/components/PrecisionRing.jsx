@@ -1,17 +1,17 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 
 const TICK_COUNT = 60;
 
 /**
- * High-craft SVG chronograph progress ring with:
+ * High-craft SVG chronograph progress ring (memoized + precomputed ticks) with:
  * - Subtle ambient glow halo
  * - 60 precision radial bezel ticks (major every 5th)
  * - Dual-stop gradient progress arc
  * - Luminous dual-layer tip indicator dot
  */
-export default function PrecisionRing({
+function PrecisionRingBase({
   size = 256,
   strokeWidth = 10,
   progress = 0,
@@ -33,6 +33,26 @@ export default function PrecisionRing({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - clamped);
   const endColor = secondaryColor || color;
+
+  // Precompute 60 radial tick endpoints once per geometry change
+  const ticks = useMemo(() => {
+    if (!showTicks) return [];
+    return Array.from({ length: TICK_COUNT }, (_, i) => {
+      const isMajor = i % 5 === 0;
+      const angle = (i * 6 - 90) * (Math.PI / 180);
+      const innerR = tickOuterR - (isMajor ? 10 : 5);
+      const outerR = tickOuterR - 2;
+      return {
+        i,
+        ratio: i / TICK_COUNT,
+        isMajor,
+        x1: cx + innerR * Math.cos(angle),
+        y1: cy + innerR * Math.sin(angle),
+        x2: cx + outerR * Math.cos(angle),
+        y2: cy + outerR * Math.sin(angle),
+      };
+    });
+  }, [cx, cy, showTicks, tickOuterR]);
 
   // Endpoint dot coordinates (0 progress = 12 o'clock / -90 deg)
   const tipAngle = (clamped * 360 - 90) * (Math.PI / 180);
@@ -60,32 +80,22 @@ export default function PrecisionRing({
         />
 
         {/* 60 radial precision chronograph ticks */}
-        {showTicks &&
-          Array.from({ length: TICK_COUNT }).map((_, i) => {
-            const isMajor = i % 5 === 0;
-            const angle = (i * 6 - 90) * (Math.PI / 180);
-            const innerR = tickOuterR - (isMajor ? 10 : 5);
-            const outerR = tickOuterR - 2;
-            const x1 = cx + innerR * Math.cos(angle);
-            const y1 = cy + innerR * Math.sin(angle);
-            const x2 = cx + outerR * Math.cos(angle);
-            const y2 = cy + outerR * Math.sin(angle);
-            const lit = clamped > 0 && i / TICK_COUNT <= clamped;
-
-            return (
-              <Line
-                key={i}
-                x1={x1}
-                y1={y1}
-                x2={x2}
-                y2={y2}
-                stroke={lit ? color : isMajor ? majorTickColor : tickColor}
-                strokeOpacity={lit ? (isMajor ? 0.95 : 0.65) : isMajor ? 0.55 : 0.28}
-                strokeWidth={isMajor ? 1.8 : 1}
-                strokeLinecap="round"
-              />
-            );
-          })}
+        {ticks.map((t) => {
+          const lit = clamped > 0 && t.ratio <= clamped;
+          return (
+            <Line
+              key={t.i}
+              x1={t.x1}
+              y1={t.y1}
+              x2={t.x2}
+              y2={t.y2}
+              stroke={lit ? color : t.isMajor ? majorTickColor : tickColor}
+              strokeOpacity={lit ? (t.isMajor ? 0.95 : 0.65) : t.isMajor ? 0.55 : 0.28}
+              strokeWidth={t.isMajor ? 1.8 : 1}
+              strokeLinecap="round"
+            />
+          );
+        })}
 
         {/* Recessed track ring */}
         <Circle
@@ -154,6 +164,9 @@ export default function PrecisionRing({
     </View>
   );
 }
+
+const PrecisionRing = React.memo(PrecisionRingBase);
+export default PrecisionRing;
 
 const styles = StyleSheet.create({
   wrap: {

@@ -75,9 +75,9 @@ describe('storage service', () => {
   });
 
   test('corrupt stored JSON falls back safely', async () => {
-    await AsyncStorage.setItem('@bydrop_alarms_v3', '{bad json');
-    await AsyncStorage.setItem('@bydrop_settings_v3', 'not-json');
-    await AsyncStorage.setItem('@bydrop_history_v3', 'nope');
+    await AsyncStorage.setItem('@mornix_alarms_v3', '{bad json');
+    await AsyncStorage.setItem('@mornix_settings_v3', 'not-json');
+    await AsyncStorage.setItem('@mornix_history_v3', 'nope');
     expect(await loadAlarms()).toEqual([]);
     expect(await loadSettings()).toEqual(DEFAULT_SETTINGS);
     expect(await loadHistory()).toEqual([]);

@@ -57,6 +57,9 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        lazy: true,
+        freezeOnBlur: true,
+        animation: 'none',
         sceneStyle: { backgroundColor: theme.bg },
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.accent,
@@ -82,11 +85,11 @@ export default function TabsLayout() {
           paddingTop: 6,
           paddingBottom: 6,
           paddingHorizontal: 6,
-          elevation: Platform.OS === 'android' ? 18 : 0,
+          elevation: Platform.OS === 'android' ? 8 : 0,
           shadowColor: '#000',
-          shadowOpacity: theme.isDark ? 0.45 : 0.14,
-          shadowRadius: 22,
-          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: theme.isDark ? 0.36 : 0.12,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 8 },
         },
         tabBarItemStyle: {
           paddingHorizontal: 2,

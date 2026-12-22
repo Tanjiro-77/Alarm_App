@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: '/#features', label: 'Features' },
   { href: '/#compare', label: 'Compare' },
   { href: '/#download', label: 'Download' },
+  { href: '/about', label: 'About' },
   { href: '/privacy', label: 'Privacy' },
 ]
 
@@ -48,21 +49,31 @@ export default function Header() {
           left: 0;
           right: 0;
           z-index: 60;
-          border-bottom: 1px solid transparent;
-          background: transparent;
-          transition: background 220ms ease, border-color 220ms ease, backdrop-filter 220ms ease;
+          padding: 12px 16px 0;
+          transition: padding 220ms ease;
         }
-        .bhd-elevated {
+        .bhd-shell {
+          max-width: 1180px;
+          margin: 0 auto;
+          padding: 0 20px;
+          border-radius: 9999px;
+          border: 1px solid transparent;
+          background: transparent;
+          transition: background 240ms ease, border-color 240ms ease, box-shadow 240ms ease, backdrop-filter 240ms ease;
+        }
+        .bhd-elevated .bhd-shell {
           background: var(--header-bg);
-          backdrop-filter: blur(18px) saturate(160%);
-          -webkit-backdrop-filter: blur(18px) saturate(160%);
-          border-bottom-color: var(--border);
+          backdrop-filter: blur(22px) saturate(180%);
+          -webkit-backdrop-filter: blur(22px) saturate(180%);
+          border-color: var(--border-strong);
+          border-radius: 26px;
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 42px -20px rgba(0, 0, 0, 0.72);
         }
         .bhd-bar {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          height: 72px;
+          height: 60px;
           gap: 16px;
         }
         .bhd-brand {
@@ -78,12 +89,20 @@ export default function Header() {
           width: 32px;
           height: 32px;
           border-radius: 10px;
-          background: var(--gradient-accent);
+          background: #040713;
+          border: 1px solid rgba(255, 255, 255, 0.14);
           display: inline-flex;
           align-items: center;
           justify-content: center;
+          overflow: hidden;
           box-shadow: 0 6px 18px -6px var(--accent-glow);
           flex-shrink: 0;
+        }
+        .bhd-brand-mark img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
         }
         .bhd-nav {
           display: flex;
@@ -185,16 +204,12 @@ export default function Header() {
         }
       `}</style>
 
-      <nav className="bda-container" aria-label="Main navigation">
+      <nav className="bhd-shell" aria-label="Main navigation">
         <div className="bhd-bar">
           <Link href="/" className="bhd-brand" aria-label="Mornix Home">
             <span className="bhd-brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="13" r="8" />
-                <path d="M12 9v4l2.5 2.5" />
-                <path d="M5 3 2 6" />
-                <path d="m22 6-3-3" />
-              </svg>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt="" width={32} height={32} />
             </span>
             <span>Mornix</span>
           </Link>

@@ -66,6 +66,12 @@ function RootNavigator() {
             animation: 'slide_from_right',
           }}
         />
+        <Stack.Screen
+          name="about"
+          options={{
+            animation: 'slide_from_right',
+          }}
+        />
       </Stack>
       <ToastContainer theme={theme} />
       <AlertContainer theme={theme} />
