@@ -6,8 +6,6 @@ Smart alarm clock for iOS and Android built with **Expo SDK 58**, **React Native
 
 Mornix helps you wake up on time with wake-up challenges, smart wake windows, bedtime routines, sleep sounds, focus sessions, timers, world clocks and wake-history analytics. Everything is stored locally on device by default.
 
-![Mornix](./showcase.jpg)
-
 ## Screenshots
 
 | | | | |
@@ -126,6 +124,10 @@ docs/                    Deployment, store submission and testing guides
 - [Store submission checklist](./docs/STORE_SUBMISSION_CHECKLIST.md)
 - [Testing & E2E](./docs/TESTING.md)
 - [TODO / manual follow-ups](./TODO.md)
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE). See [NOTICE](./NOTICE) for design attribution and third-party asset scope.
 
 ## Credits & license
 
