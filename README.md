@@ -2,9 +2,18 @@
 
 Smart alarm clock for iOS and Android built with **Expo SDK 58**, **React Native 0.88**, **Expo Router** and **JavaScript/TypeScript**.
 
+**Website:** [mornix-swart.vercel.app](https://mornix-swart.vercel.app/) · **Privacy Policy:** [mornix-swart.vercel.app/privacy](https://mornix-swart.vercel.app/privacy) · **Terms:** [mornix-swart.vercel.app/terms](https://mornix-swart.vercel.app/terms)
+
 Mornix helps you wake up on time with wake-up challenges, smart wake windows, bedtime routines, sleep sounds, focus sessions, timers, world clocks and wake-history analytics. Everything is stored locally on device by default.
 
 ![Mornix](./showcase.jpg)
+
+## Screenshots
+
+| | | | |
+| :---: | :---: | :---: | :---: |
+| ![Screenshot 1](./screenshots/1.png) | ![Screenshot 2](./screenshots/2.png) | ![Screenshot 3](./screenshots/3.png) | ![Screenshot 4](./screenshots/4.png) |
+| ![Screenshot 5](./screenshots/5.png) | ![Screenshot 6](./screenshots/6.png) | ![Screenshot 7](./screenshots/7.png) | ![Screenshot 8](./screenshots/8.png) |
 
 ## Features
 
