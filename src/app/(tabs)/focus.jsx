@@ -25,10 +25,10 @@ const FOCUS_STORAGE_KEY = '@mornix_focus_sessions_v1';
 const FOCUS_TIMER_ID = 'focus_pomodoro_active';
 
 const POMODORO_PRESETS = [
-  { name: 'Classic', work: 25, break: 5, longBreak: 15, sessions: 4, color: '#7DA4E8' },
-  { name: 'Extended', work: 50, break: 10, longBreak: 20, sessions: 3, color: '#86B4DC' },
-  { name: 'Quick', work: 15, break: 3, longBreak: 10, sessions: 6, color: '#82B3A8' },
-  { name: 'Deep Work', work: 90, break: 20, longBreak: 30, sessions: 2, color: '#A6A0DE' },
+  { name: 'Classic', work: 25, break: 5, longBreak: 15, sessions: 4, color: '#5B8DEF' },
+  { name: 'Extended', work: 50, break: 10, longBreak: 20, sessions: 3, color: '#8B7EF8' },
+  { name: 'Quick', work: 15, break: 3, longBreak: 10, sessions: 6, color: '#4CC39B' },
+  { name: 'Deep Work', work: 90, break: 20, longBreak: 30, sessions: 2, color: '#F0B262' },
 ];
 
 const PHASE_LABELS = {
@@ -110,16 +110,15 @@ export default function FocusTabScreen() {
 
   const progress =
     totalPhaseTime > 0 ? Math.max(0, Math.min(1, timeRemaining / totalPhaseTime)) : 0;
-  const dockHeight = Math.max(insets.bottom, ui.isSmall ? 6 : 10) + ui.dockHeight;
-  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
+  const dockHeight = Math.max(insets.bottom, 10) + ui.dockHeight;
 
   const phaseColors = useMemo(
     () => ({
       work: currentPreset.color,
-      break: theme.success || '#82B3A8',
-      longBreak: theme.info || '#86B4DC',
+      break: '#10B981',
+      longBreak: '#3B82F6',
     }),
-    [currentPreset.color, theme.info, theme.success]
+    [currentPreset.color]
   );
 
   const activeColor = phaseColors[phase];
@@ -338,18 +337,17 @@ export default function FocusTabScreen() {
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[`${activeColor}14`, `${activeColor}04`, 'transparent']}
+        colors={[`${activeColor}20`, `${activeColor}06`, 'transparent']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 150 : 190 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
       />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            gap: ui.gap,
-            paddingTop: Math.max(insets.top, 10) + (ui.isSmall ? 8 : 12),
-            paddingBottom: dockHeight + 22,
+            paddingTop: Math.max(insets.top, 12) + 14,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -360,9 +358,9 @@ export default function FocusTabScreen() {
       >
         {/* Header */}
         <View style={styles.headerRow}>
-          <View style={{ flex: 1, paddingRight: 8 }}>
+          <View>
             <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Focus</Text>
-            <Text style={[styles.headerSub, { color: theme.textMuted }]} numberOfLines={1}>
+            <Text style={[styles.headerSub, { color: theme.textMuted }]}>
               {currentPreset.name} · {currentPreset.work}m work / {currentPreset.break}m break
             </Text>
           </View>
@@ -379,15 +377,13 @@ export default function FocusTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  width: ui.iconBtn,
-                  height: ui.iconBtn,
                   backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   opacity: pressed ? 0.55 : 1,
                 },
               ]}
             >
-              <Ionicons name="analytics-outline" size={17} color={theme.textSecondary} />
+              <Ionicons name="analytics-outline" size={18} color={theme.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => {
@@ -400,14 +396,26 @@ export default function FocusTabScreen() {
               style={({ pressed }) => [
                 styles.addBtn,
                 {
-                  width: ui.iconBtn,
-                  height: ui.iconBtn,
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.22)',
                   backgroundColor: theme.accent,
-                  opacity: pressed ? 0.8 : 1,
+                  shadowColor: theme.accent,
+                  shadowOpacity: 0.42,
+                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 4 },
+                  elevation: 5,
+                  opacity: pressed ? 0.84 : 1,
                 },
               ]}
             >
-              <Ionicons name="add" size={18} color={onAccentInk} />
+              <LinearGradient
+                colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <Ionicons name="add" size={19} color="#FFFFFF" />
             </Pressable>
           </View>
         </View>
@@ -427,18 +435,30 @@ export default function FocusTabScreen() {
                 style={({ pressed }) => [
                   styles.presetChip,
                   {
+                    overflow: 'hidden',
                     backgroundColor: active ? preset.color : theme.card,
-                    borderColor: active ? preset.color : theme.cardBorder,
-                    paddingHorizontal: ui.isSmall ? 11 : 14,
-                    paddingVertical: ui.isSmall ? 6 : 7,
-                    opacity: pressed ? 0.7 : 1,
+                    borderColor: active ? 'rgba(255,255,255,0.22)' : theme.cardBorder,
+                    shadowColor: active ? preset.color : 'transparent',
+                    shadowOpacity: active ? 0.36 : 0,
+                    shadowRadius: 10,
+                    shadowOffset: { width: 0, height: 4 },
+                    elevation: active ? 5 : 0,
+                    opacity: pressed ? 0.78 : 1,
                   },
                 ]}
               >
+                {active && (
+                  <LinearGradient
+                    colors={[preset.color, theme.accentGradEnd || preset.color]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                )}
                 <Text
                   style={[
                     styles.presetText,
-                    { color: active ? '#0F1420' : theme.text, fontSize: ui.isSmall ? 12 : 12.5 },
+                    { color: active ? '#FFFFFF' : theme.text },
                   ]}
                 >
                   {preset.name}
@@ -446,7 +466,7 @@ export default function FocusTabScreen() {
                 <Text
                   style={[
                     styles.presetDetail,
-                    { color: active ? 'rgba(15,20,32,0.72)' : theme.textMuted },
+                    { color: active ? 'rgba(255,255,255,0.86)' : theme.textMuted },
                   ]}
                 >
                   {preset.work}/{preset.break}
@@ -462,11 +482,11 @@ export default function FocusTabScreen() {
             styles.ringSection,
             {
               backgroundColor: theme.card,
-              borderColor: `${activeColor}32`,
+              borderColor: `${activeColor}38`,
               borderWidth: 1,
-              borderRadius: ui.cardRadius + 2,
-              paddingVertical: ui.isSmall ? 16 : 20,
-              paddingHorizontal: 14,
+              borderRadius: 26,
+              paddingVertical: 24,
+              paddingHorizontal: 16,
               overflow: 'hidden',
               position: 'relative',
             },
@@ -474,23 +494,43 @@ export default function FocusTabScreen() {
         >
           <LinearGradient
             pointerEvents="none"
-            colors={[`${activeColor}14`, 'transparent']}
+            colors={[`${activeColor}28`, `${theme.accentGradEnd || activeColor}10`, 'transparent']}
             start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 0.85 }}
+            end={{ x: 0.5, y: 0.9 }}
             style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}36`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1 }}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -54,
+              right: -46,
+              width: 150,
+              height: 150,
+              borderRadius: 75,
+              backgroundColor: activeColor,
+              opacity: 0.15,
+            }}
           />
           <View style={styles.phaseIndicator}>
             <View style={[styles.phaseDot, { backgroundColor: activeColor }]} />
-            <Text style={[styles.phaseLabel, { color: activeColor, fontSize: ui.isSmall ? 12 : 12.5 }]}>
+            <Text style={[styles.phaseLabel, { color: activeColor }]}>
               {PHASE_LABELS[phase]}
             </Text>
             <Text style={[styles.sessionCount, { color: theme.textMuted }]}>
-              · {currentCycleIndex}/{currentPreset.sessions}
+              • {currentCycleIndex}/{currentPreset.sessions}
             </Text>
           </View>
 
           {/* Session Cycle Dots */}
-          <View style={[styles.cycleDots, { marginTop: ui.isSmall ? 7 : 9, marginBottom: ui.isSmall ? 10 : 14 }]}>
+          <View style={styles.cycleDots}>
             {Array.from({ length: currentPreset.sessions }).map((_, idx) => {
               const done =
                 phase === 'longBreak' ? true : idx < cycleCompleted;
@@ -506,8 +546,7 @@ export default function FocusTabScreen() {
                         : current
                         ? `${activeColor}55`
                         : theme.cardBorder,
-                      width: current ? 16 : 6,
-                      height: 6,
+                      width: current ? 18 : 7,
                     },
                   ]}
                 />
@@ -521,11 +560,10 @@ export default function FocusTabScreen() {
               strokeWidth={stroke}
               progress={progress}
               color={activeColor}
-              secondaryColor={phase === 'work' ? theme.secondary : theme.info}
+              secondaryColor={phase === 'work' ? theme.accentGradEnd || theme.secondary : '#38BDF8'}
               trackColor={theme.cardBorder}
               tickColor={theme.textMuted}
               majorTickColor={theme.textSecondary}
-              tipCenterColor={theme.text}
               active={isRunning}
               gradientId={`focusRing-${phase}`}
             >
@@ -533,14 +571,14 @@ export default function FocusTabScreen() {
                 <Text style={[styles.ringDigits, { color: theme.text, fontSize: ui.ringDigits }]}>
                   {formatTimerRemaining(timeRemaining)}
                 </Text>
-                <Text style={[styles.ringStatus, { color: activeColor, fontSize: ui.isSmall ? 10.5 : 11 }]}>
+                <Text style={[styles.ringStatus, { color: activeColor }]}>
                   {isRunning ? 'IN FOCUS' : 'PAUSED'}
                 </Text>
               </View>
             </PrecisionRing>
           </View>
 
-          <View style={[styles.ringActions, { marginTop: ui.isSmall ? 16 : 20 }]}>
+          <View style={styles.ringActions}>
             <Pressable
               onPress={() => resetTimer()}
               hitSlop={8}
@@ -550,15 +588,13 @@ export default function FocusTabScreen() {
               style={({ pressed }) => [
                 styles.circleBtn,
                 {
-                  width: ui.isSmall ? 38 : 42,
-                  height: ui.isSmall ? 38 : 42,
-                  backgroundColor: theme.surfaceSunken || theme.card,
+                  backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   opacity: pressed ? 0.55 : 1,
                 },
               ]}
             >
-              <Ionicons name="refresh" size={16} color={theme.textSecondary} />
+              <Ionicons name="refresh" size={18} color={theme.textSecondary} />
             </Pressable>
 
             <Pressable
@@ -569,16 +605,32 @@ export default function FocusTabScreen() {
               style={({ pressed }) => [
                 styles.mainPlayBtn,
                 {
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.22)',
                   backgroundColor: isRunning ? theme.danger : activeColor,
-                  height: ui.isSmall ? 42 : 46,
-                  paddingHorizontal: ui.isSmall ? 24 : 28,
-                  transform: [{ scale: pressed ? 0.97 : 1 }],
-                  opacity: pressed ? 0.88 : 1,
+                  shadowColor: isRunning ? theme.danger : activeColor,
+                  shadowOpacity: 0.5,
+                  shadowRadius: 16,
+                  shadowOffset: { width: 0, height: 7 },
+                  elevation: 8,
+                  transform: [{ scale: pressed ? 0.96 : 1 }],
+                  opacity: pressed ? 0.9 : 1,
                 },
               ]}
             >
-              <Ionicons name={isRunning ? 'pause' : 'play'} size={16} color="#0F1420" />
-              <Text style={[styles.mainPlayText, { color: '#0F1420', fontSize: ui.isSmall ? 13.5 : 14.5 }]}>
+              <LinearGradient
+                colors={
+                  isRunning
+                    ? [theme.danger, '#D94F64']
+                    : [activeColor, theme.accentGradEnd || activeColor]
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <Ionicons name={isRunning ? 'pause' : 'play'} size={18} color="#FFFFFF" />
+              <Text style={styles.mainPlayText}>
                 {isRunning ? 'Pause' : 'Start'}
               </Text>
             </Pressable>
@@ -592,15 +644,13 @@ export default function FocusTabScreen() {
               style={({ pressed }) => [
                 styles.circleBtn,
                 {
-                  width: ui.isSmall ? 38 : 42,
-                  height: ui.isSmall ? 38 : 42,
-                  backgroundColor: theme.surfaceSunken || theme.card,
+                  backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   opacity: pressed ? 0.55 : 1,
                 },
               ]}
             >
-              <Ionicons name="play-skip-forward-outline" size={16} color={theme.textSecondary} />
+              <Ionicons name="play-skip-forward-outline" size={18} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
@@ -777,7 +827,7 @@ export default function FocusTabScreen() {
                   },
                 ]}
               >
-                <Text style={[styles.dismissBtnText, { color: '#0F1420' }]}>
+                <Text style={styles.dismissBtnText}>
                   Start {PHASE_LABELS[phase]}
                 </Text>
               </Pressable>
@@ -846,7 +896,7 @@ export default function FocusTabScreen() {
                   { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
                 ]}
               >
-                <Text style={[styles.createBtnText, { color: onAccentInk }]}>Apply Preset</Text>
+                <Text style={styles.createBtnText}>Apply Preset</Text>
               </Pressable>
             </Pressable>
           </Pressable>

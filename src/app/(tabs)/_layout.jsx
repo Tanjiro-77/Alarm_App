@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useCompactMetrics } from '../../hooks/useResponsive';
@@ -14,7 +15,7 @@ const TABS = [
   { name: 'stats', title: 'Stats', icon: 'analytics', iconOutline: 'analytics-outline' },
 ];
 
-function TabIcon({ name, color, focused, accent, compact }) {
+function TabIcon({ name, color, focused, accent, accentEnd, compact }) {
   return (
     <View style={styles.iconOuter}>
       <View
@@ -22,20 +23,32 @@ function TabIcon({ name, color, focused, accent, compact }) {
           styles.iconWrap,
           compact && styles.iconWrapCompact,
           focused && {
-            backgroundColor: `${accent}1E`,
-            borderColor: `${accent}36`,
+            borderColor: `${accent}62`,
             borderWidth: 1,
+            shadowColor: accent,
+            shadowOpacity: 0.4,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 2 },
           },
         ]}
       >
-        <Ionicons name={name} size={compact ? 17 : 19} color={color} />
+        {focused && (
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${accent}38`, `${accentEnd}22`]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        <Ionicons name={name} size={compact ? 18 : 20} color={color} />
       </View>
       {focused && (
-        <View
-          style={[
-            styles.activeDot,
-            { backgroundColor: accent },
-          ]}
+        <LinearGradient
+          colors={[accent, accentEnd]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={[styles.activeDot, { shadowColor: accent }]}
         />
       )}
     </View>
@@ -46,13 +59,13 @@ export default function TabsLayout() {
   const { theme, haptic } = useAlarmStore();
   const insets = useSafeAreaInsets();
   const ui = useCompactMetrics();
-  const bottomOffset = Math.max(insets.bottom, ui.isSmall ? 6 : 10);
+  const bottomOffset = Math.max(insets.bottom, 10);
 
-  const dockBg =
-    theme.tabBar || (theme.isDark ? 'rgba(21, 25, 35, 0.96)' : 'rgba(248, 246, 242, 0.96)');
-  const dockBorder =
-    theme.tabBarBorder ||
-    (theme.isDark ? 'rgba(214, 224, 245, 0.10)' : 'rgba(34, 38, 48, 0.10)');
+  const dockBg = theme.tabBar || (theme.isDark ? 'rgba(13, 17, 29, 0.96)' : 'rgba(255, 255, 255, 0.97)');
+  const dockBorder = theme.isDark
+    ? 'rgba(176, 200, 248, 0.22)'
+    : 'rgba(15, 23, 42, 0.10)';
+  const accentEnd = theme.accentGradEnd || theme.secondary || theme.accent;
 
   return (
     <Tabs
@@ -67,33 +80,33 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: theme.textMuted,
         tabBarLabelStyle: {
           fontFamily: 'Ubuntu_500Medium',
-          fontSize: ui.isSmall ? 8.5 : 9.5,
-          letterSpacing: 0.15,
-          marginTop: 1,
+          fontSize: ui.isSmall ? 9 : 9.5,
+          letterSpacing: 0.25,
+          marginTop: 2,
         },
         tabBarStyle: {
           position: 'absolute',
-          left: ui.dockHorizontal,
-          right: ui.dockHorizontal,
+          left: ui.isSmall ? 12 : 14,
+          right: ui.isSmall ? 12 : 14,
           bottom: bottomOffset,
           backgroundColor: dockBg,
           borderTopWidth: 1,
           borderWidth: 1,
           borderColor: dockBorder,
-          borderTopColor: dockBorder,
-          borderRadius: ui.dockRadius,
+          borderTopColor: theme.isDark ? 'rgba(218, 232, 255, 0.28)' : 'rgba(255,255,255,0.9)',
+          borderRadius: 26,
           height: ui.dockHeight,
-          paddingTop: ui.isSmall ? 4 : 5,
-          paddingBottom: ui.isSmall ? 4 : 5,
-          paddingHorizontal: 4,
-          elevation: Platform.OS === 'android' ? 6 : 0,
-          shadowColor: '#05070D',
-          shadowOpacity: theme.isDark ? 0.28 : 0.08,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 6 },
+          paddingTop: 5,
+          paddingBottom: 5,
+          paddingHorizontal: 6,
+          elevation: Platform.OS === 'android' ? 14 : 0,
+          shadowColor: theme.isDark ? theme.accent : '#000',
+          shadowOpacity: theme.isDark ? 0.22 : 0.14,
+          shadowRadius: 20,
+          shadowOffset: { width: 0, height: 10 },
         },
         tabBarItemStyle: {
-          paddingHorizontal: 1,
+          paddingHorizontal: 2,
           height: ui.dockHeight - 10,
         },
       }}
@@ -114,6 +127,7 @@ export default function TabsLayout() {
                 color={color}
                 focused={focused}
                 accent={theme.accent}
+                accentEnd={accentEnd}
                 compact={ui.isSmall}
               />
             ),
@@ -133,22 +147,26 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   iconWrap: {
-    width: 40,
-    height: 26,
-    borderRadius: 13,
+    width: 46,
+    height: 29,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   iconWrapCompact: {
-    width: 36,
-    height: 23,
-    borderRadius: 11.5,
+    width: 41,
+    height: 26,
+    borderRadius: 13,
   },
   activeDot: {
     position: 'absolute',
-    top: -3,
-    width: 12,
-    height: 2,
-    borderRadius: 1,
+    top: -4,
+    width: 18,
+    height: 3,
+    borderRadius: 2,
+    shadowOpacity: 0.95,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 0 },
   },
 });

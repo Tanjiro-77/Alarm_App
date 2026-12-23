@@ -92,16 +92,16 @@ function RootContent() {
   }, []);
 
   if (!loaded && !error) {
-    return <View style={{ flex: 1, backgroundColor: '#13161E' }} />;
+    return <View style={{ flex: 1, backgroundColor: '#0B0E17' }} />;
   }
 
   if (!checkedOnboarding) {
-    return <View style={{ flex: 1, backgroundColor: '#13161E' }} />;
+    return <View style={{ flex: 1, backgroundColor: '#0B0E17' }} />;
   }
 
   return (
     <SafeAreaProvider>
-      <View style={{ flex: 1, backgroundColor: '#13161E' }}>
+      <View style={{ flex: 1, backgroundColor: '#0B0E17' }}>
         <AlarmProvider>
           {showOnboarding ? (
             <OnboardingFlow 

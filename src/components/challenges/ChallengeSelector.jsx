@@ -20,13 +20,13 @@ const DIFFICULTY_OPTIONS = {
 };
 
 const MISSION_META = {
-  none: { badge: 'CLASSIC', power: 0, grad: ['#788296', '#5F6878'], tagline: 'Gentle slide to turn off' },
-  math: { badge: 'BRAIN', power: 2, grad: ['#7DA4E8', '#949AE0'], tagline: 'Arithmetic wakes your cortex' },
-  memory: { badge: 'FOCUS', power: 2, grad: ['#A6A0DE', '#C89AB0'], tagline: 'Recall the glowing sequence' },
-  shake: { badge: 'MOTION', power: 2, grad: ['#D9B28A', '#DC928B'], tagline: 'High-energy physical burst' },
-  qr_code: { badge: 'CAMERA', power: 3, grad: ['#82B3A8', '#7FAAB8'], tagline: 'Forces you out of bed' },
-  nfc: { badge: 'TAP TAG', power: 3, grad: ['#86B4DC', '#7DA4E8'], tagline: 'Instant tap across the room' },
-  barcode: { badge: 'SCAN', power: 3, grad: ['#C89AB0', '#D4848B'], tagline: 'Scan toothpaste or coffee' },
+  none: { badge: 'CLASSIC', power: 0, grad: ['#64748B', '#475569'], tagline: 'Gentle slide to turn off' },
+  math: { badge: 'BRAIN', power: 2, grad: ['#3B82F6', '#6366F1'], tagline: 'Arithmetic wakes your cortex' },
+  memory: { badge: 'FOCUS', power: 2, grad: ['#8B5CF6', '#EC4899'], tagline: 'Recall the glowing sequence' },
+  shake: { badge: 'MOTION', power: 2, grad: ['#F59E0B', '#EF4444'], tagline: 'High-energy physical burst' },
+  qr_code: { badge: 'CAMERA', power: 3, grad: ['#10B981', '#06B6D4'], tagline: 'Forces you out of bed' },
+  nfc: { badge: 'TAP TAG', power: 3, grad: ['#06B6D4', '#3B82F6'], tagline: 'Instant tap across the room' },
+  barcode: { badge: 'SCAN', power: 3, grad: ['#EC4899', '#F43F5E'], tagline: 'Scan toothpaste or coffee' },
 };
 
 const DIFFICULTY_STATS = {

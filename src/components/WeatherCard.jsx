@@ -9,8 +9,6 @@ import {
   getWeatherConditionInfo,
 } from '../services/weather';
 
-import { useCompactMetrics } from '../hooks/useResponsive';
-
 const formatClockTime = (value) => {
   if (!value) return '--:--';
   const date = new Date(value);
@@ -27,7 +25,6 @@ export default function WeatherCard({
   showDetails = true,
   compact = false,
 }) {
-  const ui = useCompactMetrics();
   const lat = location?.lat;
   const lon = location?.lon;
   const city = location?.city;
@@ -279,7 +276,7 @@ export default function WeatherCard({
           </View>
         </View>
 
-        <Text style={[styles.mainTemp, { color: theme.text, fontSize: ui.weatherTemp }]}>
+        <Text style={[styles.mainTemp, { color: theme.text }]}>
           {Math.round(weather.temperature)}°
         </Text>
       </View>
@@ -414,11 +411,11 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   fullCard: {
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    paddingHorizontal: 15,
-    paddingVertical: 14,
-    gap: 11,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    gap: 14,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -469,8 +466,8 @@ const styles = StyleSheet.create({
   },
   mainTemp: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 40,
-    letterSpacing: -1.4,
+    fontSize: 46,
+    letterSpacing: -1.8,
     fontVariant: ['tabular-nums'],
   },
   detailRow: {

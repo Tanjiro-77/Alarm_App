@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCompactMetrics } from '../hooks/useResponsive';
 import { pad2 } from '../utils/time';
 
-const ITEM_HEIGHT = 44;
+const ITEM_HEIGHT = 48;
 const VISIBLE_COUNT = 5;
 const WHEEL_HEIGHT = ITEM_HEIGHT * VISIBLE_COUNT;
 const SIDE_PADDING = ITEM_HEIGHT * Math.floor(VISIBLE_COUNT / 2);
@@ -381,7 +380,6 @@ export default function TimeWheelPicker({
   onTick,
   onScrollActiveChange,
 }) {
-  const ui = useCompactMetrics();
   const safeHour = ((Number(hour) || 0) % 24 + 24) % 24;
   const safeMinute = ((Number(minute) || 0) % 60 + 60) % 60;
   const isPM = safeHour >= 12;
@@ -418,12 +416,12 @@ export default function TimeWheelPicker({
     [isPM, onChange, safeHour, safeMinute]
   );
 
-  const fadeColor = theme.card || '#1D222E';
+  const fadeColor = theme.card || '#141A29';
   const fadeTransparent = withAlpha(fadeColor, '00');
 
   return (
     <View style={[styles.drumRoot, { backgroundColor: fadeColor }]}>
-      {/* Unified Selection Band */}
+      {/* Unified Alarmy-style Full-Width Selection Band */}
       <View
         pointerEvents="none"
         style={[
@@ -431,12 +429,12 @@ export default function TimeWheelPicker({
           {
             top: SIDE_PADDING,
             height: ITEM_HEIGHT,
-            backgroundColor: withAlpha(theme.accent, '16'),
-            borderColor: withAlpha(theme.accent, '3E'),
+            backgroundColor: withAlpha(theme.accent, '1A'),
+            borderColor: withAlpha(theme.accent, '4A'),
           },
         ]}
       >
-        <View style={[styles.bandTopHighlight, { backgroundColor: withAlpha(theme.accent, '52') }]} />
+        <View style={[styles.bandTopHighlight, { backgroundColor: withAlpha(theme.accent, '66') }]} />
         <View style={[styles.bandTickLeft, { backgroundColor: theme.accent }]} />
         <View style={[styles.bandTickRight, { backgroundColor: theme.accent }]} />
       </View>
@@ -451,14 +449,14 @@ export default function TimeWheelPicker({
           onTick={onTick}
           onScrollActiveChange={onScrollActiveChange}
           theme={theme}
-          width={ui.wheelWidth}
-          fontSize={ui.wheelFontSize}
+          width={92}
+          fontSize={38}
           labelPrefix="Hour"
         />
 
         {/* Crisp Centered Colon */}
         <View style={styles.colonWrap} pointerEvents="none">
-          <Text style={[styles.colon, { color: theme.accent, fontSize: ui.isSmall ? 26 : 30 }]}>:</Text>
+          <Text style={[styles.colon, { color: theme.accent }]}>:</Text>
         </View>
 
         {/* Minutes Wheel (Infinite Loop) */}
@@ -470,8 +468,8 @@ export default function TimeWheelPicker({
           onTick={onTick}
           onScrollActiveChange={onScrollActiveChange}
           theme={theme}
-          width={ui.wheelWidth}
-          fontSize={ui.wheelFontSize}
+          width={92}
+          fontSize={38}
           labelPrefix="Minute"
         />
 
@@ -487,8 +485,8 @@ export default function TimeWheelPicker({
               onTick={onTick}
               onScrollActiveChange={onScrollActiveChange}
               theme={theme}
-              width={ui.wheelPeriodWidth}
-              fontSize={ui.isSmall ? 18 : 20}
+              width={70}
+              fontSize={22}
               labelPrefix="Period"
             />
           </View>

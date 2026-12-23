@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatCountdown, formatTimeParts, pad2 } from '../utils/time';
 import { audioEngine } from '../services/audioEngine';
-import { useCompactMetrics } from '../hooks/useResponsive';
 
 let KeepAwake = null;
 try {
@@ -34,7 +33,6 @@ export default function NightstandModal({
   theme,
 }) {
   const insets = useSafeAreaInsets();
-  const ui = useCompactMetrics();
   const [dimLevel, setDimLevel] = useState(0.75);
   const [rainActive, setRainActive] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -191,9 +189,7 @@ export default function NightstandModal({
           ]}
         >
           <View style={styles.timeRow}>
-            <Text style={[styles.hugeTime, { color: theme.accent, fontSize: ui.nightstandClock }]}>
-              {parts.time}
-            </Text>
+            <Text style={[styles.hugeTime, { color: theme.accent }]}>{parts.time}</Text>
             <View style={styles.sideCol}>
               <Text style={[styles.secsText, { color: theme.accent }]}>{secs}</Text>
               {!!parts.period && <Text style={styles.periodText}>{parts.period}</Text>}
@@ -284,7 +280,7 @@ export default function NightstandModal({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#0C0E14',
+    backgroundColor: '#000000',
     justifyContent: 'space-between',
     paddingHorizontal: 28,
   },

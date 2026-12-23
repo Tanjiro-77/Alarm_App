@@ -14,10 +14,22 @@ export default function Footer() {
     <footer className="bfo-root" role="contentinfo">
       <style>{`
         .bfo-root {
-          background: var(--bg-secondary);
-          border-top: 1px solid var(--border);
+          position: relative;
+          background: color-mix(in srgb, var(--bg-secondary) 92%, transparent);
+          border-top: 1px solid var(--border-strong);
           color: var(--text-secondary);
           padding: 58px 0 30px;
+        }
+        .bfo-root::before {
+          content: "";
+          position: absolute;
+          top: -1px;
+          left: 10%;
+          right: 10%;
+          height: 1px;
+          background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
+          opacity: 0.7;
+          pointer-events: none;
         }
         .bfo-grid {
           display: grid;
@@ -35,11 +47,12 @@ export default function Footer() {
           margin-bottom: 14px;
         }
         .bfo-mark {
-          width: 30px;
-          height: 30px;
-          border-radius: 9px;
-          background: #040713;
-          border: 1px solid rgba(255, 255, 255, 0.14);
+          width: 32px;
+          height: 32px;
+          border-radius: 10px;
+          background: #0B0E17;
+          border: 1px solid var(--rim);
+          box-shadow: 0 8px 18px -8px var(--accent-glow);
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -52,7 +65,7 @@ export default function Footer() {
           display: block;
         }
         .bfo-desc {
-          max-width: 300px;
+          max-width: 310px;
           font-size: 13.5px;
           line-height: 1.65;
           color: var(--text-muted);
@@ -64,24 +77,26 @@ export default function Footer() {
           gap: 8px;
         }
         .bfo-pill {
-          padding: 6px 13px;
+          padding: 6px 14px;
           border-radius: 9999px;
           border: 1px solid var(--border-strong);
-          background: var(--card);
+          background: var(--card-glass);
+          box-shadow: inset 0 1px 0 var(--rim);
           font-size: 12.5px;
           font-weight: 600;
           color: var(--text-secondary);
-          transition: border-color 150ms ease, color 150ms ease;
+          transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
         }
         .bfo-pill:hover {
           border-color: var(--accent);
+          background: var(--accent-soft);
           color: var(--text);
         }
         .bfo-h {
-          font-size: 11.5px;
+          font-size: 11px;
           font-weight: 700;
           text-transform: uppercase;
-          letter-spacing: 0.1em;
+          letter-spacing: 0.12em;
           color: var(--text);
           margin-bottom: 14px;
         }
@@ -91,6 +106,9 @@ export default function Footer() {
           flex-direction: column;
           gap: 10px;
           font-size: 13.5px;
+        }
+        .bfo-list a {
+          transition: color 150ms ease;
         }
         .bfo-list a:hover {
           color: var(--accent);
@@ -124,13 +142,13 @@ export default function Footer() {
             <Link href="/" className="bfo-brand">
               <span className="bfo-mark" aria-hidden="true">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="" width={30} height={30} />
+                <img src="/logo.png" alt="" width={32} height={32} />
               </span>
               Mornix
             </Link>
             <p className="bfo-desc">
-              Offline-first smart alarms, wake-up challenges, focus timers, and sleep tools designed
-              for better mornings.
+              Offline-first smart alarms, wake-up challenges, focus timers, and sleep tools crafted
+              in serene Celestial Indigo glass.
             </p>
             <div className="bfo-pills">
               {TWITTER_URL && (

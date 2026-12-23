@@ -7,10 +7,10 @@ const SUPPORT_EMAIL = (
 ).trim()
 
 const CATEGORIES = [
-  { key: 'Bug Report', label: 'Bug Report', color: '#EF4444' },
-  { key: 'UI / UX Polish', label: 'UI / UX', color: '#A78BFA' },
-  { key: 'Feature Idea', label: 'Feature Idea', color: '#F59E0B' },
-  { key: 'Performance', label: 'Speed', color: '#10B981' },
+  { key: 'Bug Report', label: 'Bug Report', color: '#F06A7E' },
+  { key: 'UI / UX Polish', label: 'UI / UX', color: '#8B7EF8' },
+  { key: 'Feature Idea', label: 'Feature Idea', color: '#F0B262' },
+  { key: 'Performance', label: 'Speed', color: '#4CC39B' },
 ]
 
 export default function FeedbackComposer() {
@@ -35,7 +35,10 @@ export default function FeedbackComposer() {
           padding: 36px;
           border-radius: 28px;
           border: 1px solid var(--border-strong);
-          background: var(--card);
+          background: var(--card-glass);
+          box-shadow: var(--shadow-card);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
           overflow: hidden;
         }
         .mfb-top-bar {
@@ -127,9 +130,9 @@ export default function FeedbackComposer() {
           margin-top: 14px;
           padding: 11px 14px;
           border-radius: 14px;
-          border: 1px solid rgba(16, 185, 129, 0.35);
-          background: rgba(16, 185, 129, 0.12);
-          color: #10B981;
+          border: 1px solid color-mix(in srgb, var(--success) 38%, transparent);
+          background: var(--success-soft);
+          color: var(--success);
           font-size: 13px;
           font-weight: 600;
           text-align: center;

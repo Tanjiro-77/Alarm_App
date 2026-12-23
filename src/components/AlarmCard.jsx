@@ -44,8 +44,6 @@ function AlarmCard({
   const challengeName = formatChallengeShort(alarm.challengeId);
   const dimStyle = alarm.enabled ? null : styles.dimmed;
 
-  const daySize = ui.isTiny ? 17 : ui.isSmall ? 19 : 21;
-
   return (
     <Pressable
       onPress={() => onEdit?.(alarm.id)}
@@ -57,72 +55,77 @@ function AlarmCard({
         styles.card,
         {
           backgroundColor: theme.card,
-          borderColor: alarm.enabled ? `${theme.accent}3A` : theme.cardBorder,
-          borderRadius: ui.cardRadius,
-          paddingHorizontal: ui.isSmall ? 13 : 16,
-          paddingVertical: ui.isSmall ? 11 : 14,
-          marginBottom: ui.isSmall ? 8 : 10,
+          borderColor: alarm.enabled ? `${theme.accent}4A` : theme.cardBorder,
+          borderRadius: ui.isSmall ? 18 : 22,
+          paddingHorizontal: ui.isSmall ? 15 : 18,
+          paddingVertical: ui.isSmall ? 13 : 16,
+          marginBottom: ui.isSmall ? 10 : 12,
+          shadowColor: alarm.enabled ? theme.accent : '#000',
+          shadowOpacity: alarm.enabled ? 0.14 : 0.04,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 5 },
+          elevation: alarm.enabled ? 3 : 0,
           transform: [{ scale: pressed ? 0.985 : 1 }],
           opacity: pressed ? 0.92 : 1,
         },
       ]}
     >
-      {/* Subtle matte top wash when armed */}
+      {/* Layered specular glass gradient when armed */}
       <LinearGradient
         pointerEvents="none"
         colors={
           alarm.enabled
-            ? [`${theme.accent}13`, `${theme.accent}03`, 'transparent']
-            : ['transparent', 'transparent']
+            ? [`${theme.accent}28`, `${theme.accentGradEnd || theme.secondary}10`, 'transparent']
+            : ['rgba(148,174,232,0.03)', 'transparent']
         }
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
 
-      {/* Crisp minimal left accent rail */}
+      {/* Specular top rim & glowing gradient energy rail */}
       {alarm.enabled && (
         <>
-          <View
+          <LinearGradient
             pointerEvents="none"
-            style={[styles.topRim, { backgroundColor: theme.rim || `${theme.text}14` }]}
+            colors={['transparent', `${theme.text}32`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.topRim}
           />
-          <View
+          <LinearGradient
             pointerEvents="none"
+            colors={[theme.accent, theme.accentGradEnd || theme.secondary]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
             style={[
               styles.activeRail,
               {
-                backgroundColor: theme.accent,
-                top: ui.isSmall ? 12 : 14,
-                bottom: ui.isSmall ? 12 : 14,
+                shadowColor: theme.accent,
+                shadowOpacity: 0.75,
+                shadowRadius: 8,
+                shadowOffset: { width: 2, height: 0 },
               },
             ]}
           />
         </>
       )}
-
       {/* Top Line: Label + Badges + Countdown + More */}
       <View style={styles.topRow}>
         <View style={[styles.labelGroup, dimStyle]}>
-          <Text
-            style={[
-              styles.labelText,
-              { color: theme.textSecondary, fontSize: ui.isSmall ? 12 : 12.5 },
-            ]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.labelText, { color: theme.textSecondary }]} numberOfLines={1}>
             {alarm.label || 'Alarm'}
           </Text>
 
           {alarm.skipNext && alarm.enabled && (
-            <View style={[styles.badgePill, { backgroundColor: `${theme.secondary}1C` }]}>
+            <View style={[styles.badgePill, { backgroundColor: `${theme.secondary}1F` }]}>
               <Text style={[styles.badgeText, { color: theme.secondary }]}>Skip 1x</Text>
             </View>
           )}
 
           {challengeName && (
             <View style={[styles.badgePill, { backgroundColor: `${theme.accent}1A` }]}>
-              <Ionicons name="flash" size={9.5} color={theme.accent} />
+              <Ionicons name="flash" size={10} color={theme.accent} />
               <Text style={[styles.badgeText, { color: theme.accent }]} numberOfLines={1}>
                 {challengeName}
               </Text>
@@ -132,7 +135,7 @@ function AlarmCard({
 
         <View style={styles.topRight}>
           {!!countdown && (
-            <View style={[styles.countdownPill, { backgroundColor: `${theme.accent}16` }]}>
+            <View style={[styles.countdownPill, { backgroundColor: `${theme.accent}18` }]}>
               <Text style={[styles.countdownText, { color: theme.accent }]}>{countdown}</Text>
             </View>
           )}
@@ -147,53 +150,47 @@ function AlarmCard({
             accessibilityLabel={`More actions for ${alarm.label || 'Alarm'}`}
             style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.4 : 0.7 }]}
           >
-            <Ionicons name="ellipsis-horizontal" size={15} color={theme.textMuted} />
+            <Ionicons name="ellipsis-horizontal" size={16} color={theme.textMuted} />
           </Pressable>
         </View>
       </View>
 
       {/* Main Row: Time + Switch */}
-      <View style={[styles.mainRow, { marginVertical: ui.isSmall ? 1 : 3 }]}>
+      <View style={styles.mainRow}>
         <View style={[styles.timeLine, dimStyle]}>
-          <Text
-            style={[
-              styles.timeText,
-              {
-                color: theme.text,
-                fontSize: ui.alarmTime,
-                lineHeight: ui.alarmTime + 4,
-              },
-            ]}
-          >
-            {parts.time}
-          </Text>
+          <Text style={[styles.timeText, { color: theme.text, fontSize: ui.alarmTime }]}>{parts.time}</Text>
           {!!parts.period && (
-            <Text
-              style={[
-                styles.periodText,
-                {
-                  color: alarm.enabled ? theme.accent : theme.textMuted,
-                  fontSize: ui.alarmPeriod,
-                },
-              ]}
+            <View
+              style={{
+                marginLeft: 6,
+                marginBottom: 4,
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+                borderRadius: 8,
+                backgroundColor: alarm.enabled ? `${theme.accent}1E` : 'transparent',
+                borderWidth: alarm.enabled ? 1 : 0,
+                borderColor: alarm.enabled ? `${theme.accent}3D` : 'transparent',
+              }}
             >
-              {parts.period}
-            </Text>
+              <Text
+                style={[
+                  styles.periodText,
+                  { color: alarm.enabled ? theme.accent : theme.textMuted },
+                ]}
+              >
+                {parts.period}
+              </Text>
+            </View>
           )}
         </View>
 
-        <GlowSwitch
-          value={alarm.enabled}
-          onValueChange={() => onToggle?.(alarm.id)}
-          theme={theme}
-          compact={ui.isSmall}
-        />
+        <GlowSwitch value={alarm.enabled} onValueChange={() => onToggle?.(alarm.id)} theme={theme} />
       </View>
 
       {/* Bottom Row: Repeat Days + Sound Meta */}
-      <View style={[styles.bottomRow, dimStyle, { marginTop: ui.isSmall ? 5 : 7 }]}>
+      <View style={[styles.bottomRow, dimStyle]}>
         {repeatDays.length === 0 ? (
-          <View style={[styles.oncePill, { backgroundColor: `${theme.textMuted}16` }]}>
+          <View style={[styles.oncePill, { backgroundColor: `${theme.textMuted}18` }]}>
             <Text style={[styles.onceText, { color: theme.textMuted }]}>One-time</Text>
           </View>
         ) : (
@@ -206,11 +203,8 @@ function AlarmCard({
                   style={[
                     styles.dayPill,
                     {
-                      width: daySize,
-                      height: daySize,
-                      borderRadius: daySize / 2,
-                      backgroundColor: active ? `${theme.accent}20` : 'transparent',
-                      borderColor: active ? `${theme.accent}4C` : 'transparent',
+                      backgroundColor: active ? `${theme.accent}22` : 'transparent',
+                      borderColor: active ? `${theme.accent}55` : 'transparent',
                     },
                   ]}
                 >
@@ -218,9 +212,8 @@ function AlarmCard({
                     style={[
                       styles.dayText,
                       {
-                        fontSize: ui.isTiny ? 8.5 : 9.5,
                         color: active ? theme.accent : theme.textMuted,
-                        opacity: active ? 1 : 0.4,
+                        opacity: active ? 1 : 0.35,
                       },
                     ]}
                   >
@@ -235,17 +228,11 @@ function AlarmCard({
         <View style={styles.soundMeta}>
           <Ionicons
             name={alarm.soundId === 'silent' ? 'volume-mute-outline' : 'musical-note-outline'}
-            size={10.5}
+            size={11}
             color={theme.textMuted}
           />
-          <Text
-            style={[
-              styles.soundText,
-              { color: theme.textMuted, fontSize: ui.isSmall ? 10 : 10.5 },
-            ]}
-            numberOfLines={1}
-          >
-            {soundDef.name} · {snoozeMins}m
+          <Text style={[styles.soundText, { color: theme.textMuted }]} numberOfLines={1}>
+            {soundDef.name} • {snoozeMins}m
           </Text>
         </View>
       </View>
@@ -255,69 +242,76 @@ function AlarmCard({
 
 const styles = StyleSheet.create({
   card: {
+    borderRadius: 22,
     borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    marginBottom: 12,
     overflow: 'hidden',
     position: 'relative',
   },
   topRim: {
     position: 'absolute',
     top: 0,
-    left: 20,
-    right: 20,
-    height: StyleSheet.hairlineWidth,
+    left: 18,
+    right: 18,
+    height: 1,
   },
   activeRail: {
     position: 'absolute',
     left: 0,
-    width: 3,
-    borderTopRightRadius: 3,
-    borderBottomRightRadius: 3,
+    top: 14,
+    bottom: 14,
+    width: 4,
+    borderTopRightRadius: 4,
+    borderBottomRightRadius: 4,
   },
   dimmed: {
-    opacity: 0.44,
+    opacity: 0.45,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 2,
+    marginBottom: 4,
     gap: 8,
   },
   labelGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     flex: 1,
   },
   labelText: {
     fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
     flexShrink: 1,
   },
   badgePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 999,
   },
   badgeText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 9.5,
+    fontSize: 10,
   },
   topRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   countdownPill: {
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
   },
   countdownText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 10,
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   moreBtn: {
@@ -327,58 +321,66 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginVertical: 4,
   },
   timeLine: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'flex-end',
     gap: 4,
   },
   timeText: {
     fontFamily: 'Ubuntu_500Medium',
-    letterSpacing: -1.4,
+    fontSize: 44,
+    letterSpacing: -1.6,
     fontVariant: ['tabular-nums'],
   },
   periodText: {
-    fontFamily: 'Ubuntu_500Medium',
-    letterSpacing: 0.4,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 14,
   },
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginTop: 8,
     gap: 8,
   },
   oncePill: {
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 999,
   },
   onceText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 10,
+    fontSize: 10.5,
   },
   daysRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   dayPill: {
+    width: 21,
+    height: 21,
+    borderRadius: 11,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayText: {
     fontFamily: 'Ubuntu_500Medium',
+    fontSize: 10,
   },
   soundMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    maxWidth: '45%',
-    opacity: 0.78,
+    gap: 4,
+    maxWidth: '46%',
+    opacity: 0.7,
   },
   soundText: {
     fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
   },
 });
 

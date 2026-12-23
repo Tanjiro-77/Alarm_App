@@ -4,21 +4,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { captureException } from '../services/telemetry';
 
 const FALLBACK_THEME = {
-  bg: '#13161E',
-  card: '#1D222E',
-  cardBorder: 'rgba(214,224,245,0.08)',
-  text: '#E4E8F0',
-  textSecondary: '#9BA5B8',
-  textMuted: '#667085',
-  textOnAccent: '#0F1420',
-  accent: '#7DA4E8',
-  danger: '#D4848B',
+  bg: '#0B0E17',
+  card: '#141A29',
+  cardBorder: 'rgba(148,174,232,0.14)',
+  text: '#F1F5FC',
+  textSecondary: '#9FB0CC',
+  textMuted: '#64748E',
+  accent: '#5B8DEF',
+  danger: '#F06A7E',
 };
 
 const toSoftDanger = (color) =>
   typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(color)
-    ? `${color}1A`
-    : 'rgba(239,68,68,0.14)';
+    ? `${color}1F`
+    : 'rgba(240,106,126,0.16)';
 
 export class ErrorBoundary extends React.Component {
   state = {
@@ -114,8 +113,8 @@ export class ErrorBoundary extends React.Component {
               },
             ]}
           >
-            <Ionicons name="refresh" size={16} color={t.textOnAccent || '#0F1420'} />
-            <Text style={[styles.retryBtnText, { color: t.textOnAccent || '#0F1420' }]}>Try Again</Text>
+            <Ionicons name="refresh" size={16} color="#FFFFFF" />
+            <Text style={styles.retryBtnText}>Try Again</Text>
           </Pressable>
 
           {isDev && !!stackText && (

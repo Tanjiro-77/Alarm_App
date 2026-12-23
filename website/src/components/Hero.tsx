@@ -5,14 +5,21 @@ import Link from 'next/link'
 import PhoneSimulator from './PhoneSimulator'
 
 const METRICS = [
-  { value: '6', label: 'Wake Challenges' },
+  { value: '6', label: 'Wake Missions' },
   { value: '16', label: 'Alarm Sounds' },
   { value: '10', label: 'Sleep Sounds' },
-  { value: '4', label: 'OLED Themes' },
+  { value: '6', label: 'App Themes' },
+]
+
+const TRUST_ITEMS = [
+  'PhonePe Indus Appstore',
+  'Google Play Soon',
+  'Zero Ads',
+  '100% Offline-First',
 ]
 
 export default function Hero() {
-  const [greeting, setGreeting] = useState('Welcome to Mornix')
+  const [greeting, setGreeting] = useState('Mornix · Celestial Indigo Edition')
 
   useEffect(() => {
     const h = new Date().getHours()
@@ -28,55 +35,65 @@ export default function Hero() {
           min-height: 100vh;
           display: flex;
           align-items: center;
-          padding: 126px 0 88px;
+          padding: 122px 0 88px;
           overflow: clip;
         }
         .bhr-grid {
           position: absolute;
           inset: 0;
           pointer-events: none;
-          opacity: 0.48;
+          opacity: 0.56;
         }
-        .bhr-orb-1,
-        .bhr-orb-2 {
+        .bhr-aurora-1,
+        .bhr-aurora-2,
+        .bhr-aurora-3 {
           position: absolute;
           border-radius: 9999px;
-          filter: blur(120px);
           pointer-events: none;
-          opacity: 0.42;
+          filter: blur(118px);
         }
-        .bhr-orb-1 {
-          width: 620px;
-          height: 400px;
-          top: -130px;
-          left: -90px;
+        .bhr-aurora-1 {
+          width: 680px;
+          height: 440px;
+          top: -150px;
+          left: -110px;
           background: var(--accent);
-          animation: bdaOrbDrift 14s ease-in-out infinite alternate;
-        }
-        .bhr-orb-2 {
-          width: 520px;
-          height: 400px;
-          bottom: -110px;
-          right: -70px;
-          background: var(--accent-2);
           opacity: 0.34;
-          animation: bdaOrbDrift 18s ease-in-out infinite alternate-reverse;
+          animation: bdaOrbDrift 15s ease-in-out infinite alternate;
+        }
+        .bhr-aurora-2 {
+          width: 560px;
+          height: 420px;
+          bottom: -110px;
+          right: -90px;
+          background: var(--accent-2);
+          opacity: 0.30;
+          animation: bdaOrbDrift 19s ease-in-out infinite alternate-reverse;
+        }
+        .bhr-aurora-3 {
+          width: 340px;
+          height: 260px;
+          top: 22%;
+          right: 22%;
+          background: var(--secondary);
+          opacity: 0.10;
+          filter: blur(110px);
         }
         @keyframes bdaOrbDrift {
           0% { transform: translate(0, 0) scale(1); }
-          100% { transform: translate(38px, 26px) scale(1.08); }
+          100% { transform: translate(42px, 28px) scale(1.09); }
         }
         .bhr-brand-pill {
           display: inline-flex;
           align-items: center;
           gap: 10px;
-          padding: 5px 14px 5px 6px;
+          padding: 5px 15px 5px 6px;
           border-radius: 9999px;
-          border: 1px solid color-mix(in srgb, var(--accent-2) 40%, var(--border-strong));
-          background: color-mix(in srgb, var(--card) 86%, transparent);
-          backdrop-filter: blur(16px);
-          -webkit-backdrop-filter: blur(16px);
-          box-shadow: 0 12px 32px -12px var(--accent-glow);
+          border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border-strong));
+          background: var(--card-glass);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+          box-shadow: inset 0 1px 0 var(--rim), 0 14px 36px -14px var(--accent-glow);
           font-size: 12.5px;
           font-weight: 700;
           color: var(--text);
@@ -86,7 +103,7 @@ export default function Hero() {
           height: 24px;
           border-radius: 7px;
           display: block;
-          border: 1px solid rgba(255, 255, 255, 0.16);
+          border: 1px solid rgba(255, 255, 255, 0.2);
         }
         .bhr-layout {
           position: relative;
@@ -94,22 +111,22 @@ export default function Hero() {
           display: grid;
           grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
           align-items: center;
-          gap: 56px;
+          gap: 54px;
         }
         .bhr-title {
           margin: 22px 0 18px;
-          font-size: clamp(2.8rem, 6vw, 4.7rem);
+          font-size: clamp(2.55rem, 6vw, 4.75rem);
           font-weight: 700;
           line-height: 1.03;
           letter-spacing: -0.04em;
           color: var(--text);
         }
         .bhr-sub {
-          max-width: 520px;
-          font-size: clamp(1rem, 1.6vw, 1.14rem);
+          max-width: 530px;
+          font-size: clamp(0.97rem, 1.55vw, 1.12rem);
           line-height: 1.68;
           color: var(--text-secondary);
-          margin-bottom: 32px;
+          margin-bottom: 30px;
         }
         .bhr-ctas {
           display: flex;
@@ -118,27 +135,40 @@ export default function Hero() {
           align-items: center;
         }
         .bhr-metrics {
-          margin-top: 38px;
-          padding: 20px 22px;
-          border-radius: 22px;
+          margin-top: 36px;
+          padding: 18px 20px;
+          border-radius: 24px;
           border: 1px solid var(--border-strong);
-          background: color-mix(in srgb, var(--card) 78%, transparent);
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--shadow-card);
+          background: var(--card-glass);
+          backdrop-filter: blur(18px) saturate(140%);
+          -webkit-backdrop-filter: blur(18px) saturate(140%);
+          box-shadow: var(--shadow-card);
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 16px;
+          gap: 12px;
+        }
+        .bhr-metric {
+          position: relative;
+          padding: 4px 8px;
+        }
+        .bhr-metric:not(:first-child)::before {
+          content: "";
+          position: absolute;
+          left: -6px;
+          top: 8px;
+          bottom: 8px;
+          width: 1px;
+          background: var(--border);
         }
         .bhr-metric-val {
-          font-size: clamp(1.5rem, 2.5vw, 2rem);
+          font-size: clamp(1.45rem, 2.5vw, 2.05rem);
           font-weight: 700;
           line-height: 1.1;
           letter-spacing: -0.03em;
         }
         .bhr-metric-lbl {
           margin-top: 4px;
-          font-size: 11px;
+          font-size: 10.5px;
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.08em;
@@ -148,7 +178,7 @@ export default function Hero() {
           margin-top: 24px;
           display: flex;
           flex-wrap: wrap;
-          gap: 10px 22px;
+          gap: 10px 20px;
           font-size: 13px;
           font-weight: 500;
           color: var(--text-secondary);
@@ -158,13 +188,37 @@ export default function Hero() {
           align-items: center;
           gap: 7px;
         }
-        @media (max-width: 960px) {
+        .bhr-tick-dot {
+          width: 18px;
+          height: 18px;
+          border-radius: 9999px;
+          background: var(--success-soft);
+          color: var(--success);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .bhr-stage {
+          position: relative;
+        }
+        .bhr-stage::before {
+          content: "";
+          position: absolute;
+          inset: 14% 8%;
+          border-radius: 9999px;
+          background: radial-gradient(circle, var(--accent-glow) 0%, var(--accent-2-glow) 45%, transparent 72%);
+          filter: blur(54px);
+          opacity: 0.65;
+          pointer-events: none;
+        }
+        @media (max-width: 980px) {
           .bhr-root {
-            padding: 104px 0 72px;
+            padding: 102px 0 72px;
           }
           .bhr-layout {
             grid-template-columns: 1fr;
-            gap: 48px;
+            gap: 46px;
           }
           .bhr-copy {
             text-align: center;
@@ -178,19 +232,37 @@ export default function Hero() {
             justify-content: center;
           }
         }
-        @media (max-width: 520px) {
+        @media (max-width: 560px) {
           .bhr-metrics {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            padding: 16px;
+            gap: 14px 10px;
+          }
+          .bhr-metric:nth-child(odd)::before {
+            display: none;
           }
           .bhr-ctas .bda-btn {
             width: 100%;
           }
         }
+        @media (max-width: 390px) {
+          .bhr-root {
+            padding: 90px 0 56px;
+          }
+          .bhr-title {
+            font-size: 2.25rem;
+          }
+          .bhr-ticks {
+            font-size: 12px;
+            gap: 8px 14px;
+          }
+        }
       `}</style>
 
       <div className="bhr-grid bda-grid-bg" aria-hidden="true" />
-      <div className="bhr-orb-1" aria-hidden="true" />
-      <div className="bhr-orb-2" aria-hidden="true" />
+      <div className="bhr-aurora-1" aria-hidden="true" />
+      <div className="bhr-aurora-2" aria-hidden="true" />
+      <div className="bhr-aurora-3" aria-hidden="true" />
 
       <div className="bda-container bhr-layout">
         <div className="bhr-copy">
@@ -208,13 +280,14 @@ export default function Hero() {
           </h1>
 
           <p className="bhr-sub">
-            An offline-first alarm clock crafted in pure OLED dark — with 6 wake-up challenges,
-            smart wake windows, Pomodoro focus timers, 90-minute sleep cycles, and wake analytics.
+            An offline-first smart alarm clock crafted in serene Celestial Indigo glass — with 6
+            wake-up challenges, Pomodoro focus timers, 90-minute sleep cycles, ambient soundscapes,
+            and rich wake analytics.
           </p>
 
           <div className="bhr-ctas">
             <Link href="/#download" className="bda-btn bda-btn-primary">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
@@ -233,7 +306,7 @@ export default function Hero() {
 
           <div className="bhr-metrics">
             {METRICS.map((m) => (
-              <div key={m.label}>
+              <div key={m.label} className="bhr-metric">
                 <div className="bhr-metric-val bda-text-gradient tabular-nums">{m.value}</div>
                 <div className="bhr-metric-lbl">{m.label}</div>
               </div>
@@ -241,18 +314,20 @@ export default function Hero() {
           </div>
 
           <div className="bhr-ticks">
-            {['PhonePe Indus Appstore', 'Google Play Soon', 'No Ads', 'On-Device Privacy'].map((label) => (
+            {TRUST_ITEMS.map((label) => (
               <span key={label} className="bhr-tick">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
+                <span className="bhr-tick-dot" aria-hidden="true">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
                 {label}
               </span>
             ))}
           </div>
         </div>
 
-        <div>
+        <div className="bhr-stage">
           <PhoneSimulator />
         </div>
       </div>

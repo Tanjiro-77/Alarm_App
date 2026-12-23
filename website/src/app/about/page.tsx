@@ -16,17 +16,17 @@ const SUPPORT_EMAIL = (
 ).trim()
 
 const STATS = [
-  { value: '6', label: 'Wake Missions', accent: '#FF3B5C' },
-  { value: '26', label: 'Offline Sounds', accent: '#F59E0B' },
-  { value: '0', label: 'Ads & Trackers', accent: '#10B981' },
-  { value: '60fps', label: 'OLED Engine', accent: '#38BDF8' },
+  { value: '6', label: 'Wake Missions', accent: '#5B8DEF' },
+  { value: '26', label: 'Offline Sounds', accent: '#F0B262' },
+  { value: '0', label: 'Ads & Trackers', accent: '#4CC39B' },
+  { value: '6', label: 'Glass Themes', accent: '#8B7EF8' },
 ]
 
 const PILLARS = [
   {
     key: 'engine',
     badge: 'BOOT SAFE',
-    accent: '#FF3B5C',
+    accent: '#5B8DEF',
     title: 'Exact Alarm Engine',
     subtitle: 'OS-Level Reliability',
     text: 'Exact-alarm scheduling with wake lock, full-screen intent, priority channels, and boot restore so Mornix rings even after a reboot.',
@@ -34,7 +34,7 @@ const PILLARS = [
   {
     key: 'missions',
     badge: 'ADAPTIVE',
-    accent: '#F59E0B',
+    accent: '#F0B262',
     title: '6 Anti-Snooze Missions',
     subtitle: 'Real Wake Proof',
     text: 'Configurable difficulty across Math, Memory sequences, Phone Shake, QR Code, NFC Tag, and Barcode dismissal challenges.',
@@ -42,7 +42,7 @@ const PILLARS = [
   {
     key: 'privacy',
     badge: 'ON-DEVICE',
-    accent: '#10B981',
+    accent: '#4CC39B',
     title: 'Offline-First Privacy',
     subtitle: 'Zero Cloud Tracking',
     text: 'Zero ads, zero forced accounts, and zero telemetry. Every alarm, routine, and wake score stays strictly on your phone.',
@@ -50,8 +50,8 @@ const PILLARS = [
   {
     key: 'speed',
     badge: '60× LEANER',
-    accent: '#38BDF8',
-    title: 'Pure OLED Velocity',
+    accent: '#8B7EF8',
+    title: 'Pure Glass Velocity',
     subtitle: 'MinuteClock Architecture',
     text: 'Isolated 1-second tickers, lazy frozen tabs, and GPU-driven transitions keep every screen fluid and battery-friendly.',
   },
@@ -61,7 +61,7 @@ const JOURNEY = [
   {
     num: '01',
     tag: 'Foundation',
-    accent: '#FF3B5C',
+    accent: '#5B8DEF',
     metric: 'OS-Level Triggers',
     title: 'Exact Android Alarm Engine',
     text: 'Built around exact-alarm scheduling, wake lock, full-screen intent, and boot restore so Mornix rings on time even when the screen is locked or the app is closed.',
@@ -69,7 +69,7 @@ const JOURNEY = [
   {
     num: '02',
     tag: 'Wake Verification',
-    accent: '#F59E0B',
+    accent: '#F0B262',
     metric: '6 Wake Modes',
     title: '6 Anti-Snooze Missions',
     text: 'Added Math, Memory color sequences, vigorous Phone Shake, QR code scan, NFC tag tap, and product Barcode verification so turning off your alarm actually wakes you up.',
@@ -77,7 +77,7 @@ const JOURNEY = [
   {
     num: '03',
     tag: 'Daily Companion',
-    accent: '#10B981',
+    accent: '#4CC39B',
     metric: 'All-in-One Suite',
     title: 'Sleep, Focus & Keyless Weather',
     text: 'Expanded beyond alarms with 90-minute sleep cycles, wind-down routines, 10 offline ambient sounds, Pomodoro focus timers, Wake-Up Score analytics, and free keyless Open-Meteo weather.',
@@ -85,22 +85,22 @@ const JOURNEY = [
   {
     num: '04',
     tag: 'v1.0.0 Launch',
-    accent: '#38BDF8',
-    metric: '60× Fewer Renders',
-    title: 'Zero-Lag OLED & Indus Appstore',
-    text: 'Engineered MinuteClockContext (60x fewer renders), lazy frozen tabs, floating glass dock, Mornix custom medallion alerts, and a signed APK ready for PhonePe Indus Appstore.',
+    accent: '#8B7EF8',
+    metric: 'Celestial Indigo',
+    title: 'Glass UI & Indus Appstore',
+    text: 'Engineered MinuteClockContext (60x fewer renders), lazy frozen tabs, floating glass dock, 6 handcrafted themes, and a signed APK ready for PhonePe Indus Appstore.',
   },
 ]
 
 const STACK = [
-  { name: 'React Native', role: '0.88 Native UI', category: 'Core', accent: '#38BDF8' },
-  { name: 'Expo SDK 58', role: 'Android Runtime', category: 'Runtime', accent: '#A78BFA' },
-  { name: 'Expo Router', role: 'Typed Navigation', category: 'Routing', accent: '#FF3B5C' },
-  { name: 'Expo Audio', role: '16 Alarm + 10 Sleep Tones', category: 'Sound', accent: '#10B981' },
-  { name: 'Open-Meteo', role: 'Free Keyless Weather', category: 'Weather', accent: '#F59E0B' },
-  { name: 'NFC & Camera', role: 'QR, Tag & Barcode Missions', category: 'Sensors', accent: '#EC4899' },
-  { name: 'Next.js 14', role: 'Marketing Website', category: 'Web', accent: '#E2E8F0' },
-  { name: 'Indus Appstore', role: 'PhonePe Android Store', category: 'Store', accent: '#6366F1' },
+  { name: 'React Native', role: '0.88 Native UI', category: 'Core', accent: '#5B8DEF' },
+  { name: 'Expo SDK 58', role: 'Android Runtime', category: 'Runtime', accent: '#8B7EF8' },
+  { name: 'Expo Router', role: 'Typed Navigation', category: 'Routing', accent: '#60A5FA' },
+  { name: 'Expo Audio', role: '16 Alarm + 10 Sleep Tones', category: 'Sound', accent: '#4CC39B' },
+  { name: 'Open-Meteo', role: 'Free Keyless Weather', category: 'Weather', accent: '#F0B262' },
+  { name: 'NFC & Camera', role: 'QR, Tag & Barcode Missions', category: 'Sensors', accent: '#F06A7E' },
+  { name: 'Next.js 14', role: 'Marketing Website', category: 'Web', accent: '#C084FC' },
+  { name: 'Indus Appstore', role: 'PhonePe Android Store', category: 'Store', accent: '#8B7EF8' },
 ]
 
 export default function AboutPage() {
@@ -169,10 +169,12 @@ export default function AboutPage() {
             border-radius: 34px;
             border: 1px solid var(--border-strong);
             background:
-              radial-gradient(110% 90% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%),
-              radial-gradient(80% 80% at 100% 100%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 60%),
-              var(--card);
-            box-shadow: 0 32px 80px -36px rgba(0, 0, 0, 0.72);
+              radial-gradient(110% 90% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 55%),
+              radial-gradient(80% 80% at 100% 100%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 60%),
+              var(--card-glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: var(--shadow-card);
             overflow: hidden;
           }
           .mab-hero-bar {
@@ -195,8 +197,8 @@ export default function AboutPage() {
             height: 44px;
             border-radius: 13px;
             overflow: hidden;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            background: #040713;
+            border: 1px solid var(--rim);
+            background: #0B0E17;
             flex-shrink: 0;
             box-shadow: 0 10px 24px -10px var(--accent-glow);
           }

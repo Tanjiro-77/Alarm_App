@@ -3,12 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const DEFAULT_THEME = {
-  card: '#1D222E',
-  cardBorder: 'rgba(214,224,245,0.08)',
-  cardElevated: '#252C3B',
-  rim: 'rgba(220,230,250,0.09)',
-  accent: '#7DA4E8',
-  bg: '#13161E',
+  card: '#141A29',
+  cardBorder: 'rgba(148,174,232,0.14)',
+  cardElevated: '#1B2336',
+  accent: '#5B8DEF',
+  accentGradEnd: '#8B7EF8',
+  secondary: '#F0B262',
+  bg: '#0B0E17',
 };
 
 const isLightHex = (hex) => {
@@ -20,15 +21,19 @@ const isLightHex = (hex) => {
 };
 
 /**
- * Calm matte elevated card with subtle top specular hairline and soft corner wash.
+ * Flagship layered glass surface with:
+ * - Crisp frosted perimeter border
+ * - Diagonal specular sheen gradient
+ * - Luminous top-edge rim highlight
+ * - Twin soft radial corner auras (accent + accentGradEnd)
  */
 export default function GlassCard({
   children,
   theme,
   style,
   contentStyle,
-  padding = 14,
-  radius = 18,
+  padding = 16,
+  radius = 22,
   glowColor,
   accent = true,
   elevated = false,
@@ -37,23 +42,25 @@ export default function GlassCard({
 }) {
   const t = { ...DEFAULT_THEME, ...(theme || {}) };
   const glow = glowColor || t.accent;
+  const glow2 = t.accentGradEnd || t.secondary || glow;
   const isLight =
     typeof t.isDark === 'boolean' ? !t.isDark : isLightHex(t.card);
 
   const sheenColors = isLight
     ? [
-        'rgba(255,254,250,0.48)',
-        'rgba(255,254,250,0.12)',
-        'rgba(255,254,250,0.00)',
+        'rgba(255,255,255,0.72)',
+        'rgba(255,255,255,0.22)',
+        'rgba(79,115,223,0.03)',
       ]
     : [
-        'rgba(214,224,245,0.05)',
-        'rgba(214,224,245,0.015)',
-        'rgba(214,224,245,0.00)',
+        'rgba(210,226,255,0.11)',
+        'rgba(148,174,232,0.03)',
+        'rgba(10,14,26,0.00)',
       ];
 
-  const rimColor =
-    t.rim || (isLight ? 'rgba(255,254,250,0.75)' : 'rgba(220,230,250,0.09)');
+  const rimColor = isLight
+    ? 'rgba(255,255,255,0.92)'
+    : 'rgba(214,228,255,0.24)';
 
   return (
     <View
@@ -63,8 +70,12 @@ export default function GlassCard({
         elevated && styles.elevated,
         {
           borderRadius: radius,
-          borderColor: t.cardBorder,
+          borderColor: isLight ? t.cardBorder : 'rgba(158, 184, 240, 0.17)',
           backgroundColor: t.card,
+          shadowColor: elevated ? glow : '#000000',
+          shadowOpacity: elevated ? (isLight ? 0.16 : 0.34) : isLight ? 0.06 : 0.24,
+          shadowRadius: elevated ? 18 : 12,
+          shadowOffset: { width: 0, height: elevated ? 8 : 4 },
         },
         style,
       ]}
@@ -78,22 +89,38 @@ export default function GlassCard({
         style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
       />
 
-      <View
+      {/* Specular top rim line */}
+      <LinearGradient
         pointerEvents="none"
-        style={[styles.topRim, { backgroundColor: rimColor }]}
+        colors={['transparent', rimColor, 'transparent']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.topRim}
       />
 
       {accent && (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.edgeGlow,
-            {
-              backgroundColor: glow,
-              opacity: isLight ? 0.045 : 0.065,
-            },
-          ]}
-        />
+        <>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.edgeGlowPrimary,
+              {
+                backgroundColor: glow,
+                opacity: isLight ? 0.07 : 0.14,
+              },
+            ]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.edgeGlowSecondary,
+              {
+                backgroundColor: glow2,
+                opacity: isLight ? 0.05 : 0.09,
+              },
+            ]}
+          />
+        </>
       )}
 
       <View style={[padding > 0 && { padding }, contentStyle]}>
@@ -110,25 +137,29 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   elevated: {
-    shadowColor: '#05070D',
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    elevation: 6,
   },
   topRim: {
     position: 'absolute',
     top: 0,
-    left: 16,
-    right: 16,
-    height: StyleSheet.hairlineWidth,
+    left: 14,
+    right: 14,
+    height: 1,
   },
-  edgeGlow: {
+  edgeGlowPrimary: {
     position: 'absolute',
-    top: -58,
-    right: -46,
-    width: 132,
-    height: 132,
-    borderRadius: 66,
+    top: -62,
+    right: -48,
+    width: 164,
+    height: 164,
+    borderRadius: 82,
+  },
+  edgeGlowSecondary: {
+    position: 'absolute',
+    bottom: -74,
+    left: -58,
+    width: 146,
+    height: 146,
+    borderRadius: 73,
   },
 });

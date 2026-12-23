@@ -102,25 +102,23 @@ export default function WorldTabScreen() {
     setSearch('');
   };
 
-  const dockHeight = Math.max(insets.bottom, ui.isSmall ? 6 : 10) + ui.dockHeight;
-  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
+  const dockHeight = Math.max(insets.bottom, 10) + ui.dockHeight;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}12`, `${theme.secondary}06`, 'transparent']}
+        colors={[`${theme.accent}1A`, `${theme.secondary}0A`, 'transparent']}
         start={{ x: 0.2, y: 0 }}
         end={{ x: 0.8, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 150 : 190 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
       />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            gap: ui.gap,
-            paddingTop: Math.max(insets.top, 10) + (ui.isSmall ? 8 : 12),
-            paddingBottom: dockHeight + 22,
+            paddingTop: Math.max(insets.top, 12) + 14,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -200,10 +198,27 @@ export default function WorldTabScreen() {
               accessibilityLabel="Add city"
               style={({ pressed }) => [
                 styles.addBtn,
-                { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
+                {
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.22)',
+                  backgroundColor: theme.accent,
+                  shadowColor: theme.accent,
+                  shadowOpacity: 0.42,
+                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 4 },
+                  elevation: 5,
+                  opacity: pressed ? 0.84 : 1,
+                },
               ]}
             >
-              <Ionicons name="add" size={18} color={onAccentInk} />
+              <LinearGradient
+                colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <Ionicons name="add" size={19} color="#FFFFFF" />
             </Pressable>
           </View>
         </View>
@@ -214,12 +229,26 @@ export default function WorldTabScreen() {
             styles.localCard,
             {
               backgroundColor: theme.card,
-              borderColor: isPreviewing ? theme.accent : `${theme.accent}35`,
+              borderColor: isPreviewing ? theme.accent : `${theme.accent}42`,
               overflow: 'hidden',
               position: 'relative',
             },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}24`, `${theme.accentGradEnd || theme.secondary}10`, 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}36`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1 }}
+          />
           <LinearGradient
             pointerEvents="none"
             colors={[`${theme.accent}1C`, 'transparent']}
@@ -296,8 +325,8 @@ export default function WorldTabScreen() {
                 { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              <Ionicons name="add" size={16} color={onAccentInk} />
-              <Text style={[styles.emptyBtnText, { color: onAccentInk }]}>Add City</Text>
+              <Ionicons name="add" size={17} color="#FFFFFF" />
+              <Text style={styles.emptyBtnText}>Add City</Text>
             </Pressable>
           </View>
         ) : (
@@ -346,17 +375,17 @@ export default function WorldTabScreen() {
                               width: 26,
                               height: 26,
                               borderRadius: 8,
-                              backgroundColor: info.isDaytime ? `${theme.secondary}1C` : 'rgba(166,160,222,0.16)',
+                              backgroundColor: info.isDaytime ? `${theme.secondary}22` : '#6366F122',
                               borderWidth: 1,
-                              borderColor: info.isDaytime ? `${theme.secondary}3A` : 'rgba(166,160,222,0.34)',
+                              borderColor: info.isDaytime ? `${theme.secondary}44` : '#6366F144',
                               alignItems: 'center',
                               justifyContent: 'center',
                             }}
                           >
                             <Ionicons
                               name={info.isDaytime ? 'sunny' : 'moon'}
-                              size={12}
-                              color={info.isDaytime ? theme.secondary : '#A6A0DE'}
+                              size={13}
+                              color={info.isDaytime ? theme.secondary : '#818CF8'}
                             />
                           </View>
                           <Text style={[styles.cityName, { color: theme.text }]} numberOfLines={1}>

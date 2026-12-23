@@ -53,28 +53,39 @@ export default function Header() {
           transition: padding 220ms ease;
         }
         .bhd-shell {
-          max-width: 1180px;
+          max-width: 1200px;
           margin: 0 auto;
-          padding: 0 20px;
+          padding: 0 18px;
           border-radius: 9999px;
-          border: 1px solid transparent;
-          background: transparent;
-          transition: background 240ms ease, border-color 240ms ease, box-shadow 240ms ease, backdrop-filter 240ms ease;
+          border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+          background: color-mix(in srgb, var(--header-bg) 52%, transparent);
+          backdrop-filter: blur(14px) saturate(140%);
+          -webkit-backdrop-filter: blur(14px) saturate(140%);
+          box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 55%, transparent);
+          transition:
+            background 240ms ease,
+            border-color 240ms ease,
+            border-radius 240ms ease,
+            box-shadow 240ms ease,
+            backdrop-filter 240ms ease;
         }
         .bhd-elevated .bhd-shell {
           background: var(--header-bg);
-          backdrop-filter: blur(22px) saturate(180%);
-          -webkit-backdrop-filter: blur(22px) saturate(180%);
+          backdrop-filter: blur(24px) saturate(175%);
+          -webkit-backdrop-filter: blur(24px) saturate(175%);
           border-color: var(--border-strong);
-          border-radius: 26px;
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 42px -20px rgba(0, 0, 0, 0.72);
+          border-radius: 24px;
+          box-shadow:
+            inset 0 1px 0 var(--rim),
+            0 20px 48px -22px rgba(2, 5, 14, 0.78),
+            0 0 36px -22px var(--accent-glow);
         }
         .bhd-bar {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          height: 60px;
-          gap: 16px;
+          height: 58px;
+          gap: 14px;
         }
         .bhd-brand {
           display: inline-flex;
@@ -83,19 +94,20 @@ export default function Header() {
           font-size: 17.5px;
           font-weight: 700;
           color: var(--text);
-          letter-spacing: -0.02em;
+          letter-spacing: -0.025em;
+          flex-shrink: 0;
         }
         .bhd-brand-mark {
-          width: 32px;
-          height: 32px;
-          border-radius: 10px;
-          background: #040713;
-          border: 1px solid rgba(255, 255, 255, 0.14);
+          width: 34px;
+          height: 34px;
+          border-radius: 11px;
+          background: #0B0E17;
+          border: 1px solid var(--rim);
           display: inline-flex;
           align-items: center;
           justify-content: center;
           overflow: hidden;
-          box-shadow: 0 6px 18px -6px var(--accent-glow);
+          box-shadow: 0 8px 20px -8px var(--accent-glow);
           flex-shrink: 0;
         }
         .bhd-brand-mark img {
@@ -107,76 +119,73 @@ export default function Header() {
         .bhd-nav {
           display: flex;
           align-items: center;
-          gap: 24px;
+          gap: 6px;
+          padding: 4px;
+          border-radius: 9999px;
+          border: 1px solid var(--border);
+          background: color-mix(in srgb, var(--surface-sunken) 65%, transparent);
         }
         .bhd-link {
           position: relative;
-          font-size: 14px;
+          font-size: 13.5px;
           font-weight: 500;
           color: var(--text-secondary);
-          transition: color 150ms ease;
-          padding: 4px 0;
+          padding: 6px 14px;
+          border-radius: 9999px;
+          transition: color 160ms ease, background 180ms ease;
         }
-        .bhd-link::after {
-          content: "";
-          position: absolute;
-          left: 0;
-          bottom: -2px;
-          width: 100%;
-          height: 2px;
-          border-radius: 2px;
-          background: var(--gradient-accent);
-          transform: scaleX(0);
-          transform-origin: right;
-          transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+        .bhd-link:hover {
+          color: var(--text);
+          background: color-mix(in srgb, var(--text) 7%, transparent);
         }
-        .bhd-link:hover,
         .bhd-link.active {
           color: var(--text);
-        }
-        .bhd-link:hover::after,
-        .bhd-link.active::after {
-          transform: scaleX(1);
-          transform-origin: left;
+          background: var(--accent-soft);
+          box-shadow: inset 0 1px 0 var(--rim);
         }
         .bhd-actions {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 10px;
+          flex-shrink: 0;
         }
         .bhd-dl {
           padding: 9px 18px;
-          font-size: 13.5px;
+          font-size: 13px;
         }
         .bhd-menu-btn {
           display: none;
           align-items: center;
           justify-content: center;
-          width: 40px;
-          height: 40px;
+          width: 38px;
+          height: 38px;
           border-radius: 12px;
           border: 1px solid var(--border-strong);
-          background: var(--card);
+          background: var(--card-glass);
+          box-shadow: inset 0 1px 0 var(--rim);
           color: var(--text);
           cursor: pointer;
         }
         .bhd-mobile {
           display: none;
-          padding: 12px 0 22px;
+          padding: 12px 0 18px;
           border-top: 1px solid var(--border);
         }
         .bhd-mobile-list {
           display: flex;
           flex-direction: column;
-          gap: 6px;
+          gap: 4px;
         }
         .bhd-mobile-link {
-          display: block;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
           padding: 11px 14px;
-          border-radius: 12px;
-          font-size: 15px;
+          border-radius: 14px;
+          font-size: 14.5px;
           font-weight: 500;
           color: var(--text-secondary);
+          transition: background 160ms ease, color 160ms ease;
         }
         .bhd-mobile-link:hover,
         .bhd-mobile-link.active {
@@ -184,20 +193,27 @@ export default function Header() {
           color: var(--text);
         }
         .bhd-mobile-row {
-          margin-top: 12px;
+          margin-top: 10px;
           padding-top: 12px;
           border-top: 1px solid var(--border);
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           justify-content: space-between;
-          gap: 12px;
+          gap: 10px;
         }
-        @media (max-width: 900px) {
-          .bhd-bar { height: 64px; }
+        @media (max-width: 980px) {
+          .bhd-bar { height: 56px; }
           .bhd-nav,
           .bhd-actions { display: none; }
           .bhd-menu-btn { display: inline-flex; }
           .bhd-mobile { display: block; }
+        }
+        @media (max-width: 480px) {
+          .bhd-root { padding: 10px 12px 0; }
+          .bhd-shell { padding: 0 14px; }
+          .bhd-brand { font-size: 16px; }
+          .bhd-brand-mark { width: 30px; height: 30px; border-radius: 9px; }
         }
         @media print {
           .bhd-root { display: none !important; }
@@ -209,7 +225,7 @@ export default function Header() {
           <Link href="/" className="bhd-brand" aria-label="Mornix Home">
             <span className="bhd-brand-mark" aria-hidden="true">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.png" alt="" width={32} height={32} />
+              <img src="/logo.png" alt="" width={34} height={34} />
             </span>
             <span>Mornix</span>
           </Link>
@@ -246,11 +262,11 @@ export default function Header() {
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
           >
             {mobileMenuOpen ? (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
                 <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
               </svg>
             ) : (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
                 <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
               </svg>
             )}
@@ -267,7 +283,10 @@ export default function Header() {
                   className={`bhd-mobile-link ${pathname === link.href ? 'active' : ''}`}
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  {link.label}
+                  <span>{link.label}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.45" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </Link>
               ))}
               <div className="bhd-mobile-row">

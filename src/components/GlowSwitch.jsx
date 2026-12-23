@@ -1,45 +1,39 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function GlowSwitch({
   value = false,
   onValueChange,
   theme,
   disabled = false,
-  compact = false,
   accessibilityLabel,
   testID,
 }) {
   const checked = Boolean(value);
   const anim = useRef(new Animated.Value(checked ? 1 : 0)).current;
 
-  const offColor = theme?.switchOff || theme?.cardBorder || 'rgba(148,163,184,0.28)';
-  const onColor = theme?.accent || '#7DA4E8';
-  const thumbOnColor = theme?.isDark === false ? '#F8F6F2' : '#E8ECF4';
-  const thumbOffColor = theme?.isDark === false ? '#F8F6F2' : '#CBD2DE';
-
-  const trackW = compact ? 44 : 48;
-  const trackH = compact ? 26 : 28;
-  const thumbSize = compact ? 20 : 22;
-  const travel = trackW - thumbSize - 6;
+  const offColor = theme?.switchOff || 'rgba(148,163,184,0.28)';
+  const onStart = theme?.accent || '#5B8DEF';
+  const onEnd = theme?.accentGradEnd || '#8B7EF8';
 
   useEffect(() => {
     Animated.spring(anim, {
       toValue: checked ? 1 : 0,
-      friction: 8,
-      tension: 95,
-      useNativeDriver: false,
+      friction: 7,
+      tension: 90,
+      useNativeDriver: true,
     }).start();
   }, [anim, checked]);
 
   const translateX = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [3, 3 + travel],
+    outputRange: [3, 25],
   });
 
-  const trackColor = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [offColor, onColor],
+  const thumbScale = anim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.96, 1.04, 1],
   });
 
   return (
@@ -61,36 +55,43 @@ export default function GlowSwitch({
         pressed && !disabled && styles.pressed,
       ]}
     >
-      <Animated.View
+      <View
         style={[
           styles.track,
           {
-            width: trackW,
-            height: trackH,
-            borderRadius: trackH / 2,
-            backgroundColor: trackColor,
-            borderColor: checked ? `${onColor}99` : theme?.cardBorder || 'transparent',
-            shadowColor: checked ? onColor : 'transparent',
-            shadowOpacity: checked ? 0.22 : 0,
-            shadowRadius: checked ? 6 : 0,
-            shadowOffset: { width: 0, height: 2 },
-            elevation: checked ? 2 : 0,
+            backgroundColor: offColor,
+            borderColor: checked ? `${onStart}B8` : theme?.cardBorder || 'rgba(255,255,255,0.12)',
+            shadowColor: checked ? onStart : 'transparent',
+            shadowOpacity: checked ? 0.58 : 0,
+            shadowRadius: checked ? 12 : 0,
+            shadowOffset: { width: 0, height: 3 },
+            elevation: checked ? 6 : 0,
           },
         ]}
       >
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: anim, borderRadius: 15, overflow: 'hidden' }]}>
+          <LinearGradient
+            colors={[onStart, onEnd]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.specularTop} />
+        </Animated.View>
+
         <Animated.View
           style={[
             styles.thumb,
             {
-              width: thumbSize,
-              height: thumbSize,
-              borderRadius: thumbSize / 2,
-              backgroundColor: checked ? thumbOnColor : thumbOffColor,
-              transform: [{ translateX }],
+              transform: [{ translateX }, { scale: thumbScale }],
             },
           ]}
-        />
-      </Animated.View>
+        >
+          {checked && (
+            <View style={[styles.thumbInnerDot, { backgroundColor: `${onStart}55` }]} />
+          )}
+        </Animated.View>
+      </View>
     </Pressable>
   );
 }
@@ -100,17 +101,40 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.86,
   },
   track: {
+    width: 52,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 1,
     justifyContent: 'center',
+    overflow: 'visible',
+  },
+  specularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 6,
+    right: 6,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.38)',
   },
   thumb: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 2.5,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
+    shadowOpacity: 0.28,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  thumbInnerDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
 });

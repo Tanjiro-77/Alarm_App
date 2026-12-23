@@ -122,24 +122,23 @@ function StatsTabContent() {
   );
   const statMinWidth = columns >= 3 ? '30%' : '46%';
 
-  const dockHeight = Math.max(insets.bottom, ui.isSmall ? 6 : 10) + ui.dockHeight;
+  const dockHeight = Math.max(insets.bottom, 10) + ui.dockHeight;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}12`, `${theme.secondary}06`, 'transparent']}
+        colors={[`${theme.success}16`, `${theme.accent}0E`, 'transparent']}
         start={{ x: 0.2, y: 0 }}
         end={{ x: 0.8, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 150 : 190 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
       />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            gap: ui.gap,
-            paddingTop: Math.max(insets.top, 10) + (ui.isSmall ? 8 : 12),
-            paddingBottom: dockHeight + 22,
+            paddingTop: Math.max(insets.top, 12) + 14,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             width: '100%',
             maxWidth: typeof maxContentWidth === 'number' ? maxContentWidth : undefined,
@@ -176,20 +175,23 @@ function StatsTabContent() {
                   style={({ pressed }) => [
                     styles.rangeBtn,
                     {
-                      paddingHorizontal: ui.isSmall ? 8 : 10,
-                      paddingVertical: ui.isSmall ? 4.5 : 5.5,
-                      backgroundColor: active ? theme.accent : 'transparent',
+                      overflow: 'hidden',
                       opacity: pressed ? 0.65 : 1,
                     },
                   ]}
                 >
+                  {active && (
+                    <LinearGradient
+                      colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  )}
                   <Text
                     style={[
                       styles.rangeBtnText,
-                      {
-                        fontSize: ui.isSmall ? 10 : 11,
-                        color: active ? (theme.textOnAccent || '#0F1420') : theme.textMuted,
-                      },
+                      { color: active ? '#FFFFFF' : theme.textMuted },
                     ]}
                   >
                     {range.label}
@@ -213,67 +215,82 @@ function StatsTabContent() {
             {/* Flagship Wake Score Hero Card */}
             <View
               style={{
-                borderRadius: ui.cardRadius,
+                borderRadius: 24,
                 borderWidth: 1,
-                borderColor: `${theme.accent}34`,
+                borderColor: `${theme.accent}42`,
                 backgroundColor: theme.card,
-                paddingHorizontal: ui.cardPad,
-                paddingVertical: ui.isSmall ? 13 : 16,
+                paddingHorizontal: 20,
+                paddingVertical: 18,
                 overflow: 'hidden',
                 position: 'relative',
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 12,
+                gap: 14,
               }}
             >
               <LinearGradient
                 pointerEvents="none"
-                colors={[`${theme.accent}16`, `${theme.secondary}0A`, 'transparent']}
+                colors={[`${theme.accent}30`, `${theme.accentGradEnd || theme.secondary}16`, 'transparent']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', `${theme.text}36`, 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 18,
+                  right: 18,
+                  height: 1,
+                }}
               />
               <View
                 pointerEvents="none"
                 style={{
                   position: 'absolute',
-                  top: 0,
-                  left: 20,
-                  right: 20,
-                  height: StyleSheet.hairlineWidth,
-                  backgroundColor: theme.rim || `${theme.text}16`,
+                  top: -54,
+                  right: -40,
+                  width: 146,
+                  height: 146,
+                  borderRadius: 73,
+                  backgroundColor: theme.accentGradEnd || theme.accent,
+                  opacity: 0.16,
                 }}
               />
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
                     fontFamily: 'Ubuntu_700Bold',
-                    fontSize: 9.5,
-                    letterSpacing: 1.3,
+                    fontSize: 10,
+                    letterSpacing: 1.4,
                     color: theme.accent,
                   }}
                 >
                   WAKE-UP SCORE
                 </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: 2 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
                   <Text
                     style={{
                       fontFamily: 'Ubuntu_500Medium',
                       fontSize: ui.scoreSize,
                       lineHeight: ui.scoreSize + 4,
-                      letterSpacing: -1.6,
+                      letterSpacing: -2,
                       color: theme.text,
                       fontVariant: ['tabular-nums'],
                     }}
                   >
                     {Math.max(0, Math.min(100, Math.round(((Number(stats.onTimeRate) || 0) + (Number(stats.wakeConsistency) || 0)) / 2)))}
                   </Text>
-                  <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: ui.isSmall ? 13 : 15, color: theme.textMuted }}>
+                  <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 16, color: theme.textMuted }}>
                     / 100
                   </Text>
                 </View>
-                <Text style={{ fontFamily: 'Ubuntu_400Regular', fontSize: ui.isSmall ? 11.5 : 12.5, color: theme.textSecondary, marginTop: 1 }}>
+                <Text style={{ fontFamily: 'Ubuntu_400Regular', fontSize: 12.5, color: theme.textSecondary, marginTop: 2 }}>
                   {stats.streak > 0
                     ? `${stats.streak}-day streak active · Best ${stats.bestStreak}d`
                     : `Dismiss on time to start a streak`}
@@ -281,17 +298,17 @@ function StatsTabContent() {
               </View>
               <View
                 style={{
-                  width: ui.isSmall ? 46 : 52,
-                  height: ui.isSmall ? 46 : 52,
-                  borderRadius: ui.isSmall ? 14 : 16,
-                  backgroundColor: `${theme.secondary}1A`,
+                  width: 58,
+                  height: 58,
+                  borderRadius: 18,
+                  backgroundColor: `${theme.secondary}22`,
                   borderWidth: 1,
-                  borderColor: `${theme.secondary}3C`,
+                  borderColor: `${theme.secondary}48`,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name="flame" size={ui.isSmall ? 22 : 26} color={theme.secondary} />
+                <Ionicons name="flame" size={28} color={theme.secondary} />
               </View>
             </View>
 
@@ -777,7 +794,7 @@ const WakeTimeHeatmap = React.memo(function WakeTimeHeatmap({ history, theme }) 
     };
   }, [history]);
 
-  const hex = /^#[0-9A-Fa-f]{6}$/.test(theme.accent || '') ? theme.accent : '#7DA4E8';
+  const hex = /^#[0-9A-Fa-f]{6}$/.test(theme.accent || '') ? theme.accent : '#5B8DEF';
   const accentR = parseInt(hex.slice(1, 3), 16);
   const accentG = parseInt(hex.slice(3, 5), 16);
   const accentB = parseInt(hex.slice(5, 7), 16);
@@ -904,8 +921,8 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 23,
-    letterSpacing: -0.6,
+    fontSize: 28,
+    letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
   },
   statTitle: {

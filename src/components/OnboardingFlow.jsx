@@ -54,7 +54,7 @@ const PERMISSION_ITEMS = [
     title: 'Notifications & Alarms',
     desc: 'Required to ring alarms when locked or closed',
     icon: 'notifications',
-    color: '#7DA4E8',
+    color: '#5B8DEF',
     badge: 'REQUIRED',
   },
   {
@@ -62,7 +62,7 @@ const PERMISSION_ITEMS = [
     title: 'Camera',
     desc: 'For QR Code & Barcode wake-up missions',
     icon: 'camera',
-    color: '#D9B28A',
+    color: '#F0B262',
     badge: 'MISSIONS',
   },
   {
@@ -70,7 +70,7 @@ const PERMISSION_ITEMS = [
     title: 'Location',
     desc: 'For instant keyless local weather',
     icon: 'location',
-    color: '#82B3A8',
+    color: '#4CC39B',
     badge: 'WEATHER',
   },
 ];
@@ -80,7 +80,7 @@ const ONBOARDING_STEPS = [
     id: 'permissions',
     title: 'Welcome to Mornix',
     subtitle: 'Allow permissions below so alarms, missions & local weather work right away',
-    color: '#7DA4E8',
+    color: '#5B8DEF',
     isPermissions: true,
     useLogo: true,
   },
@@ -89,7 +89,7 @@ const ONBOARDING_STEPS = [
     title: 'Wake-Up Challenges',
     subtitle: "Prove you're awake to turn off your alarm",
     illustration: 'flash',
-    color: '#D9B28A',
+    color: '#F0B262',
     features: [
       'Math problems — solve to dismiss',
       'Memory sequence — repeat the pattern',
@@ -102,11 +102,11 @@ const ONBOARDING_STEPS = [
     title: 'Sleep & Wind-Down',
     subtitle: 'Better sleep, sharper mornings',
     illustration: 'moon',
-    color: '#A6A0DE',
+    color: '#8B7EF8',
     features: [
       '90-minute sleep cycle horizon arc',
       '10 offline ambient sleep sounds',
-      'Soft matte bedside display',
+      'Pure black OLED nightstand display',
       'Free keyless local weather forecast',
     ],
   },
@@ -115,12 +115,12 @@ const ONBOARDING_STEPS = [
     title: "You're All Set!",
     subtitle: 'Fast, offline-first, and zero ads',
     illustration: 'checkmark-circle',
-    color: '#82B3A8',
+    color: '#4CC39B',
     features: [
       'Pomodoro focus timer with custom presets',
       'Wake-Up Score analytics & heatmaps',
       'Full JSON offline backup & restore',
-      '6 eye-friendly study themes',
+      '6 handcrafted themes · Celestial Indigo glass',
     ],
     action: 'finish',
   },
@@ -380,8 +380,8 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
 
   const primaryGradColors =
     step.isPermissions && allGranted
-      ? [theme.success || '#82B3A8', theme.success || '#82B3A8']
-      : [step.color, step.color];
+      ? [theme.success || '#10B981', '#059669']
+      : [step.color, theme.secondary || step.color];
 
   return (
     <View
@@ -396,7 +396,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     >
       <LinearGradient
         pointerEvents="none"
-        colors={[`${step.color}28`, `${theme.secondary || '#D9B28A'}0A`, 'transparent']}
+        colors={[`${step.color}28`, `${theme.secondary || '#F59E0B'}0A`, 'transparent']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 0.65 }}
         style={StyleSheet.absoluteFill}
@@ -458,7 +458,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                 style={[
                   styles.illustration,
                   {
-                    backgroundColor: step.useLogo ? '#13161E' : `${step.color}26`,
+                    backgroundColor: step.useLogo ? '#040713' : `${step.color}26`,
                     borderColor: `${step.color}58`,
                   },
                 ]}
@@ -535,7 +535,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                         </View>
                       ) : (
                         <View style={[styles.allowPill, { backgroundColor: item.color }]}>
-                          <Text style={[styles.allowPillText, { color: '#0F1420' }]}>Allow</Text>
+                          <Text style={styles.allowPillText}>Allow</Text>
                         </View>
                       )}
                     </Pressable>
@@ -579,13 +579,13 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
             style={[
               styles.readyBanner,
               {
-                backgroundColor: `${theme.success || '#82B3A8'}1C`,
-                borderColor: `${theme.success || '#82B3A8'}44`,
+                backgroundColor: `${theme.success || '#10B981'}1C`,
+                borderColor: `${theme.success || '#10B981'}44`,
               },
             ]}
           >
-            <Ionicons name="checkmark-circle" size={16} color={theme.success || '#82B3A8'} />
-            <Text style={[styles.readyBannerText, { color: theme.success || '#82B3A8' }]}>
+            <Ionicons name="checkmark-circle" size={16} color={theme.success || '#10B981'} />
+            <Text style={[styles.readyBannerText, { color: theme.success || '#10B981' }]}>
               All 3 permissions enabled — ready to continue!
             </Text>
           </View>
@@ -636,15 +636,15 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
               style={styles.navButtonGrad}
             >
               {busy ? (
-                <ActivityIndicator size="small" color="#0F1420" />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <View style={styles.navButtonInner}>
-                  <Text style={[styles.navButtonTextPrimary, { color: '#0F1420' }]}>{ctaLabel}</Text>
+                  <Text style={styles.navButtonTextPrimary}>{ctaLabel}</Text>
                   {!showAllowAllCta && (
                     <Ionicons
                       name={step.action === 'finish' ? 'checkmark-circle' : 'arrow-forward'}
-                      size={17}
-                      color="#0F1420"
+                      size={18}
+                      color="#FFFFFF"
                     />
                   )}
                 </View>
@@ -723,69 +723,69 @@ const styles = StyleSheet.create({
   progressText: { fontFamily: 'Ubuntu_400Regular', fontSize: 11, fontVariant: ['tabular-nums'], opacity: 0.75 },
   stepContainer: { flex: 1, paddingHorizontal: 22 },
   scrollBody: { flexGrow: 1, justifyContent: 'center', paddingVertical: 14 },
-  illustrationWrapper: { alignItems: 'center', marginBottom: 14 },
+  illustrationWrapper: { alignItems: 'center', marginBottom: 20 },
   illustrationHalo: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
+    width: 96,
+    height: 96,
+    borderRadius: 30,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   illustration: {
-    width: 62,
-    height: 62,
-    borderRadius: 19,
+    width: 74,
+    height: 74,
+    borderRadius: 23,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   logoImg: { width: '100%', height: '100%' },
-  content: { gap: 14 },
-  headerBlock: { gap: 4, alignItems: 'center', paddingHorizontal: 6 },
-  title: { fontFamily: 'Ubuntu_700Bold', fontSize: 23, letterSpacing: -0.5, textAlign: 'center' },
-  subtitle: { fontFamily: 'Ubuntu_400Regular', fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
-  permList: { gap: 8 },
+  content: { gap: 20 },
+  headerBlock: { gap: 6, alignItems: 'center', paddingHorizontal: 8 },
+  title: { fontFamily: 'Ubuntu_700Bold', fontSize: 27, letterSpacing: -0.6, textAlign: 'center' },
+  subtitle: { fontFamily: 'Ubuntu_400Regular', fontSize: 13.5, lineHeight: 20, textAlign: 'center' },
+  permList: { gap: 10 },
   permCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    borderRadius: 16,
+    gap: 12,
+    borderRadius: 20,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
   permIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  permBody: { flex: 1, gap: 1 },
+  permBody: { flex: 1, gap: 2 },
   permTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  permTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 13.5 },
-  permDesc: { fontFamily: 'Ubuntu_400Regular', fontSize: 11.5, lineHeight: 15.5 },
+  permTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 14.5 },
+  permDesc: { fontFamily: 'Ubuntu_400Regular', fontSize: 12, lineHeight: 16.5 },
   statusPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
   },
-  statusPillText: { fontFamily: 'Ubuntu_700Bold', fontSize: 10.5 },
+  statusPillText: { fontFamily: 'Ubuntu_700Bold', fontSize: 11 },
   allowPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 999,
   },
-  allowPillText: { fontFamily: 'Ubuntu_700Bold', fontSize: 11.5, color: '#0F1420' },
-  featuresCard: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 14 },
-  feature: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 },
-  featureDot: { width: 6, height: 6, borderRadius: 3, flexShrink: 0 },
-  featureText: { fontFamily: 'Ubuntu_400Regular', fontSize: 12.5, lineHeight: 18, flex: 1 },
+  allowPillText: { fontFamily: 'Ubuntu_700Bold', fontSize: 12, color: '#FFFFFF' },
+  featuresCard: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 16 },
+  feature: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  featureDot: { width: 7, height: 7, borderRadius: 3.5, flexShrink: 0 },
+  featureText: { fontFamily: 'Ubuntu_400Regular', fontSize: 13.5, lineHeight: 20, flex: 1 },
   footer: { paddingHorizontal: 22, paddingTop: 10 },
   readyBanner: {
     flexDirection: 'row',
@@ -802,24 +802,24 @@ const styles = StyleSheet.create({
   readyBannerText: { fontFamily: 'Ubuntu_700Bold', fontSize: 12 },
   navigation: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   navButtonSecondary: {
-    height: 46,
-    paddingHorizontal: 18,
+    height: 52,
+    paddingHorizontal: 22,
     borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navButtonTextSecondary: { fontFamily: 'Ubuntu_500Medium', fontSize: 13 },
-  navButtonPrimary: { flex: 1, height: 46, borderRadius: 999, overflow: 'hidden' },
+  navButtonTextSecondary: { fontFamily: 'Ubuntu_500Medium', fontSize: 14 },
+  navButtonPrimary: { flex: 1, height: 52, borderRadius: 999, overflow: 'hidden' },
   navButtonGrad: {
     width: '100%',
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
   },
-  navButtonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  navButtonTextPrimary: { fontFamily: 'Ubuntu_700Bold', fontSize: 14, color: '#0F1420' },
+  navButtonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  navButtonTextPrimary: { fontFamily: 'Ubuntu_700Bold', fontSize: 15, color: '#FFFFFF' },
   laterBtn: {
     flexDirection: 'row',
     alignItems: 'center',

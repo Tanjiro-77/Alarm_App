@@ -26,7 +26,6 @@ import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
 import { audioEngine } from '../services/audioEngine';
 import { getItem } from '../services/storage';
 import { WEEKDAYS, formatRepeatDays, formatTimeParts } from '../utils/time';
-import { useCompactMetrics } from '../hooks/useResponsive';
 
 const VOLUME_STEPS = [0.4, 0.7, 0.9, 1.0];
 const VIBRATION_MODES = ['pulse', 'heartbeat', 'sos', 'intense'];
@@ -99,7 +98,6 @@ const getTimeUntilAlarm = (hour, minute, repeatDays) => {
 export default function SetAlarmScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const ui = useCompactMetrics();
   const { id } = useLocalSearchParams();
   const { alarms, settings, theme, haptic, addAlarm, updateAlarm, deleteAlarm } = useAlarmStore();
 
@@ -293,8 +291,6 @@ export default function SetAlarmScreen() {
     ]);
   };
 
-  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
-
   return (
     <KeyboardAvoidingView
       style={[styles.root, { backgroundColor: theme.bg }]}
@@ -302,13 +298,13 @@ export default function SetAlarmScreen() {
     >
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}14`, 'transparent']}
+        colors={[`${theme.accent}1D`, 'transparent']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 140 : 180 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
       />
       {/* Floating Header */}
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 10) + 6, paddingHorizontal: ui.pad }]}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
           onPress={() => {
             audioEngine.stopAlarmSound();
@@ -320,11 +316,11 @@ export default function SetAlarmScreen() {
           accessibilityLabel="Cancel"
           style={({ pressed }) => ({ opacity: pressed ? 0.45 : 1 })}
         >
-          <Text style={[styles.cancelText, { color: theme.textSecondary, fontSize: ui.isSmall ? 13.5 : 14.5 }]}>Cancel</Text>
+          <Text style={[styles.cancelText, { color: theme.textSecondary }]}>Cancel</Text>
         </Pressable>
 
         <View style={styles.headerCenter}>
-          <Text style={[styles.headerTitle, { color: theme.text, fontSize: ui.isSmall ? 14.5 : 15.5 }]}>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>
             {existing ? 'Edit Alarm' : 'New Alarm'}
           </Text>
           {!!ringsInText && (
@@ -341,14 +337,26 @@ export default function SetAlarmScreen() {
           style={({ pressed }) => [
             styles.saveBtn,
             {
+              overflow: 'hidden',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.22)',
               backgroundColor: theme.accent,
-              paddingHorizontal: ui.isSmall ? 13 : 15,
-              paddingVertical: ui.isSmall ? 6 : 7,
-              opacity: pressed ? 0.8 : 1,
+              shadowColor: theme.accent,
+              shadowOpacity: 0.48,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 5 },
+              elevation: 6,
+              opacity: pressed ? 0.85 : 1,
             },
           ]}
         >
-          <Text style={[styles.saveText, { color: onAccentInk }]}>Save</Text>
+          <LinearGradient
+            colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <Text style={styles.saveText}>Save</Text>
         </Pressable>
       </View>
 
@@ -356,11 +364,7 @@ export default function SetAlarmScreen() {
         scrollEnabled={!wheelScrolling}
         contentContainerStyle={[
           styles.content,
-          {
-            paddingHorizontal: ui.pad,
-            gap: ui.isSmall ? 10 : 12,
-            paddingBottom: Math.max(insets.bottom, 18) + 28,
-          },
+          { paddingBottom: Math.max(insets.bottom, 20) + 32 },
         ]}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -371,14 +375,28 @@ export default function SetAlarmScreen() {
             styles.card,
             {
               backgroundColor: theme.card,
-              borderColor: `${theme.accent}35`,
+              borderColor: `${theme.accent}42`,
               overflow: 'hidden',
               position: 'relative',
               paddingHorizontal: 0,
-              paddingVertical: 6,
+              paddingVertical: 8,
             },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}1E`, 'transparent', `${theme.accentGradEnd || theme.secondary}12`]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}32`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 20, right: 20, height: 1 }}
+          />
           <TimeWheelPicker
             hour={hour}
             minute={minute}
@@ -458,16 +476,29 @@ export default function SetAlarmScreen() {
                   style={({ pressed }) => [
                     styles.dayBtn,
                     {
+                      overflow: 'hidden',
                       backgroundColor: active ? theme.accent : 'transparent',
-                      borderColor: active ? theme.accent : theme.cardBorder,
-                      opacity: pressed ? 0.6 : 1,
+                      borderColor: active ? 'rgba(255,255,255,0.2)' : theme.cardBorder,
+                      shadowColor: active ? theme.accent : 'transparent',
+                      shadowOpacity: active ? 0.36 : 0,
+                      shadowRadius: 8,
+                      shadowOffset: { width: 0, height: 3 },
+                      opacity: pressed ? 0.65 : 1,
                     },
                   ]}
                 >
+                  {active && (
+                    <LinearGradient
+                      colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  )}
                   <Text
                     style={[
                       styles.dayBtnText,
-                      { color: active ? onAccentInk : theme.textSecondary },
+                      { color: active ? '#FFFFFF' : theme.textSecondary },
                     ]}
                   >
                     {wd.short}
@@ -498,7 +529,7 @@ export default function SetAlarmScreen() {
                   <Text
                     style={[
                       styles.presetText,
-                      { color: active ? onAccentInk : theme.textMuted },
+                      { color: active ? '#FFFFFF' : theme.textMuted },
                     ]}
                   >
                     {preset.label}
@@ -544,8 +575,8 @@ export default function SetAlarmScreen() {
             ]}
           >
             <View style={styles.rowLeft}>
-              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.success}1C`, borderColor: `${theme.success}3A` }]}>
-                <Ionicons name="musical-notes-outline" size={14} color={theme.success} />
+              <View style={[styles.rowIconBadge, { backgroundColor: '#10B9811F', borderColor: '#10B98140' }]}>
+                <Ionicons name="musical-notes-outline" size={15} color="#10B981" />
               </View>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Sound</Text>
             </View>
@@ -607,7 +638,7 @@ export default function SetAlarmScreen() {
                 <Text
                   style={[
                     styles.statusPillText,
-                    { color: hasChallenge ? onAccentInk : theme.textMuted },
+                    { color: hasChallenge ? '#FFFFFF' : theme.textMuted },
                   ]}
                   numberOfLines={1}
                 >
@@ -621,8 +652,8 @@ export default function SetAlarmScreen() {
           {/* Safety Snooze */}
           <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
             <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
-              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.info || theme.accent}1C`, borderColor: `${theme.info || theme.accent}3A` }]}>
-                <Ionicons name="shield-checkmark-outline" size={14} color={theme.info || theme.accent} />
+              <View style={[styles.rowIconBadge, { backgroundColor: '#3B82F61F', borderColor: '#3B82F640' }]}>
+                <Ionicons name="shield-checkmark-outline" size={15} color="#3B82F6" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Safety Snooze on Stop</Text>
@@ -692,7 +723,7 @@ export default function SetAlarmScreen() {
                         <Text
                           style={[
                             styles.segText,
-                            { color: active ? onAccentInk : theme.textSecondary },
+                            { color: active ? '#FFFFFF' : theme.textSecondary },
                           ]}
                         >
                           {Math.round(v * 100)}%
@@ -727,7 +758,7 @@ export default function SetAlarmScreen() {
                         <Text
                           style={[
                             styles.segText,
-                            { color: active ? onAccentInk : theme.textSecondary },
+                            { color: active ? '#FFFFFF' : theme.textSecondary },
                           ]}
                         >
                           {m}m

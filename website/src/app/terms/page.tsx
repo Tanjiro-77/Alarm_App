@@ -227,17 +227,16 @@ export default function TermsPage() {
         }
         .bp-progress-bar {
           height: 100%;
-          background: linear-gradient(90deg, #ff3366, #6366f1, #22d3ee, #34d399);
+          background: var(--gradient-accent-wide);
           transition: width 120ms ease-out;
         }
         .bp-root {
           position: relative;
           min-height: 100vh;
-          background: #06080f;
-          color: #e2e8f0;
+          background: var(--bg);
+          color: var(--text);
           padding: 112px 20px 96px;
           overflow-x: clip;
-          font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         .bp-glow-1, .bp-glow-2, .bp-glow-3 {
           position: fixed;
@@ -252,21 +251,24 @@ export default function TermsPage() {
           transform: translateX(-50%);
           width: 780px;
           height: 420px;
-          background: rgba(99, 102, 241, 0.16);
+          background: var(--accent);
+          opacity: 0.18;
         }
         .bp-glow-2 {
           top: 35%;
           right: -180px;
           width: 380px;
           height: 380px;
-          background: rgba(255, 51, 102, 0.12);
+          background: var(--accent-2);
+          opacity: 0.16;
         }
         .bp-glow-3 {
           bottom: -120px;
           left: -160px;
           width: 380px;
           height: 380px;
-          background: rgba(16, 185, 129, 0.1);
+          background: var(--secondary);
+          opacity: 0.1;
         }
         .bp-container {
           position: relative;
@@ -276,12 +278,13 @@ export default function TermsPage() {
         }
         .bp-hero {
           border-radius: 28px;
-          border: 1px solid rgba(255, 255, 255, 0.09);
-          background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
-          backdrop-filter: blur(20px);
+          border: 1px solid var(--border-strong);
+          background: var(--card-glass);
+          backdrop-filter: blur(22px);
+          -webkit-backdrop-filter: blur(22px);
           padding: 40px;
           margin-bottom: 40px;
-          box-shadow: 0 24px 80px -24px rgba(0, 0, 0, 0.75);
+          box-shadow: var(--shadow-card);
         }
         .bp-hero-top {
           display: flex;
@@ -322,18 +325,18 @@ export default function TermsPage() {
           gap: 8px;
           padding: 8px 14px;
           border-radius: 12px;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          background: rgba(255, 255, 255, 0.04);
-          color: #cbd5e1;
+          border: 1px solid var(--border-strong);
+          background: var(--card);
+          color: var(--text-secondary);
           font-size: 13px;
           font-weight: 500;
           cursor: pointer;
           transition: all 150ms ease;
         }
         .bp-btn:hover {
-          background: rgba(255, 255, 255, 0.1);
-          color: #ffffff;
-          border-color: rgba(255, 255, 255, 0.22);
+          background: var(--accent-soft);
+          color: var(--text);
+          border-color: var(--accent);
         }
         .bp-btn:focus-visible,
         .bp-toc-item:focus-visible,
@@ -344,22 +347,23 @@ export default function TermsPage() {
         }
         .bp-title {
           font-size: clamp(2.25rem, 5vw, 3.75rem);
-          font-weight: 800;
+          font-weight: 700;
           letter-spacing: -0.03em;
           line-height: 1.1;
-          color: #ffffff;
+          color: var(--text);
           margin: 0 0 16px;
         }
         .bp-title-grad {
-          background: linear-gradient(90deg, #ff4d79, #818cf8, #22d3ee);
+          background: var(--gradient-accent-wide);
           -webkit-background-clip: text;
+          background-clip: text;
           -webkit-text-fill-color: transparent;
         }
         .bp-subtitle {
           max-width: 680px;
           font-size: 17px;
           line-height: 1.65;
-          color: #94a3b8;
+          color: var(--text-secondary);
           margin: 0 0 28px;
         }
         .bp-stats {
@@ -370,22 +374,22 @@ export default function TermsPage() {
         }
         .bp-stat-card {
           border-radius: 16px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          background: rgba(0, 0, 0, 0.35);
+          border: 1px solid var(--border);
+          background: var(--surface-sunken);
           padding: 16px 18px;
         }
         .bp-stat-label {
           font-size: 11px;
           text-transform: uppercase;
           letter-spacing: 0.08em;
-          color: #64748b;
+          color: var(--text-muted);
           margin: 0 0 6px;
           font-weight: 600;
         }
         .bp-stat-val {
           font-size: 15px;
           font-weight: 700;
-          color: #f8fafc;
+          color: var(--text);
           margin: 0;
         }
         .bp-search-wrap {
@@ -404,20 +408,20 @@ export default function TermsPage() {
           width: 100%;
           box-sizing: border-box;
           border-radius: 16px;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          background: rgba(0, 0, 0, 0.45);
-          color: #ffffff;
+          border: 1px solid var(--border-strong);
+          background: var(--surface-sunken);
+          color: var(--text);
           font-size: 14px;
           padding: 13px 40px 13px 44px;
           outline: none;
           transition: border-color 150ms ease, box-shadow 150ms ease;
         }
         .bp-search-input::placeholder {
-          color: #64748b;
+          color: var(--text-muted);
         }
         .bp-search-input:focus {
-          border-color: rgba(34, 211, 238, 0.55);
-          box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14);
+          border-color: var(--accent);
+          box-shadow: 0 0 0 3px var(--accent-soft);
         }
         .bp-search-clear {
           position: absolute;
@@ -442,9 +446,11 @@ export default function TermsPage() {
           position: sticky;
           top: 96px;
           border-radius: 20px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          background: rgba(255, 255, 255, 0.025);
-          backdrop-filter: blur(16px);
+          border: 1px solid var(--border-strong);
+          background: var(--card-glass);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+          box-shadow: var(--shadow-card);
           padding: 16px;
         }
         .bp-toc-title {
@@ -481,9 +487,9 @@ export default function TermsPage() {
           color: #f1f5f9;
         }
         .bp-toc-item.active {
-          background: linear-gradient(90deg, rgba(99, 102, 241, 0.22), rgba(34, 211, 238, 0.1));
-          border-color: rgba(34, 211, 238, 0.3);
-          color: #ffffff;
+          background: var(--accent-soft);
+          border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+          color: var(--text);
           font-weight: 600;
         }
         .bp-toc-item.dimmed {
@@ -492,10 +498,10 @@ export default function TermsPage() {
         .bp-toc-num {
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
           font-size: 12px;
-          color: #64748b;
+          color: var(--text-muted);
         }
         .bp-toc-item.active .bp-toc-num {
-          color: #22d3ee;
+          color: var(--accent);
         }
         .bp-mobile-toc {
           display: none;
@@ -509,9 +515,11 @@ export default function TermsPage() {
         .bp-card {
           scroll-margin-top: 96px;
           border-radius: 24px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          background: rgba(255, 255, 255, 0.025);
-          backdrop-filter: blur(16px);
+          border: 1px solid var(--border);
+          background: var(--card-glass);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+          box-shadow: var(--shadow-card);
           padding: 32px;
         }
         .bp-card-head {
@@ -538,13 +546,13 @@ export default function TermsPage() {
         .bp-h2 {
           font-size: 22px;
           font-weight: 700;
-          color: #ffffff;
+          color: var(--text);
           margin: 0;
         }
         .bp-p {
           font-size: 15px;
           line-height: 1.7;
-          color: #cbd5e1;
+          color: var(--text-secondary);
           margin: 0 0 18px;
         }
         .bp-p:last-child {
@@ -596,8 +604,12 @@ export default function TermsPage() {
         .bp-contact-card {
           scroll-margin-top: 96px;
           border-radius: 24px;
-          border: 1px solid rgba(129, 140, 248, 0.3);
-          background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(6, 182, 212, 0.12), rgba(16, 185, 129, 0.1));
+          border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border-strong));
+          background:
+            radial-gradient(90% 90% at 0% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 62%),
+            radial-gradient(90% 90% at 100% 100%, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 62%),
+            var(--card-glass);
+          box-shadow: var(--shadow-card);
           padding: 32px;
         }
         .bp-cta-row {

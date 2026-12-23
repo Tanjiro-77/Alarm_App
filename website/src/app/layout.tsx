@@ -25,7 +25,7 @@ const siteUrl = /^https?:\/\//i.test(rawSiteUrl)
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
 
 export const viewport: Viewport = {
-  themeColor: '#090B10',
+  themeColor: '#0B0E17',
   colorScheme: 'dark light',
   width: 'device-width',
   initialScale: 1,
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     template: '%s | Mornix',
   },
   description:
-    'Wake up refreshed with Mornix for Android. Available on Google Play Store and PhonePe Indus Appstore with 6 wake-up challenges, smart wake windows, Pomodoro focus timer, 90-min sleep cycles, sleep sounds, and wake-up analytics.',
+    'Wake up refreshed with Mornix for Android. Crafted in Celestial Indigo glass with 6 wake-up challenges, 16 alarm & 10 sleep sounds, Pomodoro focus timer, 90-min sleep cycles, wake-up analytics, and 6 handcrafted themes.',
   keywords: [
     'alarm clock',
     'wake up challenge',
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Mornix — Smart Alarm Clock',
     description:
-      'Offline-first alarm clock with 6 wake-up challenges, smart wake windows, focus timer, sleep sounds, and wake-up analytics.',
+      'Offline-first smart alarm clock with 6 wake-up challenges, smart wake windows, focus timer, sleep sounds, wake-up analytics, and 6 themes.',
     url: siteUrl,
     siteName: 'Mornix',
     type: 'website',
@@ -85,13 +85,25 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Mornix',
     description:
-      'Smart alarm clock with 6 wake-up challenges, wake-up analytics, sleep sounds, and focus timer.',
+      'Smart alarm clock with 6 wake-up challenges, wake-up analytics, sleep sounds, focus timer, and 6 themes.',
     images: ['/og-image.png'],
   },
   ...(googleVerification
     ? { verification: { google: googleVerification } }
     : {}),
 }
+
+const themeBootScript = `
+(function(){
+  try {
+    var allowed = ['obsidian','midnight','dusk','graphite','crimson','daylight'];
+    var t = localStorage.getItem('bda-web-theme');
+    if (t && allowed.indexOf(t) !== -1) {
+      document.documentElement.dataset.theme = t;
+    }
+  } catch (e) {}
+})();
+`
 
 export default function RootLayout({
   children,
@@ -100,6 +112,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" data-theme="obsidian" className={ubuntu.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body>
         <a href="#main-content" className="skip-link">
           Skip to main content

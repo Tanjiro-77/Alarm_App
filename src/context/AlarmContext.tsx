@@ -36,7 +36,7 @@ import {
 import { audioEngine } from '../services/audioEngine';
 import { DEFAULT_WORLD_CITY_IDS } from '../constants/worldCities';
 import { applySmartAlarmTime, getUpcomingOccurrences } from '../utils/time';
-import { trackEvent } from '../services/telemetry';
+import { initTelemetry, setTelemetryEnabled, trackEvent } from '../services/telemetry';
 
 let Notifications: any = null;
 try {
@@ -141,6 +141,8 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
   snoozeTrackerRef.current = snoozeTracker;
   const timersRef = useRef<Timer[]>(timers);
   timersRef.current = timers;
+  const worldCityIdsRef = useRef<WorldCityId[]>(worldCityIds);
+  worldCityIdsRef.current = worldCityIds;
   const dismissActiveAlarmRef = useRef<((alarm: Alarm) => Promise<void>) | null>(null);
 
   const updateSnoozeTracker = useCallback((updater: (prev: Record<string, number>) => Record<string, number>) => {
@@ -220,7 +222,11 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     setHistory(loadedHistory);
     historyRef.current = loadedHistory;
     setWorldCityIds(loadedCities);
+    worldCityIdsRef.current = loadedCities;
     setTimers(loadedTimers);
+    timersRef.current = loadedTimers;
+
+    initTelemetry({ analyticsEnabled: Boolean(loadedSettings.analyticsEnabled) });
 
     if (rawTracker) {
       try {
@@ -684,9 +690,13 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
 
   const updateSettings = useCallback(
     async (partial) => {
-      const next = { ...settings, ...partial };
+      const next = { ...settingsRef.current, ...partial };
+      settingsRef.current = next;
       setSettings(next);
       await saveSettings(next);
+      if (partial.analyticsEnabled !== undefined) {
+        setTelemetryEnabled(Boolean(next.analyticsEnabled));
+      }
       if (
         partial.bedtimeReminderEnabled !== undefined ||
         partial.bedtimeHour !== undefined ||
@@ -708,24 +718,27 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         );
       }
     },
-    [settings]
+    []
   );
 
   const toggleWorldCity = useCallback(
     async (cityId) => {
       haptic('light');
-      const exists = worldCityIds.includes(cityId);
+      const currentCities = worldCityIdsRef.current;
+      const exists = currentCities.includes(cityId);
       const next = exists
-        ? worldCityIds.filter((id) => id !== cityId)
-        : [...worldCityIds, cityId];
+        ? currentCities.filter((id) => id !== cityId)
+        : [...currentCities, cityId];
+      worldCityIdsRef.current = next;
       setWorldCityIds(next);
       await saveWorldCityIds(next);
     },
-    [haptic, worldCityIds]
+    [haptic]
   );
 
   // Timers CRUD
   const persistTimers = useCallback(async (next) => {
+    timersRef.current = next;
     setTimers(next);
     await saveTimers(next);
   }, []);
@@ -742,9 +755,9 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         endAt: null,
         completed: false,
       };
-      await persistTimers([newTimer, ...timers]);
+      await persistTimers([newTimer, ...timersRef.current]);
     },
-    [haptic, persistTimers, timers]
+    [haptic, persistTimers]
   );
 
   const toggleTimer = useCallback(
@@ -753,7 +766,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       await audioEngine.stopAlarmSound();
       const nowMs = Date.now();
       const next = await Promise.all(
-        timers.map(async (t) => {
+        timersRef.current.map(async (t) => {
           if (t.id !== id) return t;
           if (t.running) {
             await cancelTimerNotification(t.id);
@@ -773,7 +786,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       );
       await persistTimers(next);
     },
-    [haptic, persistTimers, timers]
+    [haptic, persistTimers]
   );
 
   const resetTimer = useCallback(
@@ -781,14 +794,14 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       haptic('light');
       await audioEngine.stopAlarmSound();
       await cancelTimerNotification(id);
-      const next = timers.map((t) =>
+      const next = timersRef.current.map((t) =>
         t.id === id
           ? { ...t, running: false, endAt: null, completed: false, remainingSeconds: t.totalSeconds }
           : t
       );
       await persistTimers(next);
     },
-    [haptic, persistTimers, timers]
+    [haptic, persistTimers]
   );
 
   const addMinuteToTimer = useCallback(
@@ -796,7 +809,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       haptic('light');
       const nowMs = Date.now();
       const next = await Promise.all(
-        timers.map(async (t) => {
+        timersRef.current.map(async (t) => {
           if (t.id !== id) return t;
           const nextRem = t.remainingSeconds + 60;
           const nextTotal = Math.max(t.totalSeconds, nextRem);
@@ -815,16 +828,16 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       );
       await persistTimers(next);
     },
-    [haptic, persistTimers, timers]
+    [haptic, persistTimers]
   );
 
   const deleteTimer = useCallback(
     async (id) => {
       haptic('warning');
       await cancelTimerNotification(id);
-      await persistTimers(timers.filter((t) => t.id !== id));
+      await persistTimers(timersRef.current.filter((t) => t.id !== id));
     },
-    [haptic, persistTimers, timers]
+    [haptic, persistTimers]
   );
 
   const setAllAlarmsEnabled = useCallback(
@@ -870,8 +883,11 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     setSettings(DEFAULT_SETTINGS);
     historyRef.current = [];
     setHistory([]);
+    timersRef.current = [];
     setTimers([]);
+    worldCityIdsRef.current = DEFAULT_WORLD_CITY_IDS;
     setWorldCityIds(DEFAULT_WORLD_CITY_IDS);
+    setTelemetryEnabled(false);
     setActiveSnooze(null);
     setActiveRingingAlarm(null);
     snoozeTrackerRef.current = {};

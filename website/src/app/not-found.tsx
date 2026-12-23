@@ -11,15 +11,13 @@ export default function NotFound() {
       <style>{`
         .bnf-root {
           position: relative;
-          min-height: 78vh;
+          min-height: 82vh;
           display: flex;
           align-items: center;
           justify-content: center;
-          background: #06080f;
-          color: #e2e8f0;
+          color: var(--text);
           padding: 120px 20px 96px;
           overflow: clip;
-          font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         .bnf-glow-1, .bnf-glow-2 {
           position: fixed;
@@ -34,14 +32,16 @@ export default function NotFound() {
           transform: translateX(-50%);
           width: 640px;
           height: 360px;
-          background: rgba(99, 102, 241, 0.16);
+          background: var(--accent);
+          opacity: 0.22;
         }
         .bnf-glow-2 {
           bottom: -140px;
           right: -120px;
-          width: 380px;
-          height: 380px;
-          background: rgba(255, 59, 92, 0.12);
+          width: 400px;
+          height: 400px;
+          background: var(--accent-2);
+          opacity: 0.2;
         }
         .bnf-card {
           position: relative;
@@ -49,46 +49,54 @@ export default function NotFound() {
           width: 100%;
           max-width: 540px;
           border-radius: 28px;
-          border: 1px solid rgba(255, 255, 255, 0.09);
-          background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
-          backdrop-filter: blur(20px);
+          border: 1px solid var(--border-strong);
+          background: var(--card-glass);
+          backdrop-filter: blur(22px);
+          -webkit-backdrop-filter: blur(22px);
           padding: 44px 36px;
           text-align: center;
-          box-shadow: 0 24px 80px -24px rgba(0, 0, 0, 0.75);
+          box-shadow: var(--shadow-card);
+          overflow: hidden;
+        }
+        .bnf-card::before {
+          content: "";
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 3px;
+          background: var(--gradient-accent);
         }
         .bnf-icon-wrap {
           width: 68px;
           height: 68px;
           border-radius: 20px;
-          border: 1px solid rgba(129, 140, 248, 0.3);
-          background: rgba(99, 102, 241, 0.14);
-          color: #a5b4fc;
+          border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+          background: var(--accent-soft);
+          color: var(--accent);
           display: inline-flex;
           align-items: center;
           justify-content: center;
           margin-bottom: 20px;
         }
         .bnf-code {
-          font-size: clamp(3.5rem, 8vw, 5rem);
-          font-weight: 800;
+          font-size: clamp(3.5rem, 8vw, 5.2rem);
+          font-weight: 700;
           letter-spacing: -0.04em;
           line-height: 1;
-          margin: 0 0 12px;
-          background: linear-gradient(90deg, #ff4d79, #818cf8, #22d3ee);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
+          margin-bottom: 12px;
         }
         .bnf-title {
           font-size: clamp(1.4rem, 3vw, 1.85rem);
           font-weight: 700;
           letter-spacing: -0.02em;
-          color: #ffffff;
-          margin: 0 0 12px;
+          color: var(--text);
+          margin-bottom: 12px;
         }
         .bnf-sub {
           font-size: 15.5px;
           line-height: 1.65;
-          color: #94a3b8;
+          color: var(--text-secondary);
           margin: 0 auto 28px;
           max-width: 410px;
         }
@@ -99,50 +107,10 @@ export default function NotFound() {
           justify-content: center;
           gap: 12px;
         }
-        .bnf-btn-primary {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          min-width: 156px;
-          padding: 12px 22px;
-          border-radius: 14px;
-          background: linear-gradient(90deg, #ff3b5c, #f43f5e);
-          color: #ffffff;
-          font-size: 14px;
-          font-weight: 700;
-          text-decoration: none;
-          transition: opacity 150ms ease, transform 150ms ease;
-        }
-        .bnf-btn-primary:hover {
-          opacity: 0.92;
-          transform: translateY(-1px);
-        }
-        .bnf-btn-secondary {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          min-width: 156px;
-          padding: 12px 22px;
-          border-radius: 14px;
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          background: rgba(255, 255, 255, 0.04);
-          color: #e2e8f0;
-          font-size: 14px;
-          font-weight: 600;
-          text-decoration: none;
-          transition: background 150ms ease, border-color 150ms ease;
-        }
-        .bnf-btn-secondary:hover {
-          background: rgba(255, 255, 255, 0.1);
-          border-color: rgba(255, 255, 255, 0.24);
-          color: #ffffff;
-        }
         .bnf-links {
           margin-top: 26px;
           padding-top: 20px;
-          border-top: 1px solid rgba(255, 255, 255, 0.08);
+          border-top: 1px solid var(--border);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -150,27 +118,15 @@ export default function NotFound() {
           font-size: 13px;
         }
         .bnf-link {
-          color: #94a3b8;
-          text-decoration: none;
+          color: var(--text-secondary);
           transition: color 150ms ease;
         }
         .bnf-link:hover {
-          color: #67e8f9;
-        }
-        .bnf-btn-primary:focus-visible,
-        .bnf-btn-secondary:focus-visible,
-        .bnf-link:focus-visible {
-          outline: 2px solid #22d3ee;
-          outline-offset: 2px;
+          color: var(--accent);
         }
         @media (max-width: 520px) {
-          .bnf-card {
-            padding: 32px 22px;
-          }
-          .bnf-btn-primary,
-          .bnf-btn-secondary {
-            width: 100%;
-          }
+          .bnf-card { padding: 32px 22px; }
+          .bnf-actions .bda-btn { width: 100%; }
         }
       `}</style>
 
@@ -180,23 +136,14 @@ export default function NotFound() {
 
         <section className="bnf-card" aria-labelledby="not-found-heading">
           <div className="bnf-icon-wrap" aria-hidden="true">
-            <svg
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
               <line x1="12" y1="8" x2="12" y2="12" />
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
           </div>
 
-          <p className="bnf-code" aria-hidden="true">
+          <p className="bnf-code bda-text-gradient" aria-hidden="true">
             404
           </p>
           <h1 id="not-found-heading" className="bnf-title">
@@ -208,37 +155,18 @@ export default function NotFound() {
           </p>
 
           <div className="bnf-actions">
-            <Link href="/" className="bnf-btn-primary">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M19 12H5M12 19l-7-7 7-7" />
-              </svg>
+            <Link href="/" className="bda-btn bda-btn-primary">
               Go Home
             </Link>
-            <Link href="/#download" className="bnf-btn-secondary">
+            <Link href="/#download" className="bda-btn bda-btn-ghost">
               Download App
             </Link>
           </div>
 
           <nav className="bnf-links" aria-label="Helpful links">
-            <Link href="/privacy" className="bnf-link">
-              Privacy Policy
-            </Link>
-            <span style={{ color: '#334155' }} aria-hidden="true">
-              •
-            </span>
-            <Link href="/terms" className="bnf-link">
-              Terms of Service
-            </Link>
+            <Link href="/privacy" className="bnf-link">Privacy Policy</Link>
+            <span style={{ color: 'var(--text-muted)' }} aria-hidden="true">•</span>
+            <Link href="/terms" className="bnf-link">Terms of Service</Link>
           </nav>
         </section>
       </main>

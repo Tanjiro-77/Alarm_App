@@ -24,8 +24,8 @@ import { showAlert } from '../AppAlert';
 
 const STORAGE_KEY = '@mornix_qr_codes_v1';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const QR_ACCENT = '#82B3A8';
-const SCAN_SIZE = 188;
+const QR_ACCENT = '#10B981';
+const SCAN_SIZE = 212;
 
 export default function QRCodeChallenge({ onComplete, theme, onTick }) {
   const insets = useSafeAreaInsets();
@@ -230,7 +230,7 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
           ]}
         >
           <LinearGradient
-            colors={['#82B3A8', '#7FAAB8']}
+            colors={['#10B981', '#06B6D4']}
             style={styles.iconBadge}
           >
             <Ionicons name="camera" size={28} color="#FFFFFF" />
@@ -249,7 +249,7 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
             ]}
           >
             <LinearGradient
-              colors={['#82B3A8', '#7FAAB8']}
+              colors={['#10B981', '#06B6D4']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.permissionBtnGrad}
@@ -371,7 +371,7 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
               ]}
             >
               <LinearGradient
-                colors={['#82B3A8', '#7FAAB8']}
+                colors={['#10B981', '#06B6D4']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.webTestBtnGrad}

@@ -10,19 +10,19 @@ const ITEMS = [
   'Smart Wake Window',
   'Pomodoro Focus Timer',
   '90-Min Sleep Cycles',
-  '10 Sleep Sounds',
+  '10 Ambient Sleep Sounds',
   '16 Alarm Sounds',
   'Custom Sound Import',
-  'OLED Nightstand',
+  'Nightstand Bedside Clock',
   'Wake Stats & Streaks',
   'Stopwatch & World Clock',
   'JSON Backup & Restore',
-  '4 OLED Themes',
+  '6 Handcrafted Themes',
+  'Celestial Indigo Glass',
   'Quick Alarm Templates',
   'Enable / Disable All',
   'Pull-to-Sync Alarms',
-  'Default Ringtone & Snooze',
-  'Clear History & Reset',
+  'Keyless Local Weather',
   '100% Offline-First',
 ]
 
@@ -37,26 +37,25 @@ export default function Marquee() {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 34,
-              fontSize: 12,
+              gap: 10,
+              fontSize: 11.5,
               fontWeight: 700,
-              letterSpacing: '0.1em',
+              letterSpacing: '0.11em',
               textTransform: 'uppercase',
               color: 'var(--text-secondary)',
               whiteSpace: 'nowrap',
             }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-              <span
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 9999,
-                  background: 'var(--accent)',
-                }}
-              />
-              {label}
-            </span>
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 9999,
+                background: idx % 3 === 0 ? 'var(--accent)' : idx % 3 === 1 ? 'var(--accent-2)' : 'var(--secondary)',
+                boxShadow: idx % 3 === 0 ? '0 0 10px var(--accent-glow)' : 'none',
+              }}
+            />
+            {label}
           </span>
         ))}
       </div>

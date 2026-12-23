@@ -32,7 +32,7 @@ try {
 
 const STORAGE_KEY = '@mornix_nfc_tags_v1';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const NFC_ACCENT = '#86B4DC';
+const NFC_ACCENT = '#06B6D4';
 
 const extractTagId = (tag) => {
   if (!tag) return '';
@@ -325,7 +325,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
           ]}
         >
           <LinearGradient
-            colors={['#86B4DC', '#7DA4E8']}
+            colors={['#06B6D4', '#3B82F6']}
             style={styles.iconWrapper}
           >
             <Ionicons name="radio" size={34} color="#FFFFFF" />
@@ -353,7 +353,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
               ]}
             >
               <LinearGradient
-                colors={['#86B4DC', '#7DA4E8']}
+                colors={['#06B6D4', '#3B82F6']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.retryBtnGrad}
@@ -370,7 +370,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
               ]}
             >
               <LinearGradient
-                colors={['#86B4DC', '#7DA4E8']}
+                colors={['#06B6D4', '#3B82F6']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.retryBtnGrad}
@@ -403,7 +403,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
           <View
             style={[
               styles.statusDot,
-              { backgroundColor: isScanning ? NFC_ACCENT : isEnabled ? '#82B3A8' : '#D9B28A' },
+              { backgroundColor: isScanning ? NFC_ACCENT : isEnabled ? '#10B981' : '#F59E0B' },
             ]}
           />
           <Text style={[styles.statusPillText, { color: theme.textSecondary }]}>
@@ -439,7 +439,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
             style={[
               styles.radarWave,
               {
-                borderColor: '#7DA4E8',
+                borderColor: '#3B82F6',
                 opacity: waveAnim2.interpolate({
                   inputRange: [0, 1],
                   outputRange: [isScanning ? 0.55 : 0.22, 0],
@@ -474,7 +474,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
             ]}
           >
             <LinearGradient
-              colors={isScanning ? ['#86B4DC', '#7DA4E8'] : ['#1E293B', '#0F172A']}
+              colors={isScanning ? ['#06B6D4', '#3B82F6'] : ['#1E293B', '#0F172A']}
               style={styles.nfcIcon}
             >
               <Ionicons
@@ -531,7 +531,7 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
           ]}
         >
           <LinearGradient
-            colors={isScanning ? ['#D4848B', '#C9787F'] : ['#86B4DC', '#7DA4E8']}
+            colors={isScanning ? ['#EF4444', '#F43F5E'] : ['#06B6D4', '#3B82F6']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.mainActionBtn}

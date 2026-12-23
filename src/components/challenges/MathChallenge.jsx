@@ -21,8 +21,8 @@ const KEYPAD_ROWS = [
   ['C', '0', '⌫'],
 ];
 
-const MATH_ACCENT = '#7DA4E8';
-const MATH_GRAD = ['#7DA4E8', '#949AE0'];
+const MATH_ACCENT = '#5B8DEF';
+const MATH_GRAD = ['#5B8DEF', '#8B7EF8'];
 
 export default function MathChallenge({
   difficulty = 'Medium',
@@ -173,9 +173,9 @@ export default function MathChallenge({
   const canSubmit = Boolean(inputValue) && !showSuccess;
   const accentColor =
     feedbackState === 'correct'
-      ? theme.success || '#82B3A8'
+      ? theme.success || '#10B981'
       : feedbackState === 'wrong'
-      ? theme.danger || '#D4848B'
+      ? theme.danger || '#EF4444'
       : MATH_ACCENT;
 
   return (
@@ -205,7 +205,7 @@ export default function MathChallenge({
                 styles.stepSegment,
                 {
                   backgroundColor: done
-                    ? theme.success || '#82B3A8'
+                    ? theme.success || '#10B981'
                     : active
                     ? MATH_ACCENT
                     : 'rgba(148,163,184,0.2)',
@@ -244,9 +244,9 @@ export default function MathChallenge({
               {
                 color:
                   feedbackState === 'wrong'
-                    ? theme.danger || '#D4848B'
+                    ? theme.danger || '#EF4444'
                     : feedbackState === 'correct'
-                    ? theme.success || '#82B3A8'
+                    ? theme.success || '#10B981'
                     : theme.textMuted,
               },
             ]}
@@ -262,10 +262,10 @@ export default function MathChallenge({
         </View>
 
         <View style={styles.problemDisplay}>
-          <Text style={[styles.problemText, { color: theme.text, fontSize: ui.isSmall ? 34 : 42 }]}>
+          <Text style={[styles.problemText, { color: theme.text }]}>
             {currentProblem?.question || '—'}
           </Text>
-          <Text style={[styles.equalsText, { color: accentColor, fontSize: ui.isSmall ? 26 : 30 }]}>=</Text>
+          <Text style={[styles.equalsText, { color: accentColor }]}>=</Text>
         </View>
 
         {/* Integrated Answer Slot */}
@@ -322,37 +322,36 @@ export default function MathChallenge({
                     styles.key,
                     {
                       height: ui.keypadHeight,
-                      borderRadius: ui.isSmall ? 14 : 17,
                       backgroundColor: isClear
-                        ? 'rgba(217,178,138,0.14)'
+                        ? 'rgba(245,158,11,0.16)'
                         : isBack
-                        ? 'rgba(212,132,139,0.14)'
+                        ? 'rgba(239,68,68,0.14)'
                         : theme.card,
                       borderColor: isClear
-                        ? 'rgba(217,178,138,0.36)'
+                        ? 'rgba(245,158,11,0.45)'
                         : isBack
-                        ? 'rgba(212,132,139,0.36)'
+                        ? 'rgba(239,68,68,0.42)'
                         : pressed
-                        ? `${MATH_ACCENT}77`
+                        ? `${MATH_ACCENT}88`
                         : theme.cardBorder,
-                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                      transform: [{ scale: pressed ? 0.92 : 1 }],
                     },
                   ]}
-                  android_ripple={{ color: `${MATH_ACCENT}30` }}
+                  android_ripple={{ color: `${MATH_ACCENT}38` }}
                 >
                   {isBack ? (
                     <Ionicons
                       name="backspace"
-                      size={ui.isSmall ? 19 : 21}
-                      color="#D4848B"
+                      size={22}
+                      color="#F87171"
                     />
                   ) : (
                     <Text
                       style={[
                         styles.keyText,
                         {
-                          color: isClear ? '#D9B28A' : theme.text,
-                          fontSize: isAction ? (ui.isSmall ? 17 : 19) : (ui.isSmall ? 21 : 24),
+                          color: isClear ? '#FBBF24' : theme.text,
+                          fontSize: isAction ? 20 : 25,
                         },
                       ]}
                     >
@@ -385,18 +384,18 @@ export default function MathChallenge({
         ]}
       >
         <LinearGradient
-          colors={showSuccess ? [theme.success || '#82B3A8', theme.success || '#82B3A8'] : MATH_GRAD}
+          colors={showSuccess ? [theme.success || '#10B981', '#059669'] : MATH_GRAD}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={[styles.submitGrad, { height: ui.isSmall ? 46 : 52 }]}
+          style={styles.submitGrad}
         >
-          <Text style={[styles.submitBtnText, { color: '#0F1420', fontSize: ui.isSmall ? 14 : 15 }]}>
+          <Text style={styles.submitBtnText}>
             {isLastProblem ? 'Unlock & Dismiss' : 'Check Answer'}
           </Text>
           <Ionicons
             name={isLastProblem ? 'checkmark-circle' : 'arrow-forward'}
-            size={18}
-            color="#0F1420"
+            size={19}
+            color="#FFFFFF"
           />
         </LinearGradient>
       </Pressable>
@@ -411,13 +410,13 @@ export default function MathChallenge({
             style={[
               styles.successBurst,
               {
-                backgroundColor: `${theme.success || '#82B3A8'}26`,
-                borderColor: `${theme.success || '#82B3A8'}66`,
+                backgroundColor: `${theme.success || '#10B981'}26`,
+                borderColor: `${theme.success || '#10B981'}66`,
                 transform: [{ scale: successScale }],
               },
             ]}
           >
-            <Ionicons name="checkmark-circle" size={78} color={theme.success || '#82B3A8'} />
+            <Ionicons name="checkmark-circle" size={78} color={theme.success || '#10B981'} />
           </Animated.View>
           <Text style={[styles.successTitle, { color: '#FFFFFF' }]}>
             Brain Online!

@@ -25,19 +25,19 @@ const alertQueue = [];
 
 const DEFAULT_THEME = {
   isDark: true,
-  bg: '#13161E',
-  bgSecondary: '#181C26',
-  card: '#1D222E',
-  cardElevated: '#252C3B',
-  cardBorder: 'rgba(214,224,245,0.08)',
-  text: '#E4E8F0',
-  textSecondary: '#9BA5B8',
-  textMuted: '#667085',
-  textOnAccent: '#0F1420',
-  accent: '#7DA4E8',
-  secondary: '#D9B28A',
-  success: '#82B3A8',
-  danger: '#D4848B',
+  bg: '#0B0E17',
+  bgSecondary: '#101522',
+  card: '#141A29',
+  cardElevated: '#1B2336',
+  cardBorder: 'rgba(148,174,232,0.12)',
+  text: '#F1F5FC',
+  textSecondary: '#9FB0CC',
+  textMuted: '#64748E',
+  accent: '#5B8DEF',
+  accentGradEnd: '#8B7EF8',
+  secondary: '#F0B262',
+  success: '#4CC39B',
+  danger: '#F06A7E',
 };
 
 function triggerHaptic(kind) {
@@ -86,11 +86,11 @@ function resolveVisuals(entry, theme) {
   }
 
   if (tone === 'danger') {
-    const color = theme.danger || '#D4848B';
+    const color = theme.danger || '#EF4444';
     return {
       tone,
       color,
-      gradient: [color, color],
+      gradient: ['#FB7185', '#DC2626'],
       tag: hasDestructive ? 'CONFIRM ACTION' : 'ATTENTION',
       icon: entry.icon || (hasDestructive ? 'trash-outline' : 'alert-circle-outline'),
       useLogo: false,
@@ -98,11 +98,11 @@ function resolveVisuals(entry, theme) {
   }
 
   if (tone === 'success') {
-    const color = theme.success || '#82B3A8';
+    const color = theme.success || '#10B981';
     return {
       tone,
       color,
-      gradient: [color, color],
+      gradient: ['#34D399', '#059669'],
       tag: 'ALL SET',
       icon: entry.icon || 'checkmark-circle-outline',
       useLogo: false,
@@ -110,22 +110,22 @@ function resolveVisuals(entry, theme) {
   }
 
   if (tone === 'warning') {
-    const color = theme.secondary || '#D9B28A';
+    const color = theme.secondary || '#F59E0B';
     return {
       tone,
       color,
-      gradient: [color, color],
+      gradient: ['#FBBF24', '#D97706'],
       tag: 'HEADS UP',
       icon: entry.icon || 'shield-outline',
       useLogo: false,
     };
   }
 
-  const accent = theme.accent || '#7DA4E8';
+  const accent = theme.accent || '#5B8DEF';
   return {
     tone: 'accent',
     color: accent,
-    gradient: [accent, accent],
+    gradient: [accent, theme.accentGradEnd || theme.secondary || accent],
     tag: 'MORNIX',
     icon: entry.icon || null,
     useLogo: !entry.icon,
@@ -289,11 +289,10 @@ export function AlertContainer({ theme }) {
       ? [buttons[1], buttons[0]]
       : buttons;
 
-  const surfaceBg = t.cardElevated || t.card || (t.isDark ? '#1D222E' : '#F8F6F2');
-  const cancelBg = t.isDark ? 'rgba(214,224,245,0.06)' : 'rgba(34,38,48,0.05)';
-  const cancelBorder = t.cardBorder;
-  const rimColor = t.rim || (t.isDark ? 'rgba(220,230,250,0.09)' : 'rgba(34,38,48,0.06)');
-  const onAccentText = t.textOnAccent || (t.isDark ? '#0F1420' : '#F8F6F2');
+  const surfaceBg = t.isDark ? '#121622' : '#FFFFFF';
+  const cancelBg = t.isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)';
+  const cancelBorder = t.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.10)';
+  const rimColor = t.isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.08)';
 
   const handleBackdropPress = () => {
     if (!current.cancelable) return;
@@ -336,7 +335,7 @@ export function AlertContainer({ theme }) {
     }
 
     if (isMenuLayout) {
-      const optionColor = isDestructive ? t.danger || '#D4848B' : visuals.color;
+      const optionColor = isDestructive ? t.danger || '#EF4444' : visuals.color;
       return (
         <Pressable
           key={`${idx}-${label}`}
@@ -363,8 +362,8 @@ export function AlertContainer({ theme }) {
       );
     }
 
-    const gradColors = isDestructive ? [t.danger || '#D4848B', t.danger || '#D4848B'] : visuals.gradient;
-    const shadowCol = isDestructive ? t.danger || '#D4848B' : visuals.color;
+    const gradColors = isDestructive ? ['#FB7185', '#DC2626'] : visuals.gradient;
+    const shadowCol = isDestructive ? '#EF4444' : visuals.color;
 
     return (
       <Pressable
@@ -388,7 +387,7 @@ export function AlertContainer({ theme }) {
           end={{ x: 1, y: 0 }}
           style={styles.btnGradientFill}
         >
-          <Text style={[styles.btnPrimaryText, { color: onAccentText }]} numberOfLines={1}>
+          <Text style={[styles.btnPrimaryText, { color: '#FFFFFF' }]} numberOfLines={1}>
             {label}
           </Text>
         </LinearGradient>
@@ -543,106 +542,110 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 326,
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingHorizontal: 18,
-    paddingTop: 22,
-    paddingBottom: 18,
+    maxWidth: 348,
+    borderRadius: 30,
+    borderWidth: 1.25,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 20,
     alignItems: 'center',
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#05070D',
-    shadowOpacity: 0.35,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.55,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: 16 },
+    elevation: 22,
   },
   topStrip: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: 3,
+    height: 3.5,
   },
   innerRim: {
     position: 'absolute',
-    top: 3,
+    top: 3.5,
     left: 34,
     right: 34,
     height: StyleSheet.hairlineWidth,
   },
   medallionHalo: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
+    width: 74,
+    height: 74,
+    borderRadius: 24,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   medallionCore: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
+    width: 56,
+    height: 56,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
   medallionLogo: {
     width: '100%',
     height: '100%',
   },
   tagPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 3.5,
     borderRadius: 999,
     borderWidth: 1,
-    marginBottom: 8,
+    marginBottom: 9,
   },
   tagText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 9,
-    letterSpacing: 1.1,
+    fontSize: 9.5,
+    letterSpacing: 1.2,
   },
   title: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 17,
+    fontSize: 19,
     textAlign: 'center',
-    letterSpacing: -0.2,
-    marginBottom: 5,
+    letterSpacing: -0.3,
+    marginBottom: 6,
   },
   messageScroll: {
     width: '100%',
-    maxHeight: 150,
+    maxHeight: 160,
   },
   messageContent: {
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
   },
   message: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 13.5,
+    lineHeight: 20,
     textAlign: 'center',
   },
   actionsWrap: {
     width: '100%',
-    marginTop: 18,
+    marginTop: 22,
   },
   menuScroll: {
     width: '100%',
-    maxHeight: 250,
-    marginTop: 14,
+    maxHeight: 260,
+    marginTop: 18,
   },
   btnRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   btnStack: {
     flexDirection: 'column',
-    gap: 8,
+    gap: 10,
   },
   btnFlex: {
     flex: 1,
@@ -651,31 +654,35 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   btnPill: {
-    height: 43,
+    height: 48,
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   btnCancelText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontSize: 14,
   },
   btnGradientOuter: {
-    height: 43,
+    height: 48,
     borderRadius: 999,
     overflow: 'hidden',
+    shadowOpacity: 0.36,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 6,
   },
   btnGradientFill: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
   },
   btnPrimaryText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 13,
+    fontSize: 14,
     letterSpacing: 0.15,
   },
 });

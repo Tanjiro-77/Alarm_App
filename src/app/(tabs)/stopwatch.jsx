@@ -9,28 +9,6 @@ import { useAlarmStore } from '../../context/AlarmContext';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatStopwatch } from '../../utils/time';
 
-const DIAL_SIZE = 228;
-const CX = DIAL_SIZE / 2;
-const CY = DIAL_SIZE / 2;
-const RADIUS = DIAL_SIZE / 2 - 10;
-
-// Pre-compute static tick geometry once so 45ms ticks don't redo trig math
-const DIAL_TICKS = Array.from({ length: 60 }, (_, i) => {
-  const deg = i * 6;
-  const isMajor = deg % 30 === 0;
-  const rad = ((deg - 90) * Math.PI) / 180;
-  const inner = RADIUS - (isMajor ? 10 : 5);
-  const outer = RADIUS - 2;
-  return {
-    deg,
-    isMajor,
-    x1: CX + Math.cos(rad) * inner,
-    y1: CY + Math.sin(rad) * inner,
-    x2: CX + Math.cos(rad) * outer,
-    y2: CY + Math.sin(rad) * outer,
-  };
-});
-
 export default function StopwatchTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -119,26 +97,46 @@ export default function StopwatchTabScreen() {
     ? `Paused · ${laps.length} ${laps.length === 1 ? 'lap' : 'laps'}`
     : 'Ready';
 
-  const dockHeight = Math.max(insets.bottom, ui.isSmall ? 6 : 10) + ui.dockHeight;
-  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
-  const dialScale = ui.dialSize / DIAL_SIZE;
+  const dockHeight = Math.max(insets.bottom, 10) + ui.dockHeight;
+  const liveDialSize = ui.dialSize;
+  const liveCx = liveDialSize / 2;
+  const liveCy = liveDialSize / 2;
+  const liveRadius = liveDialSize / 2 - 10;
+  const liveTicks = useMemo(
+    () =>
+      Array.from({ length: 60 }, (_, i) => {
+        const deg = i * 6;
+        const isMajor = deg % 30 === 0;
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const inner = liveRadius - (isMajor ? 10 : 5);
+        const outer = liveRadius - 2;
+        return {
+          deg,
+          isMajor,
+          x1: liveCx + Math.cos(rad) * inner,
+          y1: liveCy + Math.sin(rad) * inner,
+          x2: liveCx + Math.cos(rad) * outer,
+          y2: liveCy + Math.sin(rad) * outer,
+        };
+      }),
+    [liveCx, liveCy, liveRadius]
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}14`, 'transparent']}
+        colors={[`${theme.accent}1C`, 'transparent']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 150 : 190 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
       />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            gap: ui.gap,
-            paddingTop: Math.max(insets.top, 10) + (ui.isSmall ? 8 : 12),
-            paddingBottom: dockHeight + 22,
+            paddingTop: Math.max(insets.top, 12) + 14,
+            paddingBottom: dockHeight + 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -149,7 +147,7 @@ export default function StopwatchTabScreen() {
       >
         {/* Header */}
         <View style={styles.headerRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable
               onPress={() => {
                 haptic('light');
@@ -161,9 +159,9 @@ export default function StopwatchTabScreen() {
               accessibilityLabel="Go back"
               style={({ pressed }) => [
                 {
-                  width: ui.iconBtn,
-                  height: ui.iconBtn,
-                  borderRadius: 11,
+                  width: 36,
+                  height: 36,
+                  borderRadius: 12,
                   borderWidth: 1,
                   borderColor: theme.cardBorder,
                   backgroundColor: theme.card,
@@ -173,7 +171,7 @@ export default function StopwatchTabScreen() {
                 },
               ]}
             >
-              <Ionicons name="chevron-back" size={18} color={theme.text} />
+              <Ionicons name="chevron-back" size={19} color={theme.text} />
             </Pressable>
             <View>
               <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Chronograph</Text>
@@ -190,11 +188,11 @@ export default function StopwatchTabScreen() {
             styles.dialSection,
             {
               backgroundColor: theme.card,
-              borderColor: running ? `${theme.accent}3C` : theme.cardBorder,
+              borderColor: running ? `${theme.accent}44` : theme.cardBorder,
               borderWidth: 1,
-              borderRadius: ui.cardRadius + 2,
-              paddingVertical: ui.isSmall ? 16 : 22,
-              paddingHorizontal: ui.isSmall ? 14 : 18,
+              borderRadius: 26,
+              paddingVertical: 24,
+              paddingHorizontal: 18,
               overflow: 'hidden',
               position: 'relative',
             },
@@ -202,31 +200,42 @@ export default function StopwatchTabScreen() {
         >
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}12`, 'transparent']}
+            colors={[`${theme.accent}24`, `${theme.accentGradEnd || theme.secondary}0E`, 'transparent']}
             start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 0.85 }}
+            end={{ x: 0.5, y: 0.9 }}
             style={StyleSheet.absoluteFill}
           />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}36`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1 }}
+          />
           <View
-            style={[
-              styles.dialWrap,
-              {
-                width: ui.dialSize,
-                height: ui.dialSize,
-                transform: [{ scale: dialScale }],
-              },
-            ]}
-          >
-            <Svg width={DIAL_SIZE} height={DIAL_SIZE}>
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -50,
+              right: -44,
+              width: 146,
+              height: 146,
+              borderRadius: 73,
+              backgroundColor: theme.accent,
+              opacity: 0.14,
+            }}
+          />
+          <View style={styles.dialWrap}>
+            <Svg width={liveDialSize} height={liveDialSize}>
               <Circle
-                cx={CX}
-                cy={CY}
-                r={RADIUS}
+                cx={liveCx}
+                cy={liveCy}
+                r={liveRadius}
                 stroke={theme.cardBorder}
                 strokeWidth={1}
                 fill="none"
               />
-              {DIAL_TICKS.map((t) => (
+              {liveTicks.map((t) => (
                 <Line
                   key={t.deg}
                   x1={t.x1}
@@ -234,55 +243,55 @@ export default function StopwatchTabScreen() {
                   x2={t.x2}
                   y2={t.y2}
                   stroke={t.isMajor ? theme.textSecondary : theme.textMuted}
-                  strokeOpacity={t.isMajor ? 0.6 : 0.28}
+                  strokeOpacity={t.isMajor ? 0.65 : 0.3}
                   strokeWidth={t.isMajor ? 1.5 : 1}
                 />
               ))}
-              <G transform={`rotate(${secondAngle} ${CX} ${CY})`}>
+              <G transform={`rotate(${secondAngle} ${liveCx} ${liveCy})`}>
                 <Line
-                  x1={CX}
-                  y1={CY + 14}
-                  x2={CX}
-                  y2={CY - RADIUS + 12}
+                  x1={liveCx}
+                  y1={liveCy + 14}
+                  x2={liveCx}
+                  y2={liveCy - liveRadius + 12}
                   stroke={theme.accent}
-                  strokeOpacity={0.2}
-                  strokeWidth={5}
+                  strokeOpacity={0.28}
+                  strokeWidth={6}
                   strokeLinecap="round"
                 />
                 <Line
-                  x1={CX}
-                  y1={CY + 14}
-                  x2={CX}
-                  y2={CY - RADIUS + 12}
+                  x1={liveCx}
+                  y1={liveCy + 14}
+                  x2={liveCx}
+                  y2={liveCy - liveRadius + 12}
                   stroke={theme.accent}
-                  strokeWidth={2.2}
+                  strokeWidth={2.5}
                   strokeLinecap="round"
                 />
                 <Circle
-                  cx={CX}
-                  cy={CY - RADIUS + 12}
-                  r={4}
-                  fill={theme.text}
+                  cx={liveCx}
+                  cy={liveCy - liveRadius + 12}
+                  r={4.5}
+                  fill="#FFFFFF"
                   stroke={theme.accent}
                   strokeWidth={2}
                 />
               </G>
-              <Circle cx={CX} cy={CY} r={5.5} fill={theme.accent} />
-              <Circle cx={CX} cy={CY} r={2.2} fill={theme.text} />
+              <Circle cx={liveCx} cy={liveCy} r={6} fill={theme.accent} />
+              <Circle cx={liveCx} cy={liveCy} r={2.5} fill="#FFFFFF" />
             </Svg>
           </View>
 
-          <View style={[styles.digitsRow, { marginTop: ui.isSmall ? 14 : 18 }]}>
+          <View style={styles.digitsRow}>
             <Text style={[styles.mainDigits, { color: theme.text, fontSize: ui.stopwatchDigits }]}>
               {formatted.main}
             </Text>
-            <Text style={[styles.centis, { color: theme.accent, fontSize: ui.isSmall ? 17 : 20 }]}>
+            <Text style={[styles.centis, { color: theme.accent }]}>
               .{formatted.centis}
             </Text>
           </View>
 
           {/* Controls */}
-          <View style={[styles.controlsRow, { marginTop: ui.isSmall ? 16 : 20 }]}>
+          <View style={styles.controlsRow}>
             <Pressable
               onPress={running ? recordLap : reset}
               disabled={secondaryDisabled}
@@ -291,8 +300,7 @@ export default function StopwatchTabScreen() {
               style={({ pressed }) => [
                 styles.secondaryBtn,
                 {
-                  height: ui.isSmall ? 42 : 46,
-                  backgroundColor: theme.surfaceSunken || theme.card,
+                  backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   opacity: secondaryDisabled ? 0.4 : pressed ? 0.6 : 1,
                 },
@@ -300,10 +308,10 @@ export default function StopwatchTabScreen() {
             >
               <Ionicons
                 name={running ? 'flag-outline' : 'refresh'}
-                size={16}
+                size={17}
                 color={theme.textSecondary}
               />
-              <Text style={[styles.secondaryBtnText, { color: theme.textSecondary, fontSize: ui.isSmall ? 13 : 14 }]}>
+              <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>
                 {running ? 'Lap' : 'Reset'}
               </Text>
             </Pressable>
@@ -315,15 +323,19 @@ export default function StopwatchTabScreen() {
               style={({ pressed }) => [
                 styles.primaryBtn,
                 {
-                  height: ui.isSmall ? 42 : 46,
                   backgroundColor: running ? theme.danger : theme.accent,
+                  shadowColor: running ? theme.danger : theme.accent,
+                  shadowOpacity: 0.42,
+                  shadowRadius: 14,
+                  shadowOffset: { width: 0, height: 6 },
+                  elevation: 7,
                   transform: [{ scale: pressed ? 0.97 : 1 }],
                   opacity: pressed ? 0.88 : 1,
                 },
               ]}
             >
-              <Ionicons name={running ? 'pause' : 'play'} size={16} color={onAccentInk} />
-              <Text style={[styles.primaryBtnText, { color: onAccentInk, fontSize: ui.isSmall ? 13.5 : 14.5 }]}>
+              <Ionicons name={running ? 'pause' : 'play'} size={18} color="#FFFFFF" />
+              <Text style={styles.primaryBtnText}>
                 {running ? 'Pause' : elapsedMs > 0 ? 'Resume' : 'Start'}
               </Text>
             </Pressable>

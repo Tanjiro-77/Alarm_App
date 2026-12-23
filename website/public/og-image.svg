@@ -1,19 +1,29 @@
 <svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#040713"/>
-      <stop offset="100%" stop-color="#0D101C"/>
+      <stop offset="0%" stop-color="#0B0E17"/>
+      <stop offset="100%" stop-color="#141A29"/>
     </linearGradient>
-    <linearGradient id="sun" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FF6B00"/>
-      <stop offset="100%" stop-color="#FFD000"/>
+    <radialGradient id="aura1" cx="25%" cy="20%" r="55%">
+      <stop offset="0%" stop-color="#5B8DEF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#5B8DEF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aura2" cx="80%" cy="80%" r="50%">
+      <stop offset="0%" stop-color="#8B7EF8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#8B7EF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brand" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5B8DEF"/>
+      <stop offset="100%" stop-color="#8B7EF8"/>
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#bg)"/>
-  <g transform="translate(470, 145) scale(1.1)">
-    <path d="M40 120 A80 55 0 0 1 200 120 Q120 92 40 120 Z" fill="url(#sun)"/>
-    <path d="M18 220 L18 158 C18 130 56 120 76 140 L120 184 L164 140 C184 120 222 130 222 158 L222 220 L184 220 L184 166 L120 228 L56 166 L56 220 Z" fill="url(#sun)"/>
+  <rect width="1200" height="630" fill="url(#aura1)"/>
+  <rect width="1200" height="630" fill="url(#aura2)"/>
+  <g transform="translate(470, 140) scale(1.1)">
+    <path d="M40 120 A80 55 0 0 1 200 120 Q120 92 40 120 Z" fill="url(#brand)"/>
+    <path d="M18 220 L18 158 C18 130 56 120 76 140 L120 184 L164 140 C184 120 222 130 222 158 L222 220 L184 220 L184 166 L120 228 L56 166 L56 220 Z" fill="url(#brand)"/>
   </g>
-  <text x="600" y="472" font-family="system-ui, sans-serif" font-size="60" font-weight="700" fill="#F8FAFC" text-anchor="middle">Mornix</text>
-  <text x="600" y="524" font-family="system-ui, sans-serif" font-size="24" fill="#94A3B8" text-anchor="middle">Wake up sharp. Zero excuses.</text>
+  <text x="600" y="472" font-family="system-ui, sans-serif" font-size="64" font-weight="700" fill="#F1F5FC" text-anchor="middle">Mornix</text>
+  <text x="600" y="524" font-family="system-ui, sans-serif" font-size="24" fill="#9FB0CC" text-anchor="middle">Wake up sharp. Zero excuses.</text>
 </svg>

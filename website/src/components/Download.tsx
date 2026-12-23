@@ -9,9 +9,9 @@ const SUPPORT_EMAIL = (
 
 const INDUS_FEATURES = [
   'Signed universal Android APK via PhonePe Indus Appstore',
-  'Fast direct download built for Indian Android devices',
+  'Fast direct download built for Android devices',
   'Zero ads, zero forced accounts, 100% offline-first',
-  'All 4 OLED & daylight themes included free',
+  'All 6 handcrafted glass themes included free',
 ]
 
 const PLAY_FEATURES = [
@@ -27,7 +27,7 @@ function PhonePeLogo() {
       width="28"
       height="28"
       viewBox="0 0 24 24"
-      fill="#7C3AED"
+      fill="#A78BFA"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
       aria-label="PhonePe logo"
@@ -85,32 +85,43 @@ export default function Download() {
           padding: 96px 0;
           overflow: clip;
         }
-        .bdl-glow {
+        .bdl-glow-1,
+        .bdl-glow-2 {
           position: absolute;
-          top: 50%;
-          left: 50%;
-          transform: translate(-50%, -50%);
-          width: 680px;
-          height: 360px;
           border-radius: 9999px;
-          background: #5F259F;
-          opacity: 0.2;
-          filter: blur(130px);
+          filter: blur(126px);
           pointer-events: none;
+        }
+        .bdl-glow-1 {
+          top: 40%;
+          left: 34%;
+          transform: translate(-50%, -50%);
+          width: 520px;
+          height: 340px;
+          background: var(--accent-2);
+          opacity: 0.24;
+        }
+        .bdl-glow-2 {
+          top: 56%;
+          right: 12%;
+          width: 440px;
+          height: 300px;
+          background: var(--accent);
+          opacity: 0.2;
         }
         .bdl-head {
           position: relative;
           z-index: 1;
           text-align: center;
-          max-width: 640px;
+          max-width: 650px;
           margin: 0 auto 48px;
         }
         .bdl-title {
           margin: 14px 0 12px;
-          font-size: clamp(2rem, 4.5vw, 3.2rem);
+          font-size: clamp(2rem, 4.5vw, 3.25rem);
           font-weight: 700;
-          letter-spacing: -0.03em;
-          line-height: 1.08;
+          letter-spacing: -0.032em;
+          line-height: 1.07;
         }
         .bdl-sub {
           font-size: 16px;
@@ -122,7 +133,7 @@ export default function Download() {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 20px;
-          max-width: 960px;
+          max-width: 980px;
           margin: 0 auto;
         }
         .bdl-card {
@@ -130,8 +141,18 @@ export default function Download() {
           display: flex;
           flex-direction: column;
         }
+        .bdl-stripe {
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 3px;
+        }
         .bdl-card-featured {
-          border-color: rgba(124, 58, 237, 0.45);
+          border-color: color-mix(in srgb, var(--accent-2) 44%, var(--border-strong));
+          background:
+            radial-gradient(90% 80% at 0% 0%, rgba(139, 126, 248, 0.16), transparent 62%),
+            var(--card-glass);
         }
         .bdl-top {
           display: flex;
@@ -149,19 +170,21 @@ export default function Download() {
           justify-content: center;
           background: var(--bg-secondary);
           border: 1px solid var(--border-strong);
+          box-shadow: inset 0 1px 0 var(--rim);
         }
         .bdl-badge {
-          font-size: 11.5px;
+          font-size: 11px;
           font-weight: 700;
+          letter-spacing: 0.04em;
           padding: 5px 12px;
           border-radius: 9999px;
-          background: var(--bg-secondary);
+          background: var(--surface-sunken);
           border: 1px solid var(--border-strong);
           color: var(--text-secondary);
         }
         .bdl-badge-live {
-          background: rgba(95, 37, 159, 0.18);
-          border-color: rgba(124, 58, 237, 0.48);
+          background: rgba(139, 126, 248, 0.18);
+          border-color: rgba(139, 126, 248, 0.44);
           color: #C4B5FD;
         }
         .bdl-list {
@@ -178,6 +201,18 @@ export default function Download() {
           gap: 10px;
           font-size: 14px;
           color: var(--text-secondary);
+        }
+        .bdl-check {
+          width: 18px;
+          height: 18px;
+          border-radius: 9999px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 11px;
+          font-weight: 700;
+          margin-top: 2px;
+          flex-shrink: 0;
         }
         .bdl-note {
           position: relative;
@@ -202,19 +237,20 @@ export default function Download() {
           padding: 13px 20px;
           border-radius: 9999px;
           border: 1px solid var(--border-strong);
-          background: var(--bg-secondary);
+          background: var(--surface-sunken);
           color: var(--text-muted);
-          font-size: 14px;
+          font-size: 13.5px;
           font-weight: 700;
         }
         @media (max-width: 768px) {
           .bdl-root { padding: 72px 0; }
           .bdl-grid { grid-template-columns: 1fr; }
-          .bdl-card { padding: 24px; }
+          .bdl-card { padding: 24px 20px; }
         }
       `}</style>
 
-      <div className="bdl-glow" aria-hidden="true" />
+      <div className="bdl-glow-1" aria-hidden="true" />
+      <div className="bdl-glow-2" aria-hidden="true" />
 
       <div className="bda-container">
         <header className="bdl-head bda-reveal">
@@ -229,14 +265,14 @@ export default function Download() {
         </header>
 
         <div className="bdl-grid">
-          {/* Primary Card: PhonePe Indus Appstore */}
           <article className="bda-spotlight bda-reveal bdl-card bdl-card-featured">
+            <div className="bdl-stripe" style={{ background: 'linear-gradient(90deg, #5B8DEF, #8B7EF8, #A78BFA)' }} aria-hidden="true" />
             <div className="bdl-top">
               <div
                 className="bdl-icon"
                 style={{
-                  background: 'rgba(95, 37, 159, 0.14)',
-                  borderColor: 'rgba(124, 58, 237, 0.4)',
+                  background: 'rgba(139, 126, 248, 0.14)',
+                  borderColor: 'rgba(139, 126, 248, 0.4)',
                 }}
               >
                 <PhonePeLogo />
@@ -250,7 +286,13 @@ export default function Download() {
             <ul className="bdl-list">
               {INDUS_FEATURES.map((item) => (
                 <li key={item}>
-                  <span style={{ color: '#A78BFA', fontWeight: 700 }} aria-hidden="true">✓</span>
+                  <span
+                    className="bdl-check"
+                    style={{ background: 'rgba(139, 126, 248, 0.18)', color: '#C4B5FD' }}
+                    aria-hidden="true"
+                  >
+                    ✓
+                  </span>
                   <span>{item}</span>
                 </li>
               ))}
@@ -261,10 +303,7 @@ export default function Download() {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="bda-btn bda-btn-primary"
-                style={{
-                  width: '100%',
-                  background: 'linear-gradient(135deg, #5F259F 0%, #8B5CF6 100%)',
-                }}
+                style={{ width: '100%' }}
               >
                 Get it on Indus Appstore
               </a>
@@ -275,11 +314,11 @@ export default function Download() {
             )}
           </article>
 
-          {/* Secondary Card: Google Play Store (Coming Soon) */}
           <article
             className="bda-spotlight bda-reveal bdl-card"
-            style={{ ['--reveal-delay' as string]: '80ms', opacity: 0.92 }}
+            style={{ ['--reveal-delay' as string]: '80ms' }}
           >
+            <div className="bdl-stripe" style={{ background: 'linear-gradient(90deg, var(--accent), var(--success))' }} aria-hidden="true" />
             <div className="bdl-top">
               <div className="bdl-icon">
                 <GooglePlayLogo />
@@ -293,7 +332,13 @@ export default function Download() {
             <ul className="bdl-list">
               {PLAY_FEATURES.map((item) => (
                 <li key={item}>
-                  <span style={{ color: 'var(--success)', fontWeight: 700 }} aria-hidden="true">✓</span>
+                  <span
+                    className="bdl-check"
+                    style={{ background: 'var(--success-soft)', color: 'var(--success)' }}
+                    aria-hidden="true"
+                  >
+                    ✓
+                  </span>
                   <span>{item}</span>
                 </li>
               ))}

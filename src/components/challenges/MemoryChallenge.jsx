@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { generateMemorySequence, MEMORY_COLORS } from '../../constants/challenges';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const MEMORY_ACCENT = '#A6A0DE';
+const MEMORY_ACCENT = '#8B5CF6';
 
 const PHASES = {
   SHOWING: 'showing',
@@ -153,11 +153,11 @@ export default function MemoryChallenge({
   const compactDots = sequence.length > 6;
 
   const statusColor = mistakeBanner
-    ? theme.danger || '#D4848B'
+    ? theme.danger || '#EF4444'
     : phase === PHASES.INPUT
-    ? theme.success || '#82B3A8'
+    ? theme.success || '#10B981'
     : phase === PHASES.SUCCESS
-    ? theme.success || '#82B3A8'
+    ? theme.success || '#10B981'
     : MEMORY_ACCENT;
 
   const statusLabel = mistakeBanner
@@ -368,13 +368,13 @@ export default function MemoryChallenge({
             style={[
               styles.successBurst,
               {
-                backgroundColor: `${theme.success || '#82B3A8'}26`,
-                borderColor: `${theme.success || '#82B3A8'}66`,
+                backgroundColor: `${theme.success || '#10B981'}26`,
+                borderColor: `${theme.success || '#10B981'}66`,
                 transform: [{ scale: successScale }],
               },
             ]}
           >
-            <Ionicons name="checkmark-circle" size={78} color={theme.success || '#82B3A8'} />
+            <Ionicons name="checkmark-circle" size={78} color={theme.success || '#10B981'} />
           </Animated.View>
           <Text style={styles.successTitle}>Sharp Memory!</Text>
           <Text style={styles.successSub}>Sequence mastered · Alarm dismissed</Text>
@@ -475,13 +475,13 @@ const styles = StyleSheet.create({
   },
   colorPad: {
     width: '48%',
-    height: 68,
-    borderRadius: 18,
+    height: 82,
+    borderRadius: 22,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
     overflow: 'hidden',
   },
   colorOrb: {

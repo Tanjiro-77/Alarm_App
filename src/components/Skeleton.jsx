@@ -144,7 +144,7 @@ export function TimerRingSkeleton({ theme }) {
       accessibilityLabel="Loading timer"
     >
       <Skeleton width={110} height={14} borderRadius={7} theme={theme} />
-      <Skeleton width={196} height={196} borderRadius={98} theme={theme} style={styles.ringSkeleton} />
+      <Skeleton width={228} height={228} borderRadius={114} theme={theme} style={styles.ringSkeleton} />
       <View style={styles.skeletonActions}>
         <Skeleton width={44} height={44} borderRadius={15} theme={theme} />
         <Skeleton width={132} height={48} borderRadius={24} theme={theme} />
@@ -159,11 +159,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   alarmCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 8,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    marginBottom: 10,
   },
   skeletonRow: {
     flexDirection: 'row',
