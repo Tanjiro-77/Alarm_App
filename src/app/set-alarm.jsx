@@ -122,6 +122,7 @@ export default function SetAlarmScreen() {
   const [smartAlarm, setSmartAlarm] = useState(existing?.smartAlarm ?? null);
 
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [wheelScrolling, setWheelScrolling] = useState(false);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
   const [challengeSheetOpen, setChallengeSheetOpen] = useState(false);
   const [previewingId, setPreviewingId] = useState(null);
@@ -351,6 +352,7 @@ export default function SetAlarmScreen() {
       </View>
 
       <ScrollView
+        scrollEnabled={!wheelScrolling}
         contentContainerStyle={[
           styles.content,
           { paddingBottom: Math.max(insets.bottom, 20) + 32 },
@@ -364,37 +366,21 @@ export default function SetAlarmScreen() {
             styles.card,
             {
               backgroundColor: theme.card,
-              borderColor: `${theme.accent}30`,
+              borderColor: `${theme.accent}35`,
               overflow: 'hidden',
               position: 'relative',
-              paddingVertical: 10,
+              paddingHorizontal: 0,
+              paddingVertical: 6,
             },
           ]}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={[`${theme.accent}24`, `${theme.secondary}0C`, 'transparent']}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 24,
-              right: 24,
-              height: 1,
-              backgroundColor: `${theme.text}26`,
-            }}
-          />
           <TimeWheelPicker
             hour={hour}
             minute={minute}
             use24Hour={settings.use24Hour}
             theme={theme}
-            onTick={() => haptic('light')}
+            onTick={() => haptic('tick')}
+            onScrollActiveChange={setWheelScrolling}
             onChange={(h, m) => {
               setHour(h);
               setMinute(m);
@@ -923,10 +909,11 @@ export default function SetAlarmScreen() {
               contentContainerStyle={styles.challengeSheetBody}
             >
               <ChallengeSelector
+                inline
                 challengeId={challengeId}
                 difficulty={challengeDifficulty}
                 onChange={(nextId) => {
-                  haptic('light');
+                  haptic('medium');
                   setChallengeId(nextId);
                 }}
                 onDifficultyChange={(nextDiff) => {

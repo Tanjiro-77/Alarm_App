@@ -50,20 +50,22 @@ export default function ChallengeScreen({
             styles.fallbackCard,
             {
               backgroundColor: theme?.card || '#151924',
-              borderColor: theme?.cardBorder || 'rgba(255,255,255,0.08)',
+              borderColor: `${theme?.danger || '#EF4444'}44`,
             },
           ]}
         >
-          <Ionicons
-            name="alert-circle-outline"
-            size={28}
-            color={theme?.danger || '#EF4444'}
-          />
+          <View style={[styles.fallbackIcon, { backgroundColor: `${theme?.danger || '#EF4444'}1F` }]}>
+            <Ionicons
+              name="alert-circle"
+              size={30}
+              color={theme?.danger || '#EF4444'}
+            />
+          </View>
           <Text style={[styles.fallbackTitle, { color: theme?.text || '#FFFFFF' }]}>
-            Challenge unavailable
+            Mission unavailable
           </Text>
-          <Text style={[styles.fallbackSub, { color: theme?.textMuted || '#94A3B8' }]}>
-            Retry the challenge or dismiss the alarm directly.
+          <Text style={[styles.fallbackSub, { color: theme?.textSecondary || '#94A3B8' }]}>
+            Retry loading this wake-up challenge or dismiss the alarm directly.
           </Text>
           <View style={styles.fallbackActions}>
             <Pressable
@@ -110,11 +112,19 @@ export default function ChallengeScreen({
 const styles = StyleSheet.create({
   fallbackCard: {
     width: '100%',
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 20,
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 24,
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+  },
+  fallbackIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   fallbackTitle: {
     fontFamily: 'Ubuntu_500Medium',

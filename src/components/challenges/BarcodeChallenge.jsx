@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../../services/audioEngine';
@@ -22,7 +23,8 @@ import { showAlert } from '../AppAlert';
 
 const STORAGE_KEY = '@mornix_barcodes_v1';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const FRAME_HEIGHT = 140;
+const BARCODE_ACCENT = '#EC4899';
+const FRAME_HEIGHT = 152;
 const LINE_HEIGHT = 3;
 
 export default function BarcodeChallenge({ onComplete, theme, onTick }) {
@@ -30,6 +32,7 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [scannedData, setScannedData] = useState(null);
+  const [torchOn, setTorchOn] = useState(false);
   const [savedBarcodes, setSavedBarcodes] = useState([]);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [customBarcode, setCustomBarcode] = useState('');
@@ -210,30 +213,37 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
 
   if (hasPermission === false) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <View style={styles.container}>
         <View
           style={[
             styles.permissionCard,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            { backgroundColor: theme.card, borderColor: `${BARCODE_ACCENT}44` },
           ]}
         >
-          <View style={[styles.iconBadge, { backgroundColor: `${theme.accent}1A` }]}>
-            <Ionicons name="barcode-outline" size={30} color={theme.accent} />
-          </View>
+          <LinearGradient colors={['#EC4899', '#F43F5E']} style={styles.iconBadge}>
+            <Ionicons name="barcode" size={28} color="#FFFFFF" />
+          </LinearGradient>
           <Text style={[styles.permissionTitle, { color: theme.text }]}>
-            Camera Permission Required
+            Camera Permission Needed
           </Text>
           <Text style={[styles.permissionText, { color: theme.textSecondary }]}>
-            Enable camera access to scan your product barcode and dismiss alarms.
+            Allow camera access to scan your product barcode and dismiss alarms.
           </Text>
           <Pressable
             onPress={requestPermission}
             style={({ pressed }) => [
-              styles.permissionBtn,
-              { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+              styles.permissionBtnWrap,
+              { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
             ]}
           >
-            <Text style={styles.permissionBtnText}>Grant Camera Access</Text>
+            <LinearGradient
+              colors={['#EC4899', '#F43F5E']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.permissionBtnGrad}
+            >
+              <Text style={styles.permissionBtnText}>Grant Camera Access</Text>
+            </LinearGradient>
           </Pressable>
         </View>
       </View>
@@ -242,58 +252,98 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
 
   if (hasPermission === null) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.bg, alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.accent} />
+      <View style={[styles.container, { alignItems: 'center', justifyContent: 'center' }]}>
+        <ActivityIndicator size="large" color={BARCODE_ACCENT} />
       </View>
     );
   }
 
   const scanLineY = scanAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, FRAME_HEIGHT - LINE_HEIGHT],
+    outputRange: [4, FRAME_HEIGHT - LINE_HEIGHT - 4],
   });
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+    <View style={styles.container}>
+      {/* Top Mission Header */}
+      <View style={styles.topBar}>
+        <View
+          style={[
+            styles.missionBadge,
+            { backgroundColor: `${BARCODE_ACCENT}24`, borderColor: `${BARCODE_ACCENT}55` },
+          ]}
+        >
+          <Ionicons name="barcode" size={13} color={BARCODE_ACCENT} />
+          <Text style={[styles.missionBadgeText, { color: BARCODE_ACCENT }]}>
+            BARCODE MISSION
+          </Text>
+        </View>
+        <View style={[styles.countPill, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Text style={[styles.countPillText, { color: savedBarcodes.length > 0 ? BARCODE_ACCENT : theme.textMuted }]}>
+            {savedBarcodes.length > 0 ? `${savedBarcodes.length} saved` : 'Tap below to register'}
+          </Text>
+        </View>
+      </View>
+
       {/* Scanner View */}
-      <View style={[styles.scannerContainer, { borderColor: theme.cardBorder }]}>
+      <View style={[styles.scannerContainer, { borderColor: `${BARCODE_ACCENT}4A` }]}>
         {Platform.OS !== 'web' ? (
           <>
             <CameraView
               style={StyleSheet.absoluteFill}
               facing="back"
+              enableTorch={torchOn}
               barcodeScannerSettings={{
                 barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'code93'],
               }}
               onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
             />
 
+            <Pressable
+              onPress={() => {
+                onTick?.();
+                setTorchOn((v) => !v);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={torchOn ? 'Turn flashlight off' : 'Turn flashlight on'}
+              style={({ pressed }) => [
+                styles.torchBtn,
+                {
+                  backgroundColor: torchOn ? BARCODE_ACCENT : 'rgba(9,11,16,0.68)',
+                  borderColor: torchOn ? '#FFFFFF' : 'rgba(255,255,255,0.22)',
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <Ionicons name={torchOn ? 'flashlight' : 'flashlight-outline'} size={18} color="#FFFFFF" />
+            </Pressable>
+
             <View pointerEvents="none" style={styles.scannerOverlay}>
-              <View style={[styles.scanFrame, { borderColor: theme.accent }]}>
+              <View style={[styles.scanFrame, { borderColor: BARCODE_ACCENT }]}>
                 <Animated.View
                   style={[
                     styles.scanLineInner,
                     {
-                      backgroundColor: theme.accent,
+                      backgroundColor: BARCODE_ACCENT,
+                      shadowColor: BARCODE_ACCENT,
                       transform: [{ translateY: scanLineY }],
                     },
                   ]}
                 />
               </View>
-              <Text style={styles.scanHint}>Align barcode within frame</Text>
-              <Text style={styles.scanSubHint}>EAN-13, UPC, Code128</Text>
+              <View style={styles.hintPill}>
+                <Text style={styles.scanHint}>Align barcode inside frame</Text>
+              </View>
+              <Text style={styles.scanSubHint}>EAN-13 · UPC · Code128</Text>
             </View>
           </>
         ) : (
-          <View
-            style={[
-              styles.webScannerPlaceholder,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-            ]}
-          >
-            <Ionicons name="barcode-outline" size={48} color={theme.textMuted} />
+          <View style={[styles.webScannerPlaceholder, { backgroundColor: theme.card }]}>
+            <View style={[styles.webIconWrap, { backgroundColor: `${BARCODE_ACCENT}20`, borderColor: `${BARCODE_ACCENT}48` }]}>
+              <Ionicons name="barcode" size={44} color={BARCODE_ACCENT} />
+            </View>
             <Text style={[styles.webScannerText, { color: theme.textSecondary }]}>
-              Barcode scanner is not available on web
+              Barcode scanner runs on a physical device
             </Text>
             <Pressable
               onPress={() => {
@@ -303,18 +353,30 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
                 triggerComplete();
               }}
               style={({ pressed }) => [
-                styles.webTestBtn,
-                { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                styles.webTestBtnWrap,
+                { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] },
               ]}
             >
-              <Text style={styles.webTestBtnText}>Simulate Scan</Text>
+              <LinearGradient
+                colors={['#EC4899', '#F43F5E']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.webTestBtnGrad}
+              >
+                <Text style={styles.webTestBtnText}>Simulate Scan</Text>
+              </LinearGradient>
             </Pressable>
           </View>
         )}
 
         {/* Scanned Result Banner */}
         {scanned && scannedData && (
-          <View style={[styles.resultBanner, { borderColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.resultBanner,
+              { borderColor: isMatch ? theme.success : theme.danger },
+            ]}
+          >
             <Ionicons
               name={isMatch ? 'checkmark-circle' : 'close-circle'}
               size={22}
@@ -334,12 +396,13 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
           styles.actionBtn,
           {
             backgroundColor: theme.card,
-            borderColor: theme.cardBorder,
-            opacity: pressed ? 0.7 : 1,
+            borderColor: `${BARCODE_ACCENT}4A`,
+            opacity: pressed ? 0.78 : 1,
+            transform: [{ scale: pressed ? 0.98 : 1 }],
           },
         ]}
       >
-        <Ionicons name="barcode-outline" size={18} color={theme.accent} />
+        <Ionicons name="barcode-outline" size={18} color={BARCODE_ACCENT} />
         <Text style={[styles.actionBtnText, { color: theme.text }]}>
           {savedBarcodes.length > 0
             ? `Manage Barcodes (${savedBarcodes.length})`
@@ -504,24 +567,53 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: 12,
   },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  missionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  missionBadgeText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+  },
+  countPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  countPillText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11,
+  },
   permissionCard: {
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 28,
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     gap: 12,
   },
   iconBadge: {
-    width: 60,
-    height: 60,
-    borderRadius: 18,
+    width: 62,
+    height: 62,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   permissionTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 19,
     textAlign: 'center',
   },
   permissionText: {
@@ -530,25 +622,40 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
   },
-  permissionBtn: {
+  permissionBtnWrap: {
     borderRadius: 999,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
+    overflow: 'hidden',
     marginTop: 6,
   },
+  permissionBtnGrad: {
+    paddingHorizontal: 26,
+    paddingVertical: 13,
+  },
   permissionBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 14,
     color: '#FFFFFF',
   },
   scannerContainer: {
     flex: 1,
-    minHeight: 260,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 280,
+    borderRadius: 24,
+    borderWidth: 1.5,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: '#000000',
+  },
+  torchBtn: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    zIndex: 5,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   webScannerPlaceholder: {
     flex: 1,
@@ -557,18 +664,29 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 14,
   },
+  webIconWrap: {
+    width: 84,
+    height: 84,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   webScannerText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13.5,
     textAlign: 'center',
   },
-  webTestBtn: {
+  webTestBtnWrap: {
     borderRadius: 999,
-    paddingHorizontal: 24,
-    paddingVertical: 11,
+    overflow: 'hidden',
+  },
+  webTestBtnGrad: {
+    paddingHorizontal: 26,
+    paddingVertical: 12,
   },
   webTestBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 14,
     color: '#FFFFFF',
   },
@@ -576,29 +694,40 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 12,
   },
   scanFrame: {
-    width: 260,
+    width: 268,
     height: FRAME_HEIGHT,
     borderWidth: 2,
-    borderRadius: 14,
+    borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: 'rgba(0,0,0,0.18)',
+    backgroundColor: 'rgba(0,0,0,0.16)',
   },
   scanLineInner: {
     width: '100%',
     height: LINE_HEIGHT,
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  hintPill: {
+    backgroundColor: 'rgba(9,11,16,0.68)',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   scanHint: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.9)',
+    fontSize: 13,
+    color: '#FFFFFF',
   },
   scanSubHint: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11.5,
-    color: 'rgba(255,255,255,0.6)',
+    color: 'rgba(255,255,255,0.68)',
   },
   resultBanner: {
     position: 'absolute',

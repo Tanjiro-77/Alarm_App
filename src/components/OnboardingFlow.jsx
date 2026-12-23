@@ -24,9 +24,17 @@ import { getSchedulerDiagnostics, requestAlarmPermissions } from '../services/al
 const ONBOARDING_KEY = '@mornix_onboarding_complete_v1';
 const APP_ICON = require('../../assets/icon.png');
 
+let NotificationsModule = null;
+try {
+  NotificationsModule = require('expo-notifications');
+} catch {
+  NotificationsModule = null;
+}
+
 let CameraModule = null;
 try {
-  CameraModule = require('expo-camera').Camera;
+  const cam = require('expo-camera');
+  CameraModule = cam?.Camera || cam;
 } catch {
   CameraModule = null;
 }
@@ -37,6 +45,8 @@ try {
 } catch {
   LocationModule = null;
 }
+
+const isPermGranted = (res) => Boolean(res?.granted || res?.status === 'granted');
 
 const PERMISSION_ITEMS = [
   {
@@ -129,6 +139,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     camera: false,
     location: false,
   });
+  const [permAttempted, setPermAttempted] = useState(false);
 
   const isAnimatingRef = useRef(false);
   const translateX = useRef(new Animated.Value(0)).current;
@@ -140,16 +151,26 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     const next = { notifications: false, camera: false, location: false };
 
     try {
-      const diag = await getSchedulerDiagnostics?.();
-      next.notifications = diag?.permissionStatus === 'granted';
+      if (NotificationsModule?.getPermissionsAsync) {
+        const res = await NotificationsModule.getPermissionsAsync();
+        next.notifications = isPermGranted(res);
+      } else {
+        const diag = await getSchedulerDiagnostics?.();
+        next.notifications = diag?.permissionStatus === 'granted';
+      }
     } catch {
-      next.notifications = false;
+      try {
+        const diag = await getSchedulerDiagnostics?.();
+        next.notifications = diag?.permissionStatus === 'granted';
+      } catch {
+        next.notifications = false;
+      }
     }
 
     try {
       if (CameraModule?.getCameraPermissionsAsync) {
         const res = await CameraModule.getCameraPermissionsAsync();
-        next.camera = res?.status === 'granted';
+        next.camera = isPermGranted(res);
       }
     } catch {
       next.camera = false;
@@ -158,13 +179,14 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     try {
       if (LocationModule?.getForegroundPermissionsAsync) {
         const res = await LocationModule.getForegroundPermissionsAsync();
-        next.location = res?.status === 'granted';
+        next.location = isPermGranted(res);
       }
     } catch {
       next.location = false;
     }
 
     setPermStatus(next);
+    return next;
   }, []);
 
   useEffect(() => {
@@ -178,23 +200,31 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
 
   const requestSinglePermission = useCallback(
     async (key) => {
-      if (Platform.OS === 'web') return;
+      if (Platform.OS === 'web') return false;
       haptic('medium');
       setPendingPermKey(key);
+      let granted = false;
       try {
         if (key === 'notifications') {
-          await requestAlarmPermissions?.();
+          const res = await requestAlarmPermissions?.();
+          granted = isPermGranted(res);
         } else if (key === 'camera' && CameraModule?.requestCameraPermissionsAsync) {
-          await CameraModule.requestCameraPermissionsAsync();
+          const res = await CameraModule.requestCameraPermissionsAsync();
+          granted = isPermGranted(res);
         } else if (key === 'location' && LocationModule?.requestForegroundPermissionsAsync) {
-          await LocationModule.requestForegroundPermissionsAsync();
+          const res = await LocationModule.requestForegroundPermissionsAsync();
+          granted = isPermGranted(res);
         }
       } catch {
         // user dismissed prompt or unavailable
       } finally {
+        if (granted) {
+          setPermStatus((prev) => ({ ...prev, [key]: true }));
+        }
         setPendingPermKey(null);
         await refreshPermissions();
       }
+      return granted;
     },
     [haptic, refreshPermissions]
   );
@@ -204,12 +234,15 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     haptic('medium');
     setBusy(true);
     try {
+      const latest = (await refreshPermissions()) || permStatus;
       const order = ['notifications', 'camera', 'location'];
       for (const key of order) {
-        if (!permStatus[key]) {
+        if (!latest[key]) {
           await requestSinglePermission(key);
         }
       }
+      setPermAttempted(true);
+      await refreshPermissions();
     } finally {
       setBusy(false);
     }
@@ -311,12 +344,17 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
 
   const allGranted = permStatus.notifications && permStatus.camera && permStatus.location;
   const grantedCount = Object.values(permStatus).filter(Boolean).length;
+  const showAllowAllCta =
+    ONBOARDING_STEPS[currentStep].isPermissions &&
+    !allGranted &&
+    !permAttempted &&
+    Platform.OS !== 'web';
 
   const handleAction = async () => {
     if (busy) return;
     const step = ONBOARDING_STEPS[currentStep];
 
-    if (step.isPermissions && !allGranted && Platform.OS !== 'web') {
+    if (showAllowAllCta) {
       await requestAllMissing();
       return;
     }
@@ -334,12 +372,16 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
   const step = ONBOARDING_STEPS[currentStep];
   const isLastStep = currentStep === ONBOARDING_STEPS.length - 1;
 
-  const ctaLabel =
-    step.isPermissions && !allGranted && Platform.OS !== 'web'
-      ? `Allow All Permissions (${grantedCount}/3)`
-      : step.action === 'finish'
-      ? 'Start Using Mornix'
-      : 'Continue';
+  const ctaLabel = showAllowAllCta
+    ? `Allow All Permissions (${grantedCount}/3)`
+    : step.action === 'finish'
+    ? 'Start Using Mornix'
+    : 'Continue';
+
+  const primaryGradColors =
+    step.isPermissions && allGranted
+      ? [theme.success || '#10B981', '#059669']
+      : [step.color, theme.secondary || step.color];
 
   return (
     <View
@@ -532,36 +574,63 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
 
       {/* Anchored Footer */}
       <View style={styles.footer}>
+        {step.isPermissions && allGranted && (
+          <View
+            style={[
+              styles.readyBanner,
+              {
+                backgroundColor: `${theme.success || '#10B981'}1C`,
+                borderColor: `${theme.success || '#10B981'}44`,
+              },
+            ]}
+          >
+            <Ionicons name="checkmark-circle" size={16} color={theme.success || '#10B981'} />
+            <Text style={[styles.readyBannerText, { color: theme.success || '#10B981' }]}>
+              All 3 permissions enabled — ready to continue!
+            </Text>
+          </View>
+        )}
+
         <View style={styles.navigation}>
           {currentStep > 0 && (
-            <PressableScale
+            <Pressable
               onPress={prevStep}
               disabled={busy}
               accessibilityRole="button"
               accessibilityLabel="Previous step"
-              style={[
+              style={({ pressed }) => [
                 styles.navButtonSecondary,
-                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  opacity: busy ? 0.5 : pressed ? 0.72 : 1,
+                },
               ]}
               hitSlop={10}
             >
               <Text style={[styles.navButtonTextSecondary, { color: theme.textSecondary }]}>
                 Back
               </Text>
-            </PressableScale>
+            </Pressable>
           )}
 
-          <PressableScale
+          <Pressable
             onPress={handleAction}
             disabled={busy || !!pendingPermKey}
             testID="onboarding-next-button"
             accessibilityRole="button"
             accessibilityLabel={ctaLabel}
-            style={[styles.navButtonPrimary, { opacity: busy ? 0.75 : 1 }]}
+            style={({ pressed }) => [
+              styles.navButtonPrimary,
+              {
+                opacity: busy ? 0.75 : pressed ? 0.88 : 1,
+                transform: [{ scale: pressed ? 0.975 : 1 }],
+              },
+            ]}
             hitSlop={10}
           >
             <LinearGradient
-              colors={[step.color, theme.secondary || step.color]}
+              colors={primaryGradColors}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.navButtonGrad}
@@ -569,21 +638,37 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
               {busy ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={styles.navButtonTextPrimary}>{ctaLabel}</Text>
+                <View style={styles.navButtonInner}>
+                  <Text style={styles.navButtonTextPrimary}>{ctaLabel}</Text>
+                  {!showAllowAllCta && (
+                    <Ionicons
+                      name={step.action === 'finish' ? 'checkmark-circle' : 'arrow-forward'}
+                      size={18}
+                      color="#FFFFFF"
+                    />
+                  )}
+                </View>
               )}
             </LinearGradient>
-          </PressableScale>
+          </Pressable>
         </View>
 
-        {step.isPermissions && !allGranted && Platform.OS !== 'web' && (
+        {showAllowAllCta && (
           <Pressable
             onPress={nextStep}
-            hitSlop={8}
-            style={({ pressed }) => ({ alignSelf: 'center', marginTop: 10, opacity: pressed ? 0.55 : 0.8 })}
+            testID="onboarding-continue-anyway"
+            accessibilityRole="button"
+            accessibilityLabel="Continue to next step"
+            hitSlop={10}
+            style={({ pressed }) => [
+              styles.laterBtn,
+              { opacity: pressed ? 0.6 : 0.9 },
+            ]}
           >
-            <Text style={[styles.laterLink, { color: theme.textMuted }]}>
-              Continue without granting all
+            <Text style={[styles.laterLink, { color: theme.textSecondary }]}>
+              Continue without enabling all
             </Text>
+            <Ionicons name="arrow-forward" size={13} color={theme.textSecondary} />
           </Pressable>
         )}
 
@@ -702,9 +787,22 @@ const styles = StyleSheet.create({
   featureDot: { width: 7, height: 7, borderRadius: 3.5, flexShrink: 0 },
   featureText: { fontFamily: 'Ubuntu_400Regular', fontSize: 13.5, lineHeight: 20, flex: 1 },
   footer: { paddingHorizontal: 22, paddingTop: 10 },
+  readyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    alignSelf: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  readyBannerText: { fontFamily: 'Ubuntu_700Bold', fontSize: 12 },
   navigation: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   navButtonSecondary: {
-    height: 50,
+    height: 52,
     paddingHorizontal: 22,
     borderRadius: 999,
     borderWidth: 1,
@@ -712,10 +810,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   navButtonTextSecondary: { fontFamily: 'Ubuntu_500Medium', fontSize: 14 },
-  navButtonPrimary: { flex: 1, height: 50, borderRadius: 999, overflow: 'hidden' },
-  navButtonGrad: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  navButtonTextPrimary: { fontFamily: 'Ubuntu_700Bold', fontSize: 14.5, color: '#FFFFFF' },
-  laterLink: { fontFamily: 'Ubuntu_500Medium', fontSize: 12 },
+  navButtonPrimary: { flex: 1, height: 52, borderRadius: 999, overflow: 'hidden' },
+  navButtonGrad: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  navButtonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  navButtonTextPrimary: { fontFamily: 'Ubuntu_700Bold', fontSize: 15, color: '#FFFFFF' },
+  laterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    alignSelf: 'center',
+    marginTop: 12,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+  },
+  laterLink: { fontFamily: 'Ubuntu_500Medium', fontSize: 12.5 },
   indicators: {
     flexDirection: 'row',
     alignItems: 'center',

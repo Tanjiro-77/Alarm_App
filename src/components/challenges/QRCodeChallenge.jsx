@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,17 +23,22 @@ import { getItem, setItem } from '../../services/storage';
 import { showAlert } from '../AppAlert';
 
 const STORAGE_KEY = '@mornix_qr_codes_v1';
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const QR_ACCENT = '#10B981';
+const SCAN_SIZE = 212;
 
 export default function QRCodeChallenge({ onComplete, theme, onTick }) {
   const insets = useSafeAreaInsets();
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [scannedData, setScannedData] = useState(null);
+  const [torchOn, setTorchOn] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [customQrData, setCustomQrData] = useState('');
   const [customQrLabel, setCustomQrLabel] = useState('');
   const [savedQrCodes, setSavedQrCodes] = useState([]);
 
+  const scanAnim = useRef(new Animated.Value(0)).current;
   const completeTimerRef = useRef(null);
 
   const hasPermission =
@@ -61,10 +69,28 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
   useEffect(() => {
     requestPermission();
     loadSavedQrCodes();
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scanAnim, {
+          toValue: 1,
+          duration: 1500,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(scanAnim, {
+          toValue: 0,
+          duration: 1500,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ])
+    );
+    loop.start();
     return () => {
+      loop.stop();
       if (completeTimerRef.current) clearTimeout(completeTimerRef.current);
     };
-  }, [loadSavedQrCodes, requestPermission]);
+  }, [loadSavedQrCodes, requestPermission, scanAnim]);
 
   const persistQrCodes = async (nextList) => {
     setSavedQrCodes(nextList);
@@ -189,32 +215,47 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
 
   const isMatch = Boolean(scannedData && savedQrCodes.some((c) => c.data === scannedData));
 
+  const scanLineY = scanAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [8, SCAN_SIZE - 12],
+  });
+
   if (hasPermission === false) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <View style={styles.container}>
         <View
           style={[
             styles.permissionCard,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            { backgroundColor: theme.card, borderColor: `${QR_ACCENT}44` },
           ]}
         >
-          <View style={[styles.iconBadge, { backgroundColor: `${theme.accent}1A` }]}>
-            <Ionicons name="camera-outline" size={30} color={theme.accent} />
-          </View>
+          <LinearGradient
+            colors={['#10B981', '#06B6D4']}
+            style={styles.iconBadge}
+          >
+            <Ionicons name="camera" size={28} color="#FFFFFF" />
+          </LinearGradient>
           <Text style={[styles.permissionTitle, { color: theme.text }]}>
-            Camera Permission Required
+            Camera Permission Needed
           </Text>
           <Text style={[styles.permissionText, { color: theme.textSecondary }]}>
-            Enable camera access to scan your wake-up QR code and dismiss alarms.
+            Allow camera access to scan your wake-up QR code and dismiss alarms.
           </Text>
           <Pressable
             onPress={requestPermission}
             style={({ pressed }) => [
-              styles.permissionBtn,
-              { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+              styles.permissionBtnWrap,
+              { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
             ]}
           >
-            <Text style={styles.permissionBtnText}>Grant Camera Access</Text>
+            <LinearGradient
+              colors={['#10B981', '#06B6D4']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.permissionBtnGrad}
+            >
+              <Text style={styles.permissionBtnText}>Grant Camera Access</Text>
+            </LinearGradient>
           </Pressable>
         </View>
       </View>
@@ -223,45 +264,99 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
 
   if (hasPermission === null) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.bg, alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color={theme.accent} />
+      <View style={[styles.container, { alignItems: 'center', justifyContent: 'center' }]}>
+        <ActivityIndicator size="large" color={QR_ACCENT} />
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+    <View style={styles.container}>
+      {/* Top Mission Header */}
+      <View style={styles.topBar}>
+        <View
+          style={[
+            styles.missionBadge,
+            { backgroundColor: `${QR_ACCENT}24`, borderColor: `${QR_ACCENT}55` },
+          ]}
+        >
+          <Ionicons name="qr-code" size={13} color={QR_ACCENT} />
+          <Text style={[styles.missionBadgeText, { color: QR_ACCENT }]}>
+            QR MISSION
+          </Text>
+        </View>
+        <View style={[styles.countPill, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Text style={[styles.countPillText, { color: savedQrCodes.length > 0 ? QR_ACCENT : theme.textMuted }]}>
+            {savedQrCodes.length > 0 ? `${savedQrCodes.length} saved` : 'Tap below to register'}
+          </Text>
+        </View>
+      </View>
+
       {/* Scanner View */}
-      <View style={[styles.scannerContainer, { borderColor: theme.cardBorder }]}>
+      <View style={[styles.scannerContainer, { borderColor: `${QR_ACCENT}4A` }]}>
         {Platform.OS !== 'web' ? (
           <>
             <CameraView
               style={StyleSheet.absoluteFill}
               facing="back"
+              enableTorch={torchOn}
               barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
               onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
             />
 
+            <Pressable
+              onPress={() => {
+                onTick?.();
+                setTorchOn((v) => !v);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={torchOn ? 'Turn flashlight off' : 'Turn flashlight on'}
+              style={({ pressed }) => [
+                styles.torchBtn,
+                {
+                  backgroundColor: torchOn ? QR_ACCENT : 'rgba(9,11,16,0.68)',
+                  borderColor: torchOn ? '#FFFFFF' : 'rgba(255,255,255,0.22)',
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <Ionicons name={torchOn ? 'flashlight' : 'flashlight-outline'} size={18} color="#FFFFFF" />
+            </Pressable>
+
             <View pointerEvents="none" style={styles.scannerOverlay}>
-              <View style={[styles.scanFrame, { borderColor: `${theme.accent}44` }]}>
-                <View style={[styles.corner, styles.cornerTL, { borderColor: theme.accent }]} />
-                <View style={[styles.corner, styles.cornerTR, { borderColor: theme.accent }]} />
-                <View style={[styles.corner, styles.cornerBL, { borderColor: theme.accent }]} />
-                <View style={[styles.corner, styles.cornerBR, { borderColor: theme.accent }]} />
+              <View style={[styles.scanFrame, { borderColor: `${QR_ACCENT}44` }]}>
+                <View style={[styles.corner, styles.cornerTL, { borderColor: QR_ACCENT }]} />
+                <View style={[styles.corner, styles.cornerTR, { borderColor: QR_ACCENT }]} />
+                <View style={[styles.corner, styles.cornerBL, { borderColor: QR_ACCENT }]} />
+                <View style={[styles.corner, styles.cornerBR, { borderColor: QR_ACCENT }]} />
+                <Animated.View
+                  style={[
+                    styles.laserLine,
+                    {
+                      backgroundColor: QR_ACCENT,
+                      shadowColor: QR_ACCENT,
+                      transform: [{ translateY: scanLineY }],
+                    },
+                  ]}
+                />
               </View>
-              <Text style={styles.scanHint}>Align QR code within frame</Text>
+              <View style={styles.hintPill}>
+                <Text style={styles.scanHint}>Align QR code inside frame</Text>
+              </View>
             </View>
           </>
         ) : (
           <View
             style={[
               styles.webScannerPlaceholder,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              { backgroundColor: theme.card },
             ]}
           >
-            <Ionicons name="qr-code-outline" size={48} color={theme.textMuted} />
+            <View style={[styles.webIconWrap, { backgroundColor: `${QR_ACCENT}20`, borderColor: `${QR_ACCENT}48` }]}>
+              <Ionicons name="qr-code" size={44} color={QR_ACCENT} />
+            </View>
             <Text style={[styles.webScannerText, { color: theme.textSecondary }]}>
-              QR scanner is not available on web
+              QR scanner runs on a physical device
             </Text>
             <Pressable
               onPress={() => {
@@ -271,22 +366,34 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
                 triggerComplete();
               }}
               style={({ pressed }) => [
-                styles.webTestBtn,
-                { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                styles.webTestBtnWrap,
+                { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] },
               ]}
             >
-              <Text style={styles.webTestBtnText}>Simulate Scan</Text>
+              <LinearGradient
+                colors={['#10B981', '#06B6D4']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.webTestBtnGrad}
+              >
+                <Text style={styles.webTestBtnText}>Simulate Scan</Text>
+              </LinearGradient>
             </Pressable>
           </View>
         )}
 
         {/* Scanned Result Banner */}
         {scanned && scannedData && (
-          <View style={[styles.resultBanner, { borderColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.resultBanner,
+              { borderColor: isMatch ? QR_ACCENT : theme.danger },
+            ]}
+          >
             <Ionicons
               name={isMatch ? 'checkmark-circle' : 'close-circle'}
               size={22}
-              color={isMatch ? theme.success : theme.danger}
+              color={isMatch ? QR_ACCENT : theme.danger}
             />
             <Text style={styles.resultText} numberOfLines={1}>
               {isMatch ? 'Valid QR Code · Dismissing...' : 'Unknown QR Code'}
@@ -302,16 +409,17 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
           styles.actionBtn,
           {
             backgroundColor: theme.card,
-            borderColor: theme.cardBorder,
-            opacity: pressed ? 0.7 : 1,
+            borderColor: `${QR_ACCENT}4A`,
+            opacity: pressed ? 0.78 : 1,
+            transform: [{ scale: pressed ? 0.98 : 1 }],
           },
         ]}
       >
-        <Ionicons name="qr-code-outline" size={18} color={theme.accent} />
+        <Ionicons name="qr-code-outline" size={18} color={QR_ACCENT} />
         <Text style={[styles.actionBtnText, { color: theme.text }]}>
           {savedQrCodes.length > 0
             ? `Manage QR Codes (${savedQrCodes.length})`
-            : 'Register QR Code'}
+            : 'Register Wake-Up QR Code'}
         </Text>
       </Pressable>
 
@@ -511,24 +619,53 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: 12,
   },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  missionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  missionBadgeText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+  },
+  countPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  countPillText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11,
+  },
   permissionCard: {
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 28,
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     gap: 12,
   },
   iconBadge: {
-    width: 60,
-    height: 60,
-    borderRadius: 18,
+    width: 62,
+    height: 62,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   permissionTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 19,
     textAlign: 'center',
   },
   permissionText: {
@@ -537,25 +674,40 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
   },
-  permissionBtn: {
+  permissionBtnWrap: {
     borderRadius: 999,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
+    overflow: 'hidden',
     marginTop: 6,
   },
+  permissionBtnGrad: {
+    paddingHorizontal: 26,
+    paddingVertical: 13,
+  },
   permissionBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 14,
     color: '#FFFFFF',
   },
   scannerContainer: {
     flex: 1,
-    minHeight: 260,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 280,
+    borderRadius: 24,
+    borderWidth: 1.5,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: '#000000',
+  },
+  torchBtn: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    zIndex: 5,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   webScannerPlaceholder: {
     flex: 1,
@@ -564,18 +716,29 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 14,
   },
+  webIconWrap: {
+    width: 84,
+    height: 84,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   webScannerText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13.5,
     textAlign: 'center',
   },
-  webTestBtn: {
+  webTestBtnWrap: {
     borderRadius: 999,
-    paddingHorizontal: 24,
-    paddingVertical: 11,
+    overflow: 'hidden',
+  },
+  webTestBtnGrad: {
+    paddingHorizontal: 26,
+    paddingVertical: 12,
   },
   webTestBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 14,
     color: '#FFFFFF',
   },
@@ -583,53 +746,72 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
+    gap: 18,
   },
   scanFrame: {
-    width: 204,
-    height: 204,
+    width: SCAN_SIZE,
+    height: SCAN_SIZE,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 16,
+    borderRadius: 18,
     position: 'relative',
-    backgroundColor: 'rgba(0,0,0,0.16)',
+    backgroundColor: 'rgba(0,0,0,0.14)',
+    overflow: 'hidden',
+  },
+  laserLine: {
+    position: 'absolute',
+    left: 8,
+    right: 8,
+    height: 3,
+    borderRadius: 1.5,
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
   },
   corner: {
     position: 'absolute',
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
   },
   cornerTL: {
-    top: -2,
-    left: -2,
-    borderTopWidth: 3.5,
-    borderLeftWidth: 3.5,
-    borderTopLeftRadius: 14,
+    top: -1,
+    left: -1,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+    borderTopLeftRadius: 16,
   },
   cornerTR: {
-    top: -2,
-    right: -2,
-    borderTopWidth: 3.5,
-    borderRightWidth: 3.5,
-    borderTopRightRadius: 14,
+    top: -1,
+    right: -1,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderTopRightRadius: 16,
   },
   cornerBL: {
-    bottom: -2,
-    left: -2,
-    borderBottomWidth: 3.5,
-    borderLeftWidth: 3.5,
-    borderBottomLeftRadius: 14,
+    bottom: -1,
+    left: -1,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderBottomLeftRadius: 16,
   },
   cornerBR: {
-    bottom: -2,
-    right: -2,
-    borderBottomWidth: 3.5,
-    borderRightWidth: 3.5,
-    borderBottomRightRadius: 14,
+    bottom: -1,
+    right: -1,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderBottomRightRadius: 16,
+  },
+  hintPill: {
+    backgroundColor: 'rgba(9,11,16,0.68)',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   scanHint: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.9)',
+    fontSize: 13,
+    color: '#FFFFFF',
   },
   resultBanner: {
     position: 'absolute',

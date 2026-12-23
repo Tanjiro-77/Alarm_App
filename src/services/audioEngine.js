@@ -59,6 +59,7 @@ class AlarmAudioEngine {
     this.sleepPlayer = null;
     this.sleepFadeTimer = null;
     this.webFallbackAudio = null;
+    this.lastTickAt = 0;
   }
 
   async configureAudioSession() {
@@ -82,26 +83,55 @@ class AlarmAudioEngine {
 
   triggerHaptic(type = 'light', enabled = true) {
     if (!enabled || Platform.OS === 'web') return;
-    try {
-      if (Platform.OS === 'android' && Haptics?.performAndroidHapticsAsync) {
-        const A = Haptics.AndroidHaptics;
-        const map = {
-          success: A?.Confirm,
-          warning: A?.Reject,
-          error: A?.Reject,
-          heavy: A?.Long_Press,
-          medium: A?.Context_Click,
-          light: A?.Clock_Tick,
-        };
-        const effect = map[type] || A?.Clock_Tick;
-        if (effect) {
-          Promise.resolve(Haptics.performAndroidHapticsAsync(effect)).catch(() => {
-            Vibration.vibrate(type === 'heavy' ? 40 : type === 'medium' ? 22 : 12);
-          });
-          return;
-        }
-      }
 
+    // Throttle high-frequency wheel ticks so rapid scrolling feels like a crisp mechanical dial.
+    if (type === 'tick') {
+      const now = Date.now();
+      if (now - this.lastTickAt < 38) return;
+      this.lastTickAt = now;
+    }
+
+    // On Android, expo-haptics' performAndroidHapticsAsync delegates to
+    // view.performHapticFeedback() without ignore flags, so it silently no-ops
+    // when system touch feedback is disabled or on OEM ROMs. impactAsync/selectionAsync
+    // use hardcoded low amplitudes (30/255) that are barely perceptible on many motors.
+    // React Native's Vibration API uses DEFAULT_AMPLITUDE and works identically in both
+    // Expo Go and standalone APKs with android.permission.VIBRATE.
+    if (Platform.OS === 'android') {
+      try {
+        switch (type) {
+          case 'tick':
+            Vibration.vibrate(12);
+            break;
+          case 'light':
+            Vibration.vibrate(18);
+            break;
+          case 'medium':
+            Vibration.vibrate(32);
+            break;
+          case 'heavy':
+            Vibration.vibrate(52);
+            break;
+          case 'success':
+            Vibration.vibrate([0, 26, 55, 42]);
+            break;
+          case 'warning':
+            Vibration.vibrate([0, 35, 65, 35]);
+            break;
+          case 'error':
+            Vibration.vibrate([0, 48, 55, 36, 55, 48]);
+            break;
+          default:
+            Vibration.vibrate(18);
+            break;
+        }
+        return;
+      } catch {
+        // Fall through to expo-haptics if Vibration fails.
+      }
+    }
+
+    try {
       if (type === 'success') {
         Haptics?.notificationAsync?.(Haptics.NotificationFeedbackType?.Success);
       } else if (type === 'warning') {
@@ -112,12 +142,14 @@ class AlarmAudioEngine {
         Haptics?.impactAsync?.(Haptics.ImpactFeedbackStyle?.Medium);
       } else if (type === 'heavy') {
         Haptics?.impactAsync?.(Haptics.ImpactFeedbackStyle?.Heavy);
+      } else if (type === 'light') {
+        Haptics?.impactAsync?.(Haptics.ImpactFeedbackStyle?.Light);
       } else {
         Haptics?.selectionAsync?.();
       }
     } catch {
       try {
-        Vibration.vibrate(type === 'heavy' ? 40 : type === 'medium' ? 22 : 12);
+        Vibration.vibrate(type === 'heavy' ? 48 : type === 'medium' ? 28 : 16);
       } catch {
         // ignore
       }

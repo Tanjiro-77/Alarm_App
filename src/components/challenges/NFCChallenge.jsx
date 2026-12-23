@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../../services/audioEngine';
 import { getItem, setItem } from '../../services/storage';
@@ -31,6 +32,7 @@ try {
 
 const STORAGE_KEY = '@mornix_nfc_tags_v1';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const NFC_ACCENT = '#06B6D4';
 
 const extractTagId = (tag) => {
   if (!tag) return '';
@@ -49,6 +51,8 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
   const [customTagLabel, setCustomTagLabel] = useState('');
 
   const pulseAnim = useRef(new Animated.Value(0)).current;
+  const waveAnim1 = useRef(new Animated.Value(0)).current;
+  const waveAnim2 = useRef(new Animated.Value(0)).current;
   const scanTimeoutRef = useRef(null);
   const completeTimerRef = useRef(null);
   const isScanningRef = useRef(false);
@@ -124,14 +128,37 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
         }),
       ])
     );
+    const wave1Loop = Animated.loop(
+      Animated.timing(waveAnim1, {
+        toValue: 1,
+        duration: 2100,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      })
+    );
+    const wave2Loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(950),
+        Animated.timing(waveAnim2, {
+          toValue: 1,
+          duration: 2100,
+          easing: Easing.out(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ])
+    );
     loop.start();
+    wave1Loop.start();
+    wave2Loop.start();
 
     return () => {
       loop.stop();
+      wave1Loop.stop();
+      wave2Loop.stop();
       if (completeTimerRef.current) clearTimeout(completeTimerRef.current);
       stopScan();
     };
-  }, [checkNfcSupport, loadSavedTags, pulseAnim, stopScan]);
+  }, [checkNfcSupport, loadSavedTags, pulseAnim, stopScan, waveAnim1, waveAnim2]);
 
   const persistTags = useCallback(async (nextList) => {
     setSavedTags(nextList);
@@ -290,38 +317,26 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
 
   if (!isSupported) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <View style={styles.container}>
         <View
           style={[
             styles.unsupportedCard,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            { backgroundColor: theme.card, borderColor: `${NFC_ACCENT}44` },
           ]}
         >
-          <Animated.View
-            style={[
-              styles.iconWrapper,
-              {
-                backgroundColor: `${theme.accent}1A`,
-                transform: [
-                  {
-                    scale: pulseAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [1, 1.06],
-                    }),
-                  },
-                ],
-              },
-            ]}
+          <LinearGradient
+            colors={['#06B6D4', '#3B82F6']}
+            style={styles.iconWrapper}
           >
-            <Ionicons name="radio-outline" size={34} color={theme.accent} />
-          </Animated.View>
+            <Ionicons name="radio" size={34} color="#FFFFFF" />
+          </LinearGradient>
 
           <Text style={[styles.unsupportedTitle, { color: theme.text }]}>
             NFC Not Available
           </Text>
           <Text style={[styles.unsupportedText, { color: theme.textSecondary }]}>
             {Platform.OS === 'web'
-              ? 'NFC scanning is not supported on web. Use a physical device or simulate below.'
+              ? 'NFC scanning runs on a physical device with NFC hardware.'
               : 'This device does not support NFC or NFC hardware is unavailable.'}
           </Text>
 
@@ -333,21 +348,35 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
                 triggerComplete();
               }}
               style={({ pressed }) => [
-                styles.retryBtn,
-                { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                styles.retryBtnWrap,
+                { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] },
               ]}
             >
-              <Text style={styles.retryBtnText}>Simulate Tag</Text>
+              <LinearGradient
+                colors={['#06B6D4', '#3B82F6']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.retryBtnGrad}
+              >
+                <Text style={styles.retryBtnText}>Simulate Tag Tap</Text>
+              </LinearGradient>
             </Pressable>
           ) : (
             <Pressable
               onPress={checkNfcSupport}
               style={({ pressed }) => [
-                styles.retryBtn,
-                { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                styles.retryBtnWrap,
+                { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] },
               ]}
             >
-              <Text style={styles.retryBtnText}>Check Again</Text>
+              <LinearGradient
+                colors={['#06B6D4', '#3B82F6']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.retryBtnGrad}
+              >
+                <Text style={styles.retryBtnText}>Check Again</Text>
+              </LinearGradient>
             </Pressable>
           )}
         </View>
@@ -356,51 +385,114 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      {/* NFC Zone */}
-      <View style={styles.nfcZone}>
-        <Animated.View
+    <View style={styles.container}>
+      {/* Top Mission Header */}
+      <View style={styles.topBar}>
+        <View
           style={[
-            styles.nfcRing,
-            {
-              borderColor: isScanning ? theme.accent : theme.cardBorder,
-              backgroundColor: isScanning ? `${theme.accent}12` : theme.card,
-              transform: [
-                {
-                  scale: pulseAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [1, isScanning ? 1.06 : 1.02],
-                  }),
-                },
-              ],
-            },
+            styles.missionBadge,
+            { backgroundColor: `${NFC_ACCENT}24`, borderColor: `${NFC_ACCENT}55` },
           ]}
         >
+          <Ionicons name="radio" size={13} color={NFC_ACCENT} />
+          <Text style={[styles.missionBadgeText, { color: NFC_ACCENT }]}>
+            NFC MISSION
+          </Text>
+        </View>
+        <View style={[styles.statusPill, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <View
             style={[
-              styles.nfcIcon,
+              styles.statusDot,
+              { backgroundColor: isScanning ? NFC_ACCENT : isEnabled ? '#10B981' : '#F59E0B' },
+            ]}
+          />
+          <Text style={[styles.statusPillText, { color: theme.textSecondary }]}>
+            {isScanning ? 'Scanning' : isEnabled ? 'Ready' : 'NFC Off'}
+          </Text>
+        </View>
+      </View>
+
+      {/* NFC Contactless Radar Zone */}
+      <View style={styles.nfcZone}>
+        <View style={styles.radarStage}>
+          <Animated.View
+            style={[
+              styles.radarWave,
               {
-                backgroundColor: isScanning
-                  ? `${theme.accent}24`
-                  : theme.cardElevated || theme.bgSecondary,
+                borderColor: NFC_ACCENT,
+                opacity: waveAnim1.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [isScanning ? 0.65 : 0.3, 0],
+                }),
+                transform: [
+                  {
+                    scale: waveAnim1.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.65, 1.55],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.radarWave,
+              {
+                borderColor: '#3B82F6',
+                opacity: waveAnim2.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [isScanning ? 0.55 : 0.22, 0],
+                }),
+                transform: [
+                  {
+                    scale: waveAnim2.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.65, 1.55],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          />
+
+          <Animated.View
+            style={[
+              styles.nfcRing,
+              {
+                borderColor: isScanning ? NFC_ACCENT : `${NFC_ACCENT}55`,
+                backgroundColor: isScanning ? `${NFC_ACCENT}20` : `${NFC_ACCENT}12`,
+                transform: [
+                  {
+                    scale: pulseAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [1, isScanning ? 1.07 : 1.02],
+                    }),
+                  },
+                ],
               },
             ]}
           >
-            <Ionicons
-              name={isScanning ? 'radio' : 'radio-outline'}
-              size={38}
-              color={isScanning ? theme.accent : theme.textSecondary}
-            />
-          </View>
-        </Animated.View>
+            <LinearGradient
+              colors={isScanning ? ['#06B6D4', '#3B82F6'] : ['#1E293B', '#0F172A']}
+              style={styles.nfcIcon}
+            >
+              <Ionicons
+                name={isScanning ? 'radio' : 'radio-outline'}
+                size={40}
+                color={isScanning ? '#FFFFFF' : NFC_ACCENT}
+              />
+            </LinearGradient>
+          </Animated.View>
+        </View>
 
         <Text style={[styles.nfcTitle, { color: theme.text }]}>
-          {isScanning ? 'Scanning for Tag...' : 'Tap NFC Tag'}
+          {isScanning ? 'Hold Near NFC Tag...' : 'Tap NFC Tag'}
         </Text>
-        <Text style={[styles.nfcSub, { color: theme.textMuted }]}>
+        <Text style={[styles.nfcSub, { color: theme.textSecondary }]}>
           {isScanning
-            ? 'Hold the top back of your phone near the tag'
-            : 'Place your registered tag in the bathroom, kitchen, or by your desk'}
+            ? 'Touch the top back of your phone to your registered tag'
+            : 'Place your tag in the bathroom, kitchen, or by your desk'}
         </Text>
 
         {scannedTag && (
@@ -431,17 +523,24 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
           onPress={isScanning ? stopScan : startScan}
           disabled={!isEnabled}
           style={({ pressed }) => [
-            styles.mainActionBtn,
+            styles.mainActionWrap,
             {
-              backgroundColor: isScanning ? theme.danger : theme.accent,
-              opacity: !isEnabled ? 0.45 : pressed ? 0.85 : 1,
+              opacity: !isEnabled ? 0.42 : pressed ? 0.86 : 1,
+              transform: [{ scale: pressed && isEnabled ? 0.97 : 1 }],
             },
           ]}
         >
-          <Ionicons name={isScanning ? 'close' : 'radio'} size={19} color="#FFFFFF" />
-          <Text style={styles.mainActionText}>
-            {isScanning ? 'Cancel Scan' : 'Start Scan'}
-          </Text>
+          <LinearGradient
+            colors={isScanning ? ['#EF4444', '#F43F5E'] : ['#06B6D4', '#3B82F6']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.mainActionBtn}
+          >
+            <Ionicons name={isScanning ? 'close' : 'radio'} size={19} color="#FFFFFF" />
+            <Text style={styles.mainActionText}>
+              {isScanning ? 'Cancel Scan' : 'Start Scan'}
+            </Text>
+          </LinearGradient>
         </Pressable>
 
         {!isEnabled && (
@@ -456,12 +555,12 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
             styles.secondaryBtn,
             {
               backgroundColor: theme.card,
-              borderColor: theme.cardBorder,
-              opacity: pressed ? 0.7 : 1,
+              borderColor: `${NFC_ACCENT}4A`,
+              opacity: pressed ? 0.78 : 1,
             },
           ]}
         >
-          <Ionicons name="list-outline" size={18} color={theme.accent} />
+          <Ionicons name="list-outline" size={18} color={NFC_ACCENT} />
           <Text style={[styles.secondaryBtnText, { color: theme.text }]}>
             {savedTags.length > 0 ? `Manage Tags (${savedTags.length})` : 'Register NFC Tag'}
           </Text>
@@ -647,27 +746,65 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     width: '100%',
-    paddingHorizontal: 20,
+    paddingHorizontal: 4,
     justifyContent: 'center',
+    gap: 14,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  missionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  missionBadgeText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  statusPillText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11,
   },
   unsupportedCard: {
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 28,
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     gap: 12,
   },
   iconWrapper: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
+    width: 70,
+    height: 70,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   unsupportedTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 19,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 20,
     textAlign: 'center',
   },
   unsupportedText: {
@@ -676,14 +813,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
   },
-  retryBtn: {
+  retryBtnWrap: {
     borderRadius: 999,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
+    overflow: 'hidden',
     marginTop: 6,
   },
+  retryBtnGrad: {
+    paddingHorizontal: 26,
+    paddingVertical: 13,
+  },
   retryBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 14,
     color: '#FFFFFF',
   },
@@ -691,28 +831,41 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
     paddingVertical: 16,
   },
-  nfcRing: {
-    width: 156,
-    height: 156,
-    borderRadius: 78,
-    borderWidth: 2,
+  radarStage: {
+    width: 196,
+    height: 196,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
+  radarWave: {
+    position: 'absolute',
+    width: 148,
+    height: 148,
+    borderRadius: 74,
+    borderWidth: 2,
+  },
+  nfcRing: {
+    width: 142,
+    height: 142,
+    borderRadius: 71,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   nfcIcon: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 92,
+    height: 92,
+    borderRadius: 46,
     alignItems: 'center',
     justifyContent: 'center',
   },
   nfcTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 21,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 22,
     textAlign: 'center',
   },
   nfcSub: {
@@ -730,27 +883,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   resultText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 13,
   },
   actions: {
     gap: 10,
-    paddingBottom: 8,
+    paddingBottom: 6,
+  },
+  mainActionWrap: {
+    borderRadius: 999,
+    overflow: 'hidden',
   },
   mainActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: 999,
+    height: 54,
   },
   mainActionText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 15.5,
     color: '#FFFFFF',
   },
   nfcDisabled: {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -71,6 +71,7 @@ export function PressableScale({
     duration,
     disabled,
   });
+  const [pressed, setPressed] = useState(false);
 
   return (
     <AnimatedPressable
@@ -78,14 +79,16 @@ export function PressableScale({
       onLongPress={onLongPress}
       disabled={disabled}
       onPressIn={(e) => {
+        setPressed(true);
         scaleIn();
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
+        setPressed(false);
         scaleOut();
         onPressOut?.(e);
       }}
-      style={({ pressed }) => [
+      style={[
         style,
         { transform: [{ scale: scaleAnim }] },
         disabled && styles.disabled,
@@ -129,6 +132,7 @@ export function AnimatedButton({
     duration: 100,
     disabled: isDisabled,
   });
+  const [pressed, setPressed] = useState(false);
 
   const baseStyle = {
     flexDirection: 'row',
@@ -185,17 +189,19 @@ export function AnimatedButton({
       }}
       onLongPress={isDisabled ? undefined : onLongPress}
       onPressIn={(e) => {
+        setPressed(true);
         scaleIn();
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
+        setPressed(false);
         scaleOut();
         onPressOut?.(e);
       }}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
-      style={({ pressed }) => [
+      style={[
         baseStyle,
         variantStyles[variant],
         style,
@@ -243,6 +249,7 @@ export function AnimatedCard({
     duration: 100,
     disabled,
   });
+  const [pressed, setPressed] = useState(false);
 
   return (
     <AnimatedPressable
@@ -250,14 +257,16 @@ export function AnimatedCard({
       onLongPress={onLongPress}
       disabled={disabled}
       onPressIn={(e) => {
+        setPressed(true);
         scaleIn();
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
+        setPressed(false);
         scaleOut();
         onPressOut?.(e);
       }}
-      style={({ pressed }) => [
+      style={[
         style,
         { transform: [{ scale: scaleAnim }] },
         disabled && styles.disabled,

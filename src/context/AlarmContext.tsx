@@ -74,7 +74,7 @@ interface AlarmContextValue {
   activeSnooze: { alarm: Alarm; targetAt: number } | null;
   snoozeTracker: Record<string, number>;
   theme: Theme;
-  haptic: (type?: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error') => void;
+  haptic: (type?: 'tick' | 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error') => void;
   addAlarm: (alarm: Omit<Alarm, 'id'>) => Promise<Alarm>;
   updateAlarm: (id: string, updates: Partial<Alarm>) => Promise<void>;
   toggleAlarm: (id: string) => Promise<void>;
@@ -181,7 +181,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
 
   const haptic = useCallback(
     (type = 'light') => {
-      audioEngine.triggerHaptic(type, settings.hapticsEnabled);
+      audioEngine.triggerHaptic(type, settings.hapticsEnabled !== false);
     },
     [settings.hapticsEnabled]
   );

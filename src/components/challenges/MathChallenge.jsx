@@ -20,6 +20,9 @@ const KEYPAD_ROWS = [
   ['C', '0', '⌫'],
 ];
 
+const MATH_ACCENT = '#3B82F6';
+const MATH_GRAD = ['#3B82F6', '#6366F1'];
+
 export default function MathChallenge({
   difficulty = 'Medium',
   onComplete,
@@ -30,14 +33,19 @@ export default function MathChallenge({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [inputValue, setInputValue] = useState('');
   const [showSuccess, setShowSuccess] = useState(false);
+  const [feedbackState, setFeedbackState] = useState('idle'); // 'idle' | 'correct' | 'wrong'
 
   const shakeAnim = useRef(new Animated.Value(0)).current;
+  const cursorAnim = useRef(new Animated.Value(1)).current;
+  const cardPopAnim = useRef(new Animated.Value(1)).current;
+  const successScale = useRef(new Animated.Value(0.6)).current;
   const completeTimerRef = useRef(null);
+  const feedbackTimerRef = useRef(null);
   const isFirstRender = useRef(true);
 
   const currentProblem = problems[currentIndex];
   const isLastProblem = problems.length > 0 && currentIndex === problems.length - 1;
-  const progress = problems.length > 0 ? (currentIndex + 1) / problems.length : 0;
+  const totalCount = Math.max(1, problems.length);
 
   useEffect(() => {
     if (isFirstRender.current) {
@@ -48,49 +56,58 @@ export default function MathChallenge({
     setCurrentIndex(0);
     setInputValue('');
     setShowSuccess(false);
+    setFeedbackState('idle');
   }, [difficulty]);
 
   useEffect(() => {
+    const blink = Animated.loop(
+      Animated.sequence([
+        Animated.timing(cursorAnim, {
+          toValue: 0.15,
+          duration: 520,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(cursorAnim, {
+          toValue: 1,
+          duration: 520,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ])
+    );
+    blink.start();
     return () => {
+      blink.stop();
       if (completeTimerRef.current) clearTimeout(completeTimerRef.current);
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     };
-  }, []);
+  }, [cursorAnim]);
 
   const triggerShake = useCallback(() => {
     shakeAnim.setValue(0);
     Animated.sequence([
-      Animated.timing(shakeAnim, {
-        toValue: 10,
-        duration: 45,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeAnim, {
-        toValue: -10,
-        duration: 45,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeAnim, {
-        toValue: 8,
-        duration: 45,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeAnim, {
-        toValue: -8,
-        duration: 45,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(shakeAnim, {
-        toValue: 0,
-        duration: 45,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
+      Animated.timing(shakeAnim, { toValue: 12, duration: 42, easing: Easing.out(Easing.ease), useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(shakeAnim, { toValue: -12, duration: 42, easing: Easing.out(Easing.ease), useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(shakeAnim, { toValue: 9, duration: 42, easing: Easing.out(Easing.ease), useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(shakeAnim, { toValue: -9, duration: 42, easing: Easing.out(Easing.ease), useNativeDriver: USE_NATIVE_DRIVER }),
+      Animated.timing(shakeAnim, { toValue: 0, duration: 42, easing: Easing.out(Easing.ease), useNativeDriver: USE_NATIVE_DRIVER }),
     ]).start();
   }, [shakeAnim]);
+
+  const triggerPop = useCallback(() => {
+    cardPopAnim.setValue(0.95);
+    Animated.spring(cardPopAnim, {
+      toValue: 1,
+      friction: 6,
+      tension: 160,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  }, [cardPopAnim]);
+
+  const showFeedback = useCallback((state) => {
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    setFeedbackState(state);
+    feedbackTimerRef.current = setTimeout(() => setFeedbackState('idle'), 750);
+  }, []);
 
   const handleNumberPress = (num) => {
     if (showSuccess) return;
@@ -119,15 +136,25 @@ export default function MathChallenge({
     const expected = String(currentProblem.answer).trim();
     if (inputValue.trim() === expected) {
       if (isLastProblem) {
+        setFeedbackState('correct');
         setShowSuccess(true);
+        Animated.spring(successScale, {
+          toValue: 1,
+          friction: 5,
+          tension: 120,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }).start();
         completeTimerRef.current = setTimeout(() => {
           onComplete?.();
-        }, 500);
+        }, 550);
       } else {
+        showFeedback('correct');
+        triggerPop();
         setCurrentIndex((prev) => prev + 1);
         setInputValue('');
       }
     } else {
+      showFeedback('wrong');
       triggerShake();
       setInputValue('');
       setProblems((prev) => {
@@ -142,82 +169,141 @@ export default function MathChallenge({
   };
 
   const canSubmit = Boolean(inputValue) && !showSuccess;
+  const accentColor =
+    feedbackState === 'correct'
+      ? theme.success || '#10B981'
+      : feedbackState === 'wrong'
+      ? theme.danger || '#EF4444'
+      : MATH_ACCENT;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      {/* Progress Bar */}
-      <View style={styles.progressContainer}>
-        <View style={[styles.progressTrack, { backgroundColor: theme.cardBorder }]}>
-          <View
-            style={[
-              styles.progressBar,
-              { backgroundColor: theme.accent, width: `${progress * 100}%` },
-            ]}
-          />
+    <View style={styles.container}>
+      {/* Top Mission Header */}
+      <View style={styles.topBar}>
+        <View style={[styles.missionBadge, { backgroundColor: `${MATH_ACCENT}24`, borderColor: `${MATH_ACCENT}55` }]}>
+          <Ionicons name="calculator" size={13} color={MATH_ACCENT} />
+          <Text style={[styles.missionBadgeText, { color: MATH_ACCENT }]}>
+            MATH · {String(difficulty).toUpperCase()}
+          </Text>
         </View>
         <Text style={[styles.progressText, { color: theme.textSecondary }]}>
-          Problem {Math.min(currentIndex + 1, Math.max(1, problems.length))} of{' '}
-          {Math.max(1, problems.length)}
+          Problem {Math.min(currentIndex + 1, totalCount)} of {totalCount}
         </Text>
       </View>
 
-      {/* Problem Display */}
-      <View
+      {/* Segmented Step Progress */}
+      <View style={styles.stepRow}>
+        {Array.from({ length: totalCount }).map((_, idx) => {
+          const done = idx < currentIndex || showSuccess;
+          const active = idx === currentIndex && !showSuccess;
+          return (
+            <View
+              key={idx}
+              style={[
+                styles.stepSegment,
+                {
+                  backgroundColor: done
+                    ? theme.success || '#10B981'
+                    : active
+                    ? MATH_ACCENT
+                    : 'rgba(148,163,184,0.2)',
+                  flex: active ? 1.6 : 1,
+                },
+              ]}
+            />
+          );
+        })}
+      </View>
+
+      {/* Hero Equation Card */}
+      <Animated.View
         style={[
-          styles.problemCard,
+          styles.heroCard,
           {
             backgroundColor: theme.card,
-            borderColor: `${theme.accent}42`,
-            borderWidth: 1,
-            borderRadius: 24,
-            overflow: 'hidden',
-            position: 'relative',
+            borderColor: `${accentColor}66`,
+            transform: [{ translateX: shakeAnim }, { scale: cardPopAnim }],
           },
         ]}
       >
         <LinearGradient
           pointerEvents="none"
-          colors={[`${theme.accent}20`, 'transparent']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
+          colors={[`${accentColor}30`, `${MATH_GRAD[1]}14`, 'transparent']}
+          start={{ x: 0.2, y: 0 }}
+          end={{ x: 0.8, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
-        <Text style={[styles.problemLabel, { color: theme.accent, letterSpacing: 1.1, fontFamily: 'Ubuntu_700Bold', fontSize: 10 }]}>
-          SOLVE TO DISMISS
-        </Text>
-        <Animated.View
-          style={[styles.problemDisplay, { transform: [{ translateX: shakeAnim }] }]}
-        >
+        <View style={[styles.specularLine, { backgroundColor: `${accentColor}88` }]} />
+
+        <View style={styles.cardHeaderRow}>
+          <Text
+            style={[
+              styles.cardEyebrow,
+              {
+                color:
+                  feedbackState === 'wrong'
+                    ? theme.danger || '#EF4444'
+                    : feedbackState === 'correct'
+                    ? theme.success || '#10B981'
+                    : theme.textMuted,
+              },
+            ]}
+          >
+            {feedbackState === 'wrong'
+              ? 'WRONG — TRY THIS ONE'
+              : feedbackState === 'correct'
+              ? 'NICE! KEEP GOING'
+              : isLastProblem
+              ? 'FINAL EQUATION'
+              : 'SOLVE TO DISMISS'}
+          </Text>
+        </View>
+
+        <View style={styles.problemDisplay}>
           <Text style={[styles.problemText, { color: theme.text }]}>
             {currentProblem?.question || '—'}
           </Text>
-          <Text style={[styles.equalsText, { color: theme.textSecondary }]}>=</Text>
-        </Animated.View>
-      </View>
+          <Text style={[styles.equalsText, { color: accentColor }]}>=</Text>
+        </View>
 
-      {/* Input Display */}
-      <View style={styles.inputDisplay}>
-        <Text
+        {/* Integrated Answer Slot */}
+        <View
           style={[
-            styles.inputText,
-            { color: inputValue ? theme.text : theme.textMuted },
+            styles.answerSlot,
+            {
+              backgroundColor: 'rgba(0,0,0,0.28)',
+              borderColor: inputValue ? `${accentColor}77` : theme.cardBorder,
+            },
           ]}
         >
-          {inputValue || '—'}
-        </Text>
-        <View style={[styles.cursor, { backgroundColor: theme.accent }]} />
-      </View>
+          <Text
+            style={[
+              styles.inputText,
+              { color: inputValue ? theme.text : theme.textMuted },
+            ]}
+            numberOfLines={1}
+          >
+            {inputValue || '?'}
+          </Text>
+          <Animated.View
+            style={[
+              styles.cursor,
+              { backgroundColor: accentColor, opacity: cursorAnim },
+            ]}
+          />
+        </View>
+      </Animated.View>
 
-      {/* 3x4 Number Pad */}
+      {/* Tactile 3x4 Number Pad */}
       <View style={styles.keypad}>
         {KEYPAD_ROWS.map((row, rowIdx) => (
           <View key={rowIdx} style={styles.keypadRow}>
             {row.map((key) => {
-              const isAction = key === 'C' || key === '⌫';
-              const keyId =
-                key === 'C' ? 'clear' : key === '⌫' ? 'backspace' : key;
-              const keyLabel =
-                key === 'C' ? 'Clear' : key === '⌫' ? 'Backspace' : key;
+              const isClear = key === 'C';
+              const isBack = key === '⌫';
+              const isAction = isClear || isBack;
+              const keyId = isClear ? 'clear' : isBack ? 'backspace' : key;
+              const keyLabel = isClear ? 'Clear' : isBack ? 'Backspace' : key;
 
               return (
                 <Pressable
@@ -226,36 +312,44 @@ export default function MathChallenge({
                   accessibilityRole="button"
                   accessibilityLabel={keyLabel}
                   onPress={() => {
-                    if (key === 'C') handleClear();
-                    else if (key === '⌫') handleBackspace();
+                    if (isClear) handleClear();
+                    else if (isBack) handleBackspace();
                     else handleNumberPress(key);
                   }}
                   style={({ pressed }) => [
                     styles.key,
                     {
-                      backgroundColor: isAction
-                        ? `${theme.accent}1A`
+                      backgroundColor: isClear
+                        ? 'rgba(245,158,11,0.16)'
+                        : isBack
+                        ? 'rgba(239,68,68,0.14)'
                         : theme.card,
-                      borderColor: isAction ? `${theme.accent}40` : theme.cardBorder,
-                      borderWidth: 1,
-                      borderRadius: 16,
-                      transform: [{ scale: pressed ? 0.94 : 1 }],
-                      opacity: pressed ? 0.78 : 1,
+                      borderColor: isClear
+                        ? 'rgba(245,158,11,0.45)'
+                        : isBack
+                        ? 'rgba(239,68,68,0.42)'
+                        : pressed
+                        ? `${MATH_ACCENT}88`
+                        : theme.cardBorder,
+                      transform: [{ scale: pressed ? 0.92 : 1 }],
                     },
                   ]}
-                  android_ripple={{ color: `${theme.accent}33` }}
+                  android_ripple={{ color: `${MATH_ACCENT}38` }}
                 >
-                  {key === '⌫' ? (
+                  {isBack ? (
                     <Ionicons
-                      name="backspace-outline"
+                      name="backspace"
                       size={22}
-                      color={theme.textSecondary}
+                      color="#F87171"
                     />
                   ) : (
                     <Text
                       style={[
                         styles.keyText,
-                        { color: isAction ? theme.textSecondary : theme.text },
+                        {
+                          color: isClear ? '#FBBF24' : theme.text,
+                          fontSize: isAction ? 20 : 25,
+                        },
                       ]}
                     >
                       {key}
@@ -268,7 +362,7 @@ export default function MathChallenge({
         ))}
       </View>
 
-      {/* Anchored Submit Button */}
+      {/* Gradient Submit CTA */}
       <Pressable
         onPress={handleSubmit}
         disabled={!canSubmit}
@@ -277,27 +371,55 @@ export default function MathChallenge({
         accessibilityLabel={isLastProblem ? 'Complete challenge' : 'Next problem'}
         accessibilityState={{ disabled: !canSubmit }}
         style={({ pressed }) => [
-          styles.submitBtn,
+          styles.submitBtnWrap,
           {
-            backgroundColor: showSuccess ? theme.success : theme.accent,
-            opacity: !canSubmit ? 0.4 : pressed ? 0.85 : 1,
+            shadowColor: MATH_ACCENT,
+            shadowOpacity: canSubmit ? 0.5 : 0,
+            opacity: !canSubmit ? 0.38 : pressed ? 0.86 : 1,
+            transform: [{ scale: pressed && canSubmit ? 0.97 : 1 }],
           },
         ]}
       >
-        <Text style={styles.submitBtnText}>
-          {isLastProblem ? 'Complete' : 'Next'}
-        </Text>
+        <LinearGradient
+          colors={showSuccess ? [theme.success || '#10B981', '#059669'] : MATH_GRAD}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.submitGrad}
+        >
+          <Text style={styles.submitBtnText}>
+            {isLastProblem ? 'Unlock & Dismiss' : 'Check Answer'}
+          </Text>
+          <Ionicons
+            name={isLastProblem ? 'checkmark-circle' : 'arrow-forward'}
+            size={19}
+            color="#FFFFFF"
+          />
+        </LinearGradient>
       </Pressable>
 
-      {/* Success Overlay */}
+      {/* Celebratory Success Overlay */}
       {showSuccess && (
         <View
-          style={[styles.successOverlay, { backgroundColor: `${theme.bg}F2` }]}
+          style={[styles.successOverlay, { backgroundColor: 'rgba(9,11,16,0.92)' }]}
           accessibilityRole="alert"
         >
-          <Ionicons name="checkmark-circle" size={76} color={theme.success} />
-          <Text style={[styles.successText, { color: theme.text }]}>
-            Great job! Alarm dismissed.
+          <Animated.View
+            style={[
+              styles.successBurst,
+              {
+                backgroundColor: `${theme.success || '#10B981'}26`,
+                borderColor: `${theme.success || '#10B981'}66`,
+                transform: [{ scale: successScale }],
+              },
+            ]}
+          >
+            <Ionicons name="checkmark-circle" size={78} color={theme.success || '#10B981'} />
+          </Animated.View>
+          <Text style={[styles.successTitle, { color: '#FFFFFF' }]}>
+            Brain Online!
+          </Text>
+          <Text style={[styles.successSub, { color: 'rgba(255,255,255,0.68)' }]}>
+            All {totalCount} equations solved · Alarm dismissed
           </Text>
         </View>
       )}
@@ -309,119 +431,174 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     width: '100%',
-    paddingHorizontal: 20,
+    paddingHorizontal: 4,
     justifyContent: 'center',
+    gap: 12,
   },
-  progressContainer: {
-    marginBottom: 20,
-    gap: 8,
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  progressTrack: {
-    height: 4,
-    borderRadius: 2,
-    overflow: 'hidden',
+  missionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  progressBar: {
-    height: '100%',
-    borderRadius: 2,
+  missionBadgeText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.9,
   },
   progressText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 12,
-    textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
-  problemCard: {
-    borderRadius: 18,
-    paddingVertical: 22,
-    paddingHorizontal: 20,
-    marginBottom: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
+  stepRow: {
+    flexDirection: 'row',
+    gap: 5,
+    marginBottom: 2,
   },
-  problemLabel: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12.5,
-    marginBottom: 10,
+  stepSegment: {
+    height: 5,
+    borderRadius: 3,
+  },
+  heroCard: {
+    borderRadius: 24,
+    borderWidth: 1.5,
+    paddingTop: 14,
+    paddingBottom: 16,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  specularLine: {
+    position: 'absolute',
+    top: 0,
+    left: 36,
+    right: 36,
+    height: 1.5,
+    borderRadius: 1,
+    opacity: 0.85,
+  },
+  cardHeaderRow: {
+    marginBottom: 6,
+  },
+  cardEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.2,
   },
   problemDisplay: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 14,
+    gap: 12,
+    marginBottom: 12,
   },
   problemText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 44,
-    letterSpacing: 1.5,
+    letterSpacing: 0.8,
     fontVariant: ['tabular-nums'],
   },
   equalsText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 30,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 32,
   },
-  inputDisplay: {
+  answerSlot: {
+    minWidth: 168,
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginBottom: 22,
-    minHeight: 54,
+    gap: 5,
   },
   inputText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 44,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 32,
     fontVariant: ['tabular-nums'],
+    letterSpacing: 1,
   },
   cursor: {
     width: 3,
-    height: 40,
+    height: 28,
     borderRadius: 1.5,
-    opacity: 0.85,
   },
   keypad: {
-    alignSelf: 'center',
-    gap: 10,
-    marginBottom: 20,
+    gap: 9,
+    marginTop: 2,
   },
   keypadRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 10,
+    gap: 9,
   },
   key: {
-    width: 72,
-    height: 64,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    flex: 1,
+    height: 58,
+    borderRadius: 18,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   keyText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 23,
+    fontFamily: 'Ubuntu_700Bold',
     fontVariant: ['tabular-nums'],
   },
-  submitBtn: {
+  submitBtnWrap: {
     borderRadius: 999,
-    paddingVertical: 14,
+    overflow: 'hidden',
+    marginTop: 4,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  submitGrad: {
+    height: 54,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 24,
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
   },
   submitBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 15.5,
     color: '#FFFFFF',
+    letterSpacing: 0.2,
   },
   successOverlay: {
     ...StyleSheet.absoluteFillObject,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
+    gap: 10,
   },
-  successText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
-    marginTop: 14,
-    textAlign: 'center',
+  successBurst: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 22,
+    marginTop: 4,
+  },
+  successSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
   },
 });
