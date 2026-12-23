@@ -742,7 +742,7 @@ export default function TermsPage() {
                     copyToClipboard(
                       typeof window !== 'undefined'
                         ? window.location.href
-                        : 'https://mornix.app/terms',
+                        : 'https://mornix-swart.vercel.app/terms',
                       'Terms link copied to clipboard'
                     )
                   }

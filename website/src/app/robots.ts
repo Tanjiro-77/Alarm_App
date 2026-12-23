@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: ['/api/', '/_next/', '/static/'],
     },
-    sitemap: `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://mornix.app').replace(/\/$/, '')}/sitemap.xml`,
+    sitemap: `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://mornix-swart.vercel.app').replace(/\/$/, '')}/sitemap.xml`,
   }
 }

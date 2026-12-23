@@ -928,7 +928,7 @@ export default function PrivacyPage() {
                     copyToClipboard(
                       typeof window !== 'undefined'
                         ? window.location.href
-                        : 'https://mornix.app/privacy',
+                        : 'https://mornix-swart.vercel.app/privacy',
                       'Policy link copied to clipboard'
                     )
                   }
