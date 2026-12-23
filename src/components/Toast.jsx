@@ -18,12 +18,19 @@ let isShowing = false;
 let globalToastContainer = null;
 const toastQueue = [];
 
-const TOAST_TYPES = {
-  success: { icon: 'checkmark-circle', color: '#10B981' },
-  error: { icon: 'close-circle', color: '#EF4444' },
-  warning: { icon: 'alert-circle', color: '#F59E0B' },
-  info: { icon: 'information-circle', color: '#3B82F6' },
+const TOAST_ICON = {
+  success: 'checkmark-circle',
+  error: 'close-circle',
+  warning: 'alert-circle',
+  info: 'information-circle',
 };
+
+function resolveToastColor(type, theme) {
+  if (type === 'success') return theme?.success || '#82B3A8';
+  if (type === 'error') return theme?.danger || '#D4848B';
+  if (type === 'warning') return theme?.warning || theme?.secondary || '#D9B28A';
+  return theme?.accent || '#7DA4E8';
+}
 
 function processQueue() {
   if (isShowing || toastQueue.length === 0 || !globalToastContainer) return;
@@ -44,7 +51,7 @@ export function ToastContainer({ theme }) {
   const insets = useSafeAreaInsets();
   const [currentToast, setCurrentToast] = useState(null);
 
-  const translateY = useRef(new Animated.Value(-36)).current;
+  const translateY = useRef(new Animated.Value(-30)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const hideTimerRef = useRef(null);
   const dismissingRef = useRef(false);
@@ -63,14 +70,14 @@ export function ToastContainer({ theme }) {
 
     Animated.parallel([
       Animated.timing(translateY, {
-        toValue: -36,
-        duration: 220,
+        toValue: -30,
+        duration: 200,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(opacity, {
         toValue: 0,
-        duration: 180,
+        duration: 160,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start(() => {
@@ -85,19 +92,19 @@ export function ToastContainer({ theme }) {
     (toast) => {
       clearHideTimer();
       dismissingRef.current = false;
-      translateY.setValue(-36);
+      translateY.setValue(-30);
       opacity.setValue(0);
 
       Animated.parallel([
         Animated.timing(translateY, {
           toValue: 0,
-          duration: 260,
+          duration: 240,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 220,
+          duration: 200,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]).start(() => {
@@ -126,9 +133,10 @@ export function ToastContainer({ theme }) {
 
   if (!currentToast) return null;
 
-  const { icon, color } = TOAST_TYPES[currentToast.type] || TOAST_TYPES.info;
-  const surfaceBg = theme?.cardElevated || theme?.card || '#151924';
-  const textColor = theme?.text || '#FFFFFF';
+  const icon = TOAST_ICON[currentToast.type] || TOAST_ICON.info;
+  const color = resolveToastColor(currentToast.type, theme);
+  const surfaceBg = theme?.cardElevated || theme?.card || '#252C3B';
+  const textColor = theme?.text || '#E4E8F0';
 
   return (
     <Animated.View
@@ -136,7 +144,7 @@ export function ToastContainer({ theme }) {
       style={[
         styles.wrapper,
         {
-          top: Math.max(insets.top, 12) + 8,
+          top: Math.max(insets.top, 10) + 6,
           opacity,
           transform: [{ translateY }],
         },
@@ -150,12 +158,12 @@ export function ToastContainer({ theme }) {
           styles.toast,
           {
             backgroundColor: surfaceBg,
-            borderColor: `${color}55`,
+            borderColor: `${color}45`,
           },
         ]}
       >
-        <View style={[styles.iconBadge, { backgroundColor: `${color}1F` }]}>
-          <Ionicons name={icon} size={18} color={color} />
+        <View style={[styles.iconBadge, { backgroundColor: `${color}1C` }]}>
+          <Ionicons name={icon} size={16} color={color} />
         </View>
         <Text style={[styles.toastMessage, { color: textColor }]} numberOfLines={3}>
           {currentToast.message}
@@ -189,39 +197,39 @@ export function useToast() {
 const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
-    left: 18,
-    right: 18,
+    left: 14,
+    right: 14,
     alignItems: 'center',
     zIndex: 9999,
   },
   toast: {
     width: '100%',
-    maxWidth: 460,
+    maxWidth: 420,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.24,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    shadowColor: '#05070D',
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 6,
   },
   iconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   toastMessage: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 12.5,
+    lineHeight: 17,
     flex: 1,
   },
 });

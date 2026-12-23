@@ -5,21 +5,19 @@ import Svg, { Circle, Defs, Line, LinearGradient as SvgLinearGradient, Stop } fr
 const TICK_COUNT = 60;
 
 /**
- * High-craft SVG chronograph progress ring (memoized + precomputed ticks) with:
- * - Subtle ambient glow halo
- * - 60 precision radial bezel ticks (major every 5th)
- * - Dual-stop gradient progress arc
- * - Luminous dual-layer tip indicator dot
+ * Calm high-precision SVG chronograph ring with subtle matte glow,
+ * 60 bezel ticks, dual-stop gradient arc, and refined tip indicator.
  */
 function PrecisionRingBase({
-  size = 256,
-  strokeWidth = 10,
+  size = 224,
+  strokeWidth = 8.5,
   progress = 0,
-  color = '#FF3B5C',
+  color = '#7DA4E8',
   secondaryColor,
-  trackColor = 'rgba(255,255,255,0.08)',
-  tickColor = 'rgba(255,255,255,0.22)',
-  majorTickColor = 'rgba(255,255,255,0.45)',
+  trackColor = 'rgba(214,224,245,0.08)',
+  tickColor = 'rgba(214,224,245,0.20)',
+  majorTickColor = 'rgba(214,224,245,0.40)',
+  tipCenterColor = '#E4E8F0',
   showTicks = true,
   active = false,
   gradientId = 'precisionRingGrad',
@@ -28,20 +26,22 @@ function PrecisionRingBase({
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   const cx = size / 2;
   const cy = size / 2;
-  const tickOuterR = size / 2 - 4;
-  const radius = tickOuterR - (showTicks ? 18 : 8) - strokeWidth / 2;
+  const tickOuterR = size / 2 - 3;
+  const tickGap = size < 205 ? 14 : 16;
+  const radius = Math.max(20, tickOuterR - (showTicks ? tickGap : 7) - strokeWidth / 2);
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - clamped);
   const endColor = secondaryColor || color;
 
-  // Precompute 60 radial tick endpoints once per geometry change
   const ticks = useMemo(() => {
     if (!showTicks) return [];
+    const majorLen = size < 205 ? 7.5 : 9;
+    const minorLen = size < 205 ? 4 : 4.5;
     return Array.from({ length: TICK_COUNT }, (_, i) => {
       const isMajor = i % 5 === 0;
       const angle = (i * 6 - 90) * (Math.PI / 180);
-      const innerR = tickOuterR - (isMajor ? 10 : 5);
-      const outerR = tickOuterR - 2;
+      const innerR = tickOuterR - (isMajor ? majorLen : minorLen);
+      const outerR = tickOuterR - 1.5;
       return {
         i,
         ratio: i / TICK_COUNT,
@@ -52,9 +52,8 @@ function PrecisionRingBase({
         y2: cy + outerR * Math.sin(angle),
       };
     });
-  }, [cx, cy, showTicks, tickOuterR]);
+  }, [cx, cy, showTicks, size, tickOuterR]);
 
-  // Endpoint dot coordinates (0 progress = 12 o'clock / -90 deg)
   const tipAngle = (clamped * 360 - 90) * (Math.PI / 180);
   const tipX = cx + radius * Math.cos(tipAngle);
   const tipY = cy + radius * Math.sin(tipAngle);
@@ -69,17 +68,17 @@ function PrecisionRingBase({
           </SvgLinearGradient>
         </Defs>
 
-        {/* Subtle outer bezel ring */}
+        {/* Subtle outer bezel circle */}
         <Circle
           cx={cx}
           cy={cy}
           r={tickOuterR}
-          stroke={active ? `${color}30` : trackColor}
+          stroke={active ? `${color}2C` : trackColor}
           strokeWidth={1}
           fill="none"
         />
 
-        {/* 60 radial precision chronograph ticks */}
+        {/* 60 radial precision bezel ticks */}
         {ticks.map((t) => {
           const lit = clamped > 0 && t.ratio <= clamped;
           return (
@@ -90,8 +89,8 @@ function PrecisionRingBase({
               x2={t.x2}
               y2={t.y2}
               stroke={lit ? color : t.isMajor ? majorTickColor : tickColor}
-              strokeOpacity={lit ? (t.isMajor ? 0.95 : 0.65) : t.isMajor ? 0.55 : 0.28}
-              strokeWidth={t.isMajor ? 1.8 : 1}
+              strokeOpacity={lit ? (t.isMajor ? 0.85 : 0.5) : t.isMajor ? 0.45 : 0.22}
+              strokeWidth={t.isMajor ? 1.5 : 0.9}
               strokeLinecap="round"
             />
           );
@@ -107,15 +106,15 @@ function PrecisionRingBase({
           fill="none"
         />
 
-        {/* Soft ambient halo under progress arc */}
+        {/* Very gentle ambient halo */}
         {clamped > 0 && (
           <Circle
             cx={cx}
             cy={cy}
             r={radius}
             stroke={color}
-            strokeOpacity={active ? 0.26 : 0.14}
-            strokeWidth={strokeWidth + 8}
+            strokeOpacity={active ? 0.16 : 0.09}
+            strokeWidth={strokeWidth + 6}
             fill="none"
             strokeDasharray={`${circumference} ${circumference}`}
             strokeDashoffset={dashOffset}
@@ -124,7 +123,7 @@ function PrecisionRingBase({
           />
         )}
 
-        {/* Primary gradient progress arc */}
+        {/* Primary soft gradient progress arc */}
         {clamped > 0 && (
           <Circle
             cx={cx}
@@ -140,21 +139,21 @@ function PrecisionRingBase({
           />
         )}
 
-        {/* Luminous tip indicator bead */}
+        {/* Refined tip indicator dot */}
         {clamped > 0 && (
           <>
             <Circle
               cx={tipX}
               cy={tipY}
-              r={strokeWidth * 0.95}
+              r={strokeWidth * 0.88}
               fill={endColor}
-              fillOpacity={active ? 0.35 : 0.2}
+              fillOpacity={active ? 0.28 : 0.16}
             />
             <Circle
               cx={tipX}
               cy={tipY}
-              r={strokeWidth * 0.48}
-              fill="#FFFFFF"
+              r={strokeWidth * 0.42}
+              fill={tipCenterColor}
             />
           </>
         )}

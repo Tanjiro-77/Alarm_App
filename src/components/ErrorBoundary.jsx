@@ -4,14 +4,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { captureException } from '../services/telemetry';
 
 const FALLBACK_THEME = {
-  bg: '#090B10',
-  card: '#151924',
-  cardBorder: 'rgba(255,255,255,0.08)',
-  text: '#FFFFFF',
-  textSecondary: '#94A3B8',
-  textMuted: '#64748B',
-  accent: '#FF3B5C',
-  danger: '#EF4444',
+  bg: '#13161E',
+  card: '#1D222E',
+  cardBorder: 'rgba(214,224,245,0.08)',
+  text: '#E4E8F0',
+  textSecondary: '#9BA5B8',
+  textMuted: '#667085',
+  textOnAccent: '#0F1420',
+  accent: '#7DA4E8',
+  danger: '#D4848B',
 };
 
 const toSoftDanger = (color) =>
@@ -113,8 +114,8 @@ export class ErrorBoundary extends React.Component {
               },
             ]}
           >
-            <Ionicons name="refresh" size={16} color="#FFFFFF" />
-            <Text style={styles.retryBtnText}>Try Again</Text>
+            <Ionicons name="refresh" size={16} color={t.textOnAccent || '#0F1420'} />
+            <Text style={[styles.retryBtnText, { color: t.textOnAccent || '#0F1420' }]}>Try Again</Text>
           </Pressable>
 
           {isDev && !!stackText && (

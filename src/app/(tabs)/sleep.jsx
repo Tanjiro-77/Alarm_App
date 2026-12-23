@@ -20,7 +20,7 @@ import Svg, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore, useClock, useMinuteClock } from '../../context/AlarmContext';
 import { showToast } from '../../components/Toast';
-import { useResponsiveLayout } from '../../hooks/useResponsive';
+import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import GlowSwitch from '../../components/GlowSwitch';
 import NightstandModal from '../../components/NightstandModal';
 import WeatherCard from '../../components/WeatherCard';
@@ -34,14 +34,14 @@ import {
 import { loadSettings } from '../../services/storage';
 
 const ROUTINE_STEPS = [
-  { id: 'dim_lights', name: 'Dim Lights', icon: 'sunny-outline', defaultDuration: 5, color: '#F59E0B' },
-  { id: 'no_screens', name: 'No Screens', icon: 'phone-portrait-outline', defaultDuration: 30, color: '#EF4444' },
-  { id: 'stretch', name: 'Light Stretch', icon: 'body-outline', defaultDuration: 10, color: '#10B981' },
-  { id: 'breathing', name: 'Breathing', icon: 'medkit-outline', defaultDuration: 5, color: '#3B82F6' },
-  { id: 'reading', name: 'Read a Book', icon: 'book-outline', defaultDuration: 20, color: '#8B5CF6' },
-  { id: 'journal', name: 'Journaling', icon: 'create-outline', defaultDuration: 10, color: '#EC4899' },
-  { id: 'meditation', name: 'Meditation', icon: 'sparkles-outline', defaultDuration: 10, color: '#06B6D4' },
-  { id: 'skincare', name: 'Skincare', icon: 'water-outline', defaultDuration: 10, color: '#F97316' },
+  { id: 'dim_lights', name: 'Dim Lights', icon: 'sunny-outline', defaultDuration: 5, color: '#D9B28A' },
+  { id: 'no_screens', name: 'No Screens', icon: 'phone-portrait-outline', defaultDuration: 30, color: '#D4848B' },
+  { id: 'stretch', name: 'Light Stretch', icon: 'body-outline', defaultDuration: 10, color: '#82B3A8' },
+  { id: 'breathing', name: 'Breathing', icon: 'medkit-outline', defaultDuration: 5, color: '#7DA4E8' },
+  { id: 'reading', name: 'Read a Book', icon: 'book-outline', defaultDuration: 20, color: '#A6A0DE' },
+  { id: 'journal', name: 'Journaling', icon: 'create-outline', defaultDuration: 10, color: '#C89AB0' },
+  { id: 'meditation', name: 'Meditation', icon: 'sparkles-outline', defaultDuration: 10, color: '#86B4DC' },
+  { id: 'skincare', name: 'Skincare', icon: 'water-outline', defaultDuration: 10, color: '#D4A084' },
 ];
 
 const SOUND_DURATIONS = [15, 30, 45, 60];
@@ -65,6 +65,7 @@ const LiveNightstandModal = React.memo(function LiveNightstandModal(props) {
 
 export default function SleepTabScreen() {
   const insets = useSafeAreaInsets();
+  const ui = useCompactMetrics();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const now = useMinuteClock();
   const { alarms, settings, theme, haptic, addAlarm, updateSettings } = useAlarmStore();
@@ -344,23 +345,25 @@ export default function SleepTabScreen() {
 
   const totalRoutineMinutes = routineSteps.reduce((sum, s) => sum + s.duration, 0);
 
-  const dockHeight = Math.max(insets.bottom, 10) + 62;
+  const dockHeight = Math.max(insets.bottom, ui.isSmall ? 6 : 10) + ui.dockHeight;
+  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}1B`, `${theme.secondary}0A`, 'transparent']}
+        colors={[`${theme.accent}14`, `${theme.secondary}08`, 'transparent']}
         start={{ x: 0.2, y: 0 }}
         end={{ x: 0.8, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 150 : 190 }}
       />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: dockHeight + 28,
+            gap: ui.gap,
+            paddingTop: Math.max(insets.top, 10) + (ui.isSmall ? 8 : 12),
+            paddingBottom: dockHeight + 22,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -371,9 +374,9 @@ export default function SleepTabScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>Sleep</Text>
-            <Text style={[styles.headerSub, { color: theme.textMuted }]}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Sleep</Text>
+            <Text style={[styles.headerSub, { color: theme.textMuted }]} numberOfLines={1}>
               Target {sleepDurationLabel} · {formatDisplayTime(bedParts)} → {formatDisplayTime(wakeParts)}
             </Text>
           </View>
@@ -390,13 +393,15 @@ export default function SleepTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
+                  width: ui.iconBtn,
+                  height: ui.iconBtn,
                   backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   opacity: pressed ? 0.55 : 1,
                 },
               ]}
             >
-              <Ionicons name="analytics-outline" size={18} color={theme.textSecondary} />
+              <Ionicons name="analytics-outline" size={17} color={theme.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => {
@@ -409,13 +414,15 @@ export default function SleepTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
+                  width: ui.iconBtn,
+                  height: ui.iconBtn,
                   backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   opacity: pressed ? 0.55 : 1,
                 },
               ]}
             >
-              <Ionicons name="list-outline" size={18} color={theme.textSecondary} />
+              <Ionicons name="list-outline" size={17} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
@@ -426,7 +433,9 @@ export default function SleepTabScreen() {
             styles.card,
             {
               backgroundColor: theme.card,
-              borderColor: `${theme.accent}35`,
+              borderColor: `${theme.accent}32`,
+              borderRadius: ui.cardRadius,
+              padding: ui.cardPad,
               overflow: 'hidden',
               position: 'relative',
             },
@@ -434,7 +443,7 @@ export default function SleepTabScreen() {
         >
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}22`, 'transparent', `${theme.secondary}1A`]}
+            colors={[`${theme.accent}16`, 'transparent', `${theme.secondary}10`]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
@@ -444,71 +453,66 @@ export default function SleepTabScreen() {
             style={{
               position: 'absolute',
               top: 0,
-              left: 24,
-              right: 24,
-              height: 1,
-              backgroundColor: `${theme.text}22`,
+              left: 22,
+              right: 22,
+              height: StyleSheet.hairlineWidth,
+              backgroundColor: theme.rim || `${theme.text}18`,
             }}
           />
 
-          {/* Nocturnal Twilight Horizon Arc */}
+          {/* Calm Twilight Horizon Arc */}
           <View style={{ alignItems: 'center', marginBottom: 4 }}>
-            <Svg width="100%" height={70} viewBox="0 0 320 70">
+            <Svg width="100%" height={ui.isSmall ? 54 : 64} viewBox="0 0 320 64">
               <SvgDefs>
                 <SvgLinearGradient id="sleepArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                   <SvgStop offset="0%" stopColor={theme.accent} />
-                  <SvgStop offset="50%" stopColor="#818CF8" />
+                  <SvgStop offset="50%" stopColor="#9FA6DF" />
                   <SvgStop offset="100%" stopColor={theme.secondary} />
                 </SvgLinearGradient>
               </SvgDefs>
-              {/* Soft base arc */}
               <SvgPath
-                d="M 28 58 Q 160 -18 292 58"
+                d="M 28 52 Q 160 -16 292 52"
                 stroke={theme.cardBorder}
-                strokeWidth={5}
+                strokeWidth={4}
                 strokeLinecap="round"
                 fill="none"
               />
-              {/* Halo arc */}
               <SvgPath
-                d="M 28 58 Q 160 -18 292 58"
+                d="M 28 52 Q 160 -16 292 52"
                 stroke="url(#sleepArcGrad)"
-                strokeOpacity={0.28}
-                strokeWidth={11}
+                strokeOpacity={0.2}
+                strokeWidth={9}
                 strokeLinecap="round"
                 fill="none"
               />
-              {/* Main twilight arc */}
               <SvgPath
-                d="M 28 58 Q 160 -18 292 58"
+                d="M 28 52 Q 160 -16 292 52"
                 stroke="url(#sleepArcGrad)"
-                strokeWidth={4.5}
+                strokeWidth={3.8}
                 strokeLinecap="round"
                 fill="none"
               />
-              {/* Bedtime moon node */}
-              <SvgCircle cx={28} cy={58} r={9} fill={theme.accent} fillOpacity={0.28} />
-              <SvgCircle cx={28} cy={58} r={4.5} fill={theme.accent} />
-              {/* Wake sun node */}
-              <SvgCircle cx={292} cy={58} r={9} fill={theme.secondary} fillOpacity={0.28} />
-              <SvgCircle cx={292} cy={58} r={4.5} fill={theme.secondary} />
+              <SvgCircle cx={28} cy={52} r={8} fill={theme.accent} fillOpacity={0.22} />
+              <SvgCircle cx={28} cy={52} r={4} fill={theme.accent} />
+              <SvgCircle cx={292} cy={52} r={8} fill={theme.secondary} fillOpacity={0.22} />
+              <SvgCircle cx={292} cy={52} r={4} fill={theme.secondary} />
             </Svg>
             <View
               style={{
                 position: 'absolute',
-                bottom: 6,
-                paddingHorizontal: 14,
-                paddingVertical: 5,
+                bottom: 4,
+                paddingHorizontal: 12,
+                paddingVertical: 4,
                 borderRadius: 999,
-                backgroundColor: `${theme.accent}1F`,
+                backgroundColor: `${theme.accent}18`,
                 borderWidth: 1,
-                borderColor: `${theme.accent}44`,
+                borderColor: `${theme.accent}38`,
               }}
             >
               <Text
                 style={{
                   fontFamily: 'Ubuntu_700Bold',
-                  fontSize: 12,
+                  fontSize: ui.isSmall ? 10 : 11,
                   letterSpacing: 0.6,
                   color: theme.text,
                   fontVariant: ['tabular-nums'],
@@ -696,7 +700,7 @@ export default function SleepTabScreen() {
                 <Ionicons
                   name={soundPlaying ? 'pause' : 'play'}
                   size={14}
-                  color={soundPlaying ? '#FFFFFF' : theme.text}
+                  color={soundPlaying ? onAccentInk : theme.text}
                 />
               </Pressable>
             </View>
@@ -857,7 +861,7 @@ export default function SleepTabScreen() {
                   { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
                 ]}
               >
-                <Text style={styles.ctaText}>
+                <Text style={[styles.ctaText, { color: onAccentInk }]}>
                   Set {formatDisplayTime(wakeParts)} Alarm
                 </Text>
               </Pressable>
@@ -1054,7 +1058,7 @@ export default function SleepTabScreen() {
                       },
                     ]}
                   >
-                    <Ionicons name="add" size={18} color="#FFFFFF" />
+                    <Ionicons name="add" size={18} color={onAccentInk} />
                   </Pressable>
                 </View>
               </View>
@@ -1116,7 +1120,7 @@ export default function SleepTabScreen() {
                   { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
                 ]}
               >
-                <Text style={styles.ctaText}>Save Routine</Text>
+                <Text style={[styles.ctaText, { color: onAccentInk }]}>Save Routine</Text>
               </Pressable>
             </ScrollView>
           </Pressable>

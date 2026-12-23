@@ -22,6 +22,7 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
+import { useCompactMetrics } from '../hooks/useResponsive';
 import { showToast } from '../components/Toast';
 
 const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
@@ -38,7 +39,7 @@ const JOURNEY = [
     title: 'Exact Alarm Engine',
     desc: 'Built on Android exact alarms, wake lock, full-screen intent, and boot restore so Mornix rings even when closed or locked.',
     icon: 'alarm',
-    color: '#FF3B5C',
+    color: '#7DA4E8',
     metric: 'OS-Level Reliability',
   },
   {
@@ -47,7 +48,7 @@ const JOURNEY = [
     title: '6 Anti-Snooze Challenges',
     desc: 'Math, Memory sequences, Phone Shake, QR scan, NFC tag tap, and Barcode verification — built to actually wake your brain up.',
     icon: 'flash',
-    color: '#F59E0B',
+    color: '#D9B28A',
     metric: '6 Wake Modes',
   },
   {
@@ -56,16 +57,16 @@ const JOURNEY = [
     title: 'Sleep, Focus & Weather',
     desc: '90-minute sleep cycles, 10 offline ambient sounds, Pomodoro focus timers, Wake-Up Score, and free keyless Open-Meteo weather.',
     icon: 'moon',
-    color: '#10B981',
+    color: '#A6A0DE',
     metric: 'All-in-One Suite',
   },
   {
     num: '04',
     tag: 'V1.0.0 LAUNCH',
-    title: '60fps OLED & Indus',
+    title: '60fps Smooth & Private',
     desc: 'MinuteClockContext (60× fewer renders), lazy frozen tabs, floating glass dock, custom medallion alerts, and PhonePe Indus APK.',
     icon: 'rocket',
-    color: '#38BDF8',
+    color: '#86B4DC',
     metric: '60× Fewer Renders',
   },
 ];
@@ -77,7 +78,7 @@ const PILLARS = [
     title: 'Exact Engine',
     subtitle: 'OS Triggers',
     badge: 'BOOT SAFE',
-    color: '#FF3B5C',
+    color: '#7DA4E8',
     detail:
       'Exact-alarm scheduling with wake lock, priority notification channels, and boot restore so you never miss a morning.',
   },
@@ -87,7 +88,7 @@ const PILLARS = [
     title: '6 Missions',
     subtitle: 'Wake Proof',
     badge: 'ADAPTIVE',
-    color: '#F59E0B',
+    color: '#D9B28A',
     detail:
       'Configurable difficulty levels across Math, Memory, Shake, QR Code, NFC Tag, and Barcode dismissal missions.',
   },
@@ -97,28 +98,28 @@ const PILLARS = [
     title: 'Offline-First',
     subtitle: 'Zero Tracking',
     badge: 'ON-DEVICE',
-    color: '#10B981',
+    color: '#82B3A8',
     detail:
       'Zero ads, zero forced accounts, zero cloud trackers. Your alarms, routines, and wake history live strictly on your device.',
   },
   {
     key: 'speed',
     icon: 'speedometer',
-    title: '60fps OLED',
+    title: '60fps Smooth',
     subtitle: 'Minute Clock',
     badge: 'GPU NATIVE',
-    color: '#38BDF8',
+    color: '#A6A0DE',
     detail:
       'Isolated 1-second tickers, lazy frozen tabs, and GPU-accelerated animations keep every scroll and transition instant.',
   },
 ];
 
 const HAPTIC_PADS = [
-  { key: 'light', label: 'Light', icon: 'radio-button-on', color: '#38BDF8', level: 1 },
-  { key: 'medium', label: 'Tap', icon: 'finger-print', color: '#A78BFA', level: 2 },
-  { key: 'heavy', label: 'Punch', icon: 'flash', color: '#FF3B5C', level: 3 },
-  { key: 'success', label: 'Win', icon: 'checkmark-circle', color: '#10B981', level: 2 },
-  { key: 'warning', label: 'Alert', icon: 'warning', color: '#F59E0B', level: 3 },
+  { key: 'light', label: 'Light', icon: 'radio-button-on', color: '#86B4DC', level: 1 },
+  { key: 'medium', label: 'Tap', icon: 'finger-print', color: '#A6A0DE', level: 2 },
+  { key: 'heavy', label: 'Punch', icon: 'flash', color: '#7DA4E8', level: 3 },
+  { key: 'success', label: 'Win', icon: 'checkmark-circle', color: '#82B3A8', level: 2 },
+  { key: 'warning', label: 'Alert', icon: 'warning', color: '#D9B28A', level: 3 },
 ];
 
 const TECH_STACK = [
@@ -128,7 +129,7 @@ const TECH_STACK = [
     role: '0.88 Native UI',
     note: 'Fabric native rendering with smooth 60fps gestures.',
     icon: 'logo-react',
-    color: '#38BDF8',
+    color: '#86B4DC',
   },
   {
     id: 'expo',
@@ -136,7 +137,7 @@ const TECH_STACK = [
     role: 'Android Runtime',
     note: 'Native Android alarm & system hardware bridges.',
     icon: 'layers',
-    color: '#A78BFA',
+    color: '#A6A0DE',
   },
   {
     id: 'router',
@@ -144,7 +145,7 @@ const TECH_STACK = [
     role: 'Typed Routes',
     note: 'Instant file-based navigation with lazy screens.',
     icon: 'git-branch',
-    color: '#FF3B5C',
+    color: '#7DA4E8',
   },
   {
     id: 'audio',
@@ -152,7 +153,7 @@ const TECH_STACK = [
     role: '16 Alarm + 10 Sleep',
     note: 'Offline sound engine with smooth fade-in support.',
     icon: 'musical-notes',
-    color: '#10B981',
+    color: '#82B3A8',
   },
   {
     id: 'weather',
@@ -160,7 +161,7 @@ const TECH_STACK = [
     role: 'Keyless Weather',
     note: 'Privacy-friendly local weather with zero API keys.',
     icon: 'partly-sunny',
-    color: '#F59E0B',
+    color: '#D9B28A',
   },
   {
     id: 'nfc',
@@ -168,26 +169,27 @@ const TECH_STACK = [
     role: 'QR / Tag / Barcode',
     note: 'Physical wake verification using real-world tags.',
     icon: 'scan',
-    color: '#EC4899',
+    color: '#C89AB0',
   },
 ];
 
 const FEEDBACK_CATS = [
-  { key: 'Bug Report', label: 'Bug', icon: 'bug', color: '#EF4444' },
-  { key: 'UI / UX Polish', label: 'UI', icon: 'sparkles', color: '#A78BFA' },
-  { key: 'Feature Idea', label: 'Idea', icon: 'bulb', color: '#F59E0B' },
-  { key: 'Performance', label: 'Speed', icon: 'speedometer', color: '#10B981' },
+  { key: 'Bug Report', label: 'Bug', icon: 'bug', color: '#D4848B' },
+  { key: 'UI / UX Polish', label: 'UI', icon: 'sparkles', color: '#A6A0DE' },
+  { key: 'Feature Idea', label: 'Idea', icon: 'bulb', color: '#D9B28A' },
+  { key: 'Performance', label: 'Speed', icon: 'speedometer', color: '#82B3A8' },
 ];
 
 export default function AboutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const ui = useCompactMetrics();
   const { width: screenWidth } = useWindowDimensions();
   const { theme, haptic, alarms, settings } = useAlarmStore();
 
-  const accent = theme.accent || '#FF3B5C';
-  const secondary = theme.secondary || '#F59E0B';
-  const success = theme.success || '#10B981';
+  const accent = theme.accent || '#7DA4E8';
+  const secondary = theme.secondary || '#D9B28A';
+  const success = theme.success || '#82B3A8';
   const totalAlarms = Array.isArray(alarms) ? alarms.length : 0;
 
   const [activePillarKey, setActivePillarKey] = useState(PILLARS[0].key);
@@ -516,8 +518,9 @@ export default function AboutScreen() {
               style={({ pressed }) => [
                 styles.posterCard,
                 {
-                  borderColor: `${accent}58`,
-                  shadowColor: accent,
+                  height: ui.posterHeight,
+                  borderColor: `${accent}48`,
+                  shadowColor: '#05070D',
                   transform: [{ scale: pressed ? 0.988 : 1 }],
                 },
               ]}
@@ -1416,7 +1419,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.25,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#040713',
+    backgroundColor: '#13161E',
     shadowOpacity: 0.3,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 12 },
@@ -1928,7 +1931,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1.25,
     position: 'relative',
-    backgroundColor: '#040713',
+    backgroundColor: '#13161E',
     shadowOpacity: 0.35,
     shadowRadius: 28,
     shadowOffset: { width: 0, height: 14 },

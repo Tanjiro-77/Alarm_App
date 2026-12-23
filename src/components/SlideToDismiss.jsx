@@ -2,21 +2,29 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useCompactMetrics } from '../hooks/useResponsive';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const THUMB_WIDTH = 56;
-const TRACK_PADDING = 5;
+const TRACK_PADDING = 4;
 
 export default function SlideToDismiss({
   onDismiss,
   label = 'Slide to Wake Up',
   disabled = false,
+  theme,
   testID,
 }) {
+  const ui = useCompactMetrics();
   const [trackWidth, setTrackWidth] = useState(0);
 
+  const trackHeight = ui.isSmall ? 50 : 56;
+  const thumbWidth = ui.isSmall ? 44 : 50;
+  const thumbHeight = trackHeight - TRACK_PADDING * 2;
+  const accent = theme?.accent || '#7DA4E8';
+  const secondary = theme?.secondary || '#D9B28A';
+
   const maxSlide =
-    trackWidth > 0 ? Math.max(80, trackWidth - THUMB_WIDTH - TRACK_PADDING * 2) : 0;
+    trackWidth > 0 ? Math.max(72, trackWidth - thumbWidth - TRACK_PADDING * 2) : 0;
 
   const maxSlideRef = useRef(0);
   maxSlideRef.current = maxSlide;
@@ -33,8 +41,8 @@ export default function SlideToDismiss({
   const resetThumb = useCallback(() => {
     Animated.spring(panX, {
       toValue: 0,
-      friction: 6,
-      tension: 75,
+      friction: 7,
+      tension: 80,
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   }, [panX]);
@@ -57,11 +65,11 @@ export default function SlideToDismiss({
             return;
           }
 
-          if (gs.dx >= limit * 0.78) {
+          if (gs.dx >= limit * 0.76) {
             dismissedRef.current = true;
             Animated.timing(panX, {
               toValue: limit,
-              duration: 130,
+              duration: 120,
               useNativeDriver: USE_NATIVE_DRIVER,
             }).start(() => {
               onDismissRef.current?.();
@@ -77,7 +85,7 @@ export default function SlideToDismiss({
     [panX, resetThumb]
   );
 
-  const fadeEnd = maxSlide > 0 ? maxSlide * 0.55 : 140;
+  const fadeEnd = maxSlide > 0 ? maxSlide * 0.55 : 120;
   const labelOpacity = panX.interpolate({
     inputRange: [0, fadeEnd],
     outputRange: [1, 0.12],
@@ -86,21 +94,24 @@ export default function SlideToDismiss({
 
   const chevronShift = panX.interpolate({
     inputRange: [0, fadeEnd],
-    outputRange: [0, 12],
+    outputRange: [0, 10],
     extrapolate: 'clamp',
   });
 
-  // GPU-accelerated liquid trail using translateX (works with native driver!)
   const trailTranslateX = panX.interpolate({
     inputRange: [0, Math.max(1, maxSlide)],
-    outputRange: [-Math.max(1, trackWidth - THUMB_WIDTH - TRACK_PADDING), 0],
+    outputRange: [-Math.max(1, trackWidth - thumbWidth - TRACK_PADDING), 0],
     extrapolate: 'clamp',
   });
 
   return (
     <View
       testID={testID}
-      style={[styles.track, disabled && styles.disabled]}
+      style={[
+        styles.track,
+        { height: trackHeight, borderColor: `${accent}36` },
+        disabled && styles.disabled,
+      ]}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint="Slide right or double tap to dismiss"
@@ -117,7 +128,6 @@ export default function SlideToDismiss({
         if (w > 0 && w !== trackWidth) setTrackWidth(w);
       }}
     >
-      {/* Liquid glowing wake trail following the thumb */}
       {trackWidth > 0 && (
         <Animated.View
           pointerEvents="none"
@@ -130,7 +140,7 @@ export default function SlideToDismiss({
           ]}
         >
           <LinearGradient
-            colors={['rgba(255,59,92,0.52)', 'rgba(245,158,11,0.34)', 'rgba(255,255,255,0.22)']}
+            colors={[`${accent}55`, `${secondary}33`, `${accent}18`]}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={StyleSheet.absoluteFill}
@@ -143,16 +153,17 @@ export default function SlideToDismiss({
         style={[
           styles.labelWrap,
           {
+            left: thumbWidth + 10,
             opacity: labelOpacity,
             transform: [{ translateX: chevronShift }],
           },
         ]}
       >
-        <Text style={styles.label}>{label}</Text>
+        <Text style={[styles.label, { fontSize: ui.isSmall ? 12 : 13 }]}>{label}</Text>
         <View style={styles.chevrons}>
-          <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.32)" />
-          <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.58)" style={styles.chevOverlap} />
-          <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.9)" style={styles.chevOverlap} />
+          <Ionicons name="chevron-forward" size={13} color="rgba(228,232,240,0.28)" />
+          <Ionicons name="chevron-forward" size={13} color="rgba(228,232,240,0.52)" style={styles.chevOverlap} />
+          <Ionicons name="chevron-forward" size={13} color="rgba(228,232,240,0.82)" style={styles.chevOverlap} />
         </View>
       </Animated.View>
 
@@ -161,19 +172,15 @@ export default function SlideToDismiss({
         style={[
           styles.thumb,
           {
-            width: THUMB_WIDTH,
+            width: thumbWidth,
+            height: thumbHeight,
+            borderRadius: thumbHeight / 2,
+            backgroundColor: '#E4E8F0',
             transform: [{ translateX: panX }],
           },
         ]}
       >
-        <LinearGradient
-          colors={['#FFFFFF', '#F1F5F9']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.thumbFill}
-        >
-          <Ionicons name="arrow-forward" size={22} color="#090B10" />
-        </LinearGradient>
+        <Ionicons name="arrow-forward" size={ui.isSmall ? 18 : 20} color="#13161E" />
       </Animated.View>
     </View>
   );
@@ -182,11 +189,9 @@ export default function SlideToDismiss({
 const styles = StyleSheet.create({
   track: {
     width: '100%',
-    height: 62,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.09)',
+    backgroundColor: 'rgba(228, 232, 240, 0.07)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
     justifyContent: 'center',
     padding: TRACK_PADDING,
     overflow: 'hidden',
@@ -205,39 +210,31 @@ const styles = StyleSheet.create({
   },
   labelWrap: {
     position: 'absolute',
-    left: 64,
-    right: 20,
+    right: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
   label: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 13.5,
-    color: 'rgba(255, 255, 255, 0.92)',
-    letterSpacing: 0.6,
+    color: 'rgba(228, 232, 240, 0.88)',
+    letterSpacing: 0.4,
   },
   chevrons: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   chevOverlap: {
-    marginLeft: -8,
+    marginLeft: -7,
   },
   thumb: {
-    height: 50,
-    borderRadius: 25,
-    overflow: 'hidden',
-    shadowColor: '#FFFFFF',
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 6,
-  },
-  thumbFill: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
   },
 });

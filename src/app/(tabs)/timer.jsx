@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
-import { useResponsiveLayout } from '../../hooks/useResponsive';
+import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
 import PrecisionRing from '../../components/PrecisionRing';
@@ -30,6 +30,7 @@ const PRESETS = [
 export default function TimerTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const ui = useCompactMetrics();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const {
     timers,
@@ -51,13 +52,14 @@ export default function TimerTabScreen() {
 
   const activeTimer = timers.find((t) => t.id === selectedId) || timers[0] || null;
 
-  const size = 256;
-  const stroke = 9;
+  const size = ui.ringSize;
+  const stroke = ui.ringStroke;
   const progress =
     activeTimer && activeTimer.totalSeconds > 0
       ? Math.max(0, Math.min(1, activeTimer.remainingSeconds / activeTimer.totalSeconds))
       : 0;
-  const dockHeight = Math.max(insets.bottom, 10) + 62;
+  const dockHeight = Math.max(insets.bottom, ui.isSmall ? 6 : 10) + ui.dockHeight;
+  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
 
   // Watch for timer completion in the timers array (set by AlarmContext)
   useEffect(() => {
@@ -105,17 +107,18 @@ export default function TimerTabScreen() {
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[`${activeTimer?.completed ? theme.success : theme.accent}1C`, 'transparent']}
+        colors={[`${activeTimer?.completed ? theme.success : theme.accent}14`, 'transparent']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 150 : 190 }}
       />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: dockHeight + 28,
+            gap: ui.gap,
+            paddingTop: Math.max(insets.top, 10) + (ui.isSmall ? 8 : 12),
+            paddingBottom: dockHeight + 22,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -126,7 +129,7 @@ export default function TimerTabScreen() {
       >
         {/* Minimal Floating Header */}
         <View style={styles.headerRow}>
-          <Text style={[styles.pageTitle, { color: theme.text }]}>Timer</Text>
+          <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Timer</Text>
           <View style={styles.headerBtns}>
             <Pressable
               onPress={() => {
@@ -136,16 +139,38 @@ export default function TimerTabScreen() {
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Open stopwatch"
-              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.45 : 1 }]}
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  width: ui.iconBtn,
+                  height: ui.iconBtn,
+                  borderRadius: 12,
+                  backgroundColor: theme.card,
+                  borderWidth: 1,
+                  borderColor: theme.cardBorder,
+                  opacity: pressed ? 0.55 : 1,
+                },
+              ]}
             >
-              <Ionicons name="stopwatch-outline" size={20} color={theme.textSecondary} />
+              <Ionicons name="stopwatch-outline" size={ui.isSmall ? 17 : 18} color={theme.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => audioEngine.stopAlarmSound()}
               hitSlop={8}
-              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.45 : 1 }]}
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  width: ui.iconBtn,
+                  height: ui.iconBtn,
+                  borderRadius: 12,
+                  backgroundColor: theme.card,
+                  borderWidth: 1,
+                  borderColor: theme.cardBorder,
+                  opacity: pressed ? 0.55 : 1,
+                },
+              ]}
             >
-              <Ionicons name="volume-mute-outline" size={20} color={theme.textSecondary} />
+              <Ionicons name="volume-mute-outline" size={ui.isSmall ? 17 : 18} color={theme.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => {
@@ -155,10 +180,16 @@ export default function TimerTabScreen() {
               hitSlop={8}
               style={({ pressed }) => [
                 styles.addBtn,
-                { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
+                {
+                  width: ui.iconBtn,
+                  height: ui.iconBtn,
+                  borderRadius: 12,
+                  backgroundColor: theme.accent,
+                  opacity: pressed ? 0.8 : 1,
+                },
               ]}
             >
-              <Ionicons name="add" size={19} color="#FFFFFF" />
+              <Ionicons name="add" size={ui.isSmall ? 17 : 18} color={onAccentInk} />
             </Pressable>
           </View>
         </View>
@@ -169,11 +200,11 @@ export default function TimerTabScreen() {
             styles.ringSection,
             {
               backgroundColor: theme.card,
-              borderColor: activeTimer?.running ? `${theme.accent}44` : theme.cardBorder,
+              borderColor: activeTimer?.running ? `${theme.accent}3C` : theme.cardBorder,
               borderWidth: 1,
-              borderRadius: 26,
-              paddingVertical: 28,
-              paddingHorizontal: 16,
+              borderRadius: ui.cardRadius + 2,
+              paddingVertical: ui.isSmall ? 16 : 22,
+              paddingHorizontal: 14,
               overflow: 'hidden',
               position: 'relative',
             },
@@ -181,13 +212,13 @@ export default function TimerTabScreen() {
         >
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}1C`, 'transparent']}
+            colors={[`${theme.accent}12`, 'transparent']}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 0.85 }}
             style={StyleSheet.absoluteFill}
           />
           {activeTimer && (
-            <Text style={[styles.activeLabel, { color: theme.textMuted }]} numberOfLines={1}>
+            <Text style={[styles.activeLabel, { color: theme.textMuted, marginBottom: ui.isSmall ? 10 : 14 }]} numberOfLines={1}>
               {activeTimer.label}
             </Text>
           )}
@@ -202,6 +233,7 @@ export default function TimerTabScreen() {
               trackColor={theme.cardBorder}
               tickColor={theme.textMuted}
               majorTickColor={theme.textSecondary}
+              tipCenterColor={theme.text}
               active={Boolean(activeTimer?.running)}
               gradientId="timerRingGrad"
             >
@@ -209,7 +241,7 @@ export default function TimerTabScreen() {
                 <Text
                   style={[
                     styles.ringDigits,
-                    { color: activeTimer ? theme.text : theme.textMuted },
+                    { color: activeTimer ? theme.text : theme.textMuted, fontSize: ui.ringDigits },
                   ]}
                 >
                   {activeTimer ? formatTimerRemaining(activeTimer.remainingSeconds) : '00:00'}
@@ -217,7 +249,10 @@ export default function TimerTabScreen() {
                 <Text
                   style={[
                     styles.ringStatus,
-                    { color: activeTimer?.completed ? theme.success : activeTimer ? theme.accent : theme.textMuted },
+                    {
+                      color: activeTimer?.completed ? theme.success : activeTimer ? theme.accent : theme.textMuted,
+                      fontSize: ui.isSmall ? 11 : 11.5,
+                    },
                   ]}
                 >
                   {activeTimer
@@ -233,7 +268,7 @@ export default function TimerTabScreen() {
           </View>
 
           {activeTimer && (
-            <View style={styles.ringActions}>
+            <View style={[styles.ringActions, { marginTop: ui.isSmall ? 16 : 22 }]}>
               <Pressable
                 onPress={() => resetTimer(activeTimer.id)}
                 testID="timer-reset-button"
@@ -242,10 +277,16 @@ export default function TimerTabScreen() {
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.circleBtn,
-                  { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  {
+                    width: ui.isSmall ? 38 : 42,
+                    height: ui.isSmall ? 38 : 42,
+                    borderRadius: ui.isSmall ? 19 : 21,
+                    borderColor: theme.cardBorder,
+                    opacity: pressed ? 0.5 : 1,
+                  },
                 ]}
               >
-                <Ionicons name="refresh" size={18} color={theme.textSecondary} />
+                <Ionicons name="refresh" size={16} color={theme.textSecondary} />
               </Pressable>
 
               <Pressable
@@ -257,11 +298,8 @@ export default function TimerTabScreen() {
                   styles.mainPlayBtn,
                   {
                     backgroundColor: activeTimer.running ? theme.danger : theme.accent,
-                    shadowColor: activeTimer.running ? theme.danger : theme.accent,
-                    shadowOpacity: 0.44,
-                    shadowRadius: 14,
-                    shadowOffset: { width: 0, height: 6 },
-                    elevation: 7,
+                    height: ui.isSmall ? 42 : 46,
+                    paddingHorizontal: ui.isSmall ? 22 : 28,
                     transform: [{ scale: pressed ? 0.97 : 1 }],
                     opacity: pressed ? 0.88 : 1,
                   },
@@ -269,10 +307,10 @@ export default function TimerTabScreen() {
               >
                 <Ionicons
                   name={activeTimer.running ? 'pause' : 'play'}
-                  size={18}
-                  color="#FFFFFF"
+                  size={16}
+                  color={onAccentInk}
                 />
-                <Text style={styles.mainPlayText}>
+                <Text style={[styles.mainPlayText, { color: onAccentInk, fontSize: ui.isSmall ? 13.5 : 14.5 }]}>
                   {activeTimer.running ? 'Pause' : 'Start'}
                 </Text>
               </Pressable>
@@ -282,7 +320,13 @@ export default function TimerTabScreen() {
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.circleBtn,
-                  { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  {
+                    width: ui.isSmall ? 38 : 42,
+                    height: ui.isSmall ? 38 : 42,
+                    borderRadius: ui.isSmall ? 19 : 21,
+                    borderColor: theme.cardBorder,
+                    opacity: pressed ? 0.5 : 1,
+                  },
                 ]}
               >
                 <Text style={[styles.plusOneText, { color: theme.textSecondary }]}>+1m</Text>
@@ -424,7 +468,7 @@ export default function TimerTabScreen() {
                 { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
               ]}
             >
-              <Text style={styles.dismissBtnText}>Dismiss</Text>
+              <Text style={[styles.dismissBtnText, { color: onAccentInk }]}>Dismiss</Text>
             </Pressable>
           </Pressable>
         </Pressable>
@@ -477,7 +521,7 @@ export default function TimerTabScreen() {
                 { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
               ]}
             >
-              <Text style={styles.createBtnText}>Create Timer</Text>
+              <Text style={[styles.createBtnText, { color: onAccentInk }]}>Create Timer</Text>
             </Pressable>
           </Pressable>
         </Pressable>

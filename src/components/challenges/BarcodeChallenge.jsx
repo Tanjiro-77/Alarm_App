@@ -23,8 +23,8 @@ import { showAlert } from '../AppAlert';
 
 const STORAGE_KEY = '@mornix_barcodes_v1';
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const BARCODE_ACCENT = '#EC4899';
-const FRAME_HEIGHT = 152;
+const BARCODE_ACCENT = '#C89AB0';
+const FRAME_HEIGHT = 136;
 const LINE_HEIGHT = 3;
 
 export default function BarcodeChallenge({ onComplete, theme, onTick }) {
@@ -220,7 +220,7 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
             { backgroundColor: theme.card, borderColor: `${BARCODE_ACCENT}44` },
           ]}
         >
-          <LinearGradient colors={['#EC4899', '#F43F5E']} style={styles.iconBadge}>
+          <LinearGradient colors={['#C89AB0', '#D4848B']} style={styles.iconBadge}>
             <Ionicons name="barcode" size={28} color="#FFFFFF" />
           </LinearGradient>
           <Text style={[styles.permissionTitle, { color: theme.text }]}>
@@ -237,7 +237,7 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
             ]}
           >
             <LinearGradient
-              colors={['#EC4899', '#F43F5E']}
+              colors={['#C89AB0', '#D4848B']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.permissionBtnGrad}
@@ -358,7 +358,7 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
               ]}
             >
               <LinearGradient
-                colors={['#EC4899', '#F43F5E']}
+                colors={['#C89AB0', '#D4848B']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.webTestBtnGrad}

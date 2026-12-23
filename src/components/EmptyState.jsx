@@ -1,29 +1,25 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 
 const FALLBACK_THEME = {
-  text: '#F8FAFC',
-  textSecondary: '#CBD5E1',
-  textMuted: '#94A3B8',
-  accent: '#FF3B5C',
-  accentSoft: 'rgba(255,59,92,0.12)',
-  card: '#151924',
-  cardBorder: 'rgba(255,255,255,0.08)',
+  text: '#E4E8F0',
+  textSecondary: '#9BA5B8',
+  textMuted: '#667085',
+  textOnAccent: '#0F1420',
+  accent: '#7DA4E8',
+  accentSoft: 'rgba(125,164,232,0.14)',
+  card: '#1D222E',
+  cardBorder: 'rgba(214,224,245,0.08)',
 };
 
 const toSoftAccent = (accent, fallback) => {
   if (typeof accent === 'string' && /^#[0-9A-Fa-f]{6}$/.test(accent)) {
-    return `${accent}1A`;
+    return `${accent}18`;
   }
   return fallback;
 };
 
-/**
- * Friendly empty state with optional call-to-action.
- * Replaces ad-hoc empty blocks across screens for consistent visuals.
- */
 export default function EmptyState({
   icon = 'sparkles-outline',
   title,
@@ -38,6 +34,7 @@ export default function EmptyState({
 }) {
   const t = { ...FALLBACK_THEME, ...(theme || {}) };
   const accentSoft = theme?.accentSoft || toSoftAccent(t.accent, FALLBACK_THEME.accentSoft);
+  const onAccentText = theme?.textOnAccent || FALLBACK_THEME.textOnAccent;
 
   return (
     <View
@@ -54,7 +51,7 @@ export default function EmptyState({
           style={[
             styles.iconHalo,
             compact && styles.iconHaloCompact,
-            { backgroundColor: accentSoft, borderColor: `${t.accent}3D` },
+            { backgroundColor: accentSoft, borderColor: `${t.accent}2C` },
           ]}
         >
           <View
@@ -62,13 +59,12 @@ export default function EmptyState({
               styles.iconRing,
               compact && styles.iconRingCompact,
               {
-                backgroundColor: `${t.accent}24`,
-                borderColor: `${t.accent}52`,
-                shadowColor: t.accent,
+                backgroundColor: `${t.accent}1C`,
+                borderColor: `${t.accent}40`,
               },
             ]}
           >
-            <Ionicons name={icon} size={compact ? 22 : 28} color={t.accent} />
+            <Ionicons name={icon} size={compact ? 20 : 24} color={t.accent} />
           </View>
         </View>
 
@@ -93,21 +89,14 @@ export default function EmptyState({
             styles.action,
             compact && styles.actionCompact,
             {
-              shadowColor: t.accent,
+              backgroundColor: t.accent,
               transform: [{ scale: pressed ? 0.97 : 1 }],
               opacity: pressed ? 0.88 : 1,
             },
           ]}
         >
-          <LinearGradient
-            colors={[t.accent, t.secondary || t.accent]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={[styles.actionFill, compact && styles.actionFillCompact]}
-          >
-            {!!actionIcon && <Ionicons name={actionIcon} size={17} color="#FFFFFF" />}
-            <Text style={styles.actionText}>{actionLabel}</Text>
-          </LinearGradient>
+          {!!actionIcon && <Ionicons name={actionIcon} size={15} color={onAccentText} />}
+          <Text style={[styles.actionText, { color: onAccentText }]}>{actionLabel}</Text>
         </Pressable>
       )}
     </View>
@@ -117,102 +106,75 @@ export default function EmptyState({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    paddingVertical: 36,
-    paddingHorizontal: 24,
+    paddingVertical: 28,
+    paddingHorizontal: 20,
   },
   containerCompact: {
-    paddingVertical: 20,
+    paddingVertical: 16,
   },
   summaryWrap: {
     alignItems: 'center',
   },
   iconHalo: {
-    width: 82,
-    height: 82,
-    borderRadius: 28,
+    width: 68,
+    height: 68,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
-  },
-  iconHaloCompact: {
-    width: 64,
-    height: 64,
-    borderRadius: 22,
     marginBottom: 12,
   },
-  iconRing: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    shadowOpacity: 0.45,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+  iconHaloCompact: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    marginBottom: 10,
   },
-  iconRingCompact: {
+  iconRing: {
     width: 48,
     height: 48,
     borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
-  iconGlow: {
-    position: 'absolute',
+  iconRingCompact: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    opacity: 0.14,
-  },
-  iconGlowCompact: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    borderRadius: 13,
   },
   title: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
+    fontSize: 15,
     textAlign: 'center',
   },
   titleCompact: {
-    fontSize: 15,
+    fontSize: 14,
   },
   description: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 12.5,
+    lineHeight: 18,
     textAlign: 'center',
-    marginTop: 6,
-    maxWidth: 280,
-    opacity: 0.85,
+    marginTop: 5,
+    maxWidth: 260,
   },
   action: {
-    borderRadius: 999,
-    marginTop: 20,
-    overflow: 'hidden',
-    shadowOpacity: 0.38,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 6,
-  },
-  actionCompact: {
-    marginTop: 14,
-  },
-  actionFill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-  },
-  actionFillCompact: {
+    gap: 5,
     paddingHorizontal: 18,
     paddingVertical: 10,
+    borderRadius: 999,
+    marginTop: 16,
+  },
+  actionCompact: {
+    marginTop: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
   },
   actionText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-    color: '#FFFFFF',
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13,
   },
 });

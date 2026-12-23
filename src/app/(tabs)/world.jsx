@@ -15,7 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore, useMinuteClock } from '../../context/AlarmContext';
-import { useResponsiveLayout } from '../../hooks/useResponsive';
+import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import { showAlert } from '../../components/AppAlert';
 import WeatherCard from '../../components/WeatherCard';
 import { WORLD_CITIES } from '../../constants/worldCities';
@@ -37,6 +37,7 @@ const formatOffsetLabel = (mins) => {
 export default function WorldTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const ui = useCompactMetrics();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const now = useMinuteClock();
   const { settings, theme, worldCityIds, toggleWorldCity, haptic } = useAlarmStore();
@@ -101,23 +102,25 @@ export default function WorldTabScreen() {
     setSearch('');
   };
 
-  const dockHeight = Math.max(insets.bottom, 10) + 62;
+  const dockHeight = Math.max(insets.bottom, ui.isSmall ? 6 : 10) + ui.dockHeight;
+  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}1A`, `${theme.secondary}0A`, 'transparent']}
+        colors={[`${theme.accent}12`, `${theme.secondary}06`, 'transparent']}
         start={{ x: 0.2, y: 0 }}
         end={{ x: 0.8, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 150 : 190 }}
       />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: dockHeight + 28,
+            gap: ui.gap,
+            paddingTop: Math.max(insets.top, 10) + (ui.isSmall ? 8 : 12),
+            paddingBottom: dockHeight + 22,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -150,7 +153,7 @@ export default function WorldTabScreen() {
               <Ionicons name="chevron-back" size={19} color={theme.text} />
             </Pressable>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.pageTitle, { color: theme.text }]}>World</Text>
+              <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>World</Text>
               <Text
                 style={[
                   styles.pageSub,
@@ -200,7 +203,7 @@ export default function WorldTabScreen() {
                 { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              <Ionicons name="add" size={19} color="#FFFFFF" />
+              <Ionicons name="add" size={18} color={onAccentInk} />
             </Pressable>
           </View>
         </View>
@@ -293,8 +296,8 @@ export default function WorldTabScreen() {
                 { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              <Ionicons name="add" size={17} color="#FFFFFF" />
-              <Text style={styles.emptyBtnText}>Add City</Text>
+              <Ionicons name="add" size={16} color={onAccentInk} />
+              <Text style={[styles.emptyBtnText, { color: onAccentInk }]}>Add City</Text>
             </Pressable>
           </View>
         ) : (
@@ -343,17 +346,17 @@ export default function WorldTabScreen() {
                               width: 26,
                               height: 26,
                               borderRadius: 8,
-                              backgroundColor: info.isDaytime ? `${theme.secondary}22` : '#6366F122',
+                              backgroundColor: info.isDaytime ? `${theme.secondary}1C` : 'rgba(166,160,222,0.16)',
                               borderWidth: 1,
-                              borderColor: info.isDaytime ? `${theme.secondary}44` : '#6366F144',
+                              borderColor: info.isDaytime ? `${theme.secondary}3A` : 'rgba(166,160,222,0.34)',
                               alignItems: 'center',
                               justifyContent: 'center',
                             }}
                           >
                             <Ionicons
                               name={info.isDaytime ? 'sunny' : 'moon'}
-                              size={13}
-                              color={info.isDaytime ? theme.secondary : '#818CF8'}
+                              size={12}
+                              color={info.isDaytime ? theme.secondary : '#A6A0DE'}
                             />
                           </View>
                           <Text style={[styles.cityName, { color: theme.text }]} numberOfLines={1}>

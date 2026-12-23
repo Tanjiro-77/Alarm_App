@@ -49,22 +49,22 @@ export default function ChallengeScreen({
           style={[
             styles.fallbackCard,
             {
-              backgroundColor: theme?.card || '#151924',
-              borderColor: `${theme?.danger || '#EF4444'}44`,
+              backgroundColor: theme?.card || '#1D222E',
+              borderColor: `${theme?.danger || '#D4848B'}44`,
             },
           ]}
         >
-          <View style={[styles.fallbackIcon, { backgroundColor: `${theme?.danger || '#EF4444'}1F` }]}>
+          <View style={[styles.fallbackIcon, { backgroundColor: `${theme?.danger || '#D4848B'}1F` }]}>
             <Ionicons
               name="alert-circle"
-              size={30}
-              color={theme?.danger || '#EF4444'}
+              size={28}
+              color={theme?.danger || '#D4848B'}
             />
           </View>
-          <Text style={[styles.fallbackTitle, { color: theme?.text || '#FFFFFF' }]}>
+          <Text style={[styles.fallbackTitle, { color: theme?.text || '#E4E8F0' }]}>
             Mission unavailable
           </Text>
-          <Text style={[styles.fallbackSub, { color: theme?.textSecondary || '#94A3B8' }]}>
+          <Text style={[styles.fallbackSub, { color: theme?.textSecondary || '#9BA5B8' }]}>
             Retry loading this wake-up challenge or dismiss the alarm directly.
           </Text>
           <View style={styles.fallbackActions}>
@@ -73,12 +73,12 @@ export default function ChallengeScreen({
               style={({ pressed }) => [
                 styles.secondaryBtn,
                 {
-                  borderColor: theme?.cardBorder || 'rgba(255,255,255,0.12)',
+                  borderColor: theme?.cardBorder || 'rgba(214,224,245,0.12)',
                   opacity: pressed ? 0.65 : 1,
                 },
               ]}
             >
-              <Text style={[styles.secondaryText, { color: theme?.textSecondary || '#CBD5E1' }]}>
+              <Text style={[styles.secondaryText, { color: theme?.textSecondary || '#9BA5B8' }]}>
                 Retry
               </Text>
             </Pressable>
@@ -87,12 +87,12 @@ export default function ChallengeScreen({
               style={({ pressed }) => [
                 styles.primaryBtn,
                 {
-                  backgroundColor: theme?.accent || '#FF3B5C',
+                  backgroundColor: theme?.accent || '#7DA4E8',
                   opacity: pressed ? 0.85 : 1,
                 },
               ]}
             >
-              <Text style={styles.primaryText}>Dismiss Alarm</Text>
+              <Text style={[styles.primaryText, { color: theme?.textOnAccent || '#0F1420' }]}>Dismiss Alarm</Text>
             </Pressable>
           </View>
         </View>

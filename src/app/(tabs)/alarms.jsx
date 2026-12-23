@@ -20,7 +20,7 @@ import { showAlert } from '../../components/AppAlert';
 import AlarmCard from '../../components/AlarmCard';
 import NightstandModal from '../../components/NightstandModal';
 import AlarmProfileSelector from '../../components/AlarmProfileSelector';
-import { useResponsiveLayout } from '../../hooks/useResponsive';
+import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import {
   formatCountdown,
   formatTimeParts,
@@ -104,6 +104,7 @@ const LiveSnoozeBanner = React.memo(function LiveSnoozeBanner({
 export default function AlarmsTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const ui = useCompactMetrics();
   const { columns, contentPadding, maxContentWidth } = useResponsiveLayout();
   const now = useMinuteClock();
   const {
@@ -267,24 +268,28 @@ export default function AlarmsTabScreen() {
     width: '100%',
   };
 
-  const dockHeight = Math.max(insets.bottom, 10) + 62;
+  const dockHeight = Math.max(insets.bottom, ui.isSmall ? 6 : 10) + ui.dockHeight;
+  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Ambient OLED Top Horizon Aura */}
+      {/* Soft Calm Top Horizon Wash */}
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}1C`, `${theme.accent}06`, 'transparent']}
+        colors={[`${theme.accent}14`, `${theme.accent}04`, 'transparent']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={styles.topAura}
+        style={[styles.topAura, { height: ui.isSmall ? 150 : 190 }]}
       />
 
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
           contentStyle,
-          { paddingTop: Math.max(insets.top, 12) + 12, paddingBottom: dockHeight + 88 },
+          {
+            paddingTop: Math.max(insets.top, 10) + (ui.isSmall ? 8 : 12),
+            paddingBottom: dockHeight + ui.fabSize + 24,
+          },
         ]}
         refreshControl={
           <RefreshControl
@@ -297,17 +302,23 @@ export default function AlarmsTabScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { marginBottom: ui.isSmall ? 12 : 16 }]}>
           <View style={styles.headerLeft}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 1 }}>
               <Image
                 source={require('../../../assets/icon.png')}
-                style={{ width: 18, height: 18, borderRadius: 5, borderWidth: 1, borderColor: `${theme.text}22` }}
+                style={{
+                  width: ui.isSmall ? 15 : 17,
+                  height: ui.isSmall ? 15 : 17,
+                  borderRadius: 4,
+                  borderWidth: 1,
+                  borderColor: theme.cardBorder,
+                }}
                 resizeMode="cover"
               />
               <Text style={[styles.eyebrowLabel, { color: theme.accent, marginBottom: 0 }]}>MORNIX</Text>
             </View>
-            <Text style={[styles.pageTitle, { color: theme.text }]}>Alarms</Text>
+            <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Alarms</Text>
           </View>
 
           <View style={styles.headerActions}>
@@ -321,13 +332,15 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
+                  width: ui.iconBtn,
+                  height: ui.iconBtn,
                   backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   opacity: pressed ? 0.55 : 1,
                 },
               ]}
             >
-              <Ionicons name="flash-outline" size={18} color={theme.textSecondary} />
+              <Ionicons name="flash-outline" size={ui.isSmall ? 16 : 17} color={theme.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => {
@@ -339,13 +352,15 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
+                  width: ui.iconBtn,
+                  height: ui.iconBtn,
                   backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   opacity: pressed ? 0.55 : 1,
                 },
               ]}
             >
-              <Ionicons name="moon-outline" size={18} color={theme.textSecondary} />
+              <Ionicons name="moon-outline" size={ui.isSmall ? 16 : 17} color={theme.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => {
@@ -358,18 +373,20 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
+                  width: ui.iconBtn,
+                  height: ui.iconBtn,
                   backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   opacity: pressed ? 0.55 : 1,
                 },
               ]}
             >
-              <Ionicons name="settings-outline" size={18} color={theme.textSecondary} />
+              <Ionicons name="settings-outline" size={ui.isSmall ? 16 : 17} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
 
-        {/* Monumental Live Command Center Card */}
+        {/* Live Command Center Card */}
         <Pressable
           onPress={() => {
             if (nextAlarmInfo) {
@@ -390,27 +407,32 @@ export default function AlarmsTabScreen() {
             styles.commandCard,
             {
               backgroundColor: theme.card,
-              borderColor: nextAlarmInfo ? `${theme.accent}48` : theme.cardBorder,
+              borderColor: nextAlarmInfo ? `${theme.accent}38` : theme.cardBorder,
+              borderRadius: ui.cardRadius + 2,
+              paddingHorizontal: ui.isSmall ? 14 : 18,
+              paddingTop: ui.isSmall ? 13 : 16,
+              paddingBottom: ui.isSmall ? 12 : 14,
+              marginBottom: ui.isSmall ? 12 : 14,
               transform: [{ scale: pressed ? 0.988 : 1 }],
-              shadowColor: nextAlarmInfo ? theme.accent : '#000',
-              shadowOpacity: nextAlarmInfo ? 0.18 : 0.08,
+              shadowColor: '#05070D',
+              shadowOpacity: theme.isDark ? 0.22 : 0.06,
             },
           ]}
         >
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}28`, `${theme.secondary}0E`, 'transparent']}
+            colors={[`${theme.accent}18`, `${theme.secondary}08`, 'transparent']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
           <View
             pointerEvents="none"
-            style={[styles.commandTopRim, { backgroundColor: `${theme.text}28` }]}
+            style={[styles.commandTopRim, { backgroundColor: theme.rim || `${theme.text}16` }]}
           />
           <View
             pointerEvents="none"
-            style={[styles.commandGlowOrb, { backgroundColor: theme.accent }]}
+            style={[styles.commandGlowOrb, { backgroundColor: theme.accent, opacity: 0.07 }]}
           />
 
           <View style={styles.commandTopRow}>
@@ -420,7 +442,7 @@ export default function AlarmsTabScreen() {
                   styles.pulseDot,
                   {
                     backgroundColor: nextAlarmInfo ? theme.accent : theme.textMuted,
-                    opacity: nextAlarmInfo ? pulseAnim : 0.6,
+                    opacity: nextAlarmInfo ? pulseAnim : 0.55,
                   },
                 ]}
               />
@@ -440,17 +462,41 @@ export default function AlarmsTabScreen() {
           </View>
 
           <View style={styles.commandClockRow}>
-            <Text style={[styles.commandClock, { color: theme.text }]}>
+            <Text
+              style={[
+                styles.commandClock,
+                {
+                  color: theme.text,
+                  fontSize: ui.heroClock,
+                  lineHeight: ui.heroClockLine,
+                },
+              ]}
+            >
               {liveClock.time}
             </Text>
             {!!liveClock.period && (
-              <Text style={[styles.commandPeriod, { color: theme.accent }]}>
+              <Text
+                style={[
+                  styles.commandPeriod,
+                  { color: theme.accent, fontSize: ui.heroPeriod },
+                ]}
+              >
                 {liveClock.period}
               </Text>
             )}
           </View>
 
-          <Text style={[styles.commandSub, { color: theme.textSecondary }]} numberOfLines={1}>
+          <Text
+            style={[
+              styles.commandSub,
+              {
+                color: theme.textSecondary,
+                fontSize: ui.isSmall ? 12 : 13,
+                marginBottom: ui.isSmall ? 10 : 12,
+              },
+            ]}
+            numberOfLines={1}
+          >
             {nextAlarmInfo
               ? (() => {
                   const p = formatTimeParts(
@@ -463,7 +509,16 @@ export default function AlarmsTabScreen() {
               : nextSubtitle}
           </Text>
 
-          <View style={[styles.commandQuickRow, { borderTopColor: `${theme.text}14` }]}>
+          <View
+            style={[
+              styles.commandQuickRow,
+              {
+                borderTopColor: theme.cardBorder,
+                paddingTop: ui.isSmall ? 9 : 11,
+                gap: ui.isSmall ? 6 : 7,
+              },
+            ]}
+          >
             <Pressable
               onPress={(e) => {
                 e?.stopPropagation?.();
@@ -473,14 +528,18 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.commandActionChip,
                 {
-                  backgroundColor: `${theme.text}0D`,
-                  borderColor: `${theme.text}14`,
+                  backgroundColor: theme.surfaceSunken || `${theme.text}0A`,
+                  borderColor: theme.cardBorder,
+                  paddingHorizontal: ui.isSmall ? 9 : 11,
+                  paddingVertical: ui.isSmall ? 5 : 6,
                   opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
-              <Ionicons name="flash" size={13} color={theme.secondary} />
-              <Text style={[styles.commandActionText, { color: theme.text }]}>Power Nap</Text>
+              <Ionicons name="flash" size={12} color={theme.secondary} />
+              <Text style={[styles.commandActionText, { color: theme.text, fontSize: ui.isSmall ? 10.5 : 11 }]}>
+                Power Nap
+              </Text>
             </Pressable>
 
             <Pressable
@@ -492,27 +551,33 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.commandActionChip,
                 {
-                  backgroundColor: `${theme.text}0D`,
-                  borderColor: `${theme.text}14`,
+                  backgroundColor: theme.surfaceSunken || `${theme.text}0A`,
+                  borderColor: theme.cardBorder,
+                  paddingHorizontal: ui.isSmall ? 9 : 11,
+                  paddingVertical: ui.isSmall ? 5 : 6,
                   opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
-              <Ionicons name="moon" size={13} color={theme.accent} />
-              <Text style={[styles.commandActionText, { color: theme.text }]}>Nightstand</Text>
+              <Ionicons name="moon" size={12} color={theme.accent} />
+              <Text style={[styles.commandActionText, { color: theme.text, fontSize: ui.isSmall ? 10.5 : 11 }]}>
+                Nightstand
+              </Text>
             </Pressable>
 
             <View
               style={[
                 styles.commandActionChip,
                 {
-                  backgroundColor: `${theme.accent}1E`,
-                  borderColor: `${theme.accent}40`,
+                  backgroundColor: `${theme.accent}16`,
+                  borderColor: `${theme.accent}34`,
+                  paddingHorizontal: ui.isSmall ? 9 : 11,
+                  paddingVertical: ui.isSmall ? 5 : 6,
                 },
               ]}
             >
-              <Ionicons name="notifications" size={13} color={theme.accent} />
-              <Text style={[styles.commandActionText, { color: theme.accent }]}>
+              <Ionicons name="notifications" size={12} color={theme.accent} />
+              <Text style={[styles.commandActionText, { color: theme.accent, fontSize: ui.isSmall ? 10.5 : 11 }]}>
                 {enabledCount} Active
               </Text>
             </View>
@@ -625,8 +690,8 @@ export default function AlarmsTabScreen() {
                 { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              <Ionicons name="add" size={17} color="#FFFFFF" />
-              <Text style={styles.emptyBtnText}>Add Alarm</Text>
+              <Ionicons name="add" size={17} color={onAccentInk} />
+              <Text style={[styles.emptyBtnText, { color: onAccentInk }]}>Add Alarm</Text>
             </Pressable>
           </View>
         ) : (
@@ -660,15 +725,19 @@ export default function AlarmsTabScreen() {
         style={({ pressed }) => [
           styles.fab,
           {
+            width: ui.fabSize,
+            height: ui.fabSize,
+            borderRadius: ui.fabRadius,
             backgroundColor: theme.accent,
-            shadowColor: theme.accent,
-            bottom: dockHeight + 14,
+            shadowColor: '#05070D',
+            bottom: dockHeight + (ui.isSmall ? 10 : 12),
+            right: ui.isSmall ? 14 : 18,
             transform: [{ scale: pressed ? 0.93 : 1 }],
             opacity: pressed ? 0.92 : 1,
           },
         ]}
       >
-        <Ionicons name="add" size={28} color="#FFFFFF" />
+        <Ionicons name="add" size={ui.isSmall ? 24 : 26} color={onAccentInk} />
       </Pressable>
 
       {/* Quick Nap Modal Sheet */}

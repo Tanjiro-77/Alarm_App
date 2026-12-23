@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
-import { useResponsiveLayout } from '../../hooks/useResponsive';
+import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatStopwatch } from '../../utils/time';
 
 const DIAL_SIZE = 228;
@@ -34,6 +34,7 @@ const DIAL_TICKS = Array.from({ length: 60 }, (_, i) => {
 export default function StopwatchTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const ui = useCompactMetrics();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const { theme, haptic } = useAlarmStore();
 
@@ -118,23 +119,26 @@ export default function StopwatchTabScreen() {
     ? `Paused · ${laps.length} ${laps.length === 1 ? 'lap' : 'laps'}`
     : 'Ready';
 
-  const dockHeight = Math.max(insets.bottom, 10) + 62;
+  const dockHeight = Math.max(insets.bottom, ui.isSmall ? 6 : 10) + ui.dockHeight;
+  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
+  const dialScale = ui.dialSize / DIAL_SIZE;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}1C`, 'transparent']}
+        colors={[`${theme.accent}14`, 'transparent']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 150 : 190 }}
       />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: dockHeight + 28,
+            gap: ui.gap,
+            paddingTop: Math.max(insets.top, 10) + (ui.isSmall ? 8 : 12),
+            paddingBottom: dockHeight + 22,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -145,7 +149,7 @@ export default function StopwatchTabScreen() {
       >
         {/* Header */}
         <View style={styles.headerRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Pressable
               onPress={() => {
                 haptic('light');
@@ -157,9 +161,9 @@ export default function StopwatchTabScreen() {
               accessibilityLabel="Go back"
               style={({ pressed }) => [
                 {
-                  width: 36,
-                  height: 36,
-                  borderRadius: 12,
+                  width: ui.iconBtn,
+                  height: ui.iconBtn,
+                  borderRadius: 11,
                   borderWidth: 1,
                   borderColor: theme.cardBorder,
                   backgroundColor: theme.card,
@@ -169,10 +173,10 @@ export default function StopwatchTabScreen() {
                 },
               ]}
             >
-              <Ionicons name="chevron-back" size={19} color={theme.text} />
+              <Ionicons name="chevron-back" size={18} color={theme.text} />
             </Pressable>
             <View>
-              <Text style={[styles.pageTitle, { color: theme.text }]}>Chronograph</Text>
+              <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Chronograph</Text>
               <Text style={[styles.headerSub, { color: running ? theme.accent : theme.textMuted }]}>
                 {statusText}
               </Text>
@@ -186,11 +190,11 @@ export default function StopwatchTabScreen() {
             styles.dialSection,
             {
               backgroundColor: theme.card,
-              borderColor: running ? `${theme.accent}44` : theme.cardBorder,
+              borderColor: running ? `${theme.accent}3C` : theme.cardBorder,
               borderWidth: 1,
-              borderRadius: 26,
-              paddingVertical: 24,
-              paddingHorizontal: 18,
+              borderRadius: ui.cardRadius + 2,
+              paddingVertical: ui.isSmall ? 16 : 22,
+              paddingHorizontal: ui.isSmall ? 14 : 18,
               overflow: 'hidden',
               position: 'relative',
             },
@@ -198,12 +202,21 @@ export default function StopwatchTabScreen() {
         >
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}1A`, 'transparent']}
+            colors={[`${theme.accent}12`, 'transparent']}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 0.85 }}
             style={StyleSheet.absoluteFill}
           />
-          <View style={styles.dialWrap}>
+          <View
+            style={[
+              styles.dialWrap,
+              {
+                width: ui.dialSize,
+                height: ui.dialSize,
+                transform: [{ scale: dialScale }],
+              },
+            ]}
+          >
             <Svg width={DIAL_SIZE} height={DIAL_SIZE}>
               <Circle
                 cx={CX}
@@ -221,20 +234,19 @@ export default function StopwatchTabScreen() {
                   x2={t.x2}
                   y2={t.y2}
                   stroke={t.isMajor ? theme.textSecondary : theme.textMuted}
-                  strokeOpacity={t.isMajor ? 0.65 : 0.3}
+                  strokeOpacity={t.isMajor ? 0.6 : 0.28}
                   strokeWidth={t.isMajor ? 1.5 : 1}
                 />
               ))}
               <G transform={`rotate(${secondAngle} ${CX} ${CY})`}>
-                {/* Soft hand halo */}
                 <Line
                   x1={CX}
                   y1={CY + 14}
                   x2={CX}
                   y2={CY - RADIUS + 12}
                   stroke={theme.accent}
-                  strokeOpacity={0.28}
-                  strokeWidth={6}
+                  strokeOpacity={0.2}
+                  strokeWidth={5}
                   strokeLinecap="round"
                 />
                 <Line
@@ -243,34 +255,34 @@ export default function StopwatchTabScreen() {
                   x2={CX}
                   y2={CY - RADIUS + 12}
                   stroke={theme.accent}
-                  strokeWidth={2.5}
+                  strokeWidth={2.2}
                   strokeLinecap="round"
                 />
                 <Circle
                   cx={CX}
                   cy={CY - RADIUS + 12}
-                  r={4.5}
-                  fill="#FFFFFF"
+                  r={4}
+                  fill={theme.text}
                   stroke={theme.accent}
                   strokeWidth={2}
                 />
               </G>
-              <Circle cx={CX} cy={CY} r={6} fill={theme.accent} />
-              <Circle cx={CX} cy={CY} r={2.5} fill="#FFFFFF" />
+              <Circle cx={CX} cy={CY} r={5.5} fill={theme.accent} />
+              <Circle cx={CX} cy={CY} r={2.2} fill={theme.text} />
             </Svg>
           </View>
 
-          <View style={styles.digitsRow}>
-            <Text style={[styles.mainDigits, { color: theme.text }]}>
+          <View style={[styles.digitsRow, { marginTop: ui.isSmall ? 14 : 18 }]}>
+            <Text style={[styles.mainDigits, { color: theme.text, fontSize: ui.stopwatchDigits }]}>
               {formatted.main}
             </Text>
-            <Text style={[styles.centis, { color: theme.accent }]}>
+            <Text style={[styles.centis, { color: theme.accent, fontSize: ui.isSmall ? 17 : 20 }]}>
               .{formatted.centis}
             </Text>
           </View>
 
           {/* Controls */}
-          <View style={styles.controlsRow}>
+          <View style={[styles.controlsRow, { marginTop: ui.isSmall ? 16 : 20 }]}>
             <Pressable
               onPress={running ? recordLap : reset}
               disabled={secondaryDisabled}
@@ -279,7 +291,8 @@ export default function StopwatchTabScreen() {
               style={({ pressed }) => [
                 styles.secondaryBtn,
                 {
-                  backgroundColor: theme.card,
+                  height: ui.isSmall ? 42 : 46,
+                  backgroundColor: theme.surfaceSunken || theme.card,
                   borderColor: theme.cardBorder,
                   opacity: secondaryDisabled ? 0.4 : pressed ? 0.6 : 1,
                 },
@@ -287,10 +300,10 @@ export default function StopwatchTabScreen() {
             >
               <Ionicons
                 name={running ? 'flag-outline' : 'refresh'}
-                size={17}
+                size={16}
                 color={theme.textSecondary}
               />
-              <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>
+              <Text style={[styles.secondaryBtnText, { color: theme.textSecondary, fontSize: ui.isSmall ? 13 : 14 }]}>
                 {running ? 'Lap' : 'Reset'}
               </Text>
             </Pressable>
@@ -302,19 +315,15 @@ export default function StopwatchTabScreen() {
               style={({ pressed }) => [
                 styles.primaryBtn,
                 {
+                  height: ui.isSmall ? 42 : 46,
                   backgroundColor: running ? theme.danger : theme.accent,
-                  shadowColor: running ? theme.danger : theme.accent,
-                  shadowOpacity: 0.42,
-                  shadowRadius: 14,
-                  shadowOffset: { width: 0, height: 6 },
-                  elevation: 7,
                   transform: [{ scale: pressed ? 0.97 : 1 }],
                   opacity: pressed ? 0.88 : 1,
                 },
               ]}
             >
-              <Ionicons name={running ? 'pause' : 'play'} size={18} color="#FFFFFF" />
-              <Text style={styles.primaryBtnText}>
+              <Ionicons name={running ? 'pause' : 'play'} size={16} color={onAccentInk} />
+              <Text style={[styles.primaryBtnText, { color: onAccentInk, fontSize: ui.isSmall ? 13.5 : 14.5 }]}>
                 {running ? 'Pause' : elapsedMs > 0 ? 'Resume' : 'Start'}
               </Text>
             </Pressable>

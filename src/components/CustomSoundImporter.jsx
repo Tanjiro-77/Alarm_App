@@ -266,13 +266,13 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
                 >
                   {importing ? (
                     <>
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                      <Text style={styles.importBtnText}>Importing...</Text>
+                      <ActivityIndicator size="small" color={theme.textOnAccent || '#0F1420'} />
+                      <Text style={[styles.importBtnText, { color: theme.textOnAccent || '#0F1420' }]}>Importing...</Text>
                     </>
                   ) : (
                     <>
-                      <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
-                      <Text style={styles.importBtnText}>Import Audio File</Text>
+                      <Ionicons name="cloud-upload-outline" size={17} color={theme.textOnAccent || '#0F1420'} />
+                      <Text style={[styles.importBtnText, { color: theme.textOnAccent || '#0F1420' }]}>Import Audio File</Text>
                     </>
                   )}
                 </Pressable>

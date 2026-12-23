@@ -18,6 +18,7 @@ import { useAlarmStore, useClock } from '../context/AlarmContext';
 import SlideToDismiss from '../components/SlideToDismiss';
 import ChallengeScreen from '../components/challenges/ChallengeScreen';
 import { audioEngine } from '../services/audioEngine';
+import { useCompactMetrics } from '../hooks/useResponsive';
 import { formatTimeParts } from '../utils/time';
 
 let KeepAwake = null;
@@ -62,6 +63,7 @@ export default function AlarmRingingScreen() {
 function AlarmRingingContent({ alarm }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const ui = useCompactMetrics();
   const now = useClock();
   const {
     settings,
@@ -267,20 +269,23 @@ function AlarmRingingContent({ alarm }) {
       ? `Snoozes for ${snoozeMins} min · ${remainingSnoozes} left`
       : `Snoozes for ${snoozeMins} min`;
 
+  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
+
   return (
     <View
       style={[
         styles.root,
         {
-          backgroundColor: theme.ringingBg || '#0A0A0C',
-          paddingTop: Math.max(insets.top, 20) + 16,
-          paddingBottom: Math.max(insets.bottom, 20) + 24,
+          backgroundColor: theme.ringingBg || '#141925',
+          paddingHorizontal: ui.isSmall ? 16 : 22,
+          paddingTop: Math.max(insets.top, 14) + (ui.isSmall ? 10 : 14),
+          paddingBottom: Math.max(insets.bottom, 14) + (ui.isSmall ? 12 : 20),
         },
       ]}
     >
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}42`, `${theme.accent}10`, 'transparent', `${theme.accent}24`]}
+        colors={[`${theme.accent}24`, `${theme.accent}06`, 'transparent', `${theme.secondary}14`]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -291,7 +296,7 @@ function AlarmRingingContent({ alarm }) {
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: '#F59E0B', opacity: sunriseProgress * 0.14 },
+            { backgroundColor: theme.secondary || '#D9B28A', opacity: sunriseProgress * 0.11 },
           ]}
         />
       )}
@@ -299,13 +304,13 @@ function AlarmRingingContent({ alarm }) {
       {/* Status Pill */}
       <View style={styles.statusPill}>
         <View style={[styles.statusDot, { backgroundColor: theme.accent }]} />
-        <Text style={styles.statusText}>{statusLabel}</Text>
+        <Text style={[styles.statusText, { fontSize: ui.isSmall ? 11 : 12 }]}>{statusLabel}</Text>
       </View>
 
       {/* Center Hero (Compact when Challenge is active) */}
       <View style={[styles.centerHero, showChallenge && styles.centerHeroCompact]}>
         {!showChallenge && (
-          <View style={styles.haloWrap}>
+          <View style={[styles.haloWrap, ui.isSmall && { width: 108, height: 108, marginBottom: 10 }]}>
             <Animated.View
               style={[
                 styles.haloRing,
@@ -331,27 +336,34 @@ function AlarmRingingContent({ alarm }) {
                 styles.bellCore,
                 {
                   backgroundColor: theme.accent,
-                  shadowColor: theme.accent,
-                  shadowOpacity: 0.75,
-                  shadowRadius: 24,
-                  shadowOffset: { width: 0, height: 0 },
-                  elevation: 14,
+                  width: ui.isSmall ? 54 : 62,
+                  height: ui.isSmall ? 54 : 62,
+                  borderRadius: ui.isSmall ? 27 : 31,
                 },
               ]}
             >
-              <Ionicons name="alarm" size={32} color="#FFFFFF" />
+              <Ionicons name="alarm" size={ui.isSmall ? 26 : 30} color={onAccentInk} />
             </View>
           </View>
         )}
 
-        <Text style={styles.dateStr}>{dateStr}</Text>
+        <Text style={[styles.dateStr, { fontSize: ui.isSmall ? 11.5 : 13 }]}>{dateStr}</Text>
         <View style={styles.timeRow}>
-          <Text style={[styles.hugeTime, showChallenge && styles.compactTime]}>
+          <Text
+            style={[
+              styles.hugeTime,
+              { fontSize: showChallenge ? ui.ringingCompactClock : ui.ringingClock },
+            ]}
+          >
             {timeParts.time}
           </Text>
-          {!!timeParts.period && <Text style={styles.period}>{timeParts.period}</Text>}
+          {!!timeParts.period && (
+            <Text style={[styles.period, { fontSize: showChallenge ? 13 : 16 }]}>
+              {timeParts.period}
+            </Text>
+          )}
         </View>
-        <Text style={styles.alarmLabel} numberOfLines={1}>
+        <Text style={[styles.alarmLabel, { fontSize: ui.isSmall ? 13.5 : 15 }]} numberOfLines={1}>
           {alarm.label || 'Alarm'}
         </Text>
       </View>
@@ -405,40 +417,25 @@ function AlarmRingingContent({ alarm }) {
               style={({ pressed }) => [
                 styles.stopBtn,
                 {
+                  height: ui.isSmall ? 50 : 56,
+                  backgroundColor: theme.accent,
                   overflow: 'hidden',
-                  paddingVertical: 0,
-                  shadowColor: theme.accent,
-                  shadowOpacity: 0.48,
-                  shadowRadius: 18,
-                  shadowOffset: { width: 0, height: 8 },
-                  elevation: 10,
                   transform: [{ scale: pressed ? 0.97 : 1 }],
                   opacity: pressed ? 0.9 : 1,
                 },
               ]}
             >
-              <LinearGradient
-                colors={[theme.accent, theme.secondary || theme.accent]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{
-                  width: '100%',
-                  paddingVertical: 17,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text style={styles.stopBtnText}>
-                  {snoozeOnStop && canSnooze ? 'Stop' : 'Turn Off'}
-                </Text>
-                {snoozeOnStop && canSnooze && (
-                  <Text style={styles.stopSubText}>{snoozeSubLabel}</Text>
-                )}
-              </LinearGradient>
+              <Text style={[styles.stopBtnText, { color: onAccentInk, fontSize: ui.isSmall ? 15.5 : 17 }]}>
+                {snoozeOnStop && canSnooze ? 'Stop' : 'Turn Off'}
+              </Text>
+              {snoozeOnStop && canSnooze && (
+                <Text style={[styles.stopSubText, { color: `${onAccentInk}BB` }]}>{snoozeSubLabel}</Text>
+              )}
             </Pressable>
 
             <SlideToDismiss
               onDismiss={handleTurnOffCompletely}
+              theme={theme}
               label="Slide to Turn Off"
             />
           </>

@@ -21,12 +21,12 @@ try {
 }
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const RING_SIZE = 216;
-const RING_STROKE = 14;
+const RING_SIZE = 186;
+const RING_STROKE = 11;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const ENERGY_BARS = 14;
-const SHAKE_ACCENT = '#F59E0B';
+const SHAKE_ACCENT = '#D9B28A';
 
 export default function ShakeChallenge({
   difficulty = 'Medium',
@@ -227,7 +227,7 @@ export default function ShakeChallenge({
           style={[
             styles.ambientGlow,
             {
-              backgroundColor: showSuccess ? '#10B981' : isShaking ? '#EF4444' : SHAKE_ACCENT,
+              backgroundColor: showSuccess ? '#82B3A8' : isShaking ? '#D4848B' : SHAKE_ACCENT,
               opacity: pulseAnim.interpolate({
                 inputRange: [0, 1],
                 outputRange: [isShaking ? 0.24 : 0.1, isShaking ? 0.36 : 0.18],
@@ -250,9 +250,9 @@ export default function ShakeChallenge({
           <Svg width={RING_SIZE} height={RING_SIZE}>
             <Defs>
               <SvgGradient id="shakeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop offset="0%" stopColor={showSuccess ? '#10B981' : '#FBBF24'} />
-                <Stop offset="55%" stopColor={showSuccess ? '#06B6D4' : '#F97316'} />
-                <Stop offset="100%" stopColor={showSuccess ? '#10B981' : '#EF4444'} />
+                <Stop offset="0%" stopColor={showSuccess ? '#82B3A8' : '#D9B28A'} />
+                <Stop offset="55%" stopColor={showSuccess ? '#86B4DC' : '#DC928B'} />
+                <Stop offset="100%" stopColor={showSuccess ? '#82B3A8' : '#7DA4E8'} />
               </SvgGradient>
             </Defs>
             {/* Outer subtle dashed track */}
@@ -294,7 +294,7 @@ export default function ShakeChallenge({
                   styles.phoneBadge,
                   {
                     backgroundColor: isShaking ? 'rgba(239,68,68,0.22)' : 'rgba(245,158,11,0.18)',
-                    borderColor: isShaking ? '#EF4444' : `${SHAKE_ACCENT}66`,
+                    borderColor: isShaking ? '#D4848B' : `${SHAKE_ACCENT}66`,
                   },
                 ]}
               >
@@ -327,12 +327,12 @@ export default function ShakeChallenge({
             const lit = idx < litBars;
             const ratio = idx / (ENERGY_BARS - 1);
             const barColor = showSuccess
-              ? '#10B981'
+              ? '#82B3A8'
               : ratio < 0.4
               ? '#FBBF24'
               : ratio < 0.75
               ? '#F97316'
-              : '#EF4444';
+              : '#D4848B';
             return (
               <View
                 key={idx}
@@ -365,13 +365,13 @@ export default function ShakeChallenge({
           ]}
         >
           <LinearGradient
-            colors={['#F59E0B', '#EF4444']}
+            colors={['#D9B28A', '#DC928B']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.manualBtnGrad}
           >
-            <Ionicons name="hand-left" size={18} color="#FFFFFF" />
-            <Text style={styles.manualBtnText}>Tap to Simulate Shake</Text>
+            <Ionicons name="hand-left" size={17} color="#0F1420" />
+            <Text style={[styles.manualBtnText, { color: '#0F1420' }]}>Tap to Simulate Shake</Text>
           </LinearGradient>
         </Pressable>
       )}
@@ -392,7 +392,7 @@ export default function ShakeChallenge({
               },
             ]}
           >
-            <Ionicons name="checkmark-circle" size={78} color="#10B981" />
+            <Ionicons name="checkmark-circle" size={78} color="#82B3A8" />
           </Animated.View>
           <Text style={styles.successTitle}>Energy Charged!</Text>
           <Text style={styles.successSub}>Shake mission complete · Alarm dismissed</Text>

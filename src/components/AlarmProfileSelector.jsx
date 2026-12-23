@@ -34,16 +34,16 @@ const PROFILE_ICONS = [
 ];
 
 const PROFILE_COLORS = [
-  '#FF3B5C',
-  '#3B82F6',
-  '#10B981',
-  '#F59E0B',
-  '#8B5CF6',
-  '#EC4899',
-  '#06B6D4',
-  '#EF4444',
-  '#6366F1',
-  '#14B8A6',
+  '#7DA4E8',
+  '#A6A0DE',
+  '#D9B28A',
+  '#DC928B',
+  '#82B3A8',
+  '#86B4DC',
+  '#C89AB0',
+  '#D08178',
+  '#949EE0',
+  '#8AAAB8',
 ];
 
 const DEFAULT_PROFILES = [
@@ -51,7 +51,7 @@ const DEFAULT_PROFILES = [
     id: 'all',
     name: 'All Alarms',
     icon: 'alarm-outline',
-    color: '#FF3B5C',
+    color: '#7DA4E8',
     days: [],
     description: 'Every alarm',
   },
@@ -59,7 +59,7 @@ const DEFAULT_PROFILES = [
     id: 'work',
     name: 'Work Week',
     icon: 'briefcase-outline',
-    color: '#3B82F6',
+    color: '#86B4DC',
     days: [1, 2, 3, 4, 5],
     description: 'Mon–Fri alarms',
   },
@@ -67,7 +67,7 @@ const DEFAULT_PROFILES = [
     id: 'weekend',
     name: 'Weekend',
     icon: 'wine-outline',
-    color: '#10B981',
+    color: '#D9B28A',
     days: [0, 6],
     description: 'Sat–Sun alarms',
   },
@@ -75,7 +75,7 @@ const DEFAULT_PROFILES = [
     id: 'travel',
     name: 'Travel',
     icon: 'plane-outline',
-    color: '#F59E0B',
+    color: '#A6A0DE',
     days: [],
     description: 'Custom schedule',
   },
@@ -83,7 +83,7 @@ const DEFAULT_PROFILES = [
     id: 'personal',
     name: 'Personal',
     icon: 'person-outline',
-    color: '#8B5CF6',
+    color: '#C89AB0',
     days: [],
     description: 'Flexible alarms',
   },
@@ -103,7 +103,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
 
   const [customName, setCustomName] = useState('');
   const [customIcon, setCustomIcon] = useState('alarm-outline');
-  const [customColor, setCustomColor] = useState('#FF3B5C');
+  const [customColor, setCustomColor] = useState('#7DA4E8');
   const [customDays, setCustomDays] = useState([]);
 
   const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
@@ -138,7 +138,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
     setEditingProfile(null);
     setCustomName('');
     setCustomIcon('alarm-outline');
-    setCustomColor('#FF3B5C');
+    setCustomColor('#7DA4E8');
     setCustomDays([]);
     setShowManageModal(false);
     setShowCustomModal(true);
@@ -149,7 +149,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
     setEditingProfile(target);
     setCustomName(target.name || '');
     setCustomIcon(target.icon || 'alarm-outline');
-    setCustomColor(target.color || '#FF3B5C');
+    setCustomColor(target.color || '#7DA4E8');
     setCustomDays(Array.isArray(target.days) ? target.days : []);
     setShowManageModal(false);
     setShowCustomModal(true);
@@ -242,9 +242,9 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
           {
             backgroundColor: theme.card,
             borderColor: `${currentProfile?.color || theme.accent}38`,
-            borderRadius: 18,
-            paddingVertical: 11,
-            paddingHorizontal: 14,
+            borderRadius: 15,
+            paddingVertical: 9,
+            paddingHorizontal: 12,
             opacity: pressed ? 0.78 : 1,
             transform: [{ scale: pressed ? 0.985 : 1 }],
           },
@@ -254,9 +254,9 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
           style={[
             styles.iconBadge,
             {
-              width: 32,
-              height: 32,
-              borderRadius: 10,
+              width: 28,
+              height: 28,
+              borderRadius: 9,
               backgroundColor: `${currentProfile?.color || theme.accent}24`,
               borderWidth: 1,
               borderColor: `${currentProfile?.color || theme.accent}44`,
@@ -598,7 +598,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
                       },
                     ]}
                   >
-                    <Text style={styles.saveBtnText}>
+                    <Text style={[styles.saveBtnText, { color: theme.textOnAccent || '#0F1420' }]}>
                       {editingProfile ? 'Save Changes' : 'Create Profile'}
                     </Text>
                   </Pressable>

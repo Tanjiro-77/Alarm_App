@@ -3,11 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const DEFAULT_THEME = {
-  card: '#151924',
-  cardBorder: 'rgba(255,255,255,0.08)',
-  cardElevated: '#1B2130',
-  accent: '#FF3B5C',
-  bg: '#090B10',
+  card: '#1D222E',
+  cardBorder: 'rgba(214,224,245,0.08)',
+  cardElevated: '#252C3B',
+  rim: 'rgba(220,230,250,0.09)',
+  accent: '#7DA4E8',
+  bg: '#13161E',
 };
 
 const isLightHex = (hex) => {
@@ -19,15 +20,14 @@ const isLightHex = (hex) => {
 };
 
 /**
- * Glassmorphism-style card using a subtle gradient, translucent surface,
- * top highlight rim, and soft circular corner glow.
+ * Calm matte elevated card with subtle top specular hairline and soft corner wash.
  */
 export default function GlassCard({
   children,
   theme,
   style,
   contentStyle,
-  padding = 16,
+  padding = 14,
   radius = 18,
   glowColor,
   accent = true,
@@ -42,19 +42,18 @@ export default function GlassCard({
 
   const sheenColors = isLight
     ? [
-        'rgba(255,255,255,0.55)',
-        'rgba(255,255,255,0.18)',
-        'rgba(255,255,255,0.00)',
+        'rgba(255,254,250,0.48)',
+        'rgba(255,254,250,0.12)',
+        'rgba(255,254,250,0.00)',
       ]
     : [
-        'rgba(255,255,255,0.09)',
-        'rgba(255,255,255,0.03)',
-        'rgba(255,255,255,0.00)',
+        'rgba(214,224,245,0.05)',
+        'rgba(214,224,245,0.015)',
+        'rgba(214,224,245,0.00)',
       ];
 
-  const rimColor = isLight
-    ? 'rgba(255,255,255,0.75)'
-    : 'rgba(255,255,255,0.12)';
+  const rimColor =
+    t.rim || (isLight ? 'rgba(255,254,250,0.75)' : 'rgba(220,230,250,0.09)');
 
   return (
     <View
@@ -91,7 +90,7 @@ export default function GlassCard({
             styles.edgeGlow,
             {
               backgroundColor: glow,
-              opacity: isLight ? 0.06 : 0.09,
+              opacity: isLight ? 0.045 : 0.065,
             },
           ]}
         />
@@ -106,16 +105,16 @@ export default function GlassCard({
 
 const styles = StyleSheet.create({
   outer: {
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
   },
   elevated: {
-    shadowColor: '#000000',
-    shadowOpacity: 0.14,
-    shadowRadius: 12,
+    shadowColor: '#05070D',
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    elevation: 3,
   },
   topRim: {
     position: 'absolute',
@@ -126,10 +125,10 @@ const styles = StyleSheet.create({
   },
   edgeGlow: {
     position: 'absolute',
-    top: -54,
-    right: -42,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+    top: -58,
+    right: -46,
+    width: 132,
+    height: 132,
+    borderRadius: 66,
   },
 });

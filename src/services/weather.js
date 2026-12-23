@@ -16,14 +16,14 @@ export function isWeatherConfigured() {
 }
 
 const WEATHER_CONDITIONS = {
-  Clear: { icon: 'sunny', color: '#F59E0B' },
-  Clouds: { icon: 'cloud', color: '#64748B' },
-  Rain: { icon: 'rainy', color: '#3B82F6' },
-  Drizzle: { icon: 'rainy', color: '#3B82F6' },
-  Thunderstorm: { icon: 'thunderstorm', color: '#8B5CF6' },
-  Snow: { icon: 'snow', color: '#60A5FA' },
-  Mist: { icon: 'cloud', color: '#94A3B8' },
-  Fog: { icon: 'cloud', color: '#94A3B8' },
+  Clear: { icon: 'sunny', color: '#DCA976' },
+  Clouds: { icon: 'cloud', color: '#8A93A6' },
+  Rain: { icon: 'rainy', color: '#7EA6D4' },
+  Drizzle: { icon: 'rainy', color: '#8AAED6' },
+  Thunderstorm: { icon: 'thunderstorm', color: '#A89AD6' },
+  Snow: { icon: 'snow', color: '#A4C0DC' },
+  Mist: { icon: 'cloud', color: '#9BA3B0' },
+  Fog: { icon: 'cloud', color: '#9BA3B0' },
 };
 
 const WEATHER_ICONS = {

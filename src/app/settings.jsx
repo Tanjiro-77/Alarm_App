@@ -17,6 +17,7 @@ import { showAlert } from '../components/AppAlert';
 import GlowSwitch from '../components/GlowSwitch';
 import { THEMES, THEME_LIST } from '../constants/themes';
 import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
+import { useCompactMetrics } from '../hooks/useResponsive';
 import {
   getSchedulerDiagnostics,
   requestAlarmPermissions,
@@ -38,6 +39,7 @@ const EXTRA_DATA_KEYS = [
 export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const ui = useCompactMetrics();
   const { alarms, settings, history, theme, haptic, updateSettings, reloadFromStorage, clearHistory, resetAllData } = useAlarmStore();
 
   const [diag, setDiag] = useState({
@@ -223,15 +225,16 @@ export default function SettingsScreen() {
   };
 
   const activeThemeName = (THEMES[settings.themeId] || THEMES.obsidian).name;
+  const onAccentInk = theme.textOnAccent || (theme.isDark ? '#0F1420' : '#F8F6F2');
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}1C`, 'transparent']}
+        colors={[`${theme.accent}12`, 'transparent']}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ui.isSmall ? 140 : 180 }}
       />
       {/* Borderless Floating Header */}
       <View
@@ -298,7 +301,7 @@ export default function SettingsScreen() {
               width: 48,
               height: 48,
               borderRadius: 15,
-              backgroundColor: '#040713',
+              backgroundColor: '#13161E',
               borderWidth: 1,
               borderColor: `${theme.accent}4D`,
               overflow: 'hidden',
@@ -468,14 +471,14 @@ export default function SettingsScreen() {
                   width: 32,
                   height: 32,
                   borderRadius: 10,
-                  backgroundColor: '#3B82F61F',
+                  backgroundColor: 'rgba(134,180,220,0.16)',
                   borderWidth: 1,
-                  borderColor: '#3B82F640',
+                  borderColor: 'rgba(134,180,220,0.34)',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name="time-outline" size={16} color="#3B82F6" />
+                <Ionicons name="time-outline" size={16} color="#86B4DC" />
               </View>
               <Text style={[styles.rowTitle, { color: theme.text }]}>24-Hour Clock</Text>
             </View>
@@ -520,14 +523,14 @@ export default function SettingsScreen() {
                   width: 32,
                   height: 32,
                   borderRadius: 10,
-                  backgroundColor: '#8B5CF61F',
+                  backgroundColor: 'rgba(166,160,222,0.16)',
                   borderWidth: 1,
-                  borderColor: '#8B5CF640',
+                  borderColor: 'rgba(166,160,222,0.34)',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name="phone-portrait-outline" size={16} color="#8B5CF6" />
+                <Ionicons name="phone-portrait-outline" size={16} color="#A6A0DE" />
               </View>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Haptic Feedback</Text>
             </View>
@@ -551,14 +554,14 @@ export default function SettingsScreen() {
                   width: 32,
                   height: 32,
                   borderRadius: 10,
-                  backgroundColor: '#10B9811F',
+                  backgroundColor: 'rgba(130,179,168,0.16)',
                   borderWidth: 1,
-                  borderColor: '#10B98140',
+                  borderColor: 'rgba(130,179,168,0.34)',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name="musical-notes-outline" size={16} color="#10B981" />
+                <Ionicons name="musical-notes-outline" size={16} color="#82B3A8" />
               </View>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Default Ringtone</Text>
             </View>
@@ -591,7 +594,7 @@ export default function SettingsScreen() {
                       },
                     ]}
                   >
-                    <Text style={[styles.segText, { color: active ? '#FFFFFF' : theme.textSecondary }]}>
+                    <Text style={[styles.segText, { color: active ? onAccentInk : theme.textSecondary }]}>
                       {m}m
                     </Text>
                   </Pressable>
@@ -715,8 +718,8 @@ export default function SettingsScreen() {
             ]}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-              <View style={[styles.toolBadge, { backgroundColor: '#3B82F61F', borderWidth: 1, borderColor: '#3B82F640' }]}>
-                <Ionicons name="analytics-outline" size={16} color="#3B82F6" />
+              <View style={[styles.toolBadge, { backgroundColor: 'rgba(134,180,220,0.16)', borderWidth: 1, borderColor: 'rgba(134,180,220,0.34)' }]}>
+                <Ionicons name="analytics-outline" size={16} color="#86B4DC" />
               </View>
               <Text style={[styles.rowTitle, { color: theme.text }]}>Wake-Up History</Text>
             </View>
@@ -774,8 +777,8 @@ export default function SettingsScreen() {
             ]}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-              <View style={[styles.toolBadge, { backgroundColor: '#8B5CF61F', borderWidth: 1, borderColor: '#8B5CF640' }]}>
-                <Ionicons name="push-outline" size={16} color="#8B5CF6" />
+              <View style={[styles.toolBadge, { backgroundColor: 'rgba(166,160,222,0.16)', borderWidth: 1, borderColor: 'rgba(166,160,222,0.34)' }]}>
+                <Ionicons name="push-outline" size={16} color="#A6A0DE" />
               </View>
               <View style={styles.rowTextWrap}>
                 <Text style={[styles.rowTitle, { color: theme.text }]}>Import Data</Text>
