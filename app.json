@@ -109,6 +109,14 @@
       "./plugins/withAppShortcuts",
       "expo-asset",
       [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
+        }
+      ],
+      [
         "expo-document-picker",
         {
           "androidPermissions": [

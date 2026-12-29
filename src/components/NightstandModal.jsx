@@ -208,8 +208,21 @@ export default function NightstandModal({
           )}
         </View>
 
-        {/* Bottom Controls */}
-        <View style={styles.bottomControls}>
+        {/* Bottom Controls Glass Capsule */}
+        <View
+          style={[
+            styles.bottomControls,
+            {
+              borderRadius: 28,
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.12)',
+              backgroundColor: 'rgba(255,255,255,0.05)',
+              paddingVertical: 14,
+              paddingHorizontal: 18,
+              alignSelf: 'stretch',
+            },
+          ]}
+        >
           <View style={styles.dimRow}>
             <Ionicons name="sunny-outline" size={14} color="rgba(255,255,255,0.35)" />
             {DIM_LEVELS.map((lvl) => {

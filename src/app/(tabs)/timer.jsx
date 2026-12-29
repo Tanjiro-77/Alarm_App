@@ -14,7 +14,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
-import { formatTimerRemaining } from '../../utils/time';
+import { formatTimeParts, formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
 import PrecisionRing from '../../components/PrecisionRing';
 
@@ -23,8 +23,10 @@ const PRESETS = [
   { label: '3m', secs: 180 },
   { label: '5m', secs: 300 },
   { label: '10m', secs: 600 },
+  { label: '15m', secs: 900 },
   { label: '25m', secs: 1500 },
   { label: '45m', secs: 2700 },
+  { label: '60m', secs: 3600 },
 ];
 
 export default function TimerTabScreen() {
@@ -58,6 +60,12 @@ export default function TimerTabScreen() {
     activeTimer && activeTimer.totalSeconds > 0
       ? Math.max(0, Math.min(1, activeTimer.remainingSeconds / activeTimer.totalSeconds))
       : 0;
+  const endsAtLabel = (() => {
+    if (!activeTimer?.running || !activeTimer?.endAt) return null;
+    const d = new Date(activeTimer.endAt);
+    const p = formatTimeParts(d.getHours(), d.getMinutes(), settings.use24Hour);
+    return `Ends ${p.time}${p.period ? ` ${p.period}` : ''}`;
+  })();
   const dockHeight = Math.max(insets.bottom, 10) + ui.dockHeight;
 
   // Watch for timer completion in the timers array (set by AlarmContext)
@@ -262,7 +270,7 @@ export default function TimerTabScreen() {
                     ? activeTimer.completed
                       ? 'Completed'
                       : activeTimer.running
-                      ? 'Running'
+                      ? endsAtLabel || 'Running'
                       : 'Paused'
                     : 'Select preset'}
                 </Text>
@@ -338,6 +346,17 @@ export default function TimerTabScreen() {
               >
                 <Text style={[styles.plusOneText, { color: theme.textSecondary }]}>+1m</Text>
               </Pressable>
+
+              <Pressable
+                onPress={() => addMinuteToTimer(activeTimer.id, 5)}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.circleBtn,
+                  { borderColor: `${theme.accent}44`, backgroundColor: `${theme.accent}14`, opacity: pressed ? 0.5 : 1 },
+                ]}
+              >
+                <Text style={[styles.plusOneText, { color: theme.accent }]}>+5m</Text>
+              </Pressable>
             </View>
           )}
         </View>
@@ -380,10 +399,19 @@ export default function TimerTabScreen() {
                 backgroundColor: theme.card,
                 borderColor: theme.cardBorder,
                 borderWidth: 1,
-                borderRadius: 22,
+                borderRadius: 24,
+                overflow: 'hidden',
+                position: 'relative',
               },
             ]}
           >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', `${theme.text}2E`, 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
+            />
             {timers.map((t, idx) => {
               const isSelected = activeTimer?.id === t.id;
               const isLast = idx === timers.length - 1;
@@ -396,6 +424,8 @@ export default function TimerTabScreen() {
                   }}
                   style={({ pressed }) => [
                     styles.timerRow,
+                    { position: 'relative' },
+                    isSelected && { backgroundColor: `${theme.accent}12` },
                     !isLast && {
                       borderBottomWidth: StyleSheet.hairlineWidth,
                       borderBottomColor: theme.cardBorder,
@@ -403,6 +433,22 @@ export default function TimerTabScreen() {
                     { opacity: pressed ? 0.65 : 1 },
                   ]}
                 >
+                  {isSelected && (
+                    <LinearGradient
+                      colors={[theme.accent, theme.accentGradEnd || theme.secondary]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 0, y: 1 }}
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 12,
+                        bottom: 12,
+                        width: 3.5,
+                        borderTopRightRadius: 3,
+                        borderBottomRightRadius: 3,
+                      }}
+                    />
+                  )}
                   <View style={{ flex: 1, paddingRight: 10 }}>
                     <Text
                       style={[
@@ -446,8 +492,9 @@ export default function TimerTabScreen() {
       </ScrollView>
 
       {/* Timer Completed Modal */}
+      {!!completedTimer && (
       <Modal
-        visible={!!completedTimer}
+        visible
         transparent
         animationType="fade"
         onRequestClose={dismissCompletedTimer}
@@ -472,18 +519,37 @@ export default function TimerTabScreen() {
               onPress={dismissCompletedTimer}
               style={({ pressed }) => [
                 styles.dismissBtn,
-                { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                {
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.22)',
+                  backgroundColor: theme.accent,
+                  shadowColor: theme.accent,
+                  shadowOpacity: 0.45,
+                  shadowRadius: 12,
+                  shadowOffset: { width: 0, height: 5 },
+                  elevation: 6,
+                  opacity: pressed ? 0.86 : 1,
+                },
               ]}
             >
+              <LinearGradient
+                colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Text style={styles.dismissBtnText}>Dismiss</Text>
             </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* Custom Timer Modal Sheet */}
+      {customModalOpen && (
       <Modal
-        visible={customModalOpen}
+        visible
         transparent
         animationType="fade"
         onRequestClose={() => setCustomModalOpen(false)}
@@ -525,14 +591,32 @@ export default function TimerTabScreen() {
               onPress={createCustom}
               style={({ pressed }) => [
                 styles.createBtn,
-                { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                {
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.22)',
+                  backgroundColor: theme.accent,
+                  shadowColor: theme.accent,
+                  shadowOpacity: 0.45,
+                  shadowRadius: 12,
+                  shadowOffset: { width: 0, height: 5 },
+                  elevation: 6,
+                  opacity: pressed ? 0.86 : 1,
+                },
               ]}
             >
+              <LinearGradient
+                colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Text style={styles.createBtnText}>Create Timer</Text>
             </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
+      )}
     </View>
   );
 }

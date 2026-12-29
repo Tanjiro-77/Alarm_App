@@ -9,6 +9,134 @@ import { useAlarmStore } from '../../context/AlarmContext';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import { formatStopwatch } from '../../utils/time';
 
+const LapRow = React.memo(function LapRow({
+  lap,
+  isFastest,
+  isSlowest,
+  isLast,
+  theme,
+}) {
+  const splitFmt = formatStopwatch(lap.splitMs);
+  const totalFmt = formatStopwatch(lap.totalMs);
+  const rowColor = isFastest ? theme.success : isSlowest ? theme.danger : theme.text;
+
+  return (
+    <View
+      style={[
+        styles.lapRow,
+        !isLast && {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.cardBorder,
+        },
+      ]}
+    >
+      <View style={[styles.lapNumWrap, styles.lapNum]}>
+        {(isFastest || isSlowest) && (
+          <View style={[styles.legendDot, { backgroundColor: rowColor }]} />
+        )}
+        <Text style={[styles.lapNumText, { color: rowColor }]}>
+          Lap {lap.id}
+        </Text>
+      </View>
+      <Text style={[styles.lapTime, { color: rowColor }]}>{splitFmt.full}</Text>
+      <Text style={[styles.lapTotal, { color: theme.textMuted }]}>{totalFmt.full}</Text>
+    </View>
+  );
+});
+
+const SplitSummaryBento = React.memo(function SplitSummaryBento({
+  bestSplitMs,
+  avgSplitMs,
+  slowSplitMs,
+  theme,
+}) {
+  return (
+    <View style={styles.splitBentoRow}>
+      <View
+        style={[
+          styles.splitBentoCard,
+          { backgroundColor: theme.card, borderColor: `${theme.success}40` },
+        ]}
+      >
+        <Text style={[styles.splitBentoLabel, { color: theme.success }]}>FASTEST</Text>
+        <Text style={[styles.splitBentoVal, { color: theme.text }]}>
+          {formatStopwatch(bestSplitMs).full}
+        </Text>
+      </View>
+      <View
+        style={[
+          styles.splitBentoCard,
+          { backgroundColor: theme.card, borderColor: `${theme.accent}40` },
+        ]}
+      >
+        <Text style={[styles.splitBentoLabel, { color: theme.accent }]}>AVERAGE</Text>
+        <Text style={[styles.splitBentoVal, { color: theme.text }]}>
+          {formatStopwatch(avgSplitMs).full}
+        </Text>
+      </View>
+      <View
+        style={[
+          styles.splitBentoCard,
+          { backgroundColor: theme.card, borderColor: `${theme.danger}40` },
+        ]}
+      >
+        <Text style={[styles.splitBentoLabel, { color: theme.danger }]}>SLOWEST</Text>
+        <Text style={[styles.splitBentoVal, { color: theme.text }]}>
+          {formatStopwatch(slowSplitMs).full}
+        </Text>
+      </View>
+    </View>
+  );
+});
+
+const StaticDialFace = React.memo(function StaticDialFace({
+  size,
+  cx,
+  cy,
+  radius,
+  borderColor,
+  majorColor,
+  minorColor,
+}) {
+  const ticks = useMemo(
+    () =>
+      Array.from({ length: 60 }, (_, i) => {
+        const deg = i * 6;
+        const isMajor = deg % 30 === 0;
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const inner = radius - (isMajor ? 10 : 5);
+        const outer = radius - 2;
+        return {
+          deg,
+          isMajor,
+          x1: cx + Math.cos(rad) * inner,
+          y1: cy + Math.sin(rad) * inner,
+          x2: cx + Math.cos(rad) * outer,
+          y2: cy + Math.sin(rad) * outer,
+        };
+      }),
+    [cx, cy, radius]
+  );
+
+  return (
+    <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+      <Circle cx={cx} cy={cy} r={radius} stroke={borderColor} strokeWidth={1} fill="none" />
+      {ticks.map((t) => (
+        <Line
+          key={t.deg}
+          x1={t.x1}
+          y1={t.y1}
+          x2={t.x2}
+          y2={t.y2}
+          stroke={t.isMajor ? majorColor : minorColor}
+          strokeOpacity={t.isMajor ? 0.65 : 0.3}
+          strokeWidth={t.isMajor ? 1.5 : 1}
+        />
+      ))}
+    </Svg>
+  );
+});
+
 export default function StopwatchTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -26,10 +154,20 @@ export default function StopwatchTabScreen() {
   useEffect(() => {
     if (!running) return;
     startEpochRef.current = Date.now();
-    const id = setInterval(() => {
-      setElapsedMs(baseElapsedRef.current + (Date.now() - startEpochRef.current));
-    }, 45);
-    return () => clearInterval(id);
+    let lastEmit = 0;
+    let frameId = null;
+    const tick = (ts) => {
+      // Throttle state updates to ~30fps so JS/touch response stays instant.
+      if (ts - lastEmit >= 33) {
+        lastEmit = ts;
+        setElapsedMs(baseElapsedRef.current + (Date.now() - startEpochRef.current));
+      }
+      frameId = requestAnimationFrame(tick);
+    };
+    frameId = requestAnimationFrame(tick);
+    return () => {
+      if (frameId != null) cancelAnimationFrame(frameId);
+    };
   }, [running]);
 
   const getLiveElapsedMs = () =>
@@ -71,15 +209,33 @@ export default function StopwatchTabScreen() {
     ]);
   };
 
-  const { fastestId, slowestId } = useMemo(() => {
-    if (laps.length < 2) return { fastestId: null, slowestId: null };
+  const { fastestId, slowestId, avgSplitMs, bestSplitMs, slowSplitMs } = useMemo(() => {
+    if (laps.length === 0) {
+      return { fastestId: null, slowestId: null, avgSplitMs: 0, bestSplitMs: 0, slowSplitMs: 0 };
+    }
+    const sum = laps.reduce((acc, l) => acc + l.splitMs, 0);
+    if (laps.length < 2) {
+      return {
+        fastestId: null,
+        slowestId: null,
+        avgSplitMs: sum / laps.length,
+        bestSplitMs: laps[0].splitMs,
+        slowSplitMs: laps[0].splitMs,
+      };
+    }
     let min = laps[0];
     let max = laps[0];
     for (const l of laps) {
       if (l.splitMs < min.splitMs) min = l;
       if (l.splitMs > max.splitMs) max = l;
     }
-    return { fastestId: min.id, slowestId: max.id };
+    return {
+      fastestId: min.id,
+      slowestId: max.id,
+      avgSplitMs: sum / laps.length,
+      bestSplitMs: min.splitMs,
+      slowSplitMs: max.splitMs,
+    };
   }, [laps]);
 
   const formatted = formatStopwatch(elapsedMs);
@@ -102,25 +258,6 @@ export default function StopwatchTabScreen() {
   const liveCx = liveDialSize / 2;
   const liveCy = liveDialSize / 2;
   const liveRadius = liveDialSize / 2 - 10;
-  const liveTicks = useMemo(
-    () =>
-      Array.from({ length: 60 }, (_, i) => {
-        const deg = i * 6;
-        const isMajor = deg % 30 === 0;
-        const rad = ((deg - 90) * Math.PI) / 180;
-        const inner = liveRadius - (isMajor ? 10 : 5);
-        const outer = liveRadius - 2;
-        return {
-          deg,
-          isMajor,
-          x1: liveCx + Math.cos(rad) * inner,
-          y1: liveCy + Math.sin(rad) * inner,
-          x2: liveCx + Math.cos(rad) * outer,
-          y2: liveCy + Math.sin(rad) * outer,
-        };
-      }),
-    [liveCx, liveCy, liveRadius]
-  );
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -225,28 +362,17 @@ export default function StopwatchTabScreen() {
               opacity: 0.14,
             }}
           />
-          <View style={styles.dialWrap}>
+          <View style={[styles.dialWrap, { width: liveDialSize, height: liveDialSize }]}>
+            <StaticDialFace
+              size={liveDialSize}
+              cx={liveCx}
+              cy={liveCy}
+              radius={liveRadius}
+              borderColor={theme.cardBorder}
+              majorColor={theme.textSecondary}
+              minorColor={theme.textMuted}
+            />
             <Svg width={liveDialSize} height={liveDialSize}>
-              <Circle
-                cx={liveCx}
-                cy={liveCy}
-                r={liveRadius}
-                stroke={theme.cardBorder}
-                strokeWidth={1}
-                fill="none"
-              />
-              {liveTicks.map((t) => (
-                <Line
-                  key={t.deg}
-                  x1={t.x1}
-                  y1={t.y1}
-                  x2={t.x2}
-                  y2={t.y2}
-                  stroke={t.isMajor ? theme.textSecondary : theme.textMuted}
-                  strokeOpacity={t.isMajor ? 0.65 : 0.3}
-                  strokeWidth={t.isMajor ? 1.5 : 1}
-                />
-              ))}
               <G transform={`rotate(${secondAngle} ${liveCx} ${liveCy})`}>
                 <Line
                   x1={liveCx}
@@ -323,17 +449,30 @@ export default function StopwatchTabScreen() {
               style={({ pressed }) => [
                 styles.primaryBtn,
                 {
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.22)',
                   backgroundColor: running ? theme.danger : theme.accent,
                   shadowColor: running ? theme.danger : theme.accent,
-                  shadowOpacity: 0.42,
-                  shadowRadius: 14,
-                  shadowOffset: { width: 0, height: 6 },
-                  elevation: 7,
-                  transform: [{ scale: pressed ? 0.97 : 1 }],
-                  opacity: pressed ? 0.88 : 1,
+                  shadowOpacity: 0.52,
+                  shadowRadius: 16,
+                  shadowOffset: { width: 0, height: 7 },
+                  elevation: 8,
+                  transform: [{ scale: pressed ? 0.96 : 1 }],
+                  opacity: pressed ? 0.9 : 1,
                 },
               ]}
             >
+              <LinearGradient
+                colors={
+                  running
+                    ? [theme.danger, '#D94F64']
+                    : [theme.accent, theme.accentGradEnd || theme.accent]
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name={running ? 'pause' : 'play'} size={18} color="#FFFFFF" />
               <Text style={styles.primaryBtnText}>
                 {running ? 'Pause' : elapsedMs > 0 ? 'Resume' : 'Start'}
@@ -341,6 +480,16 @@ export default function StopwatchTabScreen() {
             </Pressable>
           </View>
         </View>
+
+        {/* Live Lap Split Bento Summary */}
+        {laps.length >= 2 && (
+          <SplitSummaryBento
+            bestSplitMs={bestSplitMs}
+            avgSplitMs={avgSplitMs}
+            slowSplitMs={slowSplitMs}
+            theme={theme}
+          />
+        )}
 
         {/* Laps List */}
         {(laps.length > 0 || elapsedMs > 0) && (
@@ -409,47 +558,17 @@ export default function StopwatchTabScreen() {
                 </View>
               )}
 
-              {/* Recorded Laps */}
-              {laps.map((lap, idx) => {
-                const splitFmt = formatStopwatch(lap.splitMs);
-                const totalFmt = formatStopwatch(lap.totalMs);
-                const isFastest = lap.id === fastestId;
-                const isSlowest = lap.id === slowestId;
-                const isLast = idx === laps.length - 1;
-                const rowColor = isFastest
-                  ? theme.success
-                  : isSlowest
-                  ? theme.danger
-                  : theme.text;
-
-                return (
-                  <View
-                    key={lap.id}
-                    style={[
-                      styles.lapRow,
-                      !isLast && {
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                        borderBottomColor: theme.cardBorder,
-                      },
-                    ]}
-                  >
-                    <View style={[styles.lapNumWrap, styles.lapNum]}>
-                      {(isFastest || isSlowest) && (
-                        <View style={[styles.legendDot, { backgroundColor: rowColor }]} />
-                      )}
-                      <Text style={[styles.lapNumText, { color: rowColor }]}>
-                        Lap {lap.id}
-                      </Text>
-                    </View>
-                    <Text style={[styles.lapTime, { color: rowColor }]}>
-                      {splitFmt.full}
-                    </Text>
-                    <Text style={[styles.lapTotal, { color: theme.textMuted }]}>
-                      {totalFmt.full}
-                    </Text>
-                  </View>
-                );
-              })}
+              {/* Recorded Laps (memoized so 60fps ticking doesn't re-render rows) */}
+              {laps.map((lap, idx) => (
+                <LapRow
+                  key={lap.id}
+                  lap={lap}
+                  isFastest={lap.id === fastestId}
+                  isSlowest={lap.id === slowestId}
+                  isLast={idx === laps.length - 1}
+                  theme={theme}
+                />
+              ))}
             </View>
           </View>
         )}
@@ -534,6 +653,29 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 15,
     color: '#FFFFFF',
+  },
+  splitBentoRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  splitBentoCard: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    gap: 3,
+  },
+  splitBentoLabel: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 0.9,
+  },
+  splitBentoVal: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12.5,
+    fontVariant: ['tabular-nums'],
   },
   lapsSection: {
     gap: 8,

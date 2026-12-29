@@ -23,6 +23,7 @@ import { showToast } from '../../components/Toast';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import GlowSwitch from '../../components/GlowSwitch';
 import NightstandModal from '../../components/NightstandModal';
+import BreathingModal from '../../components/BreathingModal';
 import WeatherCard from '../../components/WeatherCard';
 import { audioEngine } from '../../services/audioEngine';
 import { SLEEP_SOUNDS, getSleepSound } from '../../constants/sounds';
@@ -71,6 +72,7 @@ export default function SleepTabScreen() {
   const { alarms, settings, theme, haptic, addAlarm, updateSettings } = useAlarmStore();
 
   const [nightstandOpen, setNightstandOpen] = useState(false);
+  const [breathingOpen, setBreathingOpen] = useState(false);
   const [cyclesOpen, setCyclesOpen] = useState(false);
   const [routineOpen, setRoutineOpen] = useState(false);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
@@ -383,6 +385,25 @@ export default function SleepTabScreen() {
             <Pressable
               onPress={() => {
                 haptic('light');
+                setBreathingOpen(true);
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Open guided breathing studio"
+              style={({ pressed }) => [
+                styles.iconBtn,
+                {
+                  backgroundColor: `${theme.success}1C`,
+                  borderColor: `${theme.success}44`,
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="leaf-outline" size={18} color={theme.success} />
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                haptic('light');
                 setCyclesOpen(true);
               }}
               hitSlop={8}
@@ -646,8 +667,117 @@ export default function SleepTabScreen() {
           showDetails={true}
         />
 
+        {/* Guided Breathing Studio Hero Card */}
+        <Pressable
+          onPress={() => {
+            haptic('medium');
+            setBreathingOpen(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Open guided breathing studio"
+          style={({ pressed }) => [
+            {
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: `${theme.success}44`,
+              backgroundColor: theme.card,
+              paddingHorizontal: 18,
+              paddingVertical: 16,
+              overflow: 'hidden',
+              position: 'relative',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 14,
+              transform: [{ scale: pressed ? 0.985 : 1 }],
+              opacity: pressed ? 0.92 : 1,
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.success}28`, `${theme.accent}12`, 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}32`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1 }}
+          />
+          <View
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 16,
+              overflow: 'hidden',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.24)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: theme.success,
+              shadowOpacity: 0.45,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 4 },
+              elevation: 6,
+            }}
+          >
+            <LinearGradient
+              colors={[theme.success, '#38BDF8']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <Ionicons name="leaf" size={22} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: 'Ubuntu_700Bold', fontSize: 10, letterSpacing: 1.2, color: theme.success }}>
+              WIND-DOWN STUDIO
+            </Text>
+            <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 16, color: theme.text, marginTop: 1 }}>
+              Guided Breathing
+            </Text>
+            <Text style={{ fontFamily: 'Ubuntu_400Regular', fontSize: 12, color: theme.textSecondary, marginTop: 1 }}>
+              4-7-8 Sleep · Box Calm · Energize
+            </Text>
+          </View>
+          <View
+            style={{
+              paddingHorizontal: 11,
+              paddingVertical: 6,
+              borderRadius: 999,
+              backgroundColor: `${theme.success}22`,
+              borderWidth: 1,
+              borderColor: `${theme.success}48`,
+            }}
+          >
+            <Text style={{ fontFamily: 'Ubuntu_700Bold', fontSize: 10.5, color: theme.success, letterSpacing: 0.5 }}>
+              START
+            </Text>
+          </View>
+        </Pressable>
+
         {/* Quick Tools Group: Nightstand + Sleep Sounds */}
-        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View
+          style={[
+            styles.groupCard,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.cardBorder,
+              overflow: 'hidden',
+              position: 'relative',
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}2E`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
+          />
           <Pressable
             onPress={() => {
               haptic('light');
@@ -786,8 +916,9 @@ export default function SleepTabScreen() {
       </ScrollView>
 
       {/* Sleep Cycle Calculator Modal Sheet */}
+      {cyclesOpen && (
       <Modal
-        visible={cyclesOpen}
+        visible
         transparent
         animationType="slide"
         onRequestClose={() => setCyclesOpen(false)}
@@ -894,10 +1025,12 @@ export default function SleepTabScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* Bedtime Routine Builder Modal */}
+      {routineOpen && (
       <Modal
-        visible={routineOpen}
+        visible
         transparent
         animationType="slide"
         onRequestClose={() => setRoutineOpen(false)}
@@ -1151,10 +1284,12 @@ export default function SleepTabScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* Sleep Sound Selector Modal */}
+      {soundSheetOpen && (
       <Modal
-        visible={soundSheetOpen}
+        visible
         transparent
         animationType="slide"
         onRequestClose={closeSoundSheet}
@@ -1248,6 +1383,7 @@ export default function SleepTabScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {nightstandOpen && (
         <LiveNightstandModal
@@ -1256,6 +1392,15 @@ export default function SleepTabScreen() {
           use24Hour={settings.use24Hour}
           nextAlarmInfo={nextAlarmInfo}
           theme={theme}
+        />
+      )}
+
+      {breathingOpen && (
+        <BreathingModal
+          visible={breathingOpen}
+          onClose={() => setBreathingOpen(false)}
+          theme={theme}
+          haptic={haptic}
         />
       )}
     </View>

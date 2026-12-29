@@ -347,7 +347,14 @@ export default function SettingsScreen() {
 
         {/* Group 1: Background Reliability */}
         <Text style={[styles.groupLabel, { color: theme.textMuted, marginTop: 4 }]}>ALARM ENGINE</Text>
-        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder, overflow: 'hidden', position: 'relative' }]}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}2E`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
+          />
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
             <View
               style={{
@@ -420,7 +427,14 @@ export default function SettingsScreen() {
 
         {/* Group 2: Preferences */}
         <Text style={[styles.groupLabel, { color: theme.textMuted }]}>GENERAL</Text>
-        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder, overflow: 'hidden', position: 'relative' }]}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}2E`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
+          />
           <Pressable
             onPress={() => setThemeModalOpen(true)}
             style={({ pressed }) => [
@@ -571,7 +585,23 @@ export default function SettingsScreen() {
           </Pressable>
 
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Default Snooze</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: `${theme.accent}1F`,
+                  borderWidth: 1,
+                  borderColor: `${theme.accent}40`,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="hourglass-outline" size={16} color={theme.accent} />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Default Snooze</Text>
+            </View>
             <View style={styles.segRow}>
               {[3, 5, 10, 15].map((m) => {
                 const active = (settings.defaultSnooze || 3) === m;
@@ -601,7 +631,23 @@ export default function SettingsScreen() {
           </View>
 
           <View style={[styles.row, { borderBottomColor: theme.cardBorder }]}>
-            <Text style={[styles.rowTitle, { color: theme.text }]}>Default Volume Fade-In</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: `${theme.secondary}1F`,
+                  borderWidth: 1,
+                  borderColor: `${theme.secondary}40`,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="volume-high-outline" size={16} color={theme.secondary} />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>Default Volume Fade-In</Text>
+            </View>
             <GlowSwitch
               value={settings.defaultCrescendo !== false}
               onValueChange={() =>
@@ -630,7 +676,14 @@ export default function SettingsScreen() {
 
         {/* Group 3: Extra Tools */}
         <Text style={[styles.groupLabel, { color: theme.textMuted }]}>TOOLS</Text>
-        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder, overflow: 'hidden', position: 'relative' }]}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}2E`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
+          />
           <Pressable
             onPress={() => {
               haptic('light');
@@ -682,7 +735,14 @@ export default function SettingsScreen() {
 
         {/* Group 4: History & Privacy */}
         <Text style={[styles.groupLabel, { color: theme.textMuted }]}>INFO & LOGS</Text>
-        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder, overflow: 'hidden', position: 'relative' }]}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}2E`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
+          />
           <Pressable
             onPress={() => {
               haptic('light');
@@ -864,8 +924,9 @@ export default function SettingsScreen() {
       </ScrollView>
 
       {/* Theme Picker Modal */}
+      {themeModalOpen && (
       <Modal
-        visible={themeModalOpen}
+        visible
         transparent
         animationType="fade"
         onRequestClose={() => setThemeModalOpen(false)}
@@ -925,10 +986,12 @@ export default function SettingsScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* Default Ringtone Picker Modal */}
+      {soundModalOpen && (
       <Modal
-        visible={soundModalOpen}
+        visible
         transparent
         animationType="fade"
         onRequestClose={() => setSoundModalOpen(false)}
@@ -988,10 +1051,12 @@ export default function SettingsScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* Wake History Modal */}
+      {historyModalOpen && (
       <Modal
-        visible={historyModalOpen}
+        visible
         transparent
         animationType="fade"
         onRequestClose={() => setHistoryModalOpen(false)}
@@ -1077,6 +1142,7 @@ export default function SettingsScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
     </View>
   );
 }

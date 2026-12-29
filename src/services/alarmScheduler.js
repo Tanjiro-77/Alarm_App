@@ -49,7 +49,7 @@ if (Notifications?.setNotificationHandler) {
       // When the app is foregrounded, our in-app ringing screen handles alarm audio/UI.
       if (data.kind === 'alarm' || data.kind === 'snooze' || data.kind === 'test-alarm') {
         return {
-          shouldShowBanner: true,
+          shouldShowBanner: !data.isBackup,
           shouldShowList: true,
           shouldPlaySound: false,
           shouldSetBadge: false,
@@ -312,29 +312,38 @@ export async function syncAllAlarms(alarms) {
         });
         scheduledCount += 1;
 
-        // Schedule a +35s backup ring on the nearest occurrence in case the first notification is missed while closed
+        // Schedule follow-up backup rings on the nearest occurrence so closed/backgrounded
+        // alarms keep re-ringing until the user opens the app, snoozes, or turns the alarm off.
+        // Android notification channels play each sound file once, so follow-ups keep it going
+        // while keeping iOS safely under its 64 pending notification limit.
         if (i === 0) {
-          const backupDate = new Date(triggerDate.getTime() + 35 * 1000);
-          await Notifications.scheduleNotificationAsync({
-            content: {
-              title: `🔔 Still Ringing: ${alarm.label || 'Alarm'}`,
-              body: 'Follow-up alarm ring — tap to dismiss or snooze',
-              sound: soundProp,
-              categoryIdentifier: ALARM_CATEGORY_ID,
-              priority: Notifications.AndroidNotificationPriority?.MAX ?? 'max',
-              interruptionLevel: 'timeSensitive',
-              data: {
-                kind: 'alarm',
-                alarmId: alarm.id,
-                label: alarm.label,
-                soundId: alarm.soundId,
-                snoozeMinutes: alarm.snoozeMinutes || 3,
-                isBackup: true,
+          const backupOffsetsSec =
+            Platform.OS === 'android' && alarm.soundId !== 'silent'
+              ? [15, 30, 45, 60, 90, 120, 150, 180]
+              : [35];
+          for (const offsetSec of backupOffsetsSec) {
+            const backupDate = new Date(triggerDate.getTime() + offsetSec * 1000);
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: `🔔 Still Ringing: ${alarm.label || 'Alarm'}`,
+                body: 'Follow-up alarm ring — tap to dismiss or snooze',
+                sound: soundProp,
+                categoryIdentifier: ALARM_CATEGORY_ID,
+                priority: Notifications.AndroidNotificationPriority?.MAX ?? 'max',
+                interruptionLevel: 'timeSensitive',
+                data: {
+                  kind: 'alarm',
+                  alarmId: alarm.id,
+                  label: alarm.label,
+                  soundId: alarm.soundId,
+                  snoozeMinutes: alarm.snoozeMinutes || 3,
+                  isBackup: true,
+                },
               },
-            },
-            trigger: buildDateTrigger(backupDate, channelId),
-          });
-          scheduledCount += 1;
+              trigger: buildDateTrigger(backupDate, channelId),
+            });
+            scheduledCount += 1;
+          }
         }
       }
     }

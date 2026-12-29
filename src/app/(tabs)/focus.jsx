@@ -663,10 +663,26 @@ export default function FocusTabScreen() {
               backgroundColor: theme.card,
               borderColor: theme.cardBorder,
               borderWidth: 1,
-              borderRadius: 22,
+              borderRadius: 24,
+              overflow: 'hidden',
+              position: 'relative',
             },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}18`, 'transparent', `${theme.success}14`]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}2E`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1 }}
+          />
           <StatItem
             label="Today"
             value={formatHours(stats.todayTime)}
@@ -701,9 +717,21 @@ export default function FocusTabScreen() {
             <View
               style={[
                 styles.listCard,
-                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.cardBorder,
+                  overflow: 'hidden',
+                  position: 'relative',
+                },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', `${theme.text}2C`, 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
+              />
               {focusSessions.slice(0, 5).map((session, idx, arr) => (
                 <View
                   key={session.id}
@@ -762,8 +790,9 @@ export default function FocusTabScreen() {
       </ScrollView>
 
       {/* Session Complete Modal */}
+      {!!completedTimer && (
       <Modal
-        visible={!!completedTimer}
+        visible
         transparent
         animationType="slide"
         onRequestClose={dismissCompletedTimer}
@@ -835,10 +864,12 @@ export default function FocusTabScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* Custom Preset Modal */}
+      {customModalOpen && (
       <Modal
-        visible={customModalOpen}
+        visible
         transparent
         animationType="slide"
         onRequestClose={() => setCustomModalOpen(false)}
@@ -902,10 +933,12 @@ export default function FocusTabScreen() {
           </Pressable>
         </KeyboardAvoidingView>
       </Modal>
+      )}
 
       {/* Stats Modal */}
+      {showStats && (
       <Modal
-        visible={showStats}
+        visible
         transparent
         animationType="slide"
         onRequestClose={() => setShowStats(false)}
@@ -987,6 +1020,7 @@ export default function FocusTabScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
     </View>
   );
 }

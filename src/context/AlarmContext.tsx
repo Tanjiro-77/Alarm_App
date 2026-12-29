@@ -91,7 +91,7 @@ interface AlarmContextValue {
   addTimer: (label: string, totalSeconds: number) => Promise<void>;
   toggleTimer: (id: string) => Promise<void>;
   resetTimer: (id: string) => Promise<void>;
-  addMinuteToTimer: (id: string) => Promise<void>;
+  addMinuteToTimer: (id: string, minutes?: number) => Promise<void>;
   deleteTimer: (id: string) => Promise<void>;
   reloadFromStorage: () => Promise<void>;
   setAllAlarmsEnabled: (enabled: boolean) => Promise<void>;
@@ -112,6 +112,35 @@ interface AlarmProviderProps {
   children: React.ReactNode;
 }
 
+// Isolated 1-second clock provider so ticking never re-renders AlarmProvider.
+const ClockProvider = React.memo(function ClockProvider({
+  appForeground,
+  children,
+}: {
+  appForeground: boolean;
+  children: React.ReactNode;
+}) {
+  const [clockNow, setClockNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    if (!appForeground) return;
+    setClockNow(new Date());
+    const id = setInterval(() => {
+      setClockNow(new Date());
+    }, 1000);
+    return () => clearInterval(id);
+  }, [appForeground]);
+
+  const minuteBucket = Math.floor(clockNow.getTime() / 60000);
+  const minuteNow = useMemo(() => new Date(minuteBucket * 60000), [minuteBucket]);
+
+  return (
+    <MinuteClockContext.Provider value={minuteNow}>
+      <ClockContext.Provider value={clockNow}>{children}</ClockContext.Provider>
+    </MinuteClockContext.Provider>
+  );
+});
+
 export function AlarmProvider({ children }: AlarmProviderProps) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -120,7 +149,6 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [worldCityIds, setWorldCityIds] = useState<WorldCityId[]>(DEFAULT_WORLD_CITY_IDS);
   const [timers, setTimers] = useState<Timer[]>(DEFAULT_TIMERS);
-  const [now, setNow] = useState<Date>(() => new Date());
   const [activeRingingAlarm, setActiveRingingAlarm] = useState<Alarm | null>(null);
   const [activeSnooze, setActiveSnooze] = useState<{ alarm: Alarm; targetAt: number } | null>(null);
   const [snoozeTracker, setSnoozeTracker] = useState<Record<string, number>>({});
@@ -188,19 +216,24 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     [settings.hapticsEnabled]
   );
 
-  // Track app foreground state
+  // Track app foreground state and defer notification re-sync so resume stays instant.
   useEffect(() => {
+    let resumeSyncTimer: ReturnType<typeof setTimeout> | null = null;
     const sub = AppState.addEventListener('change', (state) => {
       const isActive = state === 'active';
       setAppForeground(isActive);
       if (isActive) {
-        setNow(new Date());
-        // Clear the notification-triggered set when app comes to foreground
         triggeredByNotificationRef.current.clear();
-        syncAllAlarms(alarmsRef.current);
+        if (resumeSyncTimer) clearTimeout(resumeSyncTimer);
+        resumeSyncTimer = setTimeout(() => {
+          syncAllAlarms(alarmsRef.current);
+        }, 250);
       }
     });
-    return () => sub.remove();
+    return () => {
+      if (resumeSyncTimer) clearTimeout(resumeSyncTimer);
+      sub.remove();
+    };
   }, []);
 
   const reloadFromStorage = useCallback(async () => {
@@ -316,13 +349,11 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     [router]
   );
 
-  // Live 1s clock + foreground exact-minute alarm trigger + timer ticking
+  // Foreground exact-minute alarm trigger + snooze + running timer ticking
+  // (decoupled from UI clock state so idle ticks cause zero React re-renders).
   useEffect(() => {
     const interval = setInterval(() => {
       const current = new Date();
-      if (appForeground) {
-        setNow(current);
-      }
 
       // Check pending 3-minute snooze completion while foregrounded
       if (!activeRingingRef.current && activeSnoozeRef.current) {
@@ -526,14 +557,14 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         enabled: alarmInput.enabled ?? true,
         repeatDays: alarmInput.repeatDays || [],
         skipNext: false,
-        soundId: alarmInput.soundId || settings.defaultSound || 'radar',
+        soundId: alarmInput.soundId || settingsRef.current.defaultSound || 'radar',
         volume: alarmInput.volume ?? 0.9,
-        crescendo: alarmInput.crescendo ?? settings.defaultCrescendo,
+        crescendo: alarmInput.crescendo ?? settingsRef.current.defaultCrescendo,
         vibrate: alarmInput.vibrate ?? true,
         vibrationPattern: alarmInput.vibrationPattern || 'pulse',
         sunriseGlow: alarmInput.sunriseGlow ?? true,
-        snoozeMinutes: alarmInput.snoozeMinutes ?? settings.defaultSnooze ?? 3,
-        snoozeOnStop: alarmInput.snoozeOnStop ?? settings.snoozeOnStop ?? true,
+        snoozeMinutes: alarmInput.snoozeMinutes ?? settingsRef.current.defaultSnooze ?? 3,
+        snoozeOnStop: alarmInput.snoozeOnStop ?? settingsRef.current.snoozeOnStop ?? true,
         maxSnoozes: alarmInput.maxSnoozes ?? 5,
         flipToSnooze: alarmInput.flipToSnooze ?? true,
         challengeId: alarmInput.challengeId ?? 'none',
@@ -546,7 +577,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       trackEvent('alarm_created', { challenge: newAlarm.challengeId });
       return newAlarm;
     },
-    [persistAlarms, settings.defaultCrescendo, settings.defaultSnooze, settings.defaultSound, settings.snoozeOnStop]
+    [persistAlarms]
   );
 
   const updateAlarm = useCallback(
@@ -665,7 +696,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     async (alarm, customMinutes) => {
       await audioEngine.stopAlarmSound();
       if (!alarm) return;
-      const mins = customMinutes || alarm.snoozeMinutes || settings.defaultSnooze || 3;
+      const mins = customMinutes || alarm.snoozeMinutes || settingsRef.current.defaultSnooze || 3;
       if (alarm.id) {
         await cancelAlarmBackupNotifications(alarm.id);
         updateSnoozeTracker((prev) => ({
@@ -679,7 +710,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       setActiveRingingAlarm(null);
       trackEvent('alarm_snoozed', { minutes: mins });
     },
-    [settings.defaultSnooze, updateSnoozeTracker]
+    [updateSnoozeTracker]
   );
 
   const cancelSnooze = useCallback(async () => {
@@ -805,13 +836,14 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
   );
 
   const addMinuteToTimer = useCallback(
-    async (id) => {
+    async (id, minutes = 1) => {
       haptic('light');
+      const deltaSecs = Math.max(1, Number(minutes) || 1) * 60;
       const nowMs = Date.now();
       const next = await Promise.all(
         timersRef.current.map(async (t) => {
           if (t.id !== id) return t;
-          const nextRem = t.remainingSeconds + 60;
+          const nextRem = t.remainingSeconds + deltaSecs;
           const nextTotal = Math.max(t.totalSeconds, nextRem);
           const nextEnd = t.running ? nowMs + nextRem * 1000 : null;
           if (t.running) {
@@ -867,7 +899,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     await cancelSnoozeNotifications();
     await Promise.all([
       ...alarmsRef.current.map((a) => cancelAlarmNotifications(a.id)),
-      ...timers.map((t) => cancelTimerNotification(t.id)),
+      ...timersRef.current.map((t) => cancelTimerNotification(t.id)),
     ]);
     await Promise.all([
       saveAlarms([]),
@@ -894,7 +926,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     setSnoozeTracker({});
     await syncBedtimeReminder(false, DEFAULT_SETTINGS.bedtimeHour, DEFAULT_SETTINGS.bedtimeMinute);
     await syncRoutineReminder(false, 21, 30);
-  }, [haptic, timers]);
+  }, [haptic]);
 
   const value = useMemo(
     () => ({
@@ -969,15 +1001,9 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     ]
   );
 
-  const minuteBucket = Math.floor(now.getTime() / 60000);
-  // Stable Date reference that only changes once per minute (eliminates 60x/min re-renders!)
-  const minuteNow = useMemo(() => new Date(minuteBucket * 60000), [minuteBucket]);
-
   return (
     <AlarmContext.Provider value={value}>
-      <MinuteClockContext.Provider value={minuteNow}>
-        <ClockContext.Provider value={now}>{children}</ClockContext.Provider>
-      </MinuteClockContext.Provider>
+      <ClockProvider appForeground={appForeground}>{children}</ClockProvider>
     </AlarmContext.Provider>
   );
 }

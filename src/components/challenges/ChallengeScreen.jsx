@@ -7,6 +7,7 @@ import ShakeChallenge from './ShakeChallenge';
 import QRCodeChallenge from './QRCodeChallenge';
 import NFCChallenge from './NFCChallenge';
 import BarcodeChallenge from './BarcodeChallenge';
+import TypingChallenge from './TypingChallenge';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { getChallengeType } from '../../constants/challenges';
 
@@ -17,6 +18,7 @@ const CHALLENGE_COMPONENTS = {
   qr_code: QRCodeChallenge,
   nfc: NFCChallenge,
   barcode: BarcodeChallenge,
+  typing: TypingChallenge,
 };
 
 export default function ChallengeScreen({

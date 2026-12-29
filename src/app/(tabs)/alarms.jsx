@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +20,8 @@ import { showToast } from '../../components/Toast';
 import { showAlert } from '../../components/AppAlert';
 import AlarmCard from '../../components/AlarmCard';
 import NightstandModal from '../../components/NightstandModal';
+import BreathingModal from '../../components/BreathingModal';
+import WakeTimelineCard from '../../components/WakeTimelineCard';
 import AlarmProfileSelector from '../../components/AlarmProfileSelector';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import {
@@ -29,7 +32,14 @@ import {
   pad2,
 } from '../../utils/time';
 
-const NAP_PRESETS = [15, 25, 30, 45, 60];
+const NAP_PRESETS = [10, 15, 25, 30, 45, 60, 90];
+
+const ALARM_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'missions', label: 'Missions' },
+  { id: 'once', label: 'One-time' },
+];
 
 // Isolated 1-second ticker so the rest of AlarmsTabScreen only re-renders once per minute!
 const LiveSecondsPill = React.memo(function LiveSecondsPill({ theme }) {
@@ -113,6 +123,8 @@ export default function AlarmsTabScreen() {
     activeSnooze,
     theme,
     haptic,
+    addAlarm,
+    updateAlarm,
     toggleAlarm,
     toggleSkipNext,
     duplicateAlarm,
@@ -128,9 +140,13 @@ export default function AlarmsTabScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const [nightstandOpen, setNightstandOpen] = useState(false);
+  const [breathingOpen, setBreathingOpen] = useState(false);
   const [napModalOpen, setNapModalOpen] = useState(false);
   const [actionAlarm, setActionAlarm] = useState(null);
   const [activeProfile, setActiveProfile] = useState(null);
+  const [listFilter, setListFilter] = useState('all');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Subtle native-driver breathing pulse for the live status dot
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -165,6 +181,14 @@ export default function AlarmsTabScreen() {
     updateSettings({ activeProfile: profile });
   };
 
+  const bedtimeMarker = useMemo(
+    () =>
+      settings.bedtimeReminderEnabled
+        ? { hour: settings.bedtimeHour, minute: settings.bedtimeMinute }
+        : null,
+    [settings.bedtimeReminderEnabled, settings.bedtimeHour, settings.bedtimeMinute]
+  );
+
   const nextAlarmInfo = useMemo(() => getNextEnabledAlarm(alarms, now), [alarms, now]);
 
   const sortedAlarms = useMemo(
@@ -176,13 +200,27 @@ export default function AlarmsTabScreen() {
   // One-time alarms (no repeat days) are always shown; an empty profile shows all.
   const profileDays = activeProfile?.days;
   const visibleAlarms = useMemo(() => {
-    if (!profileDays || profileDays.length === 0) return sortedAlarms;
+    const q = searchQuery.trim().toLowerCase();
     return sortedAlarms.filter((a) => {
-      const repeat = Array.isArray(a.repeatDays) ? a.repeatDays : [];
-      if (repeat.length === 0) return true;
-      return repeat.some((d) => profileDays.includes(d));
+      if (profileDays && profileDays.length > 0) {
+        const repeat = Array.isArray(a.repeatDays) ? a.repeatDays : [];
+        if (repeat.length > 0 && !repeat.some((d) => profileDays.includes(d))) {
+          return false;
+        }
+      }
+      if (listFilter === 'active' && !a.enabled) return false;
+      if (listFilter === 'missions' && (!a.challengeId || a.challengeId === 'none')) return false;
+      if (listFilter === 'once' && Array.isArray(a.repeatDays) && a.repeatDays.length > 0) {
+        return false;
+      }
+      if (q) {
+        const label = (a.label || '').toLowerCase();
+        const sound = (a.soundId || '').toLowerCase();
+        if (!label.includes(q) && !sound.includes(q)) return false;
+      }
+      return true;
     });
-  }, [sortedAlarms, profileDays]);
+  }, [sortedAlarms, profileDays, listFilter, searchQuery]);
 
   const enabledCount = useMemo(
     () => alarms.filter((a) => a.enabled).length,
@@ -247,22 +285,34 @@ export default function AlarmsTabScreen() {
     showToast(`${mins}m Power Nap set`, 'success', 2200);
   };
 
-  const handleConfirmDelete = (target) => {
+  const handleConfirmDelete = async (target) => {
     setActionAlarm(null);
-    showAlert(
-      'Delete Alarm',
-      `Delete "${target.label || 'Alarm'}"?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            haptic('medium');
-            await deleteAlarm(target.id);
-          },
-        },
-      ]
+    haptic('warning');
+    const snapshot = { ...target };
+    delete snapshot.id;
+    await deleteAlarm(target.id);
+    showToast(`Deleted "${target.label || 'Alarm'}"`, 'info', 4500, {
+      label: 'UNDO',
+      onPress: async () => {
+        haptic('success');
+        await addAlarm(snapshot);
+        showToast('Alarm restored', 'success', 2000);
+      },
+    });
+  };
+
+  const handleNudgeAlarm = async (target, deltaMinutes) => {
+    haptic('light');
+    setActionAlarm(null);
+    const total = ((target.hour * 60 + target.minute + deltaMinutes) % 1440 + 1440) % 1440;
+    const nextHour = Math.floor(total / 60);
+    const nextMinute = total % 60;
+    await updateAlarm(target.id, { hour: nextHour, minute: nextMinute, enabled: true });
+    const p = formatTimeParts(nextHour, nextMinute, settings.use24Hour);
+    showToast(
+      `Moved ${deltaMinutes > 0 ? `+${deltaMinutes}m` : `${deltaMinutes}m`} · ${p.time}${p.period ? ` ${p.period}` : ''}`,
+      'success',
+      2200
     );
   };
 
@@ -512,7 +562,14 @@ export default function AlarmsTabScreen() {
               : nextSubtitle}
           </Text>
 
-          <View style={[styles.commandQuickRow, { borderTopColor: `${theme.text}14` }]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[
+              styles.commandQuickRow,
+              { borderTopColor: `${theme.text}14`, gap: 8 },
+            ]}
+          >
             <Pressable
               onPress={(e) => {
                 e?.stopPropagation?.();
@@ -536,6 +593,27 @@ export default function AlarmsTabScreen() {
               onPress={(e) => {
                 e?.stopPropagation?.();
                 haptic('light');
+                setBreathingOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Open breathing studio"
+              style={({ pressed }) => [
+                styles.commandActionChip,
+                {
+                  backgroundColor: `${theme.success}18`,
+                  borderColor: `${theme.success}3D`,
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="leaf" size={13} color={theme.success} />
+              <Text style={[styles.commandActionText, { color: theme.text }]}>Breathe</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                haptic('light');
                 setNightstandOpen(true);
               }}
               style={({ pressed }) => [
@@ -551,22 +629,59 @@ export default function AlarmsTabScreen() {
               <Text style={[styles.commandActionText, { color: theme.text }]}>Nightstand</Text>
             </Pressable>
 
-            <View
-              style={[
+            <Pressable
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                haptic('light');
+                router.push('/(tabs)/world');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Open world clock"
+              style={({ pressed }) => [
                 styles.commandActionChip,
                 {
-                  backgroundColor: `${theme.accent}1E`,
-                  borderColor: `${theme.accent}40`,
+                  backgroundColor: `${theme.text}0D`,
+                  borderColor: `${theme.text}14`,
+                  opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
-              <Ionicons name="notifications" size={13} color={theme.accent} />
-              <Text style={[styles.commandActionText, { color: theme.accent }]}>
-                {enabledCount} Active
-              </Text>
-            </View>
-          </View>
+              <Ionicons name="globe-outline" size={13} color={theme.info || theme.accent} />
+              <Text style={[styles.commandActionText, { color: theme.text }]}>World</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                haptic('light');
+                router.push('/(tabs)/stopwatch');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Open stopwatch"
+              style={({ pressed }) => [
+                styles.commandActionChip,
+                {
+                  backgroundColor: `${theme.text}0D`,
+                  borderColor: `${theme.text}14`,
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="stopwatch-outline" size={13} color={theme.accentGradEnd || theme.accent} />
+              <Text style={[styles.commandActionText, { color: theme.text }]}>Stopwatch</Text>
+            </Pressable>
+          </ScrollView>
         </Pressable>
+
+        {/* Live 24-Hour Wake Timeline */}
+        <WakeTimelineCard
+          alarms={alarms}
+          now={now}
+          use24Hour={settings.use24Hour}
+          theme={theme}
+          bedtime={bedtimeMarker}
+          onSelectAlarm={handleCardEdit}
+        />
 
         {/* Alarm Profile Selector */}
         <View style={styles.profileWrap}>
@@ -576,6 +691,110 @@ export default function AlarmsTabScreen() {
             theme={theme}
           />
         </View>
+
+        {/* Instant Filter Chips + Collapsible Search */}
+        {sortedAlarms.length >= 2 && (
+          <View style={styles.filterBlock}>
+            <View style={styles.filterRow}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 7, alignItems: 'center' }}
+                style={{ flex: 1 }}
+              >
+                {ALARM_FILTERS.map((chip) => {
+                  const active = listFilter === chip.id;
+                  return (
+                    <Pressable
+                      key={chip.id}
+                      onPress={() => {
+                        haptic('light');
+                        setListFilter(chip.id);
+                      }}
+                      style={({ pressed }) => [
+                        styles.filterChip,
+                        {
+                          overflow: 'hidden',
+                          backgroundColor: active ? theme.accent : theme.card,
+                          borderColor: active ? 'rgba(255,255,255,0.22)' : theme.cardBorder,
+                          opacity: pressed ? 0.72 : 1,
+                        },
+                      ]}
+                    >
+                      {active && (
+                        <LinearGradient
+                          colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={StyleSheet.absoluteFill}
+                        />
+                      )}
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          { color: active ? '#FFFFFF' : theme.textSecondary },
+                        ]}
+                      >
+                        {chip.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              <Pressable
+                onPress={() => {
+                  haptic('light');
+                  setSearchOpen((prev) => {
+                    if (prev) setSearchQuery('');
+                    return !prev;
+                  });
+                }}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Search alarms"
+                style={({ pressed }) => [
+                  styles.searchToggleBtn,
+                  {
+                    backgroundColor: searchOpen ? `${theme.accent}24` : theme.card,
+                    borderColor: searchOpen ? `${theme.accent}55` : theme.cardBorder,
+                    opacity: pressed ? 0.65 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={searchOpen ? 'close' : 'search'}
+                  size={15}
+                  color={searchOpen ? theme.accent : theme.textSecondary}
+                />
+              </Pressable>
+            </View>
+
+            {searchOpen && (
+              <View
+                style={[
+                  styles.searchBox,
+                  { backgroundColor: theme.card, borderColor: `${theme.accent}42` },
+                ]}
+              >
+                <Ionicons name="search" size={15} color={theme.textMuted} />
+                <TextInput
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  placeholder="Search by label or sound…"
+                  placeholderTextColor={theme.textMuted}
+                  autoFocus
+                  style={[styles.searchInput, { color: theme.text }]}
+                />
+                {!!searchQuery && (
+                  <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={16} color={theme.textMuted} />
+                  </Pressable>
+                )}
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Active Snooze Strip (isolated 1s ticker) */}
         {activeSnooze && (
@@ -755,8 +974,9 @@ export default function AlarmsTabScreen() {
       </Pressable>
 
       {/* Quick Nap Modal Sheet */}
+      {napModalOpen && (
       <Modal
-        visible={napModalOpen}
+        visible
         transparent
         animationType="slide"
         onRequestClose={() => setNapModalOpen(false)}
@@ -806,10 +1026,12 @@ export default function AlarmsTabScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* Alarm Row Action Sheet */}
+      {!!actionAlarm && (
       <Modal
-        visible={!!actionAlarm}
+        visible
         transparent
         animationType="slide"
         onRequestClose={() => setActionAlarm(null)}
@@ -832,6 +1054,28 @@ export default function AlarmsTabScreen() {
                 <Text style={[styles.sheetTitle, { color: theme.text, marginBottom: 12 }]}>
                   {actionAlarm.label || 'Alarm'}
                 </Text>
+
+                {/* Quick Time Nudge Controls */}
+                <View style={styles.nudgeRow}>
+                  {[-30, -15, 15, 30].map((delta) => (
+                    <Pressable
+                      key={delta}
+                      onPress={() => handleNudgeAlarm(actionAlarm, delta)}
+                      style={({ pressed }) => [
+                        styles.nudgeBtn,
+                        {
+                          backgroundColor: `${theme.accent}16`,
+                          borderColor: `${theme.accent}38`,
+                          opacity: pressed ? 0.65 : 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.nudgeBtnText, { color: theme.accent }]}>
+                        {delta > 0 ? `+${delta}m` : `${delta}m`}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
 
                 <Pressable
                   onPress={() => {
@@ -920,6 +1164,7 @@ export default function AlarmsTabScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {nightstandOpen && (
         <LiveNightstandModal
@@ -928,6 +1173,15 @@ export default function AlarmsTabScreen() {
           use24Hour={settings.use24Hour}
           nextAlarmInfo={nextAlarmInfo}
           theme={theme}
+        />
+      )}
+
+      {breathingOpen && (
+        <BreathingModal
+          visible={breathingOpen}
+          onClose={() => setBreathingOpen(false)}
+          theme={theme}
+          haptic={haptic}
         />
       )}
     </View>
@@ -994,7 +1248,66 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   profileWrap: {
-    marginBottom: 16,
+    marginBottom: 12,
+  },
+  filterBlock: {
+    gap: 10,
+    marginBottom: 14,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  filterChipText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
+  searchToggleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13.5,
+    paddingVertical: 0,
+  },
+  nudgeRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  nudgeBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  nudgeBtnText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12.5,
+    fontVariant: ['tabular-nums'],
   },
   snoozeBanner: {
     flexDirection: 'row',

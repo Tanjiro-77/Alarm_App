@@ -322,9 +322,26 @@ export default function WorldTabScreen() {
               }}
               style={({ pressed }) => [
                 styles.emptyBtn,
-                { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 },
+                {
+                  overflow: 'hidden',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,255,255,0.22)',
+                  backgroundColor: theme.accent,
+                  shadowColor: theme.accent,
+                  shadowOpacity: 0.44,
+                  shadowRadius: 12,
+                  shadowOffset: { width: 0, height: 5 },
+                  elevation: 6,
+                  opacity: pressed ? 0.85 : 1,
+                },
               ]}
             >
+              <LinearGradient
+                colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="add" size={17} color="#FFFFFF" />
               <Text style={styles.emptyBtnText}>Add City</Text>
             </Pressable>
@@ -347,26 +364,44 @@ export default function WorldTabScreen() {
                   backgroundColor: theme.card,
                   borderColor: theme.cardBorder,
                   borderWidth: 1,
-                  borderRadius: 22,
+                  borderRadius: 24,
+                  overflow: 'hidden',
+                  position: 'relative',
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', `${theme.text}2E`, 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
+              />
               {selectedCities.map((city, idx) => {
                 const info = getCityTimeInfo(city.tz, previewDate, settings.use24Hour);
                 const isLast = idx === selectedCities.length - 1;
+                const skyTint = info.isDaytime ? `${theme.secondary}14` : 'rgba(99,102,241,0.12)';
                 return (
                   <Pressable
                     key={city.id}
                     onLongPress={() => handleConfirmRemove(city)}
                     style={({ pressed }) => [
                       styles.cityItem,
+                      { overflow: 'hidden', position: 'relative' },
                       !isLast && {
                         borderBottomWidth: StyleSheet.hairlineWidth,
                         borderBottomColor: theme.cardBorder,
                       },
-                      { opacity: pressed ? 0.7 : 1 },
+                      { opacity: pressed ? 0.72 : 1 },
                     ]}
                   >
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={[skyTint, 'transparent']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
                     <View style={styles.cityMainContent}>
                       <View style={styles.cityLeft}>
                         <View style={styles.cityNameRow}>
@@ -423,8 +458,9 @@ export default function WorldTabScreen() {
       </ScrollView>
 
       {/* Time Converter Sheet */}
+      {scrubberOpen && (
       <Modal
-        visible={scrubberOpen}
+        visible
         animationType="slide"
         transparent
         onRequestClose={() => setScrubberOpen(false)}
@@ -502,10 +538,12 @@ export default function WorldTabScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* City Picker Modal */}
+      {cityModalOpen && (
       <Modal
-        visible={cityModalOpen}
+        visible
         animationType="slide"
         transparent
         onRequestClose={closeCityModal}
@@ -623,6 +661,7 @@ export default function WorldTabScreen() {
           </Pressable>
         </KeyboardAvoidingView>
       </Modal>
+      )}
     </View>
   );
 }

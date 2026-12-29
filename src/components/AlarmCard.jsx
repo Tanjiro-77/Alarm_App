@@ -226,6 +226,15 @@ function AlarmCard({
         )}
 
         <View style={styles.soundMeta}>
+          {alarm.smartAlarm?.enabled && (
+            <Ionicons name="analytics-outline" size={11} color={theme.accent} />
+          )}
+          {alarm.sunriseGlow && (
+            <Ionicons name="sunny-outline" size={11} color={theme.secondary} />
+          )}
+          {alarm.flipToSnooze && (
+            <Ionicons name="phone-portrait-outline" size={10.5} color={theme.textMuted} />
+          )}
           <Ionicons
             name={alarm.soundId === 'silent' ? 'volume-mute-outline' : 'musical-note-outline'}
             size={11}

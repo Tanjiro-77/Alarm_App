@@ -152,7 +152,7 @@ export default function SetAlarmScreen() {
     refreshCustomSounds();
     return () => {
       clearPreviewTimer();
-      audioEngine.stopAlarmSound();
+      audioEngine.stopPreviewSound();
     };
   }, [refreshCustomSounds, clearPreviewTimer]);
 
@@ -193,7 +193,7 @@ export default function SetAlarmScreen() {
 
   const closeSoundSheet = () => {
     clearPreviewTimer();
-    audioEngine.stopAlarmSound();
+    audioEngine.stopPreviewSound();
     setPreviewingId(null);
     setSoundSheetOpen(false);
   };
@@ -216,7 +216,7 @@ export default function SetAlarmScreen() {
     haptic('light');
     clearPreviewTimer();
     if (previewingId === sId) {
-      await audioEngine.stopAlarmSound();
+      await audioEngine.stopPreviewSound();
       setPreviewingId(null);
       return;
     }
@@ -236,7 +236,7 @@ export default function SetAlarmScreen() {
 
   const handleSave = async () => {
     haptic('success');
-    await audioEngine.stopAlarmSound();
+    await audioEngine.stopPreviewSound();
     const payload = {
       hour,
       minute,
@@ -283,7 +283,7 @@ export default function SetAlarmScreen() {
         style: 'destructive',
         onPress: async () => {
           haptic('medium');
-          await audioEngine.stopAlarmSound();
+          await audioEngine.stopPreviewSound();
           await deleteAlarm(existing.id);
           router.back();
         },
@@ -307,7 +307,7 @@ export default function SetAlarmScreen() {
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
         <Pressable
           onPress={() => {
-            audioEngine.stopAlarmSound();
+            audioEngine.stopPreviewSound();
             router.back();
           }}
           hitSlop={12}
@@ -409,6 +409,49 @@ export default function SetAlarmScreen() {
               setMinute(m);
             }}
           />
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'center',
+              gap: 8,
+              paddingHorizontal: 14,
+              paddingTop: 6,
+              paddingBottom: 6,
+            }}
+          >
+            {[-30, -15, 15, 30, 60].map((delta) => (
+              <Pressable
+                key={delta}
+                onPress={() => {
+                  haptic('light');
+                  const total = ((hour * 60 + minute + delta) % 1440 + 1440) % 1440;
+                  setHour(Math.floor(total / 60));
+                  setMinute(total % 60);
+                }}
+                hitSlop={4}
+                style={({ pressed }) => ({
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: `${theme.accent}3D`,
+                  backgroundColor: `${theme.accent}14`,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Ubuntu_500Medium',
+                    fontSize: 11.5,
+                    color: theme.accent,
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {delta > 0 ? (delta === 60 ? '+1h' : `+${delta}m`) : `${delta}m`}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
 
         {/* Quick Templates (new alarm only) */}
@@ -541,7 +584,14 @@ export default function SetAlarmScreen() {
         </View>
 
         {/* Core Options Group */}
-        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder, overflow: 'hidden', position: 'relative' }]}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', `${theme.text}2E`, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
+          />
           {/* Label */}
           <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
             <View style={styles.rowLeft}>
@@ -895,8 +945,9 @@ export default function SetAlarmScreen() {
       </ScrollView>
 
       {/* Wake-Up Challenge Modal Sheet */}
+      {challengeSheetOpen && (
       <Modal
-        visible={challengeSheetOpen}
+        visible
         animationType="slide"
         transparent
         onRequestClose={() => setChallengeSheetOpen(false)}
@@ -962,10 +1013,12 @@ export default function SetAlarmScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* Dedicated Sound Picker Modal Sheet */}
+      {soundSheetOpen && (
       <Modal
-        visible={soundSheetOpen}
+        visible
         animationType="slide"
         transparent
         onRequestClose={closeSoundSheet}
@@ -1071,6 +1124,7 @@ export default function SetAlarmScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      )}
     </KeyboardAvoidingView>
   );
 }

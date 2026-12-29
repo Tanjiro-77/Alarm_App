@@ -60,6 +60,15 @@ export const CHALLENGE_TYPES = [
     difficulty: null,
     defaultDifficulty: null,
   },
+  {
+    id: 'typing',
+    name: 'Typing Affirmation',
+    description: 'Type a morning phrase accurately to wake your brain',
+    icon: 'keypad-outline',
+    color: '#F43F5E',
+    difficulty: ['Easy', 'Medium', 'Hard'],
+    defaultDifficulty: 'Medium',
+  },
 ];
 
 export const MATH_DIFFICULTY = {
@@ -154,6 +163,32 @@ export function generateMemorySequence(difficulty = 'Medium') {
   }
   
   return { sequence, config };
+}
+
+export const TYPING_PROMPTS = {
+  Easy: [
+    'rise and shine today',
+    'i am awake and ready',
+    'fresh start new energy',
+    'good morning world',
+  ],
+  Medium: [
+    'Discipline today creates freedom tomorrow.',
+    'One focused morning beats ten rushed ones.',
+    'Small consistent steps build extraordinary days.',
+    'Show up early and lead your day with calm.',
+  ],
+  Hard: [
+    'The secret of getting ahead is getting started before everyone else wakes up.',
+    'Great mornings are designed with intention, clarity, and relentless consistency.',
+    'Every sunrise is a fresh contract with your future self to do what matters most.',
+  ],
+};
+
+export function generateTypingPrompt(difficulty = 'Medium', exclude = null) {
+  const pool = TYPING_PROMPTS[difficulty] || TYPING_PROMPTS.Medium;
+  const candidates = exclude && pool.length > 1 ? pool.filter((p) => p !== exclude) : pool;
+  return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
 export function getShakeConfig(difficulty = 'Medium') {

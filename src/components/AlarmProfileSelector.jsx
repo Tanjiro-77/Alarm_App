@@ -297,8 +297,9 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
       </Pressable>
 
       {/* Manage / Switch Profiles Modal */}
+      {showManageModal && (
       <Modal
-        visible={showManageModal}
+        visible
         transparent
         animationType="slide"
         onRequestClose={() => setShowManageModal(false)}
@@ -439,10 +440,12 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
           </Pressable>
         </Pressable>
       </Modal>
+      )}
 
       {/* Create / Edit Custom Profile Modal */}
+      {showCustomModal && (
       <Modal
-        visible={showCustomModal}
+        visible
         transparent
         animationType="slide"
         onRequestClose={closeCustomModal}
@@ -619,6 +622,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
           </Pressable>
         </KeyboardAvoidingView>
       </Modal>
+      )}
     </View>
   );
 }

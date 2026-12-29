@@ -41,6 +41,8 @@ function RootNavigator() {
           headerShown: false,
           contentStyle: { backgroundColor: theme.bg },
           animation: 'slide_from_right',
+          animationDuration: 180,
+          fullScreenGestureEnabled: true,
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -50,6 +52,7 @@ function RootNavigator() {
           options={{
             presentation: 'modal',
             animation: 'slide_from_bottom',
+            animationDuration: 200,
           }}
         />
         <Stack.Screen
@@ -57,6 +60,7 @@ function RootNavigator() {
           options={{
             presentation: 'fullScreenModal',
             animation: 'fade',
+            animationDuration: 160,
             gestureEnabled: false,
           }}
         />
@@ -64,12 +68,14 @@ function RootNavigator() {
           name="settings"
           options={{
             animation: 'slide_from_right',
+            animationDuration: 180,
           }}
         />
         <Stack.Screen
           name="about"
           options={{
             animation: 'slide_from_right',
+            animationDuration: 180,
           }}
         />
       </Stack>

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,8 +16,19 @@ const TABS = [
 ];
 
 function TabIcon({ name, color, focused, accent, accentEnd, compact }) {
+  const scale = useRef(new Animated.Value(focused ? 1.06 : 1)).current;
+
+  useEffect(() => {
+    Animated.spring(scale, {
+      toValue: focused ? 1.06 : 1,
+      friction: 6,
+      tension: 120,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [focused, scale]);
+
   return (
-    <View style={styles.iconOuter}>
+    <Animated.View style={[styles.iconOuter, { transform: [{ scale }] }]}>
       <View
         style={[
           styles.iconWrap,
@@ -51,7 +62,7 @@ function TabIcon({ name, color, focused, accent, accentEnd, compact }) {
           style={[styles.activeDot, { shadowColor: accent }]}
         />
       )}
-    </View>
+    </Animated.View>
   );
 }
 

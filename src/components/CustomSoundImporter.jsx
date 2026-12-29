@@ -42,7 +42,7 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
       previewTimerRef.current = null;
     }
     setPreviewingId(null);
-    await audioEngine.stopAlarmSound();
+    await audioEngine.stopPreviewSound();
   }, []);
 
   const loadCustomSounds = useCallback(async () => {
@@ -61,7 +61,7 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
     loadCustomSounds();
     return () => {
       if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
-      audioEngine.stopAlarmSound();
+      audioEngine.stopPreviewSound();
     };
   }, [loadCustomSounds]);
 
@@ -181,9 +181,10 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
         vibrate: false,
         loop: false,
         customUri: sound.uri,
+        isPreview: true,
       });
       previewTimerRef.current = setTimeout(() => {
-        audioEngine.stopAlarmSound();
+        audioEngine.stopPreviewSound();
         setPreviewingId(null);
         previewTimerRef.current = null;
       }, 5000);
@@ -220,8 +221,9 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
         </Pressable>
       </View>
 
+      {showModal && (
       <Modal
-        visible={showModal}
+        visible
         transparent
         animationType="slide"
         onRequestClose={closeModal}
@@ -414,6 +416,7 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
           </Pressable>
         </Pressable>
       </Modal>
+      )}
     </>
   );
 }

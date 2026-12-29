@@ -14,10 +14,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAlarmStore, useClock } from '../context/AlarmContext';
+import { useAlarmStore, useMinuteClock } from '../context/AlarmContext';
 import SlideToDismiss from '../components/SlideToDismiss';
 import ChallengeScreen from '../components/challenges/ChallengeScreen';
 import { audioEngine } from '../services/audioEngine';
+import { getAlarmSound } from '../constants/sounds';
 import { useCompactMetrics } from '../hooks/useResponsive';
 import { formatTimeParts } from '../utils/time';
 
@@ -64,7 +65,7 @@ function AlarmRingingContent({ alarm }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const ui = useCompactMetrics();
-  const now = useClock();
+  const now = useMinuteClock();
   const {
     settings,
     theme,
@@ -76,10 +77,12 @@ function AlarmRingingContent({ alarm }) {
 
   const [sunriseProgress, setSunriseProgress] = useState(0);
   const [challengeCompleted, setChallengeCompleted] = useState(false);
+  const [volumeBoosted, setVolumeBoosted] = useState(false);
 
   const actionLockRef = useRef(false);
   const wave1 = useRef(new Animated.Value(0)).current;
   const wave2 = useRef(new Animated.Value(0)).current;
+  const wave3 = useRef(new Animated.Value(0)).current;
 
   const usedSnoozes = snoozeTracker[alarm.id] || 0;
   const maxSnoozes = alarm.maxSnoozes ?? 5;
@@ -116,8 +119,19 @@ function AlarmRingingContent({ alarm }) {
     );
     const loop2 = Animated.loop(
       Animated.sequence([
-        Animated.delay(900),
+        Animated.delay(750),
         Animated.timing(wave2, {
+          toValue: 1,
+          duration: 2200,
+          easing: Easing.out(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    const loop3 = Animated.loop(
+      Animated.sequence([
+        Animated.delay(1500),
+        Animated.timing(wave3, {
           toValue: 1,
           duration: 2200,
           easing: Easing.out(Easing.ease),
@@ -127,11 +141,13 @@ function AlarmRingingContent({ alarm }) {
     );
     loop1.start();
     loop2.start();
+    loop3.start();
     return () => {
       loop1.stop();
       loop2.stop();
+      loop3.stop();
     };
-  }, [showChallenge, wave1, wave2]);
+  }, [showChallenge, wave1, wave2, wave3]);
 
   // Audio, keep-awake, and sunrise brightness ramp (with cleanup/restore)
   const alarmRef = useRef(alarm);
@@ -253,10 +269,21 @@ function AlarmRingingContent({ alarm }) {
     day: 'numeric',
   });
 
-  const w1Scale = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
-  const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
-  const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.85] });
-  const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
+  const w1Scale = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.95] });
+  const w1Op = wave1.interpolate({ inputRange: [0, 1], outputRange: [0.42, 0] });
+  const w2Scale = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.95] });
+  const w2Op = wave2.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0] });
+  const w3Scale = wave3.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.95] });
+  const w3Op = wave3.interpolate({ inputRange: [0, 1], outputRange: [0.22, 0] });
+
+  const soundName = getAlarmSound(alarm.soundId)?.name || 'Alarm Tone';
+  const snoozeTarget = new Date(now.getTime() + snoozeMins * 60 * 1000);
+  const snoozeTargetParts = formatTimeParts(
+    snoozeTarget.getHours(),
+    snoozeTarget.getMinutes(),
+    settings.use24Hour
+  );
+  const snoozeUntilStr = `${snoozeTargetParts.time}${snoozeTargetParts.period ? ` ${snoozeTargetParts.period}` : ''}`;
 
   const statusLabel = showChallenge
     ? 'Complete challenge to turn off'
@@ -266,8 +293,14 @@ function AlarmRingingContent({ alarm }) {
 
   const snoozeSubLabel =
     remainingSnoozes !== null
-      ? `Snoozes for ${snoozeMins} min · ${remainingSnoozes} left`
-      : `Snoozes for ${snoozeMins} min`;
+      ? `Until ${snoozeUntilStr} · ${remainingSnoozes} left`
+      : `Until ${snoozeUntilStr}`;
+
+  const handleBoostVolume = () => {
+    haptic('heavy');
+    audioEngine.setAlarmVolume(1);
+    setVolumeBoosted(true);
+  };
 
   return (
     <View
@@ -303,10 +336,41 @@ function AlarmRingingContent({ alarm }) {
         />
       )}
 
-      {/* Status Pill */}
-      <View style={styles.statusPill}>
-        <View style={[styles.statusDot, { backgroundColor: theme.accent }]} />
-        <Text style={styles.statusText}>{statusLabel}</Text>
+      {/* Status Pill + Sound Meta */}
+      <View style={styles.topStatusWrap}>
+        <View style={styles.statusPill}>
+          <View style={[styles.statusDot, { backgroundColor: theme.accent }]} />
+          <Text style={styles.statusText}>{statusLabel}</Text>
+        </View>
+        <View style={styles.soundMetaRow}>
+          <View style={styles.soundBadge}>
+            <Ionicons
+              name={alarm.soundId === 'silent' ? 'volume-mute-outline' : 'musical-notes-outline'}
+              size={12}
+              color="rgba(255,255,255,0.68)"
+            />
+            <Text style={styles.soundBadgeText} numberOfLines={1}>
+              {soundName}
+            </Text>
+          </View>
+          {alarm.soundId !== 'silent' && (alarm.volume ?? 0.9) < 0.99 && !volumeBoosted && (
+            <Pressable
+              onPress={handleBoostVolume}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.boostBadge,
+                {
+                  borderColor: `${theme.accent}66`,
+                  backgroundColor: `${theme.accent}24`,
+                  opacity: pressed ? 0.65 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="volume-high" size={12} color="#FFFFFF" />
+              <Text style={styles.boostBadgeText}>Max</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
 
       {/* Center Hero (Compact when Challenge is active) */}
@@ -330,6 +394,16 @@ function AlarmRingingContent({ alarm }) {
                   borderColor: theme.accentGradEnd || theme.secondary,
                   transform: [{ scale: w2Scale }],
                   opacity: w2Op,
+                },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.haloRing,
+                {
+                  borderColor: '#FFFFFF',
+                  transform: [{ scale: w3Scale }],
+                  opacity: w3Op,
                 },
               ]}
             />
@@ -472,6 +546,45 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  topStatusWrap: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  soundMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  soundBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  soundBadgeText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.72)',
+  },
+  boostBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  boostBadgeText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+    color: '#FFFFFF',
   },
   statusPill: {
     flexDirection: 'row',

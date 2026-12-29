@@ -32,10 +32,17 @@ function processQueue() {
   globalToastContainer.showToast(nextToast);
 }
 
-export function showToast(message, type = 'info', duration = 3000) {
+export function showToast(message, type = 'info', duration = 3000, action = null) {
   if (!message) return null;
   const id = ++toastIdCounter;
-  toastQueue.push({ id, message: String(message), type, duration });
+  toastQueue.push({
+    id,
+    message: String(message),
+    type,
+    duration,
+    actionLabel: action?.label ? String(action.label) : null,
+    onAction: typeof action?.onPress === 'function' ? action.onPress : null,
+  });
   processQueue();
   return id;
 }
@@ -89,15 +96,15 @@ export function ToastContainer({ theme }) {
       opacity.setValue(0);
 
       Animated.parallel([
-        Animated.timing(translateY, {
+        Animated.spring(translateY, {
           toValue: 0,
-          duration: 260,
-          easing: Easing.out(Easing.cubic),
+          friction: 7,
+          tension: 95,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 220,
+          duration: 200,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]).start(() => {
@@ -150,16 +157,47 @@ export function ToastContainer({ theme }) {
           styles.toast,
           {
             backgroundColor: surfaceBg,
-            borderColor: `${color}55`,
+            borderColor: `${color}66`,
+            shadowColor: color,
+            shadowOpacity: 0.28,
           },
         ]}
       >
-        <View style={[styles.iconBadge, { backgroundColor: `${color}1F` }]}>
+        <View
+          pointerEvents="none"
+          style={[styles.topGlow, { backgroundColor: `${color}88` }]}
+        />
+        <View style={[styles.iconBadge, { backgroundColor: `${color}22` }]}>
           <Ionicons name={icon} size={18} color={color} />
         </View>
         <Text style={[styles.toastMessage, { color: textColor }]} numberOfLines={3}>
           {currentToast.message}
         </Text>
+        {currentToast.actionLabel && currentToast.onAction && (
+          <Pressable
+            onPress={(e) => {
+              e?.stopPropagation?.();
+              const fn = currentToast.onAction;
+              animateOut();
+              fn();
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={currentToast.actionLabel}
+            style={({ pressed }) => [
+              styles.actionBtn,
+              {
+                backgroundColor: `${color}26`,
+                borderColor: `${color}66`,
+                opacity: pressed ? 0.65 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.actionBtnText, { color }]}>
+              {currentToast.actionLabel}
+            </Text>
+          </Pressable>
+        )}
       </Pressable>
     </Animated.View>
   );
@@ -200,15 +238,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
+    borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    overflow: 'hidden',
+    position: 'relative',
     shadowColor: '#000',
     shadowOpacity: 0.24,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
+  topGlow: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1.5,
+    borderRadius: 1,
+    opacity: 0.75,
+  },
+  actionBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  actionBtnText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11.5,
+    letterSpacing: 0.6,
   },
   iconBadge: {
     width: 32,

@@ -14,10 +14,10 @@ const HOURS_12 = Array.from({ length: 12 }, (_, i) => pad2(i === 0 ? 12 : i));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => pad2(i));
 const PERIODS = ['AM', 'PM'];
 
-// Repeat counts for seamless infinite looping (always odd so middle copy is exact center).
-const HOUR_12_LOOPS = 5; // 60 items total
-const HOUR_24_LOOPS = 3; // 72 items total
-const MINUTE_LOOPS = 3; // 180 items total
+// Keep each wheel lean (single copy) so opening Set Alarm stays instant on Android/Expo Go.
+const HOUR_12_LOOPS = 1; // 12 items
+const HOUR_24_LOOPS = 1; // 24 items
+const MINUTE_LOOPS = 1; // 60 items
 
 const withAlpha = (color, hexAlpha) =>
   typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(color)
@@ -38,30 +38,22 @@ const WheelItem = React.memo(function WheelItem({
   labelPrefix,
 }) {
   const inputRange = [
-    (index - 3) * ITEM_HEIGHT,
     (index - 2) * ITEM_HEIGHT,
     (index - 1) * ITEM_HEIGHT,
     index * ITEM_HEIGHT,
     (index + 1) * ITEM_HEIGHT,
     (index + 2) * ITEM_HEIGHT,
-    (index + 3) * ITEM_HEIGHT,
   ];
 
   const scale = scrollY.interpolate({
     inputRange,
-    outputRange: [0.62, 0.74, 0.86, 1.08, 0.86, 0.74, 0.62],
+    outputRange: [0.76, 0.88, 1.06, 0.88, 0.76],
     extrapolate: 'clamp',
   });
 
   const opacity = scrollY.interpolate({
     inputRange,
-    outputRange: [0.0, 0.2, 0.46, 1.0, 0.46, 0.2, 0.0],
-    extrapolate: 'clamp',
-  });
-
-  const translateY = scrollY.interpolate({
-    inputRange,
-    outputRange: [12, 6, 2, 0, -2, -6, -12],
+    outputRange: [0.22, 0.48, 1.0, 0.48, 0.22],
     extrapolate: 'clamp',
   });
 
@@ -75,7 +67,7 @@ const WheelItem = React.memo(function WheelItem({
       <Animated.View
         style={{
           opacity,
-          transform: [{ translateY }, { scale }],
+          transform: [{ scale }],
         }}
       >
         <Text
@@ -159,8 +151,8 @@ function WheelColumn({
   const scrollToVirtual = useCallback((vIdx, animated = false) => {
     currentVirtualRef.current = vIdx;
     lastTickVirtualRef.current = vIdx;
-    listRef.current?.scrollToOffset({
-      offset: vIdx * ITEM_HEIGHT,
+    listRef.current?.scrollTo?.({
+      y: vIdx * ITEM_HEIGHT,
       animated,
     });
   }, []);
@@ -277,32 +269,6 @@ function WheelColumn({
     [data.length, onTick, scrollY]
   );
 
-  const getItemLayout = useCallback(
-    (_, index) => ({
-      length: ITEM_HEIGHT,
-      offset: ITEM_HEIGHT * index,
-      index,
-    }),
-    []
-  );
-
-  const renderItem = useCallback(
-    ({ item, index }) => (
-      <WheelItem
-        item={item}
-        index={index}
-        scrollY={scrollY}
-        onPress={handlePressItem}
-        textColor={theme.text}
-        fontSize={fontSize}
-        labelPrefix={labelPrefix}
-      />
-    ),
-    [fontSize, handlePressItem, labelPrefix, scrollY, theme.text]
-  );
-
-  const keyExtractor = useCallback((item, index) => `${labelPrefix}-${item}-${index}`, [labelPrefix]);
-
   return (
     <View
       style={[styles.colWrap, { width, height: WHEEL_HEIGHT }]}
@@ -311,12 +277,8 @@ function WheelColumn({
         if (!isMomentumRef.current) setActive(false);
       }}
     >
-      <Animated.FlatList
+      <Animated.ScrollView
         ref={listRef}
-        data={data}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        getItemLayout={getItemLayout}
         contentOffset={
           Platform.OS === 'ios'
             ? { x: 0, y: initialVirtualIdx * ITEM_HEIGHT }
@@ -338,10 +300,6 @@ function WheelColumn({
         overScrollMode="never"
         bounces={!isLooping}
         scrollEventThrottle={16}
-        windowSize={7}
-        initialNumToRender={15}
-        maxToRenderPerBatch={15}
-        removeClippedSubviews={false}
         contentContainerStyle={{ paddingVertical: SIDE_PADDING }}
         onScroll={handleScrollEvent}
         onScrollBeginDrag={() => {
@@ -366,7 +324,20 @@ function WheelColumn({
             }
           }, 95);
         }}
-      />
+      >
+        {data.map((item, index) => (
+          <WheelItem
+            key={`${labelPrefix}-${item}-${index}`}
+            item={item}
+            index={index}
+            scrollY={scrollY}
+            onPress={handlePressItem}
+            textColor={theme.text}
+            fontSize={fontSize}
+            labelPrefix={labelPrefix}
+          />
+        ))}
+      </Animated.ScrollView>
     </View>
   );
 }
