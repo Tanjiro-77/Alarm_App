@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { LiquidGlass, isLightSurface, withAlpha } from './LiquidGlass';
 
 const DEFAULT_THEME = {
   card: '#141A29',
@@ -12,20 +13,14 @@ const DEFAULT_THEME = {
   bg: '#0B0E17',
 };
 
-const isLightHex = (hex) => {
-  if (typeof hex !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(hex)) return false;
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return (r * 299 + g * 587 + b * 114) / 1000 > 160;
-};
-
 /**
- * Flagship layered glass surface with:
- * - Crisp frosted perimeter border
- * - Diagonal specular sheen gradient
- * - Luminous top-edge rim highlight
- * - Twin soft radial corner auras (accent + accentGradEnd)
+ * Flagship Apple Liquid Glass card surface with:
+ * - Multi-layer specular sheen & optical inner bevel (via LiquidGlass)
+ * - Delicate chromatic rim tint (accent -> neutral -> accentGradEnd)
+ * - Crisp top & bottom specular hairline highlights
+ * - Twin soft corner auras for depth
+ *
+ * 100% backwards-compatible with all existing GlassCard props.
  */
 export default function GlassCard({
   children,
@@ -44,60 +39,71 @@ export default function GlassCard({
   const glow = glowColor || t.accent;
   const glow2 = t.accentGradEnd || t.secondary || glow;
   const isLight =
-    typeof t.isDark === 'boolean' ? !t.isDark : isLightHex(t.card);
+    typeof t.isDark === 'boolean' ? !t.isDark : isLightSurface(t.card);
 
-  const sheenColors = isLight
+  const chromaticRimColors = isLight
     ? [
-        'rgba(255,255,255,0.72)',
-        'rgba(255,255,255,0.22)',
-        'rgba(79,115,223,0.03)',
+        withAlpha(glow, 0.28),
+        'rgba(255,255,255,0.62)',
+        withAlpha(glow2, 0.22),
       ]
     : [
-        'rgba(210,226,255,0.11)',
-        'rgba(148,174,232,0.03)',
-        'rgba(10,14,26,0.00)',
+        withAlpha(glow, elevated ? 0.38 : 0.24),
+        'rgba(218,232,255,0.10)',
+        withAlpha(glow2, elevated ? 0.3 : 0.18),
       ];
 
-  const rimColor = isLight
-    ? 'rgba(255,255,255,0.92)'
-    : 'rgba(214,228,255,0.24)';
+  const resolvedBorder = isLight
+    ? t.cardBorder
+    : elevated
+      ? withAlpha(glow, 0.26, 'rgba(176, 202, 255, 0.24)')
+      : 'rgba(166, 194, 248, 0.19)';
 
   return (
-    <View
+    <LiquidGlass
       testID={testID}
+      tint={t.card}
+      intensity={elevated ? 'elevated' : 'regular'}
+      radius={radius}
+      accentColor={accent ? glow : undefined}
+      borderColor={resolvedBorder}
       style={[
-        styles.outer,
-        elevated && styles.elevated,
         {
-          borderRadius: radius,
-          borderColor: isLight ? t.cardBorder : 'rgba(158, 184, 240, 0.17)',
           backgroundColor: t.card,
           shadowColor: elevated ? glow : '#000000',
-          shadowOpacity: elevated ? (isLight ? 0.16 : 0.34) : isLight ? 0.06 : 0.24,
-          shadowRadius: elevated ? 18 : 12,
-          shadowOffset: { width: 0, height: elevated ? 8 : 4 },
         },
         style,
       ]}
       {...props}
     >
+      {/* Delicate chromatic rim highlight sweep */}
+      {accent && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={chromaticRimColors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[
+            styles.chromaticRim,
+            { borderRadius: radius },
+          ]}
+        />
+      )}
+
+      {/* Soft angled overhead caustic band */}
       <LinearGradient
         pointerEvents="none"
-        colors={sheenColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+        colors={
+          isLight
+            ? ['rgba(255,255,255,0.52)', 'rgba(255,255,255,0.00)']
+            : ['rgba(232,242,255,0.09)', 'rgba(232,242,255,0.00)']
+        }
+        start={{ x: 0.12, y: 0 }}
+        end={{ x: 0.45, y: 0.65 }}
+        style={[styles.causticBand, { borderRadius: radius }]}
       />
 
-      {/* Specular top rim line */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={['transparent', rimColor, 'transparent']}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.topRim}
-      />
-
+      {/* Twin soft radial corner auras */}
       {accent && (
         <>
           <View
@@ -106,7 +112,7 @@ export default function GlassCard({
               styles.edgeGlowPrimary,
               {
                 backgroundColor: glow,
-                opacity: isLight ? 0.07 : 0.14,
+                opacity: isLight ? 0.065 : elevated ? 0.16 : 0.125,
               },
             ]}
           />
@@ -116,7 +122,7 @@ export default function GlassCard({
               styles.edgeGlowSecondary,
               {
                 backgroundColor: glow2,
-                opacity: isLight ? 0.05 : 0.09,
+                opacity: isLight ? 0.045 : elevated ? 0.11 : 0.085,
               },
             ]}
           />
@@ -126,40 +132,40 @@ export default function GlassCard({
       <View style={[padding > 0 && { padding }, contentStyle]}>
         {children}
       </View>
-    </View>
+    </LiquidGlass>
   );
 }
 
 const styles = StyleSheet.create({
-  outer: {
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  elevated: {
-    elevation: 6,
-  },
-  topRim: {
+  chromaticRim: {
     position: 'absolute',
     top: 0,
-    left: 14,
-    right: 14,
-    height: 1,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.22,
+  },
+  causticBand: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '52%',
   },
   edgeGlowPrimary: {
     position: 'absolute',
-    top: -62,
+    top: -64,
     right: -48,
-    width: 164,
-    height: 164,
-    borderRadius: 82,
+    width: 168,
+    height: 168,
+    borderRadius: 84,
   },
   edgeGlowSecondary: {
     position: 'absolute',
-    bottom: -74,
+    bottom: -76,
     left: -58,
-    width: 146,
-    height: 146,
-    borderRadius: 73,
+    width: 148,
+    height: 148,
+    borderRadius: 74,
   },
 });

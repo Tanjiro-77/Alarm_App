@@ -725,13 +725,20 @@ export default function NFCChallenge({ onComplete, theme, onTick }) {
                 {/* Instructions */}
                 <View style={styles.modalSection}>
                   <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>HOW TO USE</Text>
-                  <Text style={[styles.modalText, { color: theme.textSecondary }]}>
-                    1. Enable NFC in your phone settings.{'\n'}
-                    2. Tap "Start Scan" and hold a blank NFC sticker or card to your phone.{'\n'}
-                    3. Stick the tag where you start your morning (mirror, coffee maker, door).
-                    {'\n'}
-                    4. When your alarm rings, tap that tag to dismiss.
-                  </Text>
+                  <View style={{ gap: 4 }}>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      1. Enable NFC in your phone settings.
+                    </Text>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      2. Tap "Start Scan" and hold a blank NFC sticker or card to your phone.
+                    </Text>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      3. Stick the tag where you start your morning (mirror, coffee maker, door).
+                    </Text>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      4. When your alarm rings, tap that tag to dismiss.
+                    </Text>
+                  </View>
                 </View>
               </ScrollView>
             </Pressable>

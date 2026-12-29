@@ -13,7 +13,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,100 +22,242 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
 import { showToast } from '../components/Toast';
+import { CHALLENGE_TYPES } from '../constants/challenges';
+import { ALARM_SOUNDS, SLEEP_SOUNDS } from '../constants/sounds';
+import { THEME_LIST } from '../constants/themes';
+import { useTranslation } from '../hooks/useTranslation';
 
-const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
-const BUILD_NUM = String(Constants.expoConfig?.android?.versionCode || 1);
+const APP_VERSION = Constants.expoConfig?.version || '1.0.2';
+const BUILD_NUM = String(Constants.expoConfig?.android?.versionCode || 2);
 const SUPPORT_EMAIL = 'arnavkhari.77@gmail.com';
+const WEBSITE_URL = 'https://mornix-swart.vercel.app/';
 const APP_ICON = require('../../assets/icon.png');
 const DEV_PHOTO = require('../../assets/developer-photo.jpg');
 const MAX_FEEDBACK_LEN = 400;
 
-const JOURNEY = [
-  {
-    num: '01',
-    tag: 'FOUNDATION',
-    title: 'Exact Alarm Engine',
-    desc: 'Built on Android exact alarms, wake lock, full-screen intent, and boot restore so Mornix rings even when closed or locked.',
-    icon: 'alarm',
-    color: '#5B8DEF',
-    metric: 'OS-Level Reliability',
+const ALARM_SOUND_COUNT = ALARM_SOUNDS.length;
+const SLEEP_SOUND_COUNT = SLEEP_SOUNDS.length;
+const THEME_COUNT = THEME_LIST.length;
+
+const MISSION_META = {
+  math: {
+    category: 'mental',
+    short: 'Math',
+    tag: 'Mental',
+    tiers: 'Easy · Med · Hard',
+    detail: 'Solve quick arithmetic problems before your alarm silences — forces your brain out of groggy autopilot.',
   },
-  {
-    num: '02',
-    tag: 'MISSIONS',
-    title: '6 Anti-Snooze Challenges',
-    desc: 'Math, Memory sequences, Phone Shake, QR scan, NFC tag tap, and Barcode verification — built to actually wake your brain up.',
-    icon: 'flash',
-    color: '#F0B262',
-    metric: '6 Wake Modes',
+  memory: {
+    category: 'mental',
+    short: 'Memory',
+    tag: 'Mental',
+    tiers: '4–8 Color Tiles',
+    detail: 'Watch a growing color sequence and tap it back in order to prove genuine morning focus.',
   },
-  {
-    num: '03',
-    tag: 'DAILY SUITE',
-    title: 'Sleep, Focus & Weather',
-    desc: '90-minute sleep cycles, 10 offline ambient sounds, Pomodoro focus timers, Wake-Up Score, and free keyless Open-Meteo weather.',
-    icon: 'moon',
-    color: '#4CC39B',
-    metric: 'All-in-One Suite',
+  typing: {
+    category: 'mental',
+    short: 'Typing',
+    tag: 'Mental',
+    tiers: 'Easy · Med · Hard',
+    detail: 'Type an intentional morning phrase accurately with zero shortcuts to kick-start alertness.',
   },
+  shake: {
+    category: 'physical',
+    short: 'Shake',
+    tag: 'Physical',
+    tiers: 'Light · Med · Intense',
+    detail: 'Uses your phone motion sensor so you have to physically shake awake for the target duration.',
+  },
+  steps: {
+    category: 'physical',
+    short: 'Walk Steps',
+    tag: 'Physical',
+    tiers: '15 · 30 · 50 Steps',
+    detail: 'Tracks real movement out of bed so you cannot turn off the alarm while lying under the covers.',
+  },
+  photo: {
+    category: 'camera',
+    short: 'Photo Spot',
+    tag: 'Camera',
+    tiers: 'Real-World Proof',
+    detail: 'Snap a live photo of your sink, desk, or window to prove you actually stood up.',
+  },
+  qr_code: {
+    category: 'camera',
+    short: 'QR Code',
+    tag: 'Camera',
+    tiers: 'Scan Target',
+    detail: 'Print a QR code and place it across the room or bathroom — walk over and scan to dismiss.',
+  },
+  barcode: {
+    category: 'camera',
+    short: 'Barcode',
+    tag: 'Camera',
+    tiers: 'Product Scan',
+    detail: 'Scan your toothpaste, coffee tin, or shampoo barcode to lock in an automatic morning habit.',
+  },
+  nfc: {
+    category: 'physical',
+    short: 'NFC Tag',
+    tag: 'Hardware',
+    tiers: 'Physical Tap',
+    detail: 'Tap a real NFC tag taped by your mirror or kettle for instant, zero-excuse wake verification.',
+  },
+};
+
+const MISSIONS = CHALLENGE_TYPES.filter((c) => c.id !== 'none' && MISSION_META[c.id]).map((c) => ({
+  id: c.id,
+  name: c.name,
+  short: MISSION_META[c.id].short,
+  icon: c.icon.replace('-outline', ''),
+  color: c.color,
+  category: MISSION_META[c.id].category,
+  tag: MISSION_META[c.id].tag,
+  tiers: MISSION_META[c.id].tiers,
+  detail: MISSION_META[c.id].detail,
+}));
+
+const MISSION_COUNT = MISSIONS.length;
+
+const MISSION_TABS = [
+  { key: 'all', label: `All (${MISSION_COUNT})`, icon: 'apps' },
+  { key: 'mental', label: 'Mental', icon: 'bulb' },
+  { key: 'physical', label: 'Physical', icon: 'walk' },
+  { key: 'camera', label: 'Camera', icon: 'scan' },
+  { key: 'safeguards', label: 'Anti-Cheat', icon: 'shield-checkmark' },
+];
+
+const SAFEGUARDS = [
   {
-    num: '04',
-    tag: 'V1.0.0 LAUNCH',
-    title: 'Celestial Indigo Glass',
-    desc: 'MinuteClockContext (60× fewer renders), lazy frozen tabs, floating glass dock, 6 handcrafted themes, and PhonePe Indus APK.',
-    icon: 'rocket',
+    id: 'combo',
+    title: 'Combo Mission Chaining',
+    desc: 'Stack multiple missions back-to-back so a single easy task never lets you slip back to sleep.',
+    icon: 'layers',
     color: '#8B7EF8',
-    metric: '6 Glass Themes',
+  },
+  {
+    id: 'wakeup_check',
+    title: 'Wake-Up Check',
+    desc: 'Checks back in minutes after dismissal to confirm you stayed awake instead of crashing again.',
+    icon: 'checkmark-done-circle',
+    color: '#4CC39B',
+  },
+  {
+    id: 'power_up',
+    title: 'Sound Power-Up',
+    desc: 'Boosts alarm volume to max after a countdown so deep sleepers never sleep straight through a ring.',
+    icon: 'volume-high',
+    color: '#F59E0B',
+  },
+  {
+    id: 'anti_cheat',
+    title: 'Anti-Cheat Lock',
+    desc: 'Guards active ringing missions against quick exits or accidental bypasses while half-asleep.',
+    icon: 'lock-closed',
+    color: '#F43F5E',
+  },
+  {
+    id: 'emergency',
+    title: '3s Emergency Stop',
+    desc: 'Deliberate press-and-hold 3-second safety override whenever you genuinely need instant silence.',
+    icon: 'hand-left',
+    color: '#38BDF8',
   },
 ];
 
-const PILLARS = [
+const COMPARISON_ROWS = [
+  { label: 'Wake-Up Ads', mornix: '0 Ads', other: 'Pop-ups' },
+  { label: 'Subscriptions', mornix: 'None', other: 'Paywalled' },
+  { label: 'Offline Reliability', mornix: '100% Local', other: 'Cloud Tied' },
+  { label: `${MISSION_COUNT} Wake Missions`, mornix: 'All Free', other: 'Locked' },
+  { label: 'Alarm Scheduling', mornix: 'Native OS', other: 'Delayed' },
+  { label: '3s Emergency Stop', mornix: 'Included', other: 'Missing' },
+];
+
+const WHY_HIGHLIGHTS = [
   {
-    key: 'engine',
-    icon: 'shield-checkmark',
-    title: 'Exact Engine',
-    subtitle: 'OS Triggers',
-    badge: 'BOOT SAFE',
-    color: '#5B8DEF',
-    detail:
-      'Exact-alarm scheduling with wake lock, priority notification channels, and boot restore so you never miss a morning.',
+    title: 'Zero Subscription Trap',
+    desc: 'Every mission, sound, and theme is yours from day one — no surprise renewals.',
+    icon: 'sparkles',
+    color: '#6394FF',
   },
   {
-    key: 'challenges',
-    icon: 'calculator',
-    title: '6 Missions',
-    subtitle: 'Wake Proof',
-    badge: 'ADAPTIVE',
-    color: '#F0B262',
-    detail:
-      'Configurable difficulty levels across Math, Memory, Shake, QR Code, NFC Tag, and Barcode dismissal missions.',
-  },
-  {
-    key: 'privacy',
-    icon: 'lock-closed',
-    title: 'Offline-First',
-    subtitle: 'Zero Tracking',
-    badge: 'ON-DEVICE',
+    title: 'Zero Shady Wake-Up Ads',
+    desc: 'Never get ambushed by loud full-screen video ads when you just opened your eyes.',
+    icon: 'ban',
     color: '#4CC39B',
-    detail:
-      'Zero ads, zero forced accounts, zero cloud trackers. Your alarms, routines, and wake history live strictly on your device.',
   },
   {
-    key: 'speed',
-    icon: 'speedometer',
-    title: '60fps Glass',
-    subtitle: 'Minute Clock',
-    badge: 'GPU NATIVE',
-    color: '#8B7EF8',
-    detail:
-      'Isolated 1-second tickers, lazy frozen tabs, and GPU-accelerated animations keep every scroll and transition instant.',
+    title: 'Native Alarm Engine',
+    desc: 'Exact-alarm scheduling, wake locks, full-screen intent, and boot restore.',
+    icon: 'alarm',
+    color: '#F0B262',
+  },
+  {
+    title: 'Complete Privacy',
+    desc: 'No accounts, no ad SDKs, no trackers. Alarms and stats stay on your device.',
+    icon: 'shield-checkmark',
+    color: '#9A82FF',
+  },
+];
+
+const ECOSYSTEM = [
+  {
+    id: 'weather',
+    title: 'Live Weather & AQI',
+    desc: 'Keyless Open-Meteo local forecasts and air quality — zero API keys or tracking.',
+    icon: 'partly-sunny',
+    color: '#F59E0B',
+    badge: 'KEYLESS',
+    wide: true,
+  },
+  {
+    id: 'focus',
+    title: 'Pomodoro Studio',
+    desc: 'Clean distraction-free focus timers for deep study and work.',
+    icon: 'timer',
+    color: '#6394FF',
+    badge: 'FOCUS',
+  },
+  {
+    id: 'sleep',
+    title: 'Sleep & 90m Cycle Arc',
+    desc: `${SLEEP_SOUND_COUNT} offline ambient tracks paired with 90-minute cycle planning.`,
+    icon: 'moon',
+    color: '#9A82FF',
+    badge: `${SLEEP_SOUND_COUNT} TRACKS`,
+  },
+  {
+    id: 'nightstand',
+    title: 'OLED Nightstand',
+    desc: 'Calm low-glare bedside clock engineered for dark rooms.',
+    icon: 'bed',
+    color: '#4CC39B',
+    badge: 'LOW GLARE',
+  },
+  {
+    id: 'analytics',
+    title: 'Analytics & Streaks',
+    desc: 'Local wake-up score, morning streaks, and consistency history.',
+    icon: 'stats-chart',
+    color: '#EC4899',
+    badge: 'ON-DEVICE',
+  },
+  {
+    id: 'library',
+    title: `${ALARM_SOUND_COUNT} Tones · ${THEME_COUNT} Glass Themes`,
+    desc: 'Bundled alarm library including gentle chimes, sirens & silent vibration, plus custom audio import.',
+    icon: 'musical-notes',
+    color: '#38BDF8',
+    badge: 'CUSTOMIZE',
+    wide: true,
   },
 ];
 
 const HAPTIC_PADS = [
   { key: 'light', label: 'Light', icon: 'radio-button-on', color: '#60A5FA', level: 1 },
-  { key: 'medium', label: 'Tap', icon: 'finger-print', color: '#8B7EF8', level: 2 },
-  { key: 'heavy', label: 'Punch', icon: 'flash', color: '#5B8DEF', level: 3 },
+  { key: 'medium', label: 'Tap', icon: 'finger-print', color: '#9A82FF', level: 2 },
+  { key: 'heavy', label: 'Punch', icon: 'flash', color: '#6394FF', level: 3 },
   { key: 'success', label: 'Win', icon: 'checkmark-circle', color: '#4CC39B', level: 2 },
   { key: 'warning', label: 'Alert', icon: 'warning', color: '#F0B262', level: 3 },
 ];
@@ -124,9 +265,9 @@ const HAPTIC_PADS = [
 const TECH_STACK = [
   {
     id: 'rn',
-    name: 'React Native',
-    role: '0.88 Native UI',
-    note: 'Fabric native rendering with smooth 60fps gestures.',
+    name: 'React Native 0.88',
+    role: 'Fabric Native UI',
+    note: 'Smooth native views and hardware-accelerated gestures tuned for mid-range phones.',
     icon: 'logo-react',
     color: '#38BDF8',
   },
@@ -134,39 +275,39 @@ const TECH_STACK = [
     id: 'expo',
     name: 'Expo SDK 58',
     role: 'Android Runtime',
-    note: 'Native Android alarm & system hardware bridges.',
+    note: 'Direct native bridges for exact alarms, camera, haptics, sensors, and NFC.',
     icon: 'layers',
     color: '#A78BFA',
   },
   {
     id: 'router',
     name: 'Expo Router',
-    role: 'Typed Routes',
-    note: 'Instant file-based navigation with lazy screens.',
+    role: 'File-Based Routes',
+    note: 'Clean typed navigation with lazy tab screens for fast cold starts.',
     icon: 'git-branch',
-    color: '#5B8DEF',
+    color: '#6394FF',
   },
   {
     id: 'audio',
     name: 'Expo Audio',
-    role: '16 Alarm + 10 Sleep',
-    note: 'Offline sound engine with smooth fade-in support.',
+    role: `${ALARM_SOUND_COUNT} Alarm · ${SLEEP_SOUND_COUNT} Sleep`,
+    note: 'Offline sound engine with smooth volume ramp-up and custom ringtone import.',
     icon: 'musical-notes',
-    color: '#10B981',
+    color: '#4CC39B',
   },
   {
     id: 'weather',
     name: 'Open-Meteo',
     role: 'Keyless Weather',
-    note: 'Privacy-friendly local weather with zero API keys.',
-    icon: 'partly-sunny',
+    note: 'Privacy-friendly weather and AQI fetched without storing your location.',
+    icon: 'cloud',
     color: '#F59E0B',
   },
   {
     id: 'nfc',
     name: 'NFC & Camera',
-    role: 'QR / Tag / Barcode',
-    note: 'Physical wake verification using real-world tags.',
+    role: 'Hardware Proof',
+    note: 'Real-world QR, barcode, photo, and NFC tag scanning for physical wake-ups.',
     icon: 'scan',
     color: '#EC4899',
   },
@@ -174,85 +315,167 @@ const TECH_STACK = [
 
 const FEEDBACK_CATS = [
   { key: 'Bug Report', label: 'Bug', icon: 'bug', color: '#F06A7E' },
-  { key: 'UI / UX Polish', label: 'UI', icon: 'sparkles', color: '#8B7EF8' },
+  { key: 'UI / UX Polish', label: 'UI', icon: 'sparkles', color: '#9A82FF' },
   { key: 'Feature Idea', label: 'Idea', icon: 'bulb', color: '#F0B262' },
   { key: 'Performance', label: 'Speed', icon: 'speedometer', color: '#4CC39B' },
 ];
 
+/**
+ * Lightweight Apple Liquid Glass surface:
+ * Translucent fill + diagonal caustic sheen + specular top rim + optional soft aura.
+ * Zero nested BlurViews so mid-range Android devices stay silky smooth.
+ */
+function LiquidSurface({
+  children,
+  isLight,
+  accent,
+  tint,
+  radius = 24,
+  borderColor,
+  style,
+  contentStyle,
+  showAura = false,
+}) {
+  const baseFill = isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(17, 24, 42, 0.68)';
+  const stroke =
+    borderColor || (isLight ? 'rgba(15, 23, 42, 0.09)' : 'rgba(196, 218, 255, 0.16)');
+  const rim = isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(232, 242, 255, 0.34)';
+  const sheen = isLight
+    ? ['rgba(255,255,255,0.88)', 'rgba(255,255,255,0.36)', `${tint || accent}08`]
+    : ['rgba(220,234,255,0.12)', 'rgba(160,188,240,0.03)', 'rgba(8,12,24,0.02)'];
+
+  return (
+    <View
+      style={[
+        styles.glassOuter,
+        {
+          borderRadius: radius,
+          backgroundColor: baseFill,
+          borderColor: stroke,
+          shadowColor: isLight ? '#334155' : '#000000',
+          shadowOpacity: isLight ? 0.08 : 0.3,
+        },
+        style,
+      ]}
+    >
+      <LinearGradient
+        pointerEvents="none"
+        colors={sheen}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', rim, 'transparent']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.glassTopRim}
+      />
+      {showAura && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.glassAura,
+            {
+              backgroundColor: tint || accent,
+              opacity: isLight ? 0.08 : 0.15,
+            },
+          ]}
+        />
+      )}
+      <View style={contentStyle}>{children}</View>
+    </View>
+  );
+}
+
 export default function AboutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
-  const { theme, haptic, alarms, settings } = useAlarmStore();
+  const { theme, haptic, settings } = useAlarmStore();
+  const { t } = useTranslation();
 
-  const accent = theme.accent || '#5B8DEF';
+  const isLight = typeof theme.isDark === 'boolean' ? !theme.isDark : false;
+  const accent = theme.accent || '#6394FF';
+  const accentEnd = theme.accentGradEnd || theme.secondary || '#9A82FF';
   const secondary = theme.secondary || '#F0B262';
   const success = theme.success || '#4CC39B';
-  const totalAlarms = Array.isArray(alarms) ? alarms.length : 0;
 
-  const [activePillarKey, setActivePillarKey] = useState(PILLARS[0].key);
+  const pillSurface = isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.07)';
+  const subtleBorder = isLight ? 'rgba(15, 23, 42, 0.09)' : 'rgba(196, 218, 255, 0.14)';
+  const dividerColor = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(196, 218, 255, 0.12)';
+  const headerGlassFill = isLight ? 'rgba(255, 255, 255, 0.86)' : 'rgba(14, 20, 36, 0.82)';
+
+  const [missionTab, setMissionTab] = useState('all');
+  const [activeMissionId, setActiveMissionId] = useState(MISSIONS[0].id);
   const [activeTechId, setActiveTechId] = useState(TECH_STACK[0].id);
-  const [activeChapter, setActiveChapter] = useState(0);
   const [lastHaptic, setLastHaptic] = useState(null);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [feedbackCat, setFeedbackCat] = useState('Feature Idea');
   const [feedbackNote, setFeedbackNote] = useState('');
   const [inputFocused, setInputFocused] = useState(false);
 
-  const journeyRef = useRef(null);
+  const scrollRef = useRef(null);
+  const feedbackYRef = useRef(0);
   const easterEggCount = useRef(0);
 
-  // Native-driver animations
+  // Native-driver animations only
   const scrollY = useRef(new Animated.Value(0)).current;
-  const pulse = useRef(new Animated.Value(1)).current;
   const heroEnter = useRef(new Animated.Value(0)).current;
-  const spotlightAnim = useRef(new Animated.Value(1)).current;
+  const crestPulse = useRef(new Animated.Value(0)).current;
+  const missionAnim = useRef(new Animated.Value(1)).current;
   const techAnim = useRef(new Animated.Value(1)).current;
   const modalScale = useRef(new Animated.Value(0.92)).current;
 
   useEffect(() => {
     Animated.timing(heroEnter, {
       toValue: 1,
-      duration: 520,
+      duration: 480,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
 
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 0.28,
-          duration: 950,
-          easing: Easing.inOut(Easing.ease),
+        Animated.timing(crestPulse, {
+          toValue: 1,
+          duration: 2400,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 950,
-          easing: Easing.inOut(Easing.ease),
+        Animated.timing(crestPulse, {
+          toValue: 0,
+          duration: 2400,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
       ])
     );
     loop.start();
     return () => loop.stop();
-  }, [heroEnter, pulse]);
+  }, [crestPulse, heroEnter]);
 
   useEffect(() => {
     if (photoOpen) {
       modalScale.setValue(0.92);
       Animated.spring(modalScale, {
         toValue: 1,
-        tension: 90,
+        tension: 92,
         friction: 11,
         useNativeDriver: true,
       }).start();
     }
-  }, [photoOpen, modalScale]);
+  }, [modalScale, photoOpen]);
 
-  const activePillar = useMemo(
-    () => PILLARS.find((p) => p.key === activePillarKey) || PILLARS[0],
-    [activePillarKey]
+  const filteredMissions = useMemo(() => {
+    if (missionTab === 'all') return MISSIONS;
+    if (missionTab === 'safeguards') return [];
+    return MISSIONS.filter((m) => m.category === missionTab);
+  }, [missionTab]);
+
+  const activeMission = useMemo(
+    () => MISSIONS.find((m) => m.id === activeMissionId) || MISSIONS[0],
+    [activeMissionId]
   );
 
   const activeTech = useMemo(
@@ -260,33 +483,20 @@ export default function AboutScreen() {
     [activeTechId]
   );
 
-  const pillarRows = useMemo(() => [PILLARS.slice(0, 2), PILLARS.slice(2, 4)], []);
-
-  const chapterWidth = Math.min(286, Math.max(244, Math.round(screenWidth * 0.72)));
-  const chapterSnap = chapterWidth + 12;
-
-  const headerBackdropOpacity = scrollY.interpolate({
-    inputRange: [16, 84],
+  const headerOpacity = scrollY.interpolate({
+    inputRange: [0, 56],
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
 
-  const posterImageTranslateY = scrollY.interpolate({
-    inputRange: [-120, 0, 420],
-    outputRange: [-22, 0, 48],
-    extrapolate: 'clamp',
-  });
-
-  const posterImageScale = scrollY.interpolate({
-    inputRange: [-120, 0],
-    outputRange: [1.1, 1],
-    extrapolateRight: 'clamp',
-  });
-
-  const heroOpacity = heroEnter;
-  const heroTranslateY = heroEnter.interpolate({
+  const crestGlowScale = crestPulse.interpolate({
     inputRange: [0, 1],
-    outputRange: [14, 0],
+    outputRange: [1, 1.07],
+  });
+
+  const crestGlowOpacity = crestPulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [isLight ? 0.24 : 0.42, isLight ? 0.4 : 0.72],
   });
 
   const openUrl = useCallback(async (url) => {
@@ -301,30 +511,59 @@ export default function AboutScreen() {
     haptic('medium');
     try {
       await Share.share({
-        message: `Check out Mornix v${APP_VERSION} — fast, offline-first smart alarm clock for Android with 6 wake-up challenges, Pomodoro focus timer, 90-min sleep cycles & zero ads.`,
+        message: `Mornix v${APP_VERSION} — Wake Up Smarter. Zero Ads. Forever. Offline-first smart alarm with ${MISSION_COUNT} wake-up missions, ${ALARM_SOUND_COUNT} alarm tones, ${SLEEP_SOUND_COUNT} sleep sounds, Pomodoro focus & keyless weather. ${WEBSITE_URL}`,
       });
     } catch {
-      // cancelled
+      // user cancelled share sheet
     }
   }, [haptic]);
 
-  const handleSelectPillar = useCallback(
-    (key) => {
-      if (key === activePillarKey) {
-        haptic('light');
-        return;
-      }
+  const handleEmailSupport = useCallback(() => {
+    haptic('light');
+    const subject = encodeURIComponent(`Mornix v${APP_VERSION} — Hello`);
+    openUrl(`mailto:${SUPPORT_EMAIL}?subject=${subject}`);
+  }, [haptic, openUrl]);
+
+  const handleJumpFeedback = useCallback(() => {
+    haptic('light');
+    const targetY = Math.max(0, feedbackYRef.current - 96);
+    scrollRef.current?.scrollTo({ y: targetY, animated: true });
+  }, [haptic]);
+
+  const handleSelectMissionTab = useCallback(
+    (tabKey) => {
       haptic('light');
-      setActivePillarKey(key);
-      spotlightAnim.setValue(0.35);
-      Animated.spring(spotlightAnim, {
+      setMissionTab(tabKey);
+      if (tabKey !== 'all' && tabKey !== 'safeguards') {
+        const firstInTab = MISSIONS.find((m) => m.category === tabKey);
+        if (firstInTab) {
+          setActiveMissionId(firstInTab.id);
+        }
+      }
+      missionAnim.setValue(0.4);
+      Animated.timing(missionAnim, {
+        toValue: 1,
+        duration: 220,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    },
+    [haptic, missionAnim]
+  );
+
+  const handleSelectMission = useCallback(
+    (id) => {
+      haptic('light');
+      setActiveMissionId(id);
+      missionAnim.setValue(0.45);
+      Animated.spring(missionAnim, {
         toValue: 1,
         tension: 120,
         friction: 14,
         useNativeDriver: true,
       }).start();
     },
-    [activePillarKey, haptic, spotlightAnim]
+    [haptic, missionAnim]
   );
 
   const handleSelectTech = useCallback(
@@ -335,10 +574,10 @@ export default function AboutScreen() {
       }
       haptic('light');
       setActiveTechId(id);
-      techAnim.setValue(0.4);
+      techAnim.setValue(0.45);
       Animated.timing(techAnim, {
         toValue: 1,
-        duration: 210,
+        duration: 200,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }).start();
@@ -359,77 +598,98 @@ export default function AboutScreen() {
     const trimmed = feedbackNote.trim();
     const subject = encodeURIComponent(`Mornix v${APP_VERSION}: [${feedbackCat}]`);
     const body = encodeURIComponent(
-      `Hi Arnav,\n\nCategory: ${feedbackCat}\nApp: Mornix v${APP_VERSION} (Build ${BUILD_NUM})\nPlatform: ${Platform.OS.toUpperCase()} ${Platform.Version}\nTheme: ${settings?.themeId || 'default'}\n\nDetails:\n${trimmed || '[Write your message here]'}\n`
+      `Hi Arnav,\n\nCategory: ${feedbackCat}\nApp: Mornix v${APP_VERSION} (Build ${BUILD_NUM})\nPlatform: ${Platform.OS.toUpperCase()} ${Platform.Version}\nTheme: ${settings?.themeId || 'obsidian'}\n\nDetails:\n${trimmed || '[Write your message here]'}\n`
     );
     openUrl(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`);
     showToast('Opening email app…', 'success', 2000);
   }, [feedbackCat, feedbackNote, haptic, openUrl, settings?.themeId]);
-
-  const handleChapterScroll = useCallback(
-    (e) => {
-      const offsetX = e.nativeEvent.contentOffset.x;
-      const idx = Math.max(0, Math.min(JOURNEY.length - 1, Math.round(offsetX / chapterSnap)));
-      if (idx !== activeChapter) setActiveChapter(idx);
-    },
-    [activeChapter, chapterSnap]
-  );
-
-  const jumpToChapter = useCallback(
-    (idx) => {
-      haptic('light');
-      setActiveChapter(idx);
-      journeyRef.current?.scrollTo({ x: idx * chapterSnap, animated: true });
-    },
-    [chapterSnap, haptic]
-  );
 
   const handleSignatureTap = useCallback(() => {
     easterEggCount.current += 1;
     if (easterEggCount.current >= 5) {
       easterEggCount.current = 0;
       haptic('success');
-      showToast('60fps OLED Certified · Built with obsession', 'success', 2600);
+      showToast('Zero Ads. Zero Trackers. Built with care.', 'success', 2500);
     } else {
       haptic('light');
     }
   }, [haptic]);
 
-  const kpiItems = useMemo(
+  const pledgeItems = useMemo(
     () => [
-      { value: '6', label: 'MISSIONS', color: accent, icon: 'flash' },
-      { value: '26', label: 'SOUNDS', color: secondary, icon: 'musical-notes' },
-      { value: '0', label: 'ADS', color: success, icon: 'shield-checkmark' },
-      { value: String(totalAlarms), label: 'ALARMS', color: theme.text, icon: 'alarm' },
+      { key: 'zeroAds', value: t('about.zeroAds'), sub: 'Zero pop-ups', icon: 'shield-checkmark', color: success },
+      { key: 'offlineFirst', value: t('about.offlineFirst'), sub: '100% local', icon: 'cloud-offline', color: accent },
+      { key: 'freeForever', value: t('about.freeForever'), sub: 'No paywall', icon: 'infinite', color: secondary },
     ],
-    [accent, secondary, success, theme.text, totalAlarms]
+    [accent, secondary, success, t]
   );
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      {/* Lightweight ambient caustic light wash */}
       <LinearGradient
         pointerEvents="none"
-        colors={[`${accent}2A`, `${secondary}14`, 'transparent']}
-        start={{ x: 0.15, y: 0 }}
-        end={{ x: 0.85, y: 1 }}
-        style={styles.topAura}
+        colors={[`${accent}${isLight ? '1C' : '30'}`, `${accentEnd}${isLight ? '12' : '1E'}`, 'transparent']}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 0.85 }}
+        style={styles.topCaustic}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.orbLeft,
+          { backgroundColor: accent, opacity: isLight ? 0.08 : 0.14 },
+        ]}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.orbRight,
+          { backgroundColor: accentEnd, opacity: isLight ? 0.07 : 0.13 },
+        ]}
       />
 
-      {/* Sticky Glass Header */}
-      <View style={[styles.headerWrap, { paddingTop: Math.max(insets.top, 12) + 6 }]}>
-        <Animated.View
-          pointerEvents="none"
+      {/* Floating Liquid Glass Header Bar */}
+      <View
+        style={[
+          styles.floatingHeaderOuter,
+          { paddingTop: Math.max(insets.top, 10) + 6 },
+        ]}
+      >
+        <View
           style={[
-            StyleSheet.absoluteFill,
-            styles.headerBackdrop,
+            styles.floatingHeaderPill,
             {
-              backgroundColor: theme.bg,
-              borderBottomColor: theme.cardBorder,
-              opacity: headerBackdropOpacity,
+              backgroundColor: headerGlassFill,
+              borderColor: isLight ? 'rgba(15,23,42,0.09)' : 'rgba(220,234,255,0.2)',
+              shadowColor: isLight ? '#1E293B' : '#000000',
+              shadowOpacity: isLight ? 0.09 : 0.36,
             },
           ]}
-        />
+        >
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                borderRadius: 999,
+                opacity: headerOpacity,
+                backgroundColor: isLight ? 'rgba(255,255,255,0.4)' : `${accent}12`,
+              },
+            ]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={[
+              'transparent',
+              isLight ? 'rgba(255,255,255,0.95)' : 'rgba(232,242,255,0.4)',
+              'transparent',
+            ]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.headerTopRim}
+          />
 
-        <View style={styles.header}>
           <Pressable
             onPress={() => {
               haptic('light');
@@ -438,46 +698,50 @@ export default function AboutScreen() {
             }}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('common.back')}
             style={({ pressed }) => [
-              styles.headerBtn,
+              styles.headerCircleBtn,
               {
-                backgroundColor: theme.card,
-                borderColor: theme.cardBorder,
+                backgroundColor: pillSurface,
+                borderColor: subtleBorder,
                 opacity: pressed ? 0.65 : 1,
-                transform: [{ scale: pressed ? 0.94 : 1 }],
+                transform: [{ scale: pressed ? 0.92 : 1 }],
               },
             ]}
           >
-            <Ionicons name="chevron-back" size={20} color={theme.text} />
+            <Ionicons name="chevron-back" size={19} color={theme.text} />
           </Pressable>
 
           <View style={styles.headerCenter}>
             <View style={styles.headerTitleRow}>
-              <Image source={APP_ICON} style={styles.headerLogo} resizeMode="cover" />
-              <Text style={[styles.headerTitle, { color: theme.text }]}>About Mornix</Text>
+              <Text style={[styles.headerTitle, { color: theme.text }]}>{t('about.header')}</Text>
+              <View
+                style={[
+                  styles.headerVerChip,
+                  { backgroundColor: `${accent}20`, borderColor: `${accent}44` },
+                ]}
+              >
+                <Text style={[styles.headerVerText, { color: accent }]}>v{APP_VERSION}</Text>
+              </View>
             </View>
-            <Text style={[styles.headerSub, { color: theme.textMuted }]}>
-              v{APP_VERSION} · Build {BUILD_NUM}
-            </Text>
           </View>
 
           <Pressable
             onPress={handleShare}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Share Mornix"
+            accessibilityLabel={t('about.shareApp')}
             style={({ pressed }) => [
-              styles.headerBtn,
+              styles.headerCircleBtn,
               {
-                backgroundColor: theme.card,
-                borderColor: theme.cardBorder,
+                backgroundColor: pillSurface,
+                borderColor: subtleBorder,
                 opacity: pressed ? 0.65 : 1,
-                transform: [{ scale: pressed ? 0.94 : 1 }],
+                transform: [{ scale: pressed ? 0.92 : 1 }],
               },
             ]}
           >
-            <Ionicons name="share-social" size={17} color={accent} />
+            <Ionicons name="share-outline" size={18} color={accent} />
           </Pressable>
         </View>
       </View>
@@ -487,9 +751,13 @@ export default function AboutScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Animated.ScrollView
+          ref={scrollRef}
           contentContainerStyle={[
-            styles.content,
-            { paddingBottom: Math.max(insets.bottom, 20) + 42 },
+            styles.scrollContent,
+            {
+              paddingTop: Math.max(insets.top, 10) + 74,
+              paddingBottom: Math.max(insets.bottom, 20) + 38,
+            },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -499,634 +767,841 @@ export default function AboutScreen() {
             { useNativeDriver: true }
           )}
         >
-          {/* ── Full-Bleed Editorial Creator Poster Hero ── */}
+          {/* ── 1. Flagship Hero Crest Card ── */}
           <Animated.View
             style={{
-              opacity: heroOpacity,
-              transform: [{ translateY: heroTranslateY }],
+              opacity: heroEnter,
+              transform: [
+                {
+                  translateY: heroEnter.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [16, 0],
+                  }),
+                },
+              ],
             }}
           >
-            <Pressable
-              onPress={() => {
-                haptic('medium');
-                setPhotoOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="View Arnav Khari full portrait"
-              style={({ pressed }) => [
-                styles.posterCard,
-                {
-                  borderColor: `${accent}58`,
-                  shadowColor: accent,
-                  transform: [{ scale: pressed ? 0.988 : 1 }],
-                },
-              ]}
+            <LiquidSurface
+              isLight={isLight}
+              accent={accent}
+              tint={accentEnd}
+              radius={32}
+              borderColor={isLight ? `${accent}2C` : 'rgba(210, 228, 255, 0.24)'}
+              contentStyle={styles.heroInner}
+              showAura
             >
-              <Animated.Image
-                source={DEV_PHOTO}
-                style={[
-                  styles.posterImg,
-                  {
-                    transform: [
-                      { translateY: posterImageTranslateY },
-                      { scale: posterImageScale },
-                    ],
-                  },
-                ]}
-                resizeMode="cover"
-              />
-
-              {/* Subtle Top Vignette for Badge Contrast */}
               <LinearGradient
                 pointerEvents="none"
-                colors={['rgba(4,7,19,0.58)', 'transparent']}
-                style={styles.posterTopVignette}
-              />
-
-              {/* Glowing Sunrise Top Strip */}
-              <LinearGradient
-                colors={[accent, secondary]}
+                colors={[`${accent}${isLight ? '12' : '22'}`, 'transparent', `${secondary}${isLight ? '0C' : '16'}`]}
                 start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.posterTopStrip}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
               />
 
-              {/* Top Floating Glass Bar */}
-              <View style={styles.posterTopBar}>
-                <View style={styles.posterBrandPill}>
-                  <Image source={APP_ICON} style={styles.posterBrandIcon} resizeMode="cover" />
-                  <Text style={styles.posterBrandText}>MORNIX</Text>
-                </View>
-
-                <View style={styles.activeDevPill}>
-                  <Animated.View style={[styles.activeDevDot, { opacity: pulse }]} />
-                  <Text style={styles.activeDevText}>ACTIVE DEV</Text>
+              {/* Glowing concentric glass icon crest */}
+              <View style={styles.crestStage}>
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.crestGlowRing,
+                    {
+                      borderColor: accent,
+                      backgroundColor: `${accent}26`,
+                      opacity: crestGlowOpacity,
+                      transform: [{ scale: crestGlowScale }],
+                    },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.crestGlassFrame,
+                    {
+                      borderColor: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(232,242,255,0.34)',
+                      backgroundColor: isLight ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.08)',
+                    },
+                  ]}
+                >
+                  <Image source={APP_ICON} style={styles.crestIcon} resizeMode="cover" />
                 </View>
               </View>
 
-              {/* Bottom Cinematic Scrim & Poster Copy */}
-              <LinearGradient
-                colors={['transparent', 'rgba(4,7,19,0.74)', 'rgba(4,7,19,0.98)']}
-                locations={[0.16, 0.54, 1]}
-                style={styles.posterScrim}
-              >
-                <View style={styles.posterCopyTop}>
-                  <View style={styles.posterEyebrowPill}>
-                    <Text style={styles.posterEyebrow}>CREATOR & ARCHITECT</Text>
-                  </View>
-                  <View style={styles.expandChip}>
-                    <Ionicons name="expand" size={11} color="#FFFFFF" />
-                    <Text style={styles.expandChipText}>Portrait</Text>
-                  </View>
+              {/* Version & Build Badge */}
+              <View style={styles.heroBadgeRow}>
+                <View
+                  style={[
+                    styles.heroVersionPill,
+                    {
+                      backgroundColor: isLight ? 'rgba(79,115,223,0.1)' : 'rgba(255,255,255,0.09)',
+                      borderColor: isLight ? `${accent}36` : 'rgba(220,234,255,0.22)',
+                    },
+                  ]}
+                >
+                  <View style={[styles.liveDot, { backgroundColor: success }]} />
+                  <Text style={[styles.heroVersionText, { color: theme.text }]}>
+                    v{APP_VERSION} · Build {BUILD_NUM}
+                  </Text>
                 </View>
+              </View>
 
-                <Text style={styles.posterName}>Arnav Khari</Text>
-                <Text style={styles.posterBio}>
-                  Built Mornix from scratch so waking up feels razor-fast, pure OLED, and 100% ad-free.
-                </Text>
+              <Text style={[styles.heroTitle, { color: theme.text }]}>Mornix</Text>
+              <Text style={[styles.heroTagline, { color: accent }]}>
+                {t('about.tagline')}
+              </Text>
+              <Text style={[styles.heroDesc, { color: theme.textSecondary }]}>
+                An offline-first smart alarm crafted for deep sleepers, calm mornings, and total privacy on your device.
+              </Text>
 
-                <View style={styles.posterActions}>
-                  <Pressable
-                    onPress={(e) => {
-                      e?.stopPropagation?.();
-                      haptic('light');
-                      openUrl(`mailto:${SUPPORT_EMAIL}?subject=Mornix%20v${APP_VERSION}%20Feedback`);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Email Arnav"
-                    style={({ pressed }) => [
-                      styles.posterPrimaryBtn,
-                      { opacity: pressed ? 0.86 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
-                    ]}
+              {/* Quick-Action Liquid Glass Pill Row */}
+              <View style={styles.quickActionRow}>
+                <Pressable
+                  onPress={() => {
+                    haptic('light');
+                    openUrl(WEBSITE_URL);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('about.website')}
+                  style={({ pressed }) => [
+                    styles.quickPrimaryPill,
+                    {
+                      opacity: pressed ? 0.86 : 1,
+                      transform: [{ scale: pressed ? 0.96 : 1 }],
+                    },
+                  ]}
+                >
+                  <LinearGradient
+                    colors={[accent, accentEnd]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.quickPrimaryFill}
                   >
-                    <LinearGradient
-                      colors={[accent, secondary]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={styles.posterPrimaryFill}
-                    >
-                      <Ionicons name="mail" size={15} color="#FFFFFF" />
-                      <Text style={styles.posterPrimaryText}>Email Arnav</Text>
-                    </LinearGradient>
-                  </Pressable>
+                    <Ionicons name="globe-outline" size={14} color="#FFFFFF" />
+                    <Text style={styles.quickPrimaryText} numberOfLines={1}>{t('about.website')}</Text>
+                  </LinearGradient>
+                </Pressable>
 
-                  <Pressable
-                    onPress={(e) => {
-                      e?.stopPropagation?.();
-                      handleShare();
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Share app"
-                    style={({ pressed }) => [
-                      styles.posterGlassBtn,
-                      { opacity: pressed ? 0.72 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] },
-                    ]}
-                  >
-                    <Ionicons name="share-outline" size={15} color="#FFFFFF" />
-                    <Text style={styles.posterGlassText}>Share</Text>
-                  </Pressable>
+                <Pressable
+                  onPress={handleEmailSupport}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('about.copyEmail')}
+                  style={({ pressed }) => [
+                    styles.quickGlassPill,
+                    {
+                      backgroundColor: pillSurface,
+                      borderColor: subtleBorder,
+                      opacity: pressed ? 0.72 : 1,
+                      transform: [{ scale: pressed ? 0.96 : 1 }],
+                    },
+                  ]}
+                >
+                  <Ionicons name="mail-outline" size={14} color={theme.text} />
+                  <Text style={[styles.quickGlassText, { color: theme.text }]} numberOfLines={1}>Email</Text>
+                </Pressable>
 
-                  <Pressable
-                    onPress={(e) => {
-                      e?.stopPropagation?.();
-                      haptic('success');
-                      showToast(
-                        `Mornix v${APP_VERSION} (Build ${BUILD_NUM}) · ${Platform.OS.toUpperCase()}`,
-                        'success',
-                        2400
-                      );
-                    }}
-                    style={({ pressed }) => [
-                      styles.posterSquareBtn,
-                      { opacity: pressed ? 0.72 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Show build info"
-                  >
-                    <Ionicons name="code-slash" size={16} color="#FFFFFF" />
-                  </Pressable>
-                </View>
-              </LinearGradient>
-            </Pressable>
+                <Pressable
+                  onPress={handleShare}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('about.shareApp')}
+                  style={({ pressed }) => [
+                    styles.quickGlassPill,
+                    {
+                      backgroundColor: pillSurface,
+                      borderColor: subtleBorder,
+                      opacity: pressed ? 0.72 : 1,
+                      transform: [{ scale: pressed ? 0.96 : 1 }],
+                    },
+                  ]}
+                >
+                  <Ionicons name="share-social-outline" size={14} color={theme.text} />
+                  <Text style={[styles.quickGlassText, { color: theme.text }]} numberOfLines={1}>{t('about.shareApp')}</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={handleJumpFeedback}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('about.feedbackTitle')}
+                  style={({ pressed }) => [
+                    styles.quickIconPill,
+                    {
+                      backgroundColor: `${secondary}18`,
+                      borderColor: `${secondary}44`,
+                      opacity: pressed ? 0.72 : 1,
+                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                    },
+                  ]}
+                >
+                  <Ionicons name="chatbubble-ellipses-outline" size={15} color={secondary} />
+                </Pressable>
+              </View>
+            </LiquidSurface>
           </Animated.View>
 
-          {/* ── Monumental KPI Strip ── */}
-          <View
-            style={[
-              styles.kpiStrip,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-            ]}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={[`${accent}18`, 'transparent', `${secondary}14`]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            {kpiItems.map((item, idx) => (
-              <React.Fragment key={item.label}>
-                {idx > 0 && (
-                  <View style={[styles.kpiDiv, { backgroundColor: theme.cardBorder }]} />
-                )}
-                <View style={styles.kpiItem}>
-                  <Ionicons
-                    name={item.icon}
-                    size={12}
-                    color={item.color}
-                    style={styles.kpiIcon}
-                  />
-                  <Text style={[styles.kpiVal, { color: item.color }]}>{item.value}</Text>
-                  <Text style={[styles.kpiLbl, { color: theme.textMuted }]}>{item.label}</Text>
+          {/* ── 2. 3-Column Pledge Strip ── */}
+          <View style={styles.pledgeRow}>
+            {pledgeItems.map((item) => (
+              <LiquidSurface
+                key={item.key}
+                isLight={isLight}
+                accent={item.color}
+                tint={item.color}
+                radius={22}
+                borderColor={`${item.color}${isLight ? '32' : '42'}`}
+                style={styles.flex}
+                contentStyle={styles.pledgeInner}
+                showAura
+              >
+                <View
+                  style={[
+                    styles.pledgeIconWrap,
+                    {
+                      backgroundColor: `${item.color}${isLight ? '18' : '22'}`,
+                      borderColor: `${item.color}44`,
+                    },
+                  ]}
+                >
+                  <Ionicons name={item.icon} size={14} color={item.color} />
                 </View>
-              </React.Fragment>
+                <Text
+                  style={[styles.pledgeValue, { color: theme.text, fontSize: 13.5, textAlign: 'center' }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {item.value}
+                </Text>
+                <Text style={[styles.pledgeSub, { color: theme.textMuted }]}>{item.sub}</Text>
+              </LiquidSurface>
             ))}
           </View>
 
-          {/* ── Swipeable Journey Chapter Carousel ── */}
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>THE MORNIX JOURNEY</Text>
-            <Text style={[styles.sectionHint, { color: accent }]}>
-              {String(activeChapter + 1).padStart(2, '0')} / {String(JOURNEY.length).padStart(2, '0')}
+          {/* ── 3. Why Mornix Beats Ad-Heavy Alarms ── */}
+          <View style={styles.sectionHead}>
+            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+              {t('about.whyMornix').toUpperCase()}
             </Text>
+            <Text style={[styles.sectionMeta, { color: success }]}>NO COMPROMISES</Text>
           </View>
 
-          <View>
+          <LiquidSurface
+            isLight={isLight}
+            accent={accent}
+            tint={success}
+            radius={26}
+            contentStyle={styles.compareCardInner}
+            showAura
+          >
+            <Text style={[styles.cardTitle, { color: theme.text }]}>
+              Built to wake you up — not monetize your grogginess
+            </Text>
+
+            {/* Side-by-side glass table */}
+            <View
+              style={[
+                styles.compareTable,
+                {
+                  backgroundColor: isLight ? 'rgba(15,23,42,0.03)' : 'rgba(6,10,22,0.44)',
+                  borderColor: subtleBorder,
+                },
+              ]}
+            >
+              {/* Column header */}
+              <View style={[styles.compareHeaderRow, { borderBottomColor: dividerColor }]}>
+                <Text style={[styles.compareColLabel, styles.compareFlexLabel, { color: theme.textMuted }]}>
+                  FEATURE
+                </Text>
+                <View
+                  style={[
+                    styles.compareMornixHead,
+                    { backgroundColor: `${accent}20`, borderColor: `${accent}44` },
+                  ]}
+                >
+                  <Text style={[styles.compareMornixHeadText, { color: accent }]}>MORNIX</Text>
+                </View>
+                <Text style={[styles.compareOtherHead, { color: theme.textMuted }]}>OTHERS</Text>
+              </View>
+
+              {COMPARISON_ROWS.map((row, idx) => (
+                <View
+                  key={row.label}
+                  style={[
+                    styles.compareRow,
+                    idx < COMPARISON_ROWS.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: dividerColor,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.compareFeature,
+                      styles.compareFlexLabel,
+                      { color: theme.text },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {row.label}
+                  </Text>
+                  <View
+                    style={[
+                      styles.compareMornixCell,
+                      { backgroundColor: `${success}${isLight ? '12' : '16'}` },
+                    ]}
+                  >
+                    <Ionicons name="checkmark-circle" size={13} color={success} />
+                    <Text
+                      style={[styles.compareMornixVal, { color: theme.text }]}
+                      numberOfLines={1}
+                    >
+                      {row.mornix}
+                    </Text>
+                  </View>
+                  <View style={styles.compareOtherCell}>
+                    <Ionicons name="close-circle-outline" size={13} color={theme.danger || '#F06A7E'} />
+                    <Text
+                      style={[styles.compareOtherVal, { color: theme.textMuted }]}
+                      numberOfLines={1}
+                    >
+                      {row.other}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            {/* 4 Key Glass Highlights */}
+            <View style={styles.whyGrid}>
+              {WHY_HIGHLIGHTS.map((item) => (
+                <View
+                  key={item.title}
+                  style={[
+                    styles.whyTile,
+                    {
+                      backgroundColor: pillSurface,
+                      borderColor: `${item.color}${isLight ? '28' : '32'}`,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.whyIconBox,
+                      { backgroundColor: `${item.color}20`, borderColor: `${item.color}42` },
+                    ]}
+                  >
+                    <Ionicons name={item.icon} size={15} color={item.color} />
+                  </View>
+                  <Text style={[styles.whyTitle, { color: theme.text }]}>{item.title}</Text>
+                  <Text style={[styles.whyDesc, { color: theme.textSecondary }]}>{item.desc}</Text>
+                </View>
+              ))}
+            </View>
+          </LiquidSurface>
+
+          {/* ── 4. 9 Wake-Up Missions Showcase ── */}
+          <View style={styles.sectionHead}>
+            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+              {t('about.missionsTitle').toUpperCase()}
+            </Text>
+            <Text style={[styles.sectionMeta, { color: accent }]}>TAP TO EXPLORE</Text>
+          </View>
+
+          <LiquidSurface
+            isLight={isLight}
+            accent={activeMission.color}
+            tint={accentEnd}
+            radius={26}
+            contentStyle={styles.missionsCardInner}
+            showAura
+          >
+            {/* Filter Category Capsule Tabs */}
             <ScrollView
-              ref={journeyRef}
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.carouselContent}
-              snapToInterval={chapterSnap}
-              snapToAlignment="start"
-              decelerationRate="fast"
-              scrollEventThrottle={16}
-              onScroll={handleChapterScroll}
+              contentContainerStyle={styles.missionTabsRow}
             >
-              {JOURNEY.map((ch, idx) => {
-                const isFocused = idx === activeChapter;
+              {MISSION_TABS.map((tab) => {
+                const selected = missionTab === tab.key;
                 return (
-                  <View
-                    key={ch.num}
-                    style={[
-                      styles.chapterCard,
+                  <Pressable
+                    key={tab.key}
+                    onPress={() => handleSelectMissionTab(tab.key)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [
+                      styles.missionTabPill,
                       {
-                        width: chapterWidth,
-                        backgroundColor: theme.card,
-                        borderColor: isFocused ? `${ch.color}70` : `${ch.color}36`,
+                        backgroundColor: selected
+                          ? isLight
+                            ? accent
+                            : `${accent}2C`
+                          : pillSurface,
+                        borderColor: selected ? accent : subtleBorder,
+                        opacity: pressed ? 0.76 : 1,
+                        transform: [{ scale: pressed ? 0.96 : 1 }],
                       },
                     ]}
                   >
-                    <LinearGradient
-                      pointerEvents="none"
-                      colors={[`${ch.color}${isFocused ? '2A' : '18'}`, 'transparent']}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={StyleSheet.absoluteFill}
+                    <Ionicons
+                      name={tab.icon}
+                      size={12}
+                      color={selected ? (isLight ? '#FFFFFF' : accent) : theme.textSecondary}
                     />
-                    <LinearGradient
-                      colors={[ch.color, `${ch.color}1A`]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={styles.chapterTopBar}
-                    />
-                    <Text style={[styles.chapterWatermark, { color: ch.color }]}>{ch.num}</Text>
-
-                    <View style={styles.chapterHeadRow}>
-                      <View
-                        style={[
-                          styles.chapterIcon,
-                          { backgroundColor: `${ch.color}24`, borderColor: `${ch.color}55` },
-                        ]}
-                      >
-                        <Ionicons name={ch.icon} size={18} color={ch.color} />
-                      </View>
-                      <View
-                        style={[
-                          styles.chapterTag,
-                          { backgroundColor: `${ch.color}1E`, borderColor: `${ch.color}48` },
-                        ]}
-                      >
-                        <Text style={[styles.chapterTagText, { color: ch.color }]}>{ch.tag}</Text>
-                      </View>
-                    </View>
-
-                    <Text style={[styles.chapterTitle, { color: theme.text }]}>{ch.title}</Text>
-                    <Text style={[styles.chapterDesc, { color: theme.textSecondary }]}>
-                      {ch.desc}
+                    <Text
+                      style={[
+                        styles.missionTabText,
+                        { color: selected ? (isLight ? '#FFFFFF' : theme.text) : theme.textSecondary },
+                      ]}
+                    >
+                      {tab.key === 'all' ? `${t('common.all')} (${MISSION_COUNT})` : tab.label}
                     </Text>
-
-                    <View style={[styles.chapterFooter, { borderTopColor: `${ch.color}26` }]}>
-                      <View style={[styles.chapterDot, { backgroundColor: ch.color }]} />
-                      <Text style={[styles.chapterMetric, { color: ch.color }]}>{ch.metric}</Text>
-                    </View>
-                  </View>
+                  </Pressable>
                 );
               })}
             </ScrollView>
 
-            {/* Interactive Carousel Indicators */}
-            <View style={styles.carouselDots}>
-              {JOURNEY.map((ch, idx) => {
-                const active = idx === activeChapter;
-                return (
-                  <Pressable
-                    key={ch.num}
-                    onPress={() => jumpToChapter(idx)}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Jump to chapter ${idx + 1}: ${ch.title}`}
+            {missionTab !== 'safeguards' ? (
+              <Animated.View style={{ opacity: missionAnim, gap: 12 }}>
+                {/* Mission Glass Pill Grid */}
+                <View style={styles.missionGrid}>
+                  {filteredMissions.map((m) => {
+                    const active = m.id === activeMission.id;
+                    return (
+                      <Pressable
+                        key={m.id}
+                        onPress={() => handleSelectMission(m.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={({ pressed }) => [
+                          styles.missionPill,
+                          {
+                            backgroundColor: active ? `${m.color}${isLight ? '1A' : '26'}` : pillSurface,
+                            borderColor: active ? m.color : subtleBorder,
+                            opacity: pressed ? 0.78 : 1,
+                            transform: [{ scale: pressed ? 0.95 : 1 }],
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.missionPillIcon,
+                            { backgroundColor: `${m.color}${active ? '2E' : '1C'}` },
+                          ]}
+                        >
+                          <Ionicons name={m.icon} size={14} color={m.color} />
+                        </View>
+                        <Text
+                          style={[
+                            styles.missionPillLabel,
+                            { color: active ? theme.text : theme.textSecondary },
+                          ]}
+                        >
+                          {t(`missions.${m.id}`, m.short)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {/* Active Mission Spotlight */}
+                <View
+                  style={[
+                    styles.missionSpotlight,
+                    {
+                      backgroundColor: isLight ? `${activeMission.color}10` : `${activeMission.color}14`,
+                      borderColor: `${activeMission.color}${isLight ? '38' : '4A'}`,
+                    },
+                  ]}
+                >
+                  <View
                     style={[
-                      styles.carouselDot,
+                      styles.spotlightBadgeIcon,
                       {
-                        width: active ? 22 : 7,
-                        backgroundColor: active ? ch.color : `${theme.textMuted}55`,
+                        backgroundColor: `${activeMission.color}24`,
+                        borderColor: `${activeMission.color}50`,
                       },
                     ]}
-                  />
-                );
-              })}
-            </View>
-          </View>
+                  >
+                    <Ionicons name={activeMission.icon} size={18} color={activeMission.color} />
+                  </View>
+                  <View style={styles.flex}>
+                    <View style={styles.spotlightTitleRow}>
+                      <Text style={[styles.spotlightName, { color: theme.text }]}>
+                        {t(`missions.${activeMission.id}`, activeMission.name)}
+                      </Text>
+                      <View
+                        style={[
+                          styles.spotlightTierChip,
+                          { backgroundColor: `${activeMission.color}20`, borderColor: `${activeMission.color}42` },
+                        ]}
+                      >
+                        <Text style={[styles.spotlightTierText, { color: activeMission.color }]}>
+                          {activeMission.tiers}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.spotlightDetail, { color: theme.textSecondary }]}>
+                      {activeMission.detail}
+                    </Text>
+                  </View>
+                </View>
+              </Animated.View>
+            ) : (
+              <Animated.View style={{ opacity: missionAnim, gap: 8 }}>
+                {SAFEGUARDS.map((item) => (
+                  <View
+                    key={item.id}
+                    style={[
+                      styles.safeguardRow,
+                      {
+                        backgroundColor: pillSurface,
+                        borderColor: `${item.color}${isLight ? '2E' : '38'}`,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.safeguardIcon,
+                        { backgroundColor: `${item.color}20`, borderColor: `${item.color}44` },
+                      ]}
+                    >
+                      <Ionicons name={item.icon} size={15} color={item.color} />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={[styles.safeguardTitle, { color: theme.text }]}>{item.title}</Text>
+                      <Text style={[styles.safeguardDesc, { color: theme.textSecondary }]}>
+                        {item.desc}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </Animated.View>
+            )}
 
-          {/* ── Interactive Architecture Bento ── */}
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>HOW IT&apos;S BUILT</Text>
-            <Text style={[styles.sectionHint, { color: theme.textMuted }]}>Tap to inspect</Text>
-          </View>
-
-          <View style={styles.pillarsWrap}>
-            {pillarRows.map((row, rIdx) => (
-              <View key={rIdx} style={styles.pillarsRow}>
-                {row.map((p) => {
-                  const active = p.key === activePillarKey;
-                  return (
+            {/* Compact Safeguard Strip always visible below grid */}
+            {missionTab !== 'safeguards' && (
+              <View style={[styles.safeguardStrip, { borderTopColor: dividerColor }]}>
+                <Text style={[styles.safeguardStripLabel, { color: theme.textMuted }]}>
+                  PLUS BUILT-IN WAKE SAFEGUARDS
+                </Text>
+                <View style={styles.safeguardChipWrap}>
+                  {SAFEGUARDS.map((s) => (
                     <Pressable
-                      key={p.key}
-                      onPress={() => handleSelectPillar(p.key)}
+                      key={s.id}
+                      onPress={() => handleSelectMissionTab('safeguards')}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`Explore ${s.title}`}
                       style={({ pressed }) => [
-                        styles.pillarCard,
+                        styles.safeguardMiniChip,
                         {
-                          backgroundColor: active ? `${p.color}1C` : theme.card,
-                          borderColor: active ? p.color : theme.cardBorder,
-                          transform: [{ scale: pressed ? 0.97 : 1 }],
+                          backgroundColor: `${s.color}${isLight ? '12' : '18'}`,
+                          borderColor: `${s.color}${isLight ? '32' : '3E'}`,
+                          opacity: pressed ? 0.72 : 1,
                         },
                       ]}
                     >
-                      {active && (
-                        <LinearGradient
-                          pointerEvents="none"
-                          colors={[`${p.color}26`, 'transparent']}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={StyleSheet.absoluteFill}
-                        />
-                      )}
-                      <View style={styles.pillarTopRow}>
-                        <View
-                          style={[
-                            styles.pillarIcon,
-                            {
-                              backgroundColor: `${p.color}24`,
-                              borderColor: `${p.color}52`,
-                            },
-                          ]}
-                        >
-                          <Ionicons name={p.icon} size={18} color={p.color} />
-                        </View>
-                        <View
-                          style={[
-                            styles.pillarActiveDot,
-                            {
-                              backgroundColor: active ? p.color : 'transparent',
-                              borderColor: active ? p.color : `${theme.textMuted}40`,
-                            },
-                          ]}
-                        />
-                      </View>
-                      <Text style={[styles.pillarTitle, { color: theme.text }]}>{p.title}</Text>
-                      <Text style={[styles.pillarSub, { color: active ? p.color : theme.textMuted }]}>
-                        {p.subtitle}
+                      <Ionicons name={s.icon} size={11} color={s.color} />
+                      <Text style={[styles.safeguardMiniText, { color: theme.text }]}>
+                        {s.title}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
+          </LiquidSurface>
+
+          {/* ── 5. Smart Morning Ecosystem ── */}
+          <View style={styles.sectionHead}>
+            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+              {t('about.ecosystemTitle').toUpperCase()}
+            </Text>
+            <Text style={[styles.sectionMeta, { color: secondary }]}>ALL-IN-ONE</Text>
+          </View>
+
+          <View style={styles.ecoGrid}>
+            {ECOSYSTEM.map((item) => (
+              <LiquidSurface
+                key={item.id}
+                isLight={isLight}
+                accent={item.color}
+                tint={item.color}
+                radius={22}
+                borderColor={`${item.color}${isLight ? '28' : '34'}`}
+                style={item.wide ? styles.ecoCardWide : styles.ecoCardHalf}
+                contentStyle={styles.ecoCardInner}
+                showAura
+              >
+                <View style={styles.ecoTopRow}>
+                  <View
+                    style={[
+                      styles.ecoIcon,
+                      { backgroundColor: `${item.color}20`, borderColor: `${item.color}42` },
+                    ]}
+                  >
+                    <Ionicons name={item.icon} size={16} color={item.color} />
+                  </View>
+                  <View
+                    style={[
+                      styles.ecoBadge,
+                      { backgroundColor: `${item.color}18`, borderColor: `${item.color}38` },
+                    ]}
+                  >
+                    <Text style={[styles.ecoBadgeText, { color: item.color }]}>{item.badge}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.ecoTitle, { color: theme.text }]}>{item.title}</Text>
+                <Text style={[styles.ecoDesc, { color: theme.textSecondary }]}>{item.desc}</Text>
+              </LiquidSurface>
+            ))}
+          </View>
+
+          {/* ── 6. Creator & Philosophy Card ── */}
+          <View style={styles.sectionHead}>
+            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+              {t('about.creatorTitle').toUpperCase()}
+            </Text>
+            <Text style={[styles.sectionMeta, { color: theme.textMuted }]}>
+              {lastHaptic ? `Haptic: ${lastHaptic.label}` : 'Tap portrait'}
+            </Text>
+          </View>
+
+          <LiquidSurface
+            isLight={isLight}
+            accent={accent}
+            tint={secondary}
+            radius={28}
+            contentStyle={styles.creatorInner}
+            showAura
+          >
+            <View style={styles.creatorHeaderRow}>
+              <Pressable
+                onPress={() => {
+                  haptic('medium');
+                  setPhotoOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="View Arnav Khari portrait"
+                style={({ pressed }) => [
+                  styles.avatarFrame,
+                  {
+                    borderColor: `${accent}66`,
+                    transform: [{ scale: pressed ? 0.94 : 1 }],
+                  },
+                ]}
+              >
+                <Image source={DEV_PHOTO} style={styles.avatarImg} resizeMode="cover" />
+              </Pressable>
+
+              <View style={styles.flex}>
+                <View style={styles.creatorRolePill}>
+                  <Text style={[styles.creatorRoleText, { color: accent }]}>
+                    INDEPENDENT DEVELOPER
+                  </Text>
+                </View>
+                <Text style={[styles.creatorName, { color: theme.text }]}>Arnav Khari</Text>
+                <Text style={[styles.creatorSub, { color: theme.textMuted }]}>
+                  Designer & builder of Mornix
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={() => {
+                  haptic('medium');
+                  setPhotoOpen(true);
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Expand creator photo"
+                style={[
+                  styles.expandBtn,
+                  { backgroundColor: pillSurface, borderColor: subtleBorder },
+                ]}
+              >
+                <Ionicons name="expand-outline" size={16} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.philosophyText, { color: theme.textSecondary }]}>
+              Mornix was built with care around one simple belief: your alarm clock should feel calm, fast, and fiercely reliable — never cluttered with ads, trackers, or subscriptions. Every transition, sound, and mission exists to help you start your day clearly.
+            </Text>
+
+            {/* Compact Tactile Haptics Strip */}
+            <View style={[styles.hapticWrap, { borderTopColor: dividerColor }]}>
+              <Text style={[styles.hapticStripTitle, { color: theme.textMuted }]}>
+                TRY THE NATIVE HAPTICS
+              </Text>
+              <View style={styles.hapticRow}>
+                {HAPTIC_PADS.map((pad) => {
+                  const isLast = lastHaptic?.key === pad.key;
+                  return (
+                    <Pressable
+                      key={pad.key}
+                      onPress={() => handleHapticPad(pad)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Test ${pad.label} haptic`}
+                      style={({ pressed }) => [
+                        styles.hapticPad,
+                        {
+                          backgroundColor: pressed || isLast ? `${pad.color}24` : pillSurface,
+                          borderColor: pressed || isLast ? pad.color : subtleBorder,
+                          transform: [{ scale: pressed ? 0.92 : 1 }],
+                        },
+                      ]}
+                    >
+                      <Ionicons name={pad.icon} size={14} color={pad.color} />
+                      <Text style={[styles.hapticLabel, { color: theme.text }]}>{pad.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </LiquidSurface>
+
+          {/* ── 7. Direct Feedback Studio ── */}
+          <View
+            onLayout={(e) => {
+              feedbackYRef.current = e.nativeEvent.layout.y;
+            }}
+          >
+            <LiquidSurface
+              isLight={isLight}
+              accent={accent}
+              tint={accentEnd}
+              radius={26}
+              borderColor={`${accent}${isLight ? '30' : '44'}`}
+              contentStyle={styles.feedbackInner}
+              showAura
+            >
+              <View style={styles.feedbackHeadRow}>
+                <Text style={[styles.sectionEyebrow, { color: accent }]}>{t('about.feedbackTitle').toUpperCase()}</Text>
+                <View
+                  style={[
+                    styles.directChip,
+                    { backgroundColor: `${success}1C`, borderColor: `${success}40` },
+                  ]}
+                >
+                  <Text style={[styles.directChipText, { color: success }]}>DIRECT EMAIL</Text>
+                </View>
+              </View>
+              <Text style={[styles.feedbackHeading, { color: theme.text }]}>
+                Have an idea or spotted a bug?
+              </Text>
+              <Text style={[styles.feedbackSub, { color: theme.textSecondary }]}>
+                Sends directly to {SUPPORT_EMAIL}
+              </Text>
+
+              <View style={styles.feedbackCats}>
+                {FEEDBACK_CATS.map((c) => {
+                  const active = feedbackCat === c.key;
+                  return (
+                    <Pressable
+                      key={c.key}
+                      onPress={() => {
+                        haptic('light');
+                        setFeedbackCat(c.key);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={({ pressed }) => [
+                        styles.catChip,
+                        {
+                          backgroundColor: active ? `${c.color}24` : pillSurface,
+                          borderColor: active ? c.color : subtleBorder,
+                          opacity: pressed ? 0.76 : 1,
+                        },
+                      ]}
+                    >
+                      <Ionicons name={c.icon} size={12} color={active ? c.color : theme.textMuted} />
+                      <Text
+                        style={[
+                          styles.catLabel,
+                          { color: active ? theme.text : theme.textSecondary },
+                        ]}
+                      >
+                        {c.label}
                       </Text>
                     </Pressable>
                   );
                 })}
               </View>
-            ))}
-          </View>
 
-          <Animated.View
-            style={[
-              styles.spotlight,
-              {
-                backgroundColor: theme.card,
-                borderColor: `${activePillar.color}50`,
-                opacity: spotlightAnim,
-                transform: [
-                  {
-                    translateY: spotlightAnim.interpolate({
-                      inputRange: [0.35, 1],
-                      outputRange: [5, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={[`${activePillar.color}22`, 'transparent']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <View
-              style={[
-                styles.spotlightIconBox,
-                {
-                  backgroundColor: `${activePillar.color}22`,
-                  borderColor: `${activePillar.color}48`,
-                },
-              ]}
-            >
-              <Ionicons name="sparkles" size={15} color={activePillar.color} />
-            </View>
-            <View style={styles.flex}>
-              <View style={styles.spotlightHead}>
-                <Text style={[styles.spotlightTitle, { color: activePillar.color }]}>
-                  {activePillar.title}
-                </Text>
-                <View
-                  style={[
-                    styles.spotlightBadge,
-                    {
-                      backgroundColor: `${activePillar.color}20`,
-                      borderColor: `${activePillar.color}42`,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.spotlightBadgeText, { color: activePillar.color }]}>
-                    {activePillar.badge}
-                  </Text>
-                </View>
-              </View>
-              <Text style={[styles.spotlightBody, { color: theme.textSecondary }]}>
-                {activePillar.detail}
-              </Text>
-            </View>
-          </Animated.View>
-
-          {/* ── Tactile Haptics Soundboard ── */}
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>HAPTIC SOUNDBOARD</Text>
-            <Text
-              style={[
-                styles.sectionHint,
-                { color: lastHaptic ? lastHaptic.color : accent },
-              ]}
-            >
-              {lastHaptic ? `Felt: ${lastHaptic.label}` : 'Tap to feel'}
-            </Text>
-          </View>
-
-          <View style={styles.hapticRow}>
-            {HAPTIC_PADS.map((pad) => {
-              const isLast = lastHaptic?.key === pad.key;
-              return (
-                <Pressable
-                  key={pad.key}
-                  onPress={() => handleHapticPad(pad)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Test ${pad.label} haptic feedback`}
-                  style={({ pressed }) => [
-                    styles.hapticPad,
-                    {
-                      backgroundColor: pressed
-                        ? `${pad.color}32`
-                        : isLast
-                          ? `${pad.color}18`
-                          : theme.card,
-                      borderColor: pressed || isLast ? pad.color : `${pad.color}38`,
-                      transform: [{ scale: pressed ? 0.92 : 1 }],
-                    },
-                  ]}
-                >
-                  <View style={[styles.hapticDot, { backgroundColor: `${pad.color}24` }]}>
-                    <Ionicons name={pad.icon} size={17} color={pad.color} />
-                  </View>
-                  <Text style={[styles.hapticLabel, { color: theme.text }]}>{pad.label}</Text>
-                  <View style={styles.hapticBars}>
-                    {[1, 2, 3].map((bar) => (
-                      <View
-                        key={bar}
-                        style={[
-                          styles.hapticBar,
-                          {
-                            backgroundColor:
-                              bar <= pad.level ? pad.color : `${theme.textMuted}35`,
-                          },
-                        ]}
-                      />
-                    ))}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          {/* ── Feedback Studio Card ── */}
-          <View
-            style={[
-              styles.feedbackCard,
-              { backgroundColor: theme.card, borderColor: `${accent}44` },
-            ]}
-          >
-            <LinearGradient
-              colors={[accent, secondary]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.feedbackTopStrip}
-            />
-            <LinearGradient
-              pointerEvents="none"
-              colors={[`${accent}18`, 'transparent']}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 0.65 }}
-              style={StyleSheet.absoluteFill}
-            />
-
-            <View style={styles.feedbackTopRow}>
-              <Text style={[styles.feedbackEyebrow, { color: accent }]}>FEEDBACK STUDIO</Text>
               <View
                 style={[
-                  styles.feedbackDirectPill,
-                  { backgroundColor: `${success}1C`, borderColor: `${success}44` },
+                  styles.feedbackInputWrap,
+                  {
+                    backgroundColor: isLight ? 'rgba(15,23,42,0.035)' : 'rgba(6,10,22,0.52)',
+                    borderColor: inputFocused ? accent : subtleBorder,
+                  },
                 ]}
               >
-                <Text style={[styles.feedbackDirectText, { color: success }]}>DIRECT TO DEV</Text>
-              </View>
-            </View>
-
-            <Text style={[styles.feedbackHeading, { color: theme.text }]}>
-              Shape the next Mornix update
-            </Text>
-            <Text style={[styles.feedbackSub, { color: theme.textSecondary }]}>
-              Goes straight to {SUPPORT_EMAIL}
-            </Text>
-
-            <View style={styles.feedbackCats}>
-              {FEEDBACK_CATS.map((c) => {
-                const active = feedbackCat === c.key;
-                return (
-                  <Pressable
-                    key={c.key}
-                    onPress={() => {
-                      haptic('light');
-                      setFeedbackCat(c.key);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    style={({ pressed }) => [
-                      styles.catChip,
-                      {
-                        backgroundColor: active ? `${c.color}26` : `${theme.text}08`,
-                        borderColor: active ? c.color : theme.cardBorder,
-                        opacity: pressed ? 0.75 : 1,
-                        transform: [{ scale: pressed ? 0.96 : 1 }],
-                      },
-                    ]}
-                  >
-                    <Ionicons name={c.icon} size={13} color={active ? c.color : theme.textMuted} />
-                    <Text
-                      style={[
-                        styles.catLabel,
-                        { color: active ? theme.text : theme.textSecondary },
-                      ]}
+                <TextInput
+                  value={feedbackNote}
+                  onChangeText={setFeedbackNote}
+                  onFocus={() => setInputFocused(true)}
+                  onBlur={() => setInputFocused(false)}
+                  placeholder="Share a feature idea, polish suggestion, or bug report..."
+                  placeholderTextColor={theme.textMuted}
+                  multiline
+                  maxLength={MAX_FEEDBACK_LEN}
+                  numberOfLines={3}
+                  style={[styles.feedbackInput, { color: theme.text }]}
+                />
+                <View style={styles.feedbackMetaRow}>
+                  <Text style={[styles.feedbackCount, { color: theme.textMuted }]}>
+                    {feedbackNote.length}/{MAX_FEEDBACK_LEN}
+                  </Text>
+                  {feedbackNote.length > 0 && (
+                    <Pressable
+                      onPress={() => {
+                        haptic('light');
+                        setFeedbackNote('');
+                      }}
+                      hitSlop={8}
                     >
-                      {c.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View
-              style={[
-                styles.feedbackInputWrap,
-                {
-                  backgroundColor: theme.bg,
-                  borderColor: inputFocused ? accent : theme.cardBorder,
-                },
-              ]}
-            >
-              <TextInput
-                value={feedbackNote}
-                onChangeText={setFeedbackNote}
-                onFocus={() => setInputFocused(true)}
-                onBlur={() => setInputFocused(false)}
-                placeholder="Describe a bug, UI polish idea, or feature request..."
-                placeholderTextColor={theme.textMuted}
-                multiline
-                maxLength={MAX_FEEDBACK_LEN}
-                numberOfLines={3}
-                style={[styles.feedbackInput, { color: theme.text }]}
-              />
-              <View style={styles.feedbackMetaRow}>
-                <Text style={[styles.feedbackCount, { color: theme.textMuted }]}>
-                  {feedbackNote.length}/{MAX_FEEDBACK_LEN}
-                </Text>
-                {feedbackNote.length > 0 && (
-                  <Pressable
-                    onPress={() => {
-                      haptic('light');
-                      setFeedbackNote('');
-                    }}
-                    hitSlop={8}
-                  >
-                    <Text style={[styles.feedbackClear, { color: accent }]}>Clear</Text>
-                  </Pressable>
-                )}
+                      <Text style={[styles.feedbackClear, { color: accent }]}>{t('setAlarm.clear')}</Text>
+                    </Pressable>
+                  )}
+                </View>
               </View>
-            </View>
 
-            <Pressable
-              onPress={handleSendFeedback}
-              accessibilityRole="button"
-              accessibilityLabel={`Send ${feedbackCat}`}
-              style={({ pressed }) => [
-                styles.feedbackSendBtn,
-                {
-                  shadowColor: accent,
-                  opacity: pressed ? 0.88 : 1,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                },
-              ]}
-            >
-              <LinearGradient
-                colors={[accent, secondary]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.feedbackSendFill}
+              <Pressable
+                onPress={handleSendFeedback}
+                accessibilityRole="button"
+                accessibilityLabel={`Send ${feedbackCat}`}
+                style={({ pressed }) => [
+                  styles.sendBtn,
+                  {
+                    opacity: pressed ? 0.88 : 1,
+                    transform: [{ scale: pressed ? 0.98 : 1 }],
+                  },
+                ]}
               >
-                <Ionicons name="send" size={15} color="#FFFFFF" />
-                <Text style={styles.feedbackSendText}>Send {feedbackCat}</Text>
-              </LinearGradient>
-            </Pressable>
+                <LinearGradient
+                  colors={[accent, accentEnd]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.sendFill}
+                >
+                  <Ionicons name="send" size={14} color="#FFFFFF" />
+                  <Text style={styles.sendText}>{t('about.feedbackTitle')}</Text>
+                </LinearGradient>
+              </Pressable>
+            </LiquidSurface>
           </View>
 
-          {/* ── Tech Stack ── */}
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>TECH STACK</Text>
-            <Text style={[styles.sectionHint, { color: activeTech.color }]}>{activeTech.role}</Text>
+          {/* ── 8. Tech Stack Pills ── */}
+          <View style={styles.sectionHead}>
+            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
+              PRIVACY & TECH STACK
+            </Text>
+            <Text style={[styles.sectionMeta, { color: activeTech.color }]}>
+              {activeTech.role}
+            </Text>
           </View>
 
-          <View
-            style={[
-              styles.groupCard,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder, padding: 14 },
-            ]}
+          <LiquidSurface
+            isLight={isLight}
+            accent={activeTech.color}
+            tint={accent}
+            radius={24}
+            contentStyle={styles.techInner}
           >
             <View style={styles.techGrid}>
               {TECH_STACK.map((t) => {
@@ -1140,16 +1615,15 @@ export default function AboutScreen() {
                     style={({ pressed }) => [
                       styles.techChip,
                       {
-                        backgroundColor: active ? `${t.color}24` : `${theme.text}08`,
-                        borderColor: active ? t.color : theme.cardBorder,
+                        backgroundColor: active ? `${t.color}22` : pillSurface,
+                        borderColor: active ? t.color : subtleBorder,
                         opacity: pressed ? 0.78 : 1,
-                        transform: [{ scale: pressed ? 0.96 : 1 }],
                       },
                     ]}
                   >
                     <Ionicons
                       name={t.icon}
-                      size={14}
+                      size={13}
                       color={active ? t.color : theme.textSecondary}
                     />
                     <Text
@@ -1168,60 +1642,45 @@ export default function AboutScreen() {
             <Animated.View
               style={[
                 styles.techFooter,
-                { borderTopColor: theme.cardBorder, opacity: techAnim },
+                { borderTopColor: dividerColor, opacity: techAnim },
               ]}
             >
-              <View style={styles.techFooterHead}>
-                <Ionicons name={activeTech.icon} size={14} color={activeTech.color} />
-                <Text style={[styles.techFooterTitle, { color: activeTech.color }]}>
-                  {activeTech.name}
-                </Text>
-                <Text style={[styles.techFooterRole, { color: theme.textMuted }]}>
-                  · {activeTech.role}
-                </Text>
-              </View>
               <Text style={[styles.techFooterNote, { color: theme.textSecondary }]}>
+                <Text style={[styles.techFooterBold, { color: activeTech.color }]}>
+                  {activeTech.name}:{' '}
+                </Text>
                 {activeTech.note}
               </Text>
             </Animated.View>
-          </View>
+          </LiquidSurface>
 
-          {/* ── Legal Links ── */}
-          <View
-            style={[
-              styles.groupCard,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-            ]}
-          >
+          {/* ── 9. Legal & Links Glass Pills ── */}
+          <View style={styles.linksGrid}>
             <Pressable
               onPress={() => {
                 haptic('light');
                 router.push('/privacy-policy');
               }}
               accessibilityRole="button"
+              accessibilityLabel={t('about.privacyTitle')}
               style={({ pressed }) => [
-                styles.linkRow,
+                styles.linkPillCard,
                 {
-                  borderBottomColor: theme.cardBorder,
-                  backgroundColor: pressed ? `${theme.text}08` : 'transparent',
+                  backgroundColor: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(17,24,42,0.7)',
+                  borderColor: `${success}${isLight ? '32' : '40'}`,
+                  opacity: pressed ? 0.78 : 1,
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.linkIcon,
-                  { backgroundColor: `${success}22`, borderColor: `${success}48` },
-                ]}
-              >
+              <View style={[styles.linkPillIcon, { backgroundColor: `${success}20` }]}>
                 <Ionicons name="shield-checkmark" size={16} color={success} />
               </View>
               <View style={styles.flex}>
-                <Text style={[styles.linkTitle, { color: theme.text }]}>Privacy Policy</Text>
-                <Text style={[styles.linkSub, { color: theme.textMuted }]}>
-                  Zero tracking · 100% local storage
-                </Text>
+                <Text style={[styles.linkPillTitle, { color: theme.text }]} numberOfLines={1}>{t('about.privacyTitle')}</Text>
+                <Text style={[styles.linkPillSub, { color: theme.textMuted }]}>On-device data</Text>
               </View>
-              <Ionicons name="chevron-forward" size={15} color={theme.textMuted} />
+              <Ionicons name="chevron-forward" size={14} color={theme.textMuted} />
             </Pressable>
 
             <Pressable
@@ -1230,33 +1689,80 @@ export default function AboutScreen() {
                 router.push('/terms-of-service');
               }}
               accessibilityRole="button"
+              accessibilityLabel={t('about.termsTitle')}
               style={({ pressed }) => [
-                styles.linkRow,
+                styles.linkPillCard,
                 {
-                  borderBottomWidth: 0,
-                  backgroundColor: pressed ? `${theme.text}08` : 'transparent',
+                  backgroundColor: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(17,24,42,0.7)',
+                  borderColor: `${secondary}${isLight ? '32' : '40'}`,
+                  opacity: pressed ? 0.78 : 1,
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.linkIcon,
-                  { backgroundColor: `${secondary}22`, borderColor: `${secondary}48` },
-                ]}
-              >
+              <View style={[styles.linkPillIcon, { backgroundColor: `${secondary}20` }]}>
                 <Ionicons name="document-text" size={16} color={secondary} />
               </View>
               <View style={styles.flex}>
-                <Text style={[styles.linkTitle, { color: theme.text }]}>Terms of Service</Text>
-                <Text style={[styles.linkSub, { color: theme.textMuted }]}>
-                  Usage guidelines & licensing
-                </Text>
+                <Text style={[styles.linkPillTitle, { color: theme.text }]} numberOfLines={1}>{t('about.termsTitle')}</Text>
+                <Text style={[styles.linkPillSub, { color: theme.textMuted }]}>Usage terms</Text>
               </View>
-              <Ionicons name="chevron-forward" size={15} color={theme.textMuted} />
+              <Ionicons name="chevron-forward" size={14} color={theme.textMuted} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                openUrl(WEBSITE_URL);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('about.website')}
+              style={({ pressed }) => [
+                styles.linkPillCard,
+                {
+                  backgroundColor: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(17,24,42,0.7)',
+                  borderColor: `${accent}${isLight ? '32' : '40'}`,
+                  opacity: pressed ? 0.78 : 1,
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkPillIcon, { backgroundColor: `${accent}20` }]}>
+                <Ionicons name="globe" size={16} color={accent} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={[styles.linkPillTitle, { color: theme.text }]} numberOfLines={1}>{t('about.website')}</Text>
+                <Text style={[styles.linkPillSub, { color: theme.textMuted }]}>mornix-swart</Text>
+              </View>
+              <Ionicons name="open-outline" size={13} color={theme.textMuted} />
+            </Pressable>
+
+            <Pressable
+              onPress={handleEmailSupport}
+              accessibilityRole="button"
+              accessibilityLabel="Email"
+              style={({ pressed }) => [
+                styles.linkPillCard,
+                {
+                  backgroundColor: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(17,24,42,0.7)',
+                  borderColor: `${accentEnd}${isLight ? '32' : '40'}`,
+                  opacity: pressed ? 0.78 : 1,
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
+                },
+              ]}
+            >
+              <View style={[styles.linkPillIcon, { backgroundColor: `${accentEnd}20` }]}>
+                <Ionicons name="mail" size={16} color={accentEnd} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={[styles.linkPillTitle, { color: theme.text }]}>Email</Text>
+                <Text style={[styles.linkPillSub, { color: theme.textMuted }]}>Direct support</Text>
+              </View>
+              <Ionicons name="arrow-up-outline" size={13} color={theme.textMuted} style={styles.diagArrow} />
             </Pressable>
           </View>
 
-          {/* ── Signature Footer ── */}
+          {/* ── 10. Signature Footer ── */}
           <Pressable
             onPress={handleSignatureTap}
             accessibilityRole="button"
@@ -1268,13 +1774,13 @@ export default function AboutScreen() {
               Mornix v{APP_VERSION} · Build {BUILD_NUM}
             </Text>
             <Text style={[styles.sigSub, { color: theme.textMuted }]}>
-              Wake up sharp. Zero excuses. · PhonePe Indus Appstore
+              Wake Up Smarter. Zero Ads. Forever.
             </Text>
           </Pressable>
         </Animated.ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Full Portrait Lightbox */}
+      {/* Full Creator Portrait Lightbox */}
       <Modal
         visible={photoOpen}
         transparent
@@ -1295,32 +1801,30 @@ export default function AboutScreen() {
           >
             <Pressable style={styles.flex} onPress={(e) => e.stopPropagation()}>
               <Image source={DEV_PHOTO} style={styles.lightboxImg} resizeMode="cover" />
-
               <LinearGradient
                 colors={['transparent', 'rgba(4,7,19,0.78)', 'rgba(4,7,19,0.97)']}
                 locations={[0.25, 0.62, 1]}
                 style={styles.lightboxScrim}
               >
                 <View style={styles.lightboxBadge}>
-                  <Text style={styles.lightboxBadgeText}>CREATOR & ARCHITECT</Text>
+                  <Text style={styles.lightboxBadgeText}>CREATOR & DEVELOPER</Text>
                 </View>
                 <Text style={styles.lightboxName}>Arnav Khari</Text>
-                <Text style={styles.lightboxRole}>Indie Developer · Mornix Smart Alarm</Text>
+                <Text style={styles.lightboxRole}>Mornix Smart Alarm</Text>
 
                 <View style={styles.lightboxActions}>
                   <Pressable
                     onPress={() => {
-                      haptic('light');
                       setPhotoOpen(false);
-                      openUrl(`mailto:${SUPPORT_EMAIL}?subject=Mornix%20v${APP_VERSION}%20Hello`);
+                      handleEmailSupport();
                     }}
                     style={({ pressed }) => [
                       styles.lightboxBtnPrimary,
-                      { opacity: pressed ? 0.85 : 1 },
+                      { opacity: pressed ? 0.86 : 1 },
                     ]}
                   >
                     <LinearGradient
-                      colors={[accent, secondary]}
+                      colors={[accent, accentEnd]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.lightboxBtnFill}
@@ -1341,7 +1845,7 @@ export default function AboutScreen() {
                     ]}
                   >
                     <Ionicons name="share-outline" size={14} color="#FFFFFF" />
-                    <Text style={styles.lightboxBtnText}>Share</Text>
+                    <Text style={styles.lightboxBtnText}>{t('about.shareApp')}</Text>
                   </Pressable>
                 </View>
               </LinearGradient>
@@ -1356,7 +1860,7 @@ export default function AboutScreen() {
                   { opacity: pressed ? 0.7 : 1 },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel="Close portrait"
+                accessibilityLabel={t('common.close')}
               >
                 <Ionicons name="close" size={20} color="#FFFFFF" />
               </Pressable>
@@ -1371,437 +1875,547 @@ export default function AboutScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
-  topAura: { position: 'absolute', top: 0, left: 0, right: 0, height: 300 },
 
-  // Header
-  headerWrap: {
-    zIndex: 20,
+  // Ambient caustic background
+  topCaustic: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 360,
+  },
+  orbLeft: {
+    position: 'absolute',
+    top: 110,
+    left: -90,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+  },
+  orbRight: {
+    position: 'absolute',
+    top: 290,
+    right: -100,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+  },
+
+  // Liquid Glass primitive
+  glassOuter: {
+    borderWidth: 1,
+    overflow: 'hidden',
     position: 'relative',
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
   },
-  headerBackdrop: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  glassTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: 1.25,
+    zIndex: 2,
   },
-  header: {
+  glassAura: {
+    position: 'absolute',
+    top: -68,
+    right: -54,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+  },
+
+  // Floating Liquid Glass Header
+  floatingHeaderOuter: {
+    position: 'absolute',
+    top: 0,
+    left: 14,
+    right: 14,
+    zIndex: 30,
+  },
+  floatingHeaderPill: {
+    height: 54,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingBottom: 12,
+    overflow: 'hidden',
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
-  headerBtn: {
+  headerTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 26,
+    right: 26,
+    height: 1.2,
+  },
+  headerCircleBtn: {
     width: 38,
     height: 38,
-    borderRadius: 13,
+    borderRadius: 19,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCenter: { alignItems: 'center' },
   headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  headerLogo: {
-    width: 19,
-    height: 19,
-    borderRadius: 5,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-  },
-  headerTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 16.5 },
-  headerSub: { fontFamily: 'Ubuntu_400Regular', fontSize: 11, marginTop: 1 },
-  content: { paddingHorizontal: 18, paddingTop: 6, gap: 16 },
-
-  // Editorial Poster Hero
-  posterCard: {
-    height: 416,
-    borderRadius: 30,
-    borderWidth: 1.25,
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: '#040713',
-    shadowOpacity: 0.3,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 10,
-  },
-  posterImg: {
-    ...StyleSheet.absoluteFillObject,
-    width: '100%',
-    height: '112%',
-    top: '-4%',
-  },
-  posterTopVignette: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 92,
-    zIndex: 2,
-  },
-  posterTopStrip: { position: 'absolute', top: 0, left: 0, right: 0, height: 3.5, zIndex: 4 },
-  posterTopBar: {
-    position: 'absolute',
-    top: 16,
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    zIndex: 4,
-  },
-  posterBrandPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  headerTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 15.5, letterSpacing: -0.2 },
+  headerVerChip: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 999,
-    backgroundColor: 'rgba(4,7,19,0.72)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
   },
-  posterBrandIcon: { width: 18, height: 18, borderRadius: 5 },
-  posterBrandText: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 1.3,
-    color: '#FFFFFF',
+  headerVerText: { fontFamily: 'Ubuntu_700Bold', fontSize: 9.5, letterSpacing: 0.3 },
+
+  scrollContent: { paddingHorizontal: 16, gap: 14 },
+
+  // Hero Crest Card
+  heroInner: {
+    paddingHorizontal: 20,
+    paddingTop: 26,
+    paddingBottom: 20,
+    alignItems: 'center',
   },
-  activeDevPill: {
+  crestStage: {
+    width: 112,
+    height: 112,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  crestGlowRing: {
+    position: 'absolute',
+    width: 110,
+    height: 110,
+    borderRadius: 36,
+    borderWidth: 1.5,
+  },
+  crestGlassFrame: {
+    width: 90,
+    height: 90,
+    borderRadius: 27,
+    padding: 5,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.28,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  crestIcon: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 22,
+  },
+  heroBadgeRow: { marginBottom: 8 },
+  heroVersionPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 4.5,
     borderRadius: 999,
-    backgroundColor: 'rgba(16,185,129,0.22)',
     borderWidth: 1,
-    borderColor: 'rgba(52,211,153,0.52)',
   },
-  activeDevDot: { width: 6.5, height: 6.5, borderRadius: 3.5, backgroundColor: '#34D399' },
-  activeDevText: {
+  liveDot: { width: 6.5, height: 6.5, borderRadius: 3.5 },
+  heroVersionText: { fontFamily: 'Ubuntu_700Bold', fontSize: 10.5, letterSpacing: 0.4 },
+  heroTitle: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 0.9,
-    color: '#A7F3D0',
+    fontSize: 34,
+    letterSpacing: -1,
+    lineHeight: 38,
   },
-  posterScrim: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: 96,
-    paddingHorizontal: 18,
-    paddingBottom: 18,
-    zIndex: 3,
-  },
-  posterCopyTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  posterEyebrowPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: 'rgba(4,7,19,0.84)',
-    borderWidth: 1,
-    borderColor: 'rgba(253,224,71,0.55)',
-  },
-  posterEyebrow: {
+  heroTagline: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 10,
-    letterSpacing: 1.3,
-    color: '#FDE047',
-  },
-  expandChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.24)',
-  },
-  expandChipText: { fontFamily: 'Ubuntu_500Medium', fontSize: 10, color: '#FFFFFF' },
-  posterName: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 32,
-    letterSpacing: -0.9,
-    color: '#FFFFFF',
-    marginTop: 2,
-    textShadowColor: 'rgba(0,0,0,0.65)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 8,
-  },
-  posterBio: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    lineHeight: 18.5,
-    color: 'rgba(255,255,255,0.9)',
+    fontSize: 13.5,
+    letterSpacing: -0.1,
     marginTop: 4,
-    marginBottom: 14,
-    textShadowColor: 'rgba(0,0,0,0.65)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6,
+    textAlign: 'center',
   },
-  posterActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  posterPrimaryBtn: { flex: 1, borderRadius: 999, overflow: 'hidden' },
-  posterPrimaryFill: {
-    height: 44,
+  heroDesc: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12.8,
+    lineHeight: 18.5,
+    textAlign: 'center',
+    marginTop: 7,
+    maxWidth: 300,
+  },
+  quickActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 18,
+    width: '100%',
+  },
+  quickPrimaryPill: {
+    flex: 1.25,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  quickPrimaryFill: {
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  posterPrimaryText: { fontFamily: 'Ubuntu_700Bold', fontSize: 13.5, color: '#FFFFFF' },
-  posterGlassBtn: {
-    height: 44,
+  quickPrimaryText: { fontFamily: 'Ubuntu_700Bold', fontSize: 12.5, color: '#FFFFFF' },
+  quickGlassPill: {
+    flex: 1,
+    height: 40,
+    borderRadius: 999,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 15,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.24)',
   },
-  posterGlassText: { fontFamily: 'Ubuntu_500Medium', fontSize: 13, color: '#FFFFFF' },
-  posterSquareBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // KPI Strip
-  kpiStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 22,
-    borderWidth: 1,
-    paddingVertical: 14,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  kpiItem: { flex: 1, alignItems: 'center', gap: 2 },
-  kpiIcon: { marginBottom: 1, opacity: 0.9 },
-  kpiVal: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 24,
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -0.8,
-  },
-  kpiLbl: { fontFamily: 'Ubuntu_700Bold', fontSize: 9, letterSpacing: 0.9 },
-  kpiDiv: { width: StyleSheet.hairlineWidth, height: 36 },
-
-  // Section Headers
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    marginTop: 4,
-    marginBottom: -6,
-  },
-  sectionLabel: { fontFamily: 'Ubuntu_700Bold', fontSize: 10.5, letterSpacing: 1.2 },
-  sectionHint: { fontFamily: 'Ubuntu_700Bold', fontSize: 10.5 },
-
-  // Journey Carousel
-  carouselContent: { gap: 12, paddingRight: 10 },
-  chapterCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 18,
-    overflow: 'hidden',
-    position: 'relative',
-    gap: 8,
-    justifyContent: 'space-between',
-  },
-  chapterTopBar: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
-  chapterWatermark: {
-    position: 'absolute',
-    right: 12,
-    bottom: -10,
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 74,
-    opacity: 0.08,
-    letterSpacing: -3,
-  },
-  chapterHeadRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  chapterIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chapterTag: {
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  chapterTagText: { fontFamily: 'Ubuntu_700Bold', fontSize: 9, letterSpacing: 0.8 },
-  chapterTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 17, letterSpacing: -0.3 },
-  chapterDesc: { fontFamily: 'Ubuntu_400Regular', fontSize: 12.8, lineHeight: 18.5 },
-  chapterFooter: {
-    marginTop: 6,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  chapterDot: { width: 6, height: 6, borderRadius: 3 },
-  chapterMetric: { fontFamily: 'Ubuntu_700Bold', fontSize: 10.5, letterSpacing: 0.4 },
-  carouselDots: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 11,
-  },
-  carouselDot: {
-    height: 6,
-    borderRadius: 999,
-  },
-
-  // Architecture Bento
-  pillarsWrap: { gap: 10 },
-  pillarsRow: { flexDirection: 'row', gap: 10 },
-  pillarCard: {
-    flex: 1,
-    borderRadius: 22,
-    borderWidth: 1.25,
-    padding: 15,
-    gap: 4,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  pillarTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  pillarIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillarActiveDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    borderWidth: 1.5,
-  },
-  pillarTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 15 },
-  pillarSub: { fontFamily: 'Ubuntu_500Medium', fontSize: 11.5 },
-  spotlight: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 11,
+  quickGlassText: { fontFamily: 'Ubuntu_500Medium', fontSize: 12.2 },
+  quickIconPill: {
+    width: 40,
+    height: 40,
     borderRadius: 20,
     borderWidth: 1,
-    padding: 15,
-    overflow: 'hidden',
-    position: 'relative',
-    marginTop: -4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  spotlightIconBox: {
+
+  // 3-Column Pledge Strip
+  pledgeRow: { flexDirection: 'row', gap: 9 },
+  pledgeInner: {
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 4,
+  },
+  pledgeIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  pledgeValue: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 17,
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  pledgeSub: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 10,
+    letterSpacing: 0.1,
+    textAlign: 'center',
+  },
+
+  // Section Headers
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 6,
+    marginTop: 4,
+    marginBottom: -4,
+  },
+  sectionEyebrow: { fontFamily: 'Ubuntu_700Bold', fontSize: 10.5, letterSpacing: 1.2 },
+  sectionMeta: { fontFamily: 'Ubuntu_700Bold', fontSize: 10, letterSpacing: 0.5 },
+  cardTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 16.5,
+    letterSpacing: -0.3,
+    lineHeight: 22,
+  },
+
+  // Comparison Card
+  compareCardInner: { padding: 16, gap: 14 },
+  compareTable: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  compareHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  compareFlexLabel: { flex: 1.35 },
+  compareColLabel: { fontFamily: 'Ubuntu_700Bold', fontSize: 9.5, letterSpacing: 0.8 },
+  compareMornixHead: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginRight: 6,
+  },
+  compareMornixHeadText: { fontFamily: 'Ubuntu_700Bold', fontSize: 9.2, letterSpacing: 0.7 },
+  compareOtherHead: {
+    flex: 0.9,
+    textAlign: 'center',
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.2,
+    letterSpacing: 0.7,
+  },
+  compareRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  compareFeature: { fontFamily: 'Ubuntu_500Medium', fontSize: 12, paddingRight: 6 },
+  compareMornixCell: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginRight: 6,
+  },
+  compareMornixVal: { fontFamily: 'Ubuntu_700Bold', fontSize: 10.6 },
+  compareOtherCell: {
+    flex: 0.9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  compareOtherVal: { fontFamily: 'Ubuntu_400Regular', fontSize: 10.4 },
+
+  whyGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 9,
+  },
+  whyTile: {
+    width: '46%',
+    flexGrow: 1,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 12,
+    gap: 5,
+  },
+  whyIconBox: {
     width: 30,
     height: 30,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
   },
-  spotlightHead: {
+  whyTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 12.6, lineHeight: 16.5 },
+  whyDesc: { fontFamily: 'Ubuntu_400Regular', fontSize: 11.2, lineHeight: 15.8 },
+
+  // Wake-Up Missions Showcase
+  missionsCardInner: { padding: 16, gap: 13 },
+  missionTabsRow: { gap: 7, paddingRight: 6 },
+  missionTabPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  missionTabText: { fontFamily: 'Ubuntu_700Bold', fontSize: 11.2 },
+  missionGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
+  },
+  missionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  missionPillIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  missionPillLabel: { fontFamily: 'Ubuntu_700Bold', fontSize: 11.8 },
+  missionSpotlight: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 11,
+    padding: 13,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  spotlightBadgeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  spotlightTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
     marginBottom: 4,
   },
-  spotlightTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 13 },
-  spotlightBadge: {
+  spotlightName: { fontFamily: 'Ubuntu_700Bold', fontSize: 13.5 },
+  spotlightTierChip: {
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 999,
     borderWidth: 1,
   },
-  spotlightBadgeText: { fontFamily: 'Ubuntu_700Bold', fontSize: 8.5, letterSpacing: 0.8 },
-  spotlightBody: { fontFamily: 'Ubuntu_400Regular', fontSize: 12.8, lineHeight: 18.5 },
+  spotlightTierText: { fontFamily: 'Ubuntu_700Bold', fontSize: 9.2, letterSpacing: 0.3 },
+  spotlightDetail: { fontFamily: 'Ubuntu_400Regular', fontSize: 12, lineHeight: 17.2 },
 
-  // Haptics Soundboard
-  hapticRow: { flexDirection: 'row', gap: 8 },
+  safeguardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 11,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  safeguardIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  safeguardTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 12.6 },
+  safeguardDesc: { fontFamily: 'Ubuntu_400Regular', fontSize: 11.3, lineHeight: 15.8, marginTop: 1 },
+  safeguardStrip: {
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  safeguardStripLabel: { fontFamily: 'Ubuntu_700Bold', fontSize: 9.3, letterSpacing: 0.9 },
+  safeguardChipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  safeguardMiniChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4.5,
+    paddingHorizontal: 9,
+    paddingVertical: 5.5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  safeguardMiniText: { fontFamily: 'Ubuntu_500Medium', fontSize: 10.6 },
+
+  // Smart Morning Ecosystem Bento
+  ecoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  ecoCardWide: { width: '100%' },
+  ecoCardHalf: { width: '46%', flexGrow: 1 },
+  ecoCardInner: { padding: 14, gap: 6 },
+  ecoTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  ecoIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ecoBadge: {
+    paddingHorizontal: 7.5,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  ecoBadgeText: { fontFamily: 'Ubuntu_700Bold', fontSize: 8.6, letterSpacing: 0.7 },
+  ecoTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 13.8, letterSpacing: -0.15 },
+  ecoDesc: { fontFamily: 'Ubuntu_400Regular', fontSize: 11.7, lineHeight: 16.5 },
+
+  // Creator & Philosophy Card
+  creatorInner: { padding: 16, gap: 13 },
+  creatorHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatarFrame: {
+    width: 64,
+    height: 64,
+    borderRadius: 21,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    backgroundColor: '#0B1020',
+  },
+  avatarImg: { width: '100%', height: '100%' },
+  creatorRolePill: { alignSelf: 'flex-start', marginBottom: 2 },
+  creatorRoleText: { fontFamily: 'Ubuntu_700Bold', fontSize: 9.2, letterSpacing: 1 },
+  creatorName: { fontFamily: 'Ubuntu_700Bold', fontSize: 20, letterSpacing: -0.4 },
+  creatorSub: { fontFamily: 'Ubuntu_400Regular', fontSize: 11.8, marginTop: 1 },
+  expandBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  philosophyText: { fontFamily: 'Ubuntu_400Regular', fontSize: 12.6, lineHeight: 18.8 },
+  hapticWrap: {
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  hapticStripTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 9.2, letterSpacing: 0.9 },
+  hapticRow: { flexDirection: 'row', gap: 7 },
   hapticPad: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 18,
+    gap: 4,
+    paddingVertical: 9,
+    borderRadius: 14,
     borderWidth: 1,
   },
-  hapticDot: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hapticLabel: { fontFamily: 'Ubuntu_700Bold', fontSize: 10.5 },
-  hapticBars: { flexDirection: 'row', gap: 3, marginTop: 1 },
-  hapticBar: { width: 5, height: 3, borderRadius: 2 },
+  hapticLabel: { fontFamily: 'Ubuntu_700Bold', fontSize: 10 },
 
   // Feedback Studio
-  feedbackCard: {
-    borderRadius: 26,
-    borderWidth: 1,
-    padding: 18,
-    overflow: 'hidden',
-    position: 'relative',
-    gap: 10,
-  },
-  feedbackTopStrip: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
-  feedbackTopRow: {
+  feedbackInner: { padding: 16, gap: 10 },
+  feedbackHeadRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 2,
   },
-  feedbackEyebrow: { fontFamily: 'Ubuntu_700Bold', fontSize: 10, letterSpacing: 1.3 },
-  feedbackDirectPill: {
+  directChip: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
   },
-  feedbackDirectText: { fontFamily: 'Ubuntu_700Bold', fontSize: 8.5, letterSpacing: 0.8 },
-  feedbackHeading: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 20,
-    letterSpacing: -0.4,
-    marginTop: -2,
-  },
-  feedbackSub: { fontFamily: 'Ubuntu_400Regular', fontSize: 12.5, marginTop: -6 },
+  directChipText: { fontFamily: 'Ubuntu_700Bold', fontSize: 8.5, letterSpacing: 0.8 },
+  feedbackHeading: { fontFamily: 'Ubuntu_700Bold', fontSize: 18, letterSpacing: -0.35 },
+  feedbackSub: { fontFamily: 'Ubuntu_400Regular', fontSize: 12, marginTop: -5 },
   feedbackCats: { flexDirection: 'row', gap: 7, marginTop: 2 },
   catChip: {
     flex: 1,
@@ -1809,7 +2423,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
   },
@@ -1817,14 +2431,14 @@ const styles = StyleSheet.create({
   feedbackInputWrap: {
     borderRadius: 16,
     borderWidth: 1.2,
-    paddingHorizontal: 14,
-    paddingTop: 11,
+    paddingHorizontal: 13,
+    paddingTop: 10,
     paddingBottom: 8,
   },
   feedbackInput: {
-    minHeight: 74,
+    minHeight: 68,
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13.5,
+    fontSize: 13,
     textAlignVertical: 'top',
     padding: 0,
   },
@@ -1832,90 +2446,85 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 6,
+    marginTop: 5,
   },
-  feedbackCount: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 10.5,
-    fontVariant: ['tabular-nums'],
-  },
+  feedbackCount: { fontFamily: 'Ubuntu_400Regular', fontSize: 10.5, fontVariant: ['tabular-nums'] },
   feedbackClear: { fontFamily: 'Ubuntu_700Bold', fontSize: 11 },
-  feedbackSendBtn: {
-    borderRadius: 999,
-    overflow: 'hidden',
-    shadowOpacity: 0.38,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 6,
-  },
-  feedbackSendFill: {
-    height: 48,
+  sendBtn: { borderRadius: 999, overflow: 'hidden' },
+  sendFill: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
   },
-  feedbackSendText: { fontFamily: 'Ubuntu_700Bold', fontSize: 14, color: '#FFFFFF' },
+  sendText: { fontFamily: 'Ubuntu_700Bold', fontSize: 13.5, color: '#FFFFFF' },
 
-  // Tech Stack & Legal
-  groupCard: { borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
-  techGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Tech Stack Pills
+  techInner: { padding: 14, gap: 11 },
+  techGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   techChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 13,
+    gap: 5.5,
+    paddingHorizontal: 11,
+    paddingVertical: 7.5,
+    borderRadius: 999,
     borderWidth: 1,
   },
-  techName: { fontFamily: 'Ubuntu_500Medium', fontSize: 12.5 },
+  techName: { fontFamily: 'Ubuntu_500Medium', fontSize: 11.6 },
   techFooter: {
-    marginTop: 12,
-    paddingTop: 11,
+    paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 3,
   },
-  techFooterHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  techFooterTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 12.8 },
-  techFooterRole: { fontFamily: 'Ubuntu_400Regular', fontSize: 12 },
-  techFooterNote: { fontFamily: 'Ubuntu_400Regular', fontSize: 12.2, lineHeight: 17.5 },
-  linkRow: {
+  techFooterBold: { fontFamily: 'Ubuntu_700Bold' },
+  techFooterNote: { fontFamily: 'Ubuntu_400Regular', fontSize: 11.8, lineHeight: 16.8 },
+
+  // Legal & Links Pills Grid
+  linksGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 9,
+  },
+  linkPillCard: {
+    width: '46%',
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 15,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  linkIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
+    gap: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 18,
     borderWidth: 1,
+  },
+  linkPillIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  linkTitle: { fontFamily: 'Ubuntu_500Medium', fontSize: 14.5 },
-  linkSub: { fontFamily: 'Ubuntu_400Regular', fontSize: 11.5, marginTop: 1 },
+  linkPillTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 12.6 },
+  linkPillSub: { fontFamily: 'Ubuntu_400Regular', fontSize: 10.5, marginTop: 1 },
+  diagArrow: { transform: [{ rotate: '45deg' }] },
 
   // Signature Footer
   signature: { alignItems: 'center', paddingTop: 10, paddingBottom: 4, gap: 4 },
   sigLogo: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'rgba(255,255,255,0.18)',
     marginBottom: 2,
   },
-  sigTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 14 },
-  sigSub: { fontFamily: 'Ubuntu_400Regular', fontSize: 11.5, textAlign: 'center' },
+  sigTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 13.5 },
+  sigSub: { fontFamily: 'Ubuntu_400Regular', fontSize: 11.2, textAlign: 'center' },
 
-  // Lightbox
+  // Lightbox Modal
   lightboxBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(4,7,19,0.92)',
+    backgroundColor: 'rgba(4,7,19,0.9)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -1923,13 +2532,12 @@ const styles = StyleSheet.create({
   lightboxCard: {
     width: '100%',
     maxWidth: 360,
-    height: 486,
+    height: 480,
     borderRadius: 30,
     overflow: 'hidden',
     borderWidth: 1.25,
-    position: 'relative',
     backgroundColor: '#040713',
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.36,
     shadowRadius: 28,
     shadowOffset: { width: 0, height: 14 },
     elevation: 14,
@@ -1951,12 +2559,12 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(4,7,19,0.84)',
     borderWidth: 1,
-    borderColor: 'rgba(253,224,71,0.55)',
+    borderColor: 'rgba(253,224,71,0.5)',
     marginBottom: 6,
   },
   lightboxBadgeText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 9.5,
+    fontSize: 9.2,
     letterSpacing: 1.2,
     color: '#FDE047',
   },

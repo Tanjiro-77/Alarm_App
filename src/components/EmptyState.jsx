@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { isLightSurface, withAlpha } from './LiquidGlass';
 
 const FALLBACK_THEME = {
   text: '#F1F5FC',
@@ -38,7 +39,20 @@ export default function EmptyState({
   testID,
 }) {
   const t = { ...FALLBACK_THEME, ...(theme || {}) };
+  const isLight = typeof t.isDark === 'boolean' ? !t.isDark : isLightSurface(t.card);
   const accentSoft = theme?.accentSoft || toSoftAccent(t.accent, FALLBACK_THEME.accentSoft);
+  const haloBg = isLight
+    ? 'rgba(255,255,255,0.72)'
+    : withAlpha(t.accent, 0.12, accentSoft);
+  const haloBorder = isLight
+    ? 'rgba(255,255,255,0.9)'
+    : withAlpha(t.accent, 0.28);
+  const ringBg = isLight
+    ? withAlpha(t.accent, 0.12)
+    : withAlpha(t.accent, 0.18);
+  const ringBorder = isLight
+    ? withAlpha(t.accent, 0.28)
+    : withAlpha(t.accent, 0.36);
 
   return (
     <View
@@ -55,20 +69,49 @@ export default function EmptyState({
           style={[
             styles.iconHalo,
             compact && styles.iconHaloCompact,
-            { backgroundColor: accentSoft, borderColor: `${t.accent}3D` },
+            { backgroundColor: haloBg, borderColor: haloBorder },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={
+              isLight
+                ? ['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.08)']
+                : ['rgba(232,242,255,0.18)', 'rgba(255,255,255,0.01)']
+            }
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: compact ? 22 : 28 }]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={[
+              'transparent',
+              isLight ? 'rgba(255,255,255,0.98)' : 'rgba(232,242,255,0.46)',
+              'transparent',
+            ]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.haloSpecularTop}
+          />
           <View
             style={[
               styles.iconRing,
               compact && styles.iconRingCompact,
               {
-                backgroundColor: `${t.accent}24`,
-                borderColor: `${t.accent}52`,
+                backgroundColor: ringBg,
+                borderColor: ringBorder,
                 shadowColor: t.accent,
               },
             ]}
           >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.22)', 'transparent']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: compact ? 16 : 20 }]}
+            />
             <Ionicons name={icon} size={compact ? 22 : 28} color={t.accent} />
           </View>
         </View>
@@ -106,6 +149,13 @@ export default function EmptyState({
             end={{ x: 1, y: 0 }}
             style={[styles.actionFill, compact && styles.actionFillCompact]}
           >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.actionTopRim}
+            />
             {!!actionIcon && <Ionicons name={actionIcon} size={17} color="#FFFFFF" />}
             <Text style={styles.actionText}>{actionLabel}</Text>
           </LinearGradient>
@@ -135,6 +185,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  haloSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 16,
+    height: 1.2,
   },
   iconHaloCompact: {
     width: 64,
@@ -149,7 +208,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    shadowOpacity: 0.45,
+    overflow: 'hidden',
+    shadowOpacity: 0.35,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
@@ -206,6 +266,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 22,
     paddingVertical: 12,
+    position: 'relative',
+  },
+  actionTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1.2,
   },
   actionFillCompact: {
     paddingHorizontal: 18,

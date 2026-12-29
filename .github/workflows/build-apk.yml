@@ -1,0 +1,125 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build Mornix Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Read app version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          echo "app_version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "App version: $VERSION"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Expo Prebuild (Android)
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: npx expo prebuild --platform android --non-interactive --no-install
+
+      - name: Configure optional release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Release keystore secrets detected — configuring signed release APK."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/mornix-release.keystore
+            {
+              echo ""
+              echo "MYAPP_UPLOAD_STORE_FILE=mornix-release.keystore"
+              echo "MYAPP_UPLOAD_STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+              echo "MYAPP_UPLOAD_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+              echo "MYAPP_UPLOAD_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+            } >> android/gradle.properties
+            node -e '
+              const fs = require("fs");
+              const p = "android/app/build.gradle";
+              let g = fs.readFileSync(p, "utf8");
+              if (!g.includes("MYAPP_UPLOAD_STORE_FILE")) {
+                g = g.replace(
+                  /signingConfigs\s*\{/,
+                  `signingConfigs {\n        release {\n            if (project.hasProperty("MYAPP_UPLOAD_STORE_FILE")) {\n                storeFile file(MYAPP_UPLOAD_STORE_FILE)\n                storePassword MYAPP_UPLOAD_STORE_PASSWORD\n                keyAlias MYAPP_UPLOAD_KEY_ALIAS\n                keyPassword MYAPP_UPLOAD_KEY_PASSWORD\n            }\n        }`
+                );
+                g = g.replace(
+                  /(release\s*\{[\s\S]*?signingConfig\s+)signingConfigs\.debug/,
+                  "$1signingConfigs.release"
+                );
+                fs.writeFileSync(p, g);
+              }
+            '
+          else
+            echo "No release keystore secrets set — building installable APK with default Expo debug signing."
+          fi
+
+      - name: Build Android Release APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Rename APK with app version
+        run: |
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          APK_DEST="Mornix-v${{ steps.version.outputs.app_version }}.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "ERROR: Expected APK not found at $APK_SRC"
+            exit 1
+          fi
+          cp "$APK_SRC" "$APK_DEST"
+          ls -lh "$APK_DEST"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mornix-v${{ steps.version.outputs.app_version }}-apk
+          path: Mornix-v${{ steps.version.outputs.app_version }}.apk
+          retention-days: 30
+
+      - name: Publish APK to GitHub Release (on v* tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Mornix-v${{ steps.version.outputs.app_version }}.apk
+          generate_release_notes: true

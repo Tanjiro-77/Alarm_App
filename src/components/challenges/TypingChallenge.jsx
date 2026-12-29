@@ -103,41 +103,84 @@ export default function TypingChallenge({
       style={[
         styles.card,
         {
-          backgroundColor: theme?.card || '#141A29',
-          borderColor: completed ? `${theme?.success || '#4CC39B'}88` : `${accent}48`,
+          backgroundColor: 'rgba(18,24,40,0.72)',
+          borderColor: completed ? `${theme?.success || '#4CC39B'}88` : `${accent}56`,
           transform: [{ translateX: shakeAnim }],
         },
       ]}
     >
       <LinearGradient
         pointerEvents="none"
-        colors={[`${accent}20`, 'transparent']}
+        colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']}
+        start={{ x: 0.08, y: 0 }}
+        end={{ x: 0.92, y: 1 }}
+        style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${accent}24`, 'transparent', 'rgba(139,126,248,0.16)']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+      />
+      <View pointerEvents="none" style={styles.cardInnerBevel} />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', 'rgba(255,255,255,0.54)', 'transparent']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.cardSpecularTop}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', `${accent}44`, 'transparent']}
+        start={{ x: 0.05, y: 0.5 }}
+        end={{ x: 0.95, y: 0.5 }}
+        style={styles.cardSpecularBottom}
       />
 
       <View style={styles.topRow}>
         <View style={styles.titleRow}>
-          <View style={[styles.iconBadge, { backgroundColor: `${accent}24` }]}>
+          <View style={[styles.iconBadge, { backgroundColor: `${accent}26`, borderColor: `${accent}55` }]}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.22)', 'transparent']}
+              start={{ x: 0.1, y: 0 }}
+              end={{ x: 0.9, y: 1 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: 10 }]}
+            />
             <Ionicons name="keypad-outline" size={16} color={accent} />
           </View>
           <Text style={[styles.title, { color: theme?.text || '#FFFFFF' }]}>
             Type to Wake Up
           </Text>
         </View>
-        <View style={[styles.badge, { backgroundColor: `${accent}20` }]}>
+        <View style={[styles.badge, { backgroundColor: `${accent}22`, borderColor: `${accent}48` }]}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.40)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.pillSpecularTop}
+          />
           <Text style={[styles.badgeText, { color: accent }]}>{difficulty}</Text>
         </View>
       </View>
 
       {/* Progress Bar */}
-      <View style={[styles.progressTrack, { backgroundColor: `${theme?.text || '#FFF'}14` }]}>
+      <View style={[styles.progressTrack, { backgroundColor: 'rgba(255,255,255,0.10)' }]}>
         <LinearGradient
           colors={completed ? [theme?.success || '#4CC39B', '#38BDF8'] : [accent, '#8B7EF8']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={[styles.progressFill, { width: `${Math.max(4, Math.round(stats.progress * 100))}%` }]}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,255,255,0.22)', 'transparent']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={StyleSheet.absoluteFill}
         />
       </View>
 
@@ -147,11 +190,18 @@ export default function TypingChallenge({
         style={[
           styles.promptBox,
           {
-            backgroundColor: 'rgba(0,0,0,0.28)',
-            borderColor: `${theme?.text || '#FFF'}14`,
+            backgroundColor: 'rgba(6,10,20,0.42)',
+            borderColor: 'rgba(255,255,255,0.16)',
           },
         ]}
       >
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,255,255,0.07)', 'transparent']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 14 }]}
+        />
         <Text style={styles.promptText}>
           {target.split('').map((ch, idx) => {
             let color = 'rgba(255,255,255,0.42)';
@@ -195,10 +245,10 @@ export default function TypingChallenge({
           styles.input,
           {
             color: theme?.text || '#FFFFFF',
-            backgroundColor: 'rgba(255,255,255,0.06)',
+            backgroundColor: 'rgba(255,255,255,0.08)',
             borderColor: stats.exactMatch
               ? theme?.success || '#4CC39B'
-              : `${accent}44`,
+              : `${accent}52`,
           },
         ]}
       />
@@ -210,14 +260,29 @@ export default function TypingChallenge({
         <Pressable
           onPress={handleNewPhrase}
           hitSlop={8}
-          style={({ pressed }) => ({ opacity: pressed ? 0.55 : 0.85 })}
+          style={({ pressed }) => ({ opacity: pressed ? 0.55 : 0.9 })}
         >
           <Text style={[styles.swapText, { color: accent }]}>New phrase</Text>
         </Pressable>
       </View>
 
       {completed && (
-        <View style={[styles.successPill, { backgroundColor: `${theme?.success || '#4CC39B'}24` }]}>
+        <View
+          style={[
+            styles.successPill,
+            {
+              backgroundColor: `${theme?.success || '#4CC39B'}24`,
+              borderColor: `${theme?.success || '#4CC39B'}52`,
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.38)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.pillSpecularTop}
+          />
           <Ionicons name="checkmark-circle" size={16} color={theme?.success || '#4CC39B'} />
           <Text style={[styles.successText, { color: theme?.success || '#4CC39B' }]}>
             Perfect! Turning off alarm…
@@ -237,6 +302,38 @@ const styles = StyleSheet.create({
     gap: 12,
     overflow: 'hidden',
     position: 'relative',
+    shadowColor: '#000',
+    shadowOpacity: 0.34,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  cardInnerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 23,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+  cardSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1.2,
+  },
+  cardSpecularBottom: {
+    position: 'absolute',
+    bottom: 0,
+    left: 24,
+    right: 24,
+    height: StyleSheet.hairlineWidth,
+  },
+  pillSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 1,
   },
   topRow: {
     flexDirection: 'row',
@@ -252,26 +349,35 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
   },
   title: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 16,
   },
   badge: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 4,
     borderRadius: 999,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
   },
   badgeText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
   },
   progressTrack: {
-    height: 5,
+    height: 6,
     borderRadius: 3,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.14)',
     overflow: 'hidden',
+    position: 'relative',
   },
   progressFill: {
     height: '100%',
@@ -282,6 +388,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 14,
+    overflow: 'hidden',
+    position: 'relative',
   },
   promptText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -318,6 +426,9 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 9,
     borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
   },
   successText: {
     fontFamily: 'Ubuntu_500Medium',

@@ -88,6 +88,10 @@ if (TaskManager?.defineTask && Notifications?.registerTaskAsync && Platform.OS !
             mins
           );
         } else if (actionId === 'DISMISS') {
+          // Never allow notification-shade dismissal to bypass an active wake-up challenge.
+          if (contentData.hasChallenge) {
+            return;
+          }
           await cancelAlarmBackupNotifications(contentData.alarmId);
         }
       });
@@ -288,13 +292,18 @@ export async function syncAllAlarms(alarms) {
           : true
         : soundDef.fileName || false;
 
-      for (let i = 0; i < occurrences.length; i++) {
+    const hasAnyChallenge =
+      Boolean(alarm.challengeId && alarm.challengeId !== 'none') ||
+      (Array.isArray(alarm.comboMissions) && alarm.comboMissions.length > 0);
+    for (let i = 0; i < occurrences.length; i++) {
         // Smart Alarm rings at a stable earlier moment inside its wake window.
         const triggerDate = applySmartAlarmTime(alarm, occurrences[i]);
         await Notifications.scheduleNotificationAsync({
           content: {
             title: `⏰ ${alarm.label || 'Mornix'}`,
-            body: 'Tap to open alarm screen • Wake-up active',
+            body: hasAnyChallenge
+              ? 'Open Mornix to complete your wake-up mission'
+              : 'Tap to open alarm screen • Wake-up active',
             sound: soundProp,
             categoryIdentifier: ALARM_CATEGORY_ID,
             priority: Notifications.AndroidNotificationPriority?.MAX ?? 'max',
@@ -305,6 +314,7 @@ export async function syncAllAlarms(alarms) {
               label: alarm.label,
               soundId: alarm.soundId,
               snoozeMinutes: alarm.snoozeMinutes || 3,
+              hasChallenge: hasAnyChallenge,
               isBackup: false,
             },
           },
@@ -326,7 +336,9 @@ export async function syncAllAlarms(alarms) {
             await Notifications.scheduleNotificationAsync({
               content: {
                 title: `🔔 Still Ringing: ${alarm.label || 'Alarm'}`,
-                body: 'Follow-up alarm ring — tap to dismiss or snooze',
+                body: hasAnyChallenge
+                  ? 'Complete your wake-up mission to stop this alarm'
+                  : 'Follow-up alarm ring — tap to dismiss or snooze',
                 sound: soundProp,
                 categoryIdentifier: ALARM_CATEGORY_ID,
                 priority: Notifications.AndroidNotificationPriority?.MAX ?? 'max',
@@ -337,6 +349,7 @@ export async function syncAllAlarms(alarms) {
                   label: alarm.label,
                   soundId: alarm.soundId,
                   snoozeMinutes: alarm.snoozeMinutes || 3,
+                  hasChallenge: hasAnyChallenge,
                   isBackup: true,
                 },
               },
@@ -522,6 +535,58 @@ export async function syncRoutineReminder(enabled, hour, minute) {
           ? { type: dailyType, hour, minute, channelId: BEDTIME_CHANNEL_ID }
           : { type: dailyType, hour, minute },
     });
+  } catch {
+    // ignore
+  }
+}
+
+export async function scheduleWakeUpCheckNotification(alarm, minutes = 3) {
+  if (Platform.OS === 'web' || !Notifications || !alarm?.id) return null;
+  await initializeAlarmScheduler();
+
+  try {
+    await cancelWakeUpCheckNotifications(alarm.id);
+    const delayMins = Math.max(1, Math.min(30, Number(minutes) || 3));
+    const triggerDate = new Date(Date.now() + delayMins * 60 * 1000);
+    const channelId = getChannelIdForSound(alarm.soundId || 'morning_clock');
+    const soundDef = getAlarmSound(alarm.soundId || 'morning_clock');
+    const soundProp = isExpoGoRuntime() ? true : soundDef.fileName || true;
+
+    return await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `👀 Wake-Up Check • ${alarm.label || 'Alarm'}`,
+        body: 'Are you still awake? Tap to confirm you are out of bed.',
+        sound: soundProp,
+        categoryIdentifier: ALARM_CATEGORY_ID,
+        priority: Notifications.AndroidNotificationPriority?.MAX ?? 'max',
+        interruptionLevel: 'timeSensitive',
+        data: {
+          kind: 'alarm',
+          isWakeUpCheck: true,
+          alarmId: alarm.id,
+          label: `Wake-Up Check · ${alarm.label || 'Alarm'}`,
+          soundId: alarm.soundId || 'morning_clock',
+          snoozeMinutes: 2,
+          hasChallenge: false,
+        },
+      },
+      trigger: buildDateTrigger(triggerDate, channelId),
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function cancelWakeUpCheckNotifications(alarmId) {
+  if (Platform.OS === 'web' || !Notifications) return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of scheduled) {
+      const data = item?.content?.data || {};
+      if (data.isWakeUpCheck && (!alarmId || data.alarmId === alarmId)) {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
   } catch {
     // ignore
   }

@@ -16,8 +16,10 @@ Mornix helps you wake up on time with wake-up challenges, smart wake windows, be
 ## Features
 
 - **Alarms**: one-time and repeating alarms, labels, custom sounds, volume/crescendo, vibration patterns, snooze controls, skip-next, quick power nap and a full-screen nightstand clock.
-- **Wake-up challenges**: math problems, memory sequence, shake-to-dismiss, QR code, NFC tag and barcode challenges with difficulty levels.
-- **Smart alarm**: accelerometer-based light-sleep detection with a configurable wake window (local only).
+- **Wake-up challenges**: 9 missions — math problems, memory sequence, shake-to-dismiss, typing affirmation, walk steps, photo spot, QR code, NFC tag, and barcode challenges with **Combo Mission chaining** (e.g., *Shake → Math → Steps*).
+- **Heavy-sleeper reliability**: Wake-Up Check follow-up ring, Sound Power-Up (max-volume backup tone after 35s), Anti-Cheat edit lock, 3-second hold Emergency Stop, OEM Battery Reliability Check wizard, and a native Android `AlarmManager` / `ForegroundService` Expo config plugin (`plugins/withNativeAlarmEngine.js`).
+- **Gentle wake window**: deterministic per-day earlier ring inside a configurable 10–60 min wake window (100% local).
+- **Live weather (keyless)**: Open-Meteo real-time weather, AQI (`pm2_5`, `pm10`), UV index, wind direction/gusts, sunrise/sunset daylight bar, 12-hour forecast, and 7-day forecast with no API key required.
 - **Focus / Pomodoro**: built-in and custom presets, session statistics and weekly charts.
 - **Timer, stopwatch and world clock**: multiple timers with presets, lap timer and timezone preview.
 - **Sleep tab**: bedtime routine builder, sleep-cycle calculator and offline sleep sounds library.
@@ -25,7 +27,7 @@ Mornix helps you wake up on time with wake-up challenges, smart wake windows, be
 - **Alarm profiles**: Work Week, Weekend, Travel and custom profiles.
 - **Custom sounds**: import MP3/WAV/M4A/AAC/OGG/FLAC files as alarm tones.
 - **App shortcuts**: long-press home-screen quick actions (create alarm, start timer, open focus) configured through the local `plugins/withAppShortcuts.js` config plugin.
-- **Personalisation**: four themes, optional 24-hour time, onboarding flow and JSON export/import.
+- **Personalisation**: six themes, optional 24-hour time, onboarding flow, streak-triggered Play Store review prompt, 1-tap Share Streak card, and JSON export/import.
 - **Accessibility & layout**: screen-reader hooks, reduce-motion/font-scale support, WCAG contrast helpers, adjustable slider, and responsive tablet/landscape/foldable containers.
 
 > Home-screen widgets / Live Activities / StandBy widgets are **not** included. The earlier experimental widget configuration and preview assets were removed; only the dependency-free app shortcuts integration remains.

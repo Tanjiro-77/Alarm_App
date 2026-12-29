@@ -4,8 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 
-const LAST_UPDATED = 'December 20, 2026'
-const LEGAL_EMAIL = 'legal@mornix.app'
+const LAST_UPDATED = 'December 29, 2026 · v1.0.2'
+const LEGAL_EMAIL = 'arnavkhari.77@gmail.com'
 
 interface TocSection {
   id: string
@@ -42,8 +42,8 @@ const SECTIONS: TocSection[] = [
   {
     id: 'health-safety',
     number: '05',
-    title: 'Health & Safety',
-    keywords: 'motion sensors shake dismiss smart-alarm sleep-phase medical device diagnosis treatment sleep disorders',
+    title: 'Health, Safety & Emergency Stop',
+    keywords: 'motion sensors shake dismiss walk steps photo spot smart-alarm emergency stop 3-second hold medical device diagnosis treatment sleep disorders open-meteo weather',
   },
   {
     id: 'intellectual-property',
@@ -919,7 +919,9 @@ export default function TermsPage() {
                   </div>
                   <p className="bp-p">
                     Subject to these Terms, we grant you a limited, non-exclusive, non-transferable, revocable license
-                    to use the App on devices you own or control for personal, non-commercial purposes.
+                    to use the App (including builds distributed via Google Play Store, PhonePe Indus Appstore, or
+                    official GitHub Release Android APKs) on devices you own or control for personal, non-commercial
+                    purposes.
                   </p>
                 </section>
               )}
@@ -978,9 +980,13 @@ export default function TermsPage() {
                     <h2 className="bp-h2">Health &amp; Safety</h2>
                   </div>
                   <p className="bp-p">
-                    Motion sensors are used only for optional shake-to-dismiss alarm challenges and optional
-                    smart-alarm sleep-phase detection. Mornix is not a medical device and should not be used for
-                    diagnosis or treatment. Consult a healthcare professional for sleep disorders.
+                    Motion and step sensors are used only for optional Shake Phone and Walk Steps wake-up missions and
+                    optional flip-to-snooze. If you enable a physical or camera mission (QR Code, Barcode, NFC Tag, or
+                    Photo Spot), Mornix provides a <strong style={{ color: '#f8fafc' }}>3-second hold Emergency Stop</strong>{' '}
+                    so you are never locked out of silencing an alarm in an urgent situation. Weather and AQI data
+                    displayed via Open-Meteo is informational only and may lag or vary from official advisories.
+                    Mornix is not a medical device and should not be used for diagnosis or treatment. Consult a
+                    healthcare professional for sleep disorders.
                   </p>
                 </section>
               )}

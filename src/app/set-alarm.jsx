@@ -25,6 +25,7 @@ import CustomSoundImporter from '../components/CustomSoundImporter';
 import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
 import { audioEngine } from '../services/audioEngine';
 import { getItem } from '../services/storage';
+import { useTranslation } from '../hooks/useTranslation';
 import { WEEKDAYS, formatRepeatDays, formatTimeParts } from '../utils/time';
 
 const VOLUME_STEPS = [0.4, 0.7, 0.9, 1.0];
@@ -32,9 +33,9 @@ const VIBRATION_MODES = ['pulse', 'heartbeat', 'sos', 'intense'];
 const SNOOZE_MINS = [3, 5, 10, 15];
 
 const REPEAT_PRESETS = [
-  { label: 'Weekdays', days: [1, 2, 3, 4, 5] },
-  { label: 'Weekends', days: [0, 6] },
-  { label: 'Every day', days: [0, 1, 2, 3, 4, 5, 6] },
+  { labelKey: 'setAlarm.weekdays', days: [1, 2, 3, 4, 5] },
+  { labelKey: 'setAlarm.weekends', days: [0, 6] },
+  { labelKey: 'setAlarm.everyDay', days: [0, 1, 2, 3, 4, 5, 6] },
 ];
 
 const QUICK_TEMPLATES = [
@@ -47,6 +48,52 @@ const QUICK_TEMPLATES = [
 ];
 
 const CHALLENGE_ACRONYMS = { qr: 'QR', nfc: 'NFC', id: 'ID' };
+
+const MAX_COMBO_MISSIONS = 3;
+
+const DEFAULT_COMBO_MISSIONS = [
+  { id: 'shake', difficulty: 'Light' },
+  { id: 'math', difficulty: 'Easy' },
+  { id: 'steps', difficulty: 'Easy' },
+];
+
+const COMBO_OPTIONS = [
+  { id: 'math', label: 'Math', icon: 'calculator-outline', color: '#3B82F6', grad: ['#3B82F6', '#6366F1'], defaultDifficulty: 'Easy' },
+  { id: 'memory', label: 'Memory', icon: 'grid-outline', color: '#8B5CF6', grad: ['#8B5CF6', '#EC4899'], defaultDifficulty: 'Easy' },
+  { id: 'shake', label: 'Shake', icon: 'sparkles-outline', color: '#F59E0B', grad: ['#F59E0B', '#EF4444'], defaultDifficulty: 'Light' },
+  { id: 'typing', label: 'Typing', icon: 'keypad-outline', color: '#F43F5E', grad: ['#F43F5E', '#EC4899'], defaultDifficulty: 'Easy' },
+  { id: 'steps', label: 'Steps', icon: 'walk-outline', color: '#14B8A6', grad: ['#14B8A6', '#06B6D4'], defaultDifficulty: 'Easy' },
+  { id: 'photo', label: 'Photo', icon: 'camera-outline', color: '#0EA5E9', grad: ['#0EA5E9', '#3B82F6'], defaultDifficulty: null },
+  { id: 'qr_code', label: 'QR Code', icon: 'qr-code-outline', color: '#10B981', grad: ['#10B981', '#06B6D4'], defaultDifficulty: null },
+  { id: 'nfc', label: 'NFC', icon: 'radio-outline', color: '#06B6D4', grad: ['#06B6D4', '#3B82F6'], defaultDifficulty: null },
+  { id: 'barcode', label: 'Barcode', icon: 'barcode-outline', color: '#EC4899', grad: ['#EC4899', '#F43F5E'], defaultDifficulty: null },
+];
+
+const COMBO_OPTION_MAP = COMBO_OPTIONS.reduce((acc, opt) => {
+  acc[opt.id] = opt;
+  return acc;
+}, {});
+
+const getComboMissionId = (mission) => (typeof mission === 'string' ? mission : mission?.id);
+
+const normalizeComboMissions = (list) => {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const normalized = [];
+  for (const item of list) {
+    const mId = getComboMissionId(item);
+    if (!mId || !COMBO_OPTION_MAP[mId] || seen.has(mId)) continue;
+    seen.add(mId);
+    const meta = COMBO_OPTION_MAP[mId];
+    const diff =
+      typeof item === 'object' && item?.difficulty !== undefined
+        ? item.difficulty
+        : meta.defaultDifficulty;
+    normalized.push({ id: mId, difficulty: diff });
+    if (normalized.length >= MAX_COMBO_MISSIONS) break;
+  }
+  return normalized;
+};
 
 const formatChallengeLabel = (challengeId, difficulty) => {
   if (!challengeId || challengeId === 'none') return 'Off';
@@ -89,10 +136,10 @@ const getTimeUntilAlarm = (hour, minute, repeatDays) => {
   const hours = Math.floor((diffMins % 1440) / 60);
   const mins = diffMins % 60;
 
-  if (days > 0) return `Rings in ${days}d ${hours}h`;
-  if (hours > 0 && mins > 0) return `Rings in ${hours}h ${mins}m`;
-  if (hours > 0) return `Rings in ${hours}h`;
-  return `Rings in ${mins}m`;
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
+  if (hours > 0) return `${hours}h`;
+  return `${mins}m`;
 };
 
 export default function SetAlarmScreen() {
@@ -100,6 +147,7 @@ export default function SetAlarmScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams();
   const { alarms, settings, theme, haptic, addAlarm, updateAlarm, deleteAlarm } = useAlarmStore();
+  const { t } = useTranslation();
 
   const existing = id ? alarms.find((a) => a.id === String(id)) : null;
   const hydratedIdRef = React.useRef(null);
@@ -119,6 +167,15 @@ export default function SetAlarmScreen() {
   const [snoozeMinutes, setSnoozeMinutes] = useState(existing?.snoozeMinutes ?? settings.defaultSnooze ?? 3);
   const [challengeId, setChallengeId] = useState(existing?.challengeId ?? 'none');
   const [challengeDifficulty, setChallengeDifficulty] = useState(existing?.challengeDifficulty ?? null);
+  const [comboMissions, setComboMissions] = useState(() =>
+    normalizeComboMissions(existing?.comboMissions)
+  );
+  const [comboEnabled, setComboEnabled] = useState(
+    () => normalizeComboMissions(existing?.comboMissions).length > 0
+  );
+  const [wakeUpCheck, setWakeUpCheck] = useState(existing?.wakeUpCheck ?? false);
+  const [soundPowerUp, setSoundPowerUp] = useState(existing?.soundPowerUp ?? false);
+  const [antiCheat, setAntiCheat] = useState(existing?.antiCheat ?? false);
   const [smartAlarm, setSmartAlarm] = useState(existing?.smartAlarm ?? null);
 
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -175,6 +232,12 @@ export default function SetAlarmScreen() {
     setSnoozeMinutes(existing.snoozeMinutes ?? settings.defaultSnooze ?? 3);
     setChallengeId(existing.challengeId ?? 'none');
     setChallengeDifficulty(existing.challengeDifficulty ?? null);
+    const nextCombo = normalizeComboMissions(existing.comboMissions);
+    setComboMissions(nextCombo);
+    setComboEnabled(nextCombo.length > 0);
+    setWakeUpCheck(Boolean(existing.wakeUpCheck));
+    setSoundPowerUp(Boolean(existing.soundPowerUp));
+    setAntiCheat(Boolean(existing.antiCheat));
     setSmartAlarm(existing.smartAlarm ?? null);
   }, [existing, settings.defaultCrescendo, settings.defaultSnooze, settings.defaultSound, settings.snoozeOnStop]);
 
@@ -182,14 +245,27 @@ export default function SetAlarmScreen() {
   const selectedSoundName =
     customSounds.find((s) => s.id === soundId)?.name || selectedSound.name;
   const hasChallenge = challengeId && challengeId !== 'none';
-  const challengeSummary = useMemo(
-    () => formatChallengeLabel(challengeId, challengeDifficulty),
-    [challengeId, challengeDifficulty]
+  const challengeSummary = useMemo(() => {
+    if (!challengeId || challengeId === 'none') return t('common.off');
+    const translatedName = t(`missions.${challengeId}`, formatChallengeLabel(challengeId, null));
+    if (!challengeDifficulty) return translatedName;
+    const diff = String(challengeDifficulty).replace(/\b\w/g, (c) => c.toUpperCase());
+    return `${translatedName} · ${diff}`;
+  }, [challengeId, challengeDifficulty, t]);
+  const comboChainPreview = useMemo(
+    () =>
+      comboMissions
+        .map((m) => {
+          const mId = getComboMissionId(m);
+          return t(`missions.${mId}`, COMBO_OPTION_MAP[mId]?.label || formatChallengeLabel(mId, null));
+        })
+        .join(' → '),
+    [comboMissions, t]
   );
-  const ringsInText = useMemo(
-    () => getTimeUntilAlarm(hour, minute, repeatDays),
-    [hour, minute, repeatDays]
-  );
+  const ringsInText = useMemo(() => {
+    const duration = getTimeUntilAlarm(hour, minute, repeatDays);
+    return duration ? t('setAlarm.ringsIn', { time: duration }) : '';
+  }, [hour, minute, repeatDays, t]);
 
   const closeSoundSheet = () => {
     clearPreviewTimer();
@@ -234,7 +310,58 @@ export default function SetAlarmScreen() {
     }
   };
 
+  const handleToggleCombo = () => {
+    haptic('light');
+    if (comboEnabled) {
+      setComboEnabled(false);
+      setComboMissions([]);
+      return;
+    }
+    setComboEnabled(true);
+    setComboMissions((prev) => (prev.length > 0 ? prev : DEFAULT_COMBO_MISSIONS));
+  };
+
+  const handleToggleComboMission = (missionId) => {
+    const meta = COMBO_OPTION_MAP[missionId];
+    if (!meta) return;
+    const exists = comboMissions.some((m) => getComboMissionId(m) === missionId);
+    if (exists) {
+      haptic('light');
+      setComboMissions((prev) => prev.filter((m) => getComboMissionId(m) !== missionId));
+      return;
+    }
+    if (comboMissions.length >= MAX_COMBO_MISSIONS) {
+      haptic('medium');
+      showToast('Max 3 missions — tap an active chip to remove', 'info', 1800);
+      return;
+    }
+    haptic('light');
+    setComboMissions((prev) => [
+      ...prev,
+      { id: missionId, difficulty: meta.defaultDifficulty },
+    ]);
+  };
+
+  const handleClearCombo = () => {
+    haptic('light');
+    setComboMissions([]);
+  };
+
   const handleSave = async () => {
+    // Anti-cheat: block editing if enabled and alarm rings within 10 minutes
+    if (existing?.antiCheat && existing?.enabled) {
+      const now = new Date();
+      const target = new Date(now);
+      target.setHours(existing.hour, existing.minute, 0, 0);
+      const diffMins = (target.getTime() - now.getTime()) / 60000;
+      if (diffMins > 0 && diffMins <= 10) {
+        showAlert(
+          'Anti-Cheat Active',
+          `This alarm rings in ${Math.ceil(diffMins)} min and cannot be modified right now.`
+        );
+        return;
+      }
+    }
     haptic('success');
     await audioEngine.stopPreviewSound();
     const payload = {
@@ -257,6 +384,15 @@ export default function SetAlarmScreen() {
       maxSnoozes: existing?.maxSnoozes ?? 5,
       challengeId,
       challengeDifficulty,
+      comboMissions:
+        comboEnabled && Array.isArray(comboMissions)
+          ? normalizeComboMissions(comboMissions)
+          : [],
+      wakeUpCheck,
+      wakeUpCheckMinutes: existing?.wakeUpCheckMinutes ?? 3,
+      soundPowerUp,
+      powerUpSeconds: existing?.powerUpSeconds ?? 35,
+      antiCheat,
       smartAlarm: smartAlarm ?? null,
     };
 
@@ -276,10 +412,10 @@ export default function SetAlarmScreen() {
 
   const handleDelete = () => {
     if (!existing) return;
-    showAlert('Delete Alarm', 'Are you sure you want to delete this alarm?', [
-      { text: 'Cancel', style: 'cancel' },
+    showAlert(t('setAlarm.deleteAlarm'), 'Are you sure you want to delete this alarm?', [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
           haptic('medium');
@@ -291,6 +427,41 @@ export default function SetAlarmScreen() {
     ]);
   };
 
+  const isDark = theme.isDark !== false;
+  const rimColors = isDark
+    ? ['transparent', 'rgba(255,255,255,0.34)', 'rgba(255,255,255,0.12)', 'transparent']
+    : ['transparent', 'rgba(255,255,255,0.96)', 'rgba(255,255,255,0.58)', 'transparent'];
+  const frostSheen = isDark
+    ? ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.02)', 'rgba(255,255,255,0.00)']
+    : ['rgba(255,255,255,0.78)', 'rgba(255,255,255,0.28)', 'rgba(255,255,255,0.04)'];
+  const groupBorder = isDark ? 'rgba(196,216,255,0.16)' : 'rgba(15,23,42,0.08)';
+  const rowDivider = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.07)';
+  const pillTrackBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)';
+  const pillTrackBorder = isDark ? 'rgba(210,226,255,0.16)' : 'rgba(255,255,255,0.88)';
+  const sheetBg = theme.bgSecondary || theme.card;
+  const sheetRimColors = isDark
+    ? ['transparent', 'rgba(255,255,255,0.38)', 'rgba(255,255,255,0.12)', 'transparent']
+    : ['transparent', 'rgba(255,255,255,0.98)', 'rgba(255,255,255,0.6)', 'transparent'];
+
+  const renderCardSheen = () => (
+    <>
+      <LinearGradient
+        pointerEvents="none"
+        colors={frostSheen}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={rimColors}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.cardTopRim}
+      />
+    </>
+  );
+
   return (
     <KeyboardAvoidingView
       style={[styles.root, { backgroundColor: theme.bg }]}
@@ -298,10 +469,25 @@ export default function SetAlarmScreen() {
     >
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}1D`, 'transparent']}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+        colors={[`${theme.accent}22`, `${theme.accentGradEnd || theme.secondary}0D`, 'transparent']}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.85, y: 1 }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 280 }}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.ambientOrb,
+          {
+            top: -70,
+            right: -60,
+            width: 240,
+            height: 240,
+            borderRadius: 120,
+            backgroundColor: theme.accentGradEnd || theme.accent,
+            opacity: isDark ? 0.12 : 0.08,
+          },
+        ]}
       />
       {/* Floating Header */}
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
@@ -313,18 +499,25 @@ export default function SetAlarmScreen() {
           hitSlop={12}
           testID="cancel-alarm-button"
           accessibilityRole="button"
-          accessibilityLabel="Cancel"
-          style={({ pressed }) => ({ opacity: pressed ? 0.45 : 1 })}
+          accessibilityLabel={t('common.cancel')}
+          style={({ pressed }) => [
+            styles.cancelPill,
+            {
+              backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.72)',
+              borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.08)',
+              opacity: pressed ? 0.55 : 1,
+            },
+          ]}
         >
-          <Text style={[styles.cancelText, { color: theme.textSecondary }]}>Cancel</Text>
+          <Text style={[styles.cancelText, { color: theme.textSecondary }]}>{t('common.cancel')}</Text>
         </Pressable>
 
         <View style={styles.headerCenter}>
           <Text style={[styles.headerTitle, { color: theme.text }]}>
-            {existing ? 'Edit Alarm' : 'New Alarm'}
+            {existing ? t('setAlarm.editTitle') : t('setAlarm.newTitle')}
           </Text>
           {!!ringsInText && (
-            <Text style={[styles.headerSub, { color: theme.textMuted }]}>{ringsInText}</Text>
+            <Text style={[styles.headerSub, { color: theme.accent }]}>{ringsInText}</Text>
           )}
         </View>
 
@@ -333,16 +526,16 @@ export default function SetAlarmScreen() {
           hitSlop={12}
           testID="save-alarm-button"
           accessibilityRole="button"
-          accessibilityLabel="Save alarm"
+          accessibilityLabel={t('common.save')}
           style={({ pressed }) => [
             styles.saveBtn,
             {
               overflow: 'hidden',
               borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.22)',
+              borderColor: 'rgba(255,255,255,0.32)',
               backgroundColor: theme.accent,
               shadowColor: theme.accent,
-              shadowOpacity: 0.48,
+              shadowOpacity: isDark ? 0.5 : 0.28,
               shadowRadius: 12,
               shadowOffset: { width: 0, height: 5 },
               elevation: 6,
@@ -356,7 +549,14 @@ export default function SetAlarmScreen() {
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
-          <Text style={styles.saveText}>Save</Text>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.pillTopRim}
+          />
+          <Text style={styles.saveText}>{t('common.save')}</Text>
         </Pressable>
       </View>
 
@@ -370,32 +570,54 @@ export default function SetAlarmScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {/* Flagship Time Wheel Picker Card */}
         <View
           style={[
             styles.card,
             {
               backgroundColor: theme.card,
-              borderColor: `${theme.accent}42`,
-              overflow: 'hidden',
-              position: 'relative',
+              borderColor: isDark ? `${theme.accent}4D` : `${theme.accent}35`,
+              borderRadius: 26,
               paddingHorizontal: 0,
-              paddingVertical: 8,
+              paddingVertical: 10,
+              shadowColor: theme.accent,
+              shadowOpacity: isDark ? 0.24 : 0.12,
+              shadowRadius: 22,
+              shadowOffset: { width: 0, height: 10 },
+              elevation: 5,
             },
           ]}
         >
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}1E`, 'transparent', `${theme.accentGradEnd || theme.secondary}12`]}
+            colors={
+              isDark
+                ? [`${theme.accent}24`, 'rgba(255,255,255,0.03)', `${theme.accentGradEnd || theme.secondary}16`]
+                : [`${theme.accent}12`, 'rgba(255,255,255,0.72)', `${theme.accentGradEnd || theme.secondary}0C`]
+            }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
           <LinearGradient
             pointerEvents="none"
-            colors={['transparent', `${theme.text}32`, 'transparent']}
+            colors={rimColors}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
-            style={{ position: 'absolute', top: 0, left: 20, right: 20, height: 1 }}
+            style={styles.cardTopRim}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -54,
+              right: -46,
+              width: 148,
+              height: 148,
+              borderRadius: 74,
+              backgroundColor: theme.accentGradEnd || theme.accent,
+              opacity: isDark ? 0.15 : 0.08,
+            }}
           />
           <TimeWheelPicker
             hour={hour}
@@ -410,14 +632,10 @@ export default function SetAlarmScreen() {
             }}
           />
           <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'center',
-              gap: 8,
-              paddingHorizontal: 14,
-              paddingTop: 6,
-              paddingBottom: 6,
-            }}
+            style={[
+              styles.deltaBar,
+              { borderTopColor: rowDivider },
+            ]}
           >
             {[-30, -15, 15, 30, 60].map((delta) => (
               <Pressable
@@ -434,9 +652,9 @@ export default function SetAlarmScreen() {
                   paddingVertical: 6,
                   borderRadius: 999,
                   borderWidth: 1,
-                  borderColor: `${theme.accent}3D`,
-                  backgroundColor: `${theme.accent}14`,
-                  opacity: pressed ? 0.6 : 1,
+                  borderColor: isDark ? `${theme.accent}48` : `${theme.accent}35`,
+                  backgroundColor: isDark ? `${theme.accent}18` : `${theme.accent}10`,
+                  opacity: pressed ? 0.65 : 1,
                 })}
               >
                 <Text
@@ -482,16 +700,21 @@ export default function SetAlarmScreen() {
                   setChallengeDifficulty(tpl.diff);
                 }}
                 style={({ pressed }) => [
-                  styles.presetChip,
+                  styles.templateChip,
                   {
-                    backgroundColor: theme.card,
-                    borderColor: theme.cardBorder,
-                    paddingVertical: 7,
-                    paddingHorizontal: 12,
-                    opacity: pressed ? 0.6 : 1,
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.78)',
+                    borderColor: groupBorder,
+                    opacity: pressed ? 0.65 : 1,
                   },
                 ]}
               >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={rimColors}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.pillTopRim}
+                />
                 <Text style={[styles.presetText, { color: theme.textSecondary, fontSize: 12 }]}>
                   {tpl.label}
                 </Text>
@@ -501,11 +724,12 @@ export default function SetAlarmScreen() {
         )}
 
         {/* Repeat Card */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: groupBorder }]}>
+          {renderCardSheen()}
           <View style={styles.rowBetween}>
-            <Text style={[styles.sectionLabel, { color: theme.text }]}>Repeat</Text>
+            <Text style={[styles.sectionLabel, { color: theme.text }]}>{t('setAlarm.repeat')}</Text>
             <Text style={[styles.sectionValue, { color: theme.textMuted }]}>
-              {formatRepeatDays(repeatDays)}
+              {repeatDays.length === 0 ? t('setAlarm.once') : formatRepeatDays(repeatDays)}
             </Text>
           </View>
 
@@ -519,14 +743,15 @@ export default function SetAlarmScreen() {
                   style={({ pressed }) => [
                     styles.dayBtn,
                     {
-                      overflow: 'hidden',
-                      backgroundColor: active ? theme.accent : 'transparent',
-                      borderColor: active ? 'rgba(255,255,255,0.2)' : theme.cardBorder,
+                      backgroundColor: active ? theme.accent : pillTrackBg,
+                      borderColor: active
+                        ? 'rgba(255,255,255,0.32)'
+                        : pillTrackBorder,
                       shadowColor: active ? theme.accent : 'transparent',
-                      shadowOpacity: active ? 0.36 : 0,
+                      shadowOpacity: active ? (isDark ? 0.44 : 0.24) : 0,
                       shadowRadius: 8,
                       shadowOffset: { width: 0, height: 3 },
-                      opacity: pressed ? 0.65 : 1,
+                      opacity: pressed ? 0.68 : 1,
                     },
                   ]}
                 >
@@ -551,31 +776,47 @@ export default function SetAlarmScreen() {
             })}
           </View>
 
-          <View style={styles.presetRow}>
+          <View
+            style={[
+              styles.presetRow,
+              { backgroundColor: pillTrackBg, borderColor: pillTrackBorder },
+            ]}
+          >
             {REPEAT_PRESETS.map((preset) => {
               const active =
                 preset.days.length === repeatDays.length &&
                 preset.days.every((d, i) => d === repeatDays[i]);
               return (
                 <Pressable
-                  key={preset.label}
+                  key={preset.labelKey}
                   onPress={() => applyRepeatPreset(preset.days)}
                   style={({ pressed }) => [
                     styles.presetChip,
-                    {
-                      backgroundColor: active ? theme.accent : 'transparent',
-                      borderColor: active ? theme.accent : theme.cardBorder,
-                      opacity: pressed ? 0.6 : 1,
+                    active && {
+                      borderColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.5)',
+                      shadowColor: theme.accent,
+                      shadowOpacity: isDark ? 0.35 : 0.18,
+                      shadowRadius: 8,
+                      shadowOffset: { width: 0, height: 2 },
                     },
+                    { opacity: pressed ? 0.68 : 1 },
                   ]}
                 >
+                  {active && (
+                    <LinearGradient
+                      colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  )}
                   <Text
                     style={[
                       styles.presetText,
-                      { color: active ? '#FFFFFF' : theme.textMuted },
+                      { color: active ? '#FFFFFF' : theme.textSecondary },
                     ]}
                   >
-                    {preset.label}
+                    {t(preset.labelKey)}
                   </Text>
                 </Pressable>
               );
@@ -584,28 +825,22 @@ export default function SetAlarmScreen() {
         </View>
 
         {/* Core Options Group */}
-        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: theme.cardBorder, overflow: 'hidden', position: 'relative' }]}>
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', `${theme.text}2E`, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
-          />
+        <View style={[styles.groupCard, { backgroundColor: theme.card, borderColor: groupBorder }]}>
+          {renderCardSheen()}
           {/* Label */}
-          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+          <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
             <View style={styles.rowLeft}>
-              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.secondary}1F`, borderColor: `${theme.secondary}40` }]}>
+              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.secondary}1F`, borderColor: `${theme.secondary}46` }]}>
                 <Ionicons name="pricetag-outline" size={15} color={theme.secondary} />
               </View>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>Label</Text>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.label')}</Text>
             </View>
             <TextInput
               value={label}
               onChangeText={setLabel}
-              placeholder="Alarm name"
+              placeholder={t('setAlarm.labelPlaceholder')}
               testID="alarm-label-input"
-              accessibilityLabel="Alarm label"
+              accessibilityLabel={t('setAlarm.label')}
               placeholderTextColor={theme.textMuted}
               returnKeyType="done"
               style={[styles.inlineInput, { color: theme.text }]}
@@ -621,14 +856,14 @@ export default function SetAlarmScreen() {
             }}
             style={({ pressed }) => [
               styles.listRow,
-              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+              { borderBottomColor: rowDivider, opacity: pressed ? 0.62 : 1 },
             ]}
           >
             <View style={styles.rowLeft}>
-              <View style={[styles.rowIconBadge, { backgroundColor: '#10B9811F', borderColor: '#10B98140' }]}>
+              <View style={[styles.rowIconBadge, { backgroundColor: '#10B9811F', borderColor: '#10B98146' }]}>
                 <Ionicons name="musical-notes-outline" size={15} color="#10B981" />
               </View>
-              <Text style={[styles.rowTitle, { color: theme.text }]}>Sound</Text>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.sound')}</Text>
             </View>
             <View style={styles.rowRight}>
               <Text style={[styles.rowVal, { color: theme.textSecondary }]} numberOfLines={1}>
@@ -646,10 +881,10 @@ export default function SetAlarmScreen() {
             }}
             testID="challenge-row"
             accessibilityRole="button"
-            accessibilityLabel="Wake-Up Challenge"
+            accessibilityLabel={t('setAlarm.mission')}
             style={({ pressed }) => [
               styles.listRow,
-              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+              { borderBottomColor: rowDivider, opacity: pressed ? 0.62 : 1 },
             ]}
           >
             <View style={styles.rowLeft}>
@@ -657,8 +892,8 @@ export default function SetAlarmScreen() {
                 style={[
                   styles.rowIconBadge,
                   {
-                    backgroundColor: hasChallenge ? `${theme.accent}24` : `${theme.textMuted}1A`,
-                    borderColor: hasChallenge ? `${theme.accent}52` : `${theme.textMuted}33`,
+                    backgroundColor: hasChallenge ? `${theme.accent}24` : `${theme.textMuted}1C`,
+                    borderColor: hasChallenge ? `${theme.accent}56` : `${theme.textMuted}38`,
                   },
                 ]}
               >
@@ -669,7 +904,7 @@ export default function SetAlarmScreen() {
                 />
               </View>
               <View>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Wake-Up Challenge</Text>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.mission')}</Text>
                 <Text style={[styles.rowHint, { color: theme.textMuted }]}>
                   {hasChallenge ? 'Solve to dismiss alarm' : 'Tap to add a wake-up task'}
                 </Text>
@@ -680,11 +915,19 @@ export default function SetAlarmScreen() {
                 style={[
                   styles.statusPill,
                   {
-                    backgroundColor: hasChallenge ? theme.accent : 'transparent',
-                    borderColor: hasChallenge ? theme.accent : theme.cardBorder,
+                    backgroundColor: hasChallenge ? theme.accent : pillTrackBg,
+                    borderColor: hasChallenge ? 'rgba(255,255,255,0.28)' : pillTrackBorder,
                   },
                 ]}
               >
+                {hasChallenge && (
+                  <LinearGradient
+                    colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                )}
                 <Text
                   style={[
                     styles.statusPillText,
@@ -700,13 +943,13 @@ export default function SetAlarmScreen() {
           </Pressable>
 
           {/* Safety Snooze */}
-          <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
+          <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
             <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
-              <View style={[styles.rowIconBadge, { backgroundColor: '#3B82F61F', borderColor: '#3B82F640' }]}>
+              <View style={[styles.rowIconBadge, { backgroundColor: '#3B82F61F', borderColor: '#3B82F646' }]}>
                 <Ionicons name="shield-checkmark-outline" size={15} color="#3B82F6" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Safety Snooze on Stop</Text>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.safetySnooze')}</Text>
                 <Text style={[styles.rowHint, { color: theme.textMuted }]}>
                   Pressing Stop arms a {snoozeMinutes}m repeat
                 </Text>
@@ -732,14 +975,19 @@ export default function SetAlarmScreen() {
               styles.listRow,
               {
                 borderBottomWidth: showAdvanced ? StyleSheet.hairlineWidth : 0,
-                borderBottomColor: theme.cardBorder,
-                opacity: pressed ? 0.6 : 1,
+                borderBottomColor: rowDivider,
+                opacity: pressed ? 0.62 : 1,
               },
             ]}
           >
-            <Text style={[styles.rowTitle, { color: theme.textMuted }]}>
-              {showAdvanced ? 'Hide Advanced Options' : 'More Options'}
-            </Text>
+            <View style={styles.rowLeft}>
+              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.accent}18`, borderColor: `${theme.accent}3E` }]}>
+                <Ionicons name="options-outline" size={15} color={theme.accent} />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.textSecondary }]}>
+                {showAdvanced ? t('setAlarm.hideOptions') : t('setAlarm.moreOptions')}
+              </Text>
+            </View>
             <Ionicons
               name={showAdvanced ? 'chevron-up' : 'chevron-down'}
               size={15}
@@ -749,9 +997,9 @@ export default function SetAlarmScreen() {
 
           {showAdvanced && (
             <>
-              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Volume</Text>
-                <View style={styles.segRow}>
+              <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.volume')}</Text>
+                <View style={[styles.segTrack, { backgroundColor: pillTrackBg, borderColor: pillTrackBorder }]}>
                   {VOLUME_STEPS.map((v) => {
                     const active = volume === v;
                     return (
@@ -763,13 +1011,24 @@ export default function SetAlarmScreen() {
                         }}
                         style={({ pressed }) => [
                           styles.segChip,
-                          {
-                            backgroundColor: active ? theme.accent : 'transparent',
-                            borderColor: active ? theme.accent : theme.cardBorder,
-                            opacity: pressed ? 0.6 : 1,
+                          active && {
+                            borderColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.5)',
+                            shadowColor: theme.accent,
+                            shadowOpacity: isDark ? 0.35 : 0.18,
+                            shadowRadius: 8,
+                            shadowOffset: { width: 0, height: 2 },
                           },
+                          { opacity: pressed ? 0.7 : 1 },
                         ]}
                       >
+                        {active && (
+                          <LinearGradient
+                            colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={StyleSheet.absoluteFill}
+                          />
+                        )}
                         <Text
                           style={[
                             styles.segText,
@@ -784,9 +1043,9 @@ export default function SetAlarmScreen() {
                 </View>
               </View>
 
-              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Snooze</Text>
-                <View style={styles.segRow}>
+              <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.snooze')}</Text>
+                <View style={[styles.segTrack, { backgroundColor: pillTrackBg, borderColor: pillTrackBorder }]}>
                   {SNOOZE_MINS.map((m) => {
                     const active = snoozeMinutes === m;
                     return (
@@ -798,13 +1057,24 @@ export default function SetAlarmScreen() {
                         }}
                         style={({ pressed }) => [
                           styles.segChip,
-                          {
-                            backgroundColor: active ? theme.accent : 'transparent',
-                            borderColor: active ? theme.accent : theme.cardBorder,
-                            opacity: pressed ? 0.6 : 1,
+                          active && {
+                            borderColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.5)',
+                            shadowColor: theme.accent,
+                            shadowOpacity: isDark ? 0.35 : 0.18,
+                            shadowRadius: 8,
+                            shadowOffset: { width: 0, height: 2 },
                           },
+                          { opacity: pressed ? 0.7 : 1 },
                         ]}
                       >
+                        {active && (
+                          <LinearGradient
+                            colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={StyleSheet.absoluteFill}
+                          />
+                        )}
                         <Text
                           style={[
                             styles.segText,
@@ -819,8 +1089,13 @@ export default function SetAlarmScreen() {
                 </View>
               </View>
 
-              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Volume Fade-In</Text>
+              <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.rowIconBadge, { backgroundColor: `${theme.secondary}1F`, borderColor: `${theme.secondary}44` }]}>
+                    <Ionicons name="volume-high-outline" size={15} color={theme.secondary} />
+                  </View>
+                  <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.fadeIn')}</Text>
+                </View>
                 <GlowSwitch
                   value={crescendo}
                   onValueChange={() => {
@@ -831,8 +1106,13 @@ export default function SetAlarmScreen() {
                 />
               </View>
 
-              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Sunrise Glow</Text>
+              <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.rowIconBadge, { backgroundColor: '#F59E0B1F', borderColor: '#F59E0B44' }]}>
+                    <Ionicons name="sunny-outline" size={15} color="#F59E0B" />
+                  </View>
+                  <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.sunriseGlow')}</Text>
+                </View>
                 <GlowSwitch
                   value={sunriseGlow}
                   onValueChange={() => {
@@ -843,8 +1123,13 @@ export default function SetAlarmScreen() {
                 />
               </View>
 
-              <View style={[styles.listRow, { borderBottomColor: theme.cardBorder }]}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Flip to Snooze</Text>
+              <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.rowIconBadge, { backgroundColor: '#8B5CF61F', borderColor: '#8B5CF644' }]}>
+                    <Ionicons name="sync-outline" size={15} color="#8B5CF6" />
+                  </View>
+                  <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.flipToSnooze')}</Text>
+                </View>
                 <GlowSwitch
                   value={flipToSnooze}
                   onValueChange={() => {
@@ -858,10 +1143,15 @@ export default function SetAlarmScreen() {
               <View
                 style={[
                   styles.listRow,
-                  { borderBottomColor: vibrate ? 'transparent' : theme.cardBorder },
+                  { borderBottomColor: vibrate ? 'transparent' : rowDivider },
                 ]}
               >
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Vibration</Text>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.rowIconBadge, { backgroundColor: `${theme.accent}1F`, borderColor: `${theme.accent}44` }]}>
+                    <Ionicons name="phone-portrait-outline" size={15} color={theme.accent} />
+                  </View>
+                  <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.vibration')}</Text>
+                </View>
                 <GlowSwitch
                   value={vibrate}
                   onValueChange={() => {
@@ -873,40 +1163,418 @@ export default function SetAlarmScreen() {
               </View>
 
               {vibrate && (
-                <View style={[styles.subSegRow, { borderBottomColor: theme.cardBorder }]}>
-                  {VIBRATION_MODES.map((m) => {
-                    const active = vibrationPattern === m;
-                    return (
-                      <Pressable
-                        key={m}
-                        onPress={() => {
-                          haptic('light');
-                          setVibrationPattern(m);
-                        }}
-                        style={({ pressed }) => [
-                          styles.segChip,
-                          {
-                            flex: 1,
-                            backgroundColor: active ? theme.accent : 'transparent',
-                            borderColor: active ? theme.accent : theme.cardBorder,
-                            opacity: pressed ? 0.6 : 1,
-                          },
-                        ]}
-                      >
-                        <Text
+                <View style={[styles.subSegRow, { borderBottomColor: rowDivider }]}>
+                  <View style={[styles.segTrack, { flex: 1, backgroundColor: pillTrackBg, borderColor: pillTrackBorder }]}>
+                    {VIBRATION_MODES.map((m) => {
+                      const active = vibrationPattern === m;
+                      return (
+                        <Pressable
+                          key={m}
+                          onPress={() => {
+                            haptic('light');
+                            setVibrationPattern(m);
+                          }}
+                          style={({ pressed }) => [
+                            styles.segChip,
+                            { flex: 1 },
+                            active && {
+                              borderColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.5)',
+                              shadowColor: theme.accent,
+                              shadowOpacity: isDark ? 0.35 : 0.18,
+                              shadowRadius: 8,
+                              shadowOffset: { width: 0, height: 2 },
+                            },
+                            { opacity: pressed ? 0.7 : 1 },
+                          ]}
+                        >
+                          {active && (
+                            <LinearGradient
+                              colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                              style={StyleSheet.absoluteFill}
+                            />
+                          )}
+                          <Text
+                            style={[
+                              styles.segText,
+                              {
+                                color: active ? '#FFFFFF' : theme.textSecondary,
+                                textTransform: 'capitalize',
+                              },
+                            ]}
+                          >
+                            {m}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
+
+              <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
+                <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
+                  <View style={[styles.rowIconBadge, { backgroundColor: `${theme.success}1F`, borderColor: `${theme.success}46` }]}>
+                    <Ionicons name="checkmark-done-outline" size={15} color={theme.success} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.wakeUpCheck')}</Text>
+                    <Text style={[styles.rowHint, { color: theme.textMuted }]}>
+                      Re-rings 3m after dismiss to confirm you stayed awake
+                    </Text>
+                  </View>
+                </View>
+                <GlowSwitch
+                  value={wakeUpCheck}
+                  onValueChange={() => {
+                    haptic('light');
+                    setWakeUpCheck((v) => !v);
+                  }}
+                  theme={theme}
+                />
+              </View>
+
+              <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
+                <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
+                  <View style={[styles.rowIconBadge, { backgroundColor: `${theme.danger}1F`, borderColor: `${theme.danger}46` }]}>
+                    <Ionicons name="rocket-outline" size={15} color={theme.danger} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.soundPowerUp')}</Text>
+                    <Text style={[styles.rowHint, { color: theme.textMuted }]}>
+                      Switches to max-volume backup tone after 35s
+                    </Text>
+                  </View>
+                </View>
+                <GlowSwitch
+                  value={soundPowerUp}
+                  onValueChange={() => {
+                    haptic('light');
+                    setSoundPowerUp((v) => !v);
+                  }}
+                  theme={theme}
+                />
+              </View>
+
+              <View style={[styles.listRow, { borderBottomColor: rowDivider }]}>
+                <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
+                  <View style={[styles.rowIconBadge, { backgroundColor: '#F59E0B1F', borderColor: '#F59E0B46' }]}>
+                    <Ionicons name="lock-closed-outline" size={15} color="#F59E0B" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.antiCheat')}</Text>
+                    <Text style={[styles.rowHint, { color: theme.textMuted }]}>
+                      Blocks editing within 10 min of alarm ringing
+                    </Text>
+                  </View>
+                </View>
+                <GlowSwitch
+                  value={antiCheat}
+                  onValueChange={() => {
+                    haptic('light');
+                    setAntiCheat((v) => !v);
+                  }}
+                  theme={theme}
+                />
+              </View>
+
+              <View
+                style={[
+                  styles.listRow,
+                  { borderBottomColor: comboEnabled ? 'transparent' : rowDivider },
+                ]}
+              >
+                <View style={[styles.rowLeft, { flex: 1, paddingRight: 12 }]}>
+                  <View style={[styles.rowIconBadge, { backgroundColor: '#8B5CF61F', borderColor: '#8B5CF646' }]}>
+                    <Ionicons name="layers-outline" size={15} color="#8B5CF6" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: theme.text }]}>{t('setAlarm.comboMission')}</Text>
+                    <Text style={[styles.rowHint, { color: comboEnabled && comboMissions.length > 0 ? theme.accent : theme.textMuted }]} numberOfLines={1}>
+                      {comboEnabled
+                        ? comboChainPreview || 'Select up to 3 missions below'
+                        : 'Chain up to 3 missions in sequence'}
+                    </Text>
+                  </View>
+                </View>
+                <GlowSwitch
+                  testID="combo-mission-switch"
+                  accessibilityLabel="Toggle Combo Mission"
+                  value={comboEnabled}
+                  onValueChange={handleToggleCombo}
+                  theme={theme}
+                />
+              </View>
+
+              {comboEnabled && (
+                <View
+                  testID="combo-builder-panel"
+                  style={[styles.comboBuilderWrap, { borderBottomColor: rowDivider }]}
+                >
+                  <View
+                    style={[
+                      styles.comboBuilderCard,
+                      {
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.045)' : 'rgba(255,255,255,0.68)',
+                        borderColor: isDark ? 'rgba(196,216,255,0.18)' : 'rgba(15,23,42,0.09)',
+                      },
+                    ]}
+                  >
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={
+                        isDark
+                          ? ['rgba(139,92,246,0.14)', 'rgba(255,255,255,0.02)', 'rgba(59,130,246,0.08)']
+                          : ['rgba(139,92,246,0.08)', 'rgba(255,255,255,0.72)', 'rgba(59,130,246,0.05)']
+                      }
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={rimColors}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={styles.comboTopRim}
+                    />
+
+                    {/* Builder Header */}
+                    <View style={styles.comboHeaderRow}>
+                      <View style={styles.comboHeaderLeft}>
+                        <Text style={[styles.comboEyebrow, { color: theme.textMuted }]}>
+                          {t('setAlarm.activeChain').toUpperCase()}
+                        </Text>
+                        <View
                           style={[
-                            styles.segText,
+                            styles.comboCountPill,
                             {
-                              color: active ? '#FFFFFF' : theme.textSecondary,
-                              textTransform: 'capitalize',
+                              backgroundColor:
+                                comboMissions.length === MAX_COMBO_MISSIONS
+                                  ? `${theme.accent}26`
+                                  : pillTrackBg,
+                              borderColor:
+                                comboMissions.length === MAX_COMBO_MISSIONS
+                                  ? `${theme.accent}52`
+                                  : pillTrackBorder,
                             },
                           ]}
                         >
-                          {m}
+                          <Text
+                            style={[
+                              styles.comboCountText,
+                              {
+                                color:
+                                  comboMissions.length === MAX_COMBO_MISSIONS
+                                    ? theme.accent
+                                    : theme.textSecondary,
+                              },
+                            ]}
+                          >
+                            {comboMissions.length}/{MAX_COMBO_MISSIONS}
+                          </Text>
+                        </View>
+                      </View>
+                      {comboMissions.length > 0 && (
+                        <Pressable
+                          onPress={handleClearCombo}
+                          hitSlop={8}
+                          testID="combo-clear-button"
+                          accessibilityRole="button"
+                          accessibilityLabel="Clear combo chain"
+                          style={({ pressed }) => [
+                            styles.comboClearBtn,
+                            {
+                              backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+                              borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)',
+                              opacity: pressed ? 0.6 : 1,
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.comboClearText, { color: theme.textSecondary }]}>
+                            {t('setAlarm.clear')}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+
+                    {/* Live Chain Preview Bar */}
+                    <View
+                      testID="combo-chain-preview"
+                      accessibilityLabel={
+                        comboMissions.length > 0
+                          ? `Combo sequence: ${comboChainPreview}`
+                          : 'No combo missions selected'
+                      }
+                      style={[
+                        styles.comboPreviewBar,
+                        {
+                          backgroundColor: isDark ? 'rgba(8,12,24,0.42)' : 'rgba(255,255,255,0.78)',
+                          borderColor: isDark ? 'rgba(196,216,255,0.14)' : 'rgba(15,23,42,0.07)',
+                        },
+                      ]}
+                    >
+                      {comboMissions.length > 0 ? (
+                        <>
+                          <View style={styles.comboStepRow}>
+                            {comboMissions.map((mission, idx) => {
+                              const mId = getComboMissionId(mission);
+                              const meta = COMBO_OPTION_MAP[mId] || {
+                                label: formatChallengeLabel(mId, null),
+                                icon: 'flash-outline',
+                                color: theme.accent,
+                              };
+                              return (
+                                <React.Fragment key={mId}>
+                                  {idx > 0 && (
+                                    <Ionicons
+                                      name="arrow-forward"
+                                      size={11}
+                                      color={theme.textMuted}
+                                      style={{ opacity: 0.7 }}
+                                    />
+                                  )}
+                                  <View
+                                    style={[
+                                      styles.comboPreviewPill,
+                                      {
+                                        backgroundColor: `${meta.color}${isDark ? '24' : '18'}`,
+                                        borderColor: `${meta.color}${isDark ? '54' : '3F'}`,
+                                      },
+                                    ]}
+                                  >
+                                    <View
+                                      style={[
+                                        styles.comboPreviewBadge,
+                                        { backgroundColor: meta.color },
+                                      ]}
+                                    >
+                                      <Text style={styles.comboPreviewBadgeText}>{idx + 1}</Text>
+                                    </View>
+                                    <Text
+                                      style={[
+                                        styles.comboPreviewPillText,
+                                        { color: theme.text },
+                                      ]}
+                                    >
+                                      {t(`missions.${mId}`, meta.label)}
+                                    </Text>
+                                  </View>
+                                </React.Fragment>
+                              );
+                            })}
+                          </View>
+                          <Text
+                            style={[styles.comboPreviewLine, { color: theme.textMuted }]}
+                            numberOfLines={1}
+                          >
+                            {comboChainPreview}
+                          </Text>
+                        </>
+                      ) : (
+                        <Text style={[styles.comboEmptyText, { color: theme.textMuted }]}>
+                          Tap up to 3 missions below to build your sequence
                         </Text>
-                      </Pressable>
-                    );
-                  })}
+                      )}
+                    </View>
+
+                    {/* Interactive Pill Chips */}
+                    <View style={styles.comboChipsGrid}>
+                      {COMBO_OPTIONS.map((opt) => {
+                        const orderIdx = comboMissions.findIndex(
+                          (m) => getComboMissionId(m) === opt.id
+                        );
+                        const selected = orderIdx !== -1;
+                        const isLockedOut =
+                          !selected && comboMissions.length >= MAX_COMBO_MISSIONS;
+
+                        return (
+                          <Pressable
+                            key={opt.id}
+                            onPress={() => handleToggleComboMission(opt.id)}
+                            testID={`combo-chip-${opt.id}`}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            accessibilityLabel={
+                              selected
+                                ? `${opt.label}, step ${orderIdx + 1}, tap to remove`
+                                : `Add ${opt.label} to combo`
+                            }
+                            style={({ pressed }) => [
+                              styles.comboChip,
+                              {
+                                backgroundColor: selected
+                                  ? opt.color
+                                  : isDark
+                                    ? 'rgba(255,255,255,0.06)'
+                                    : 'rgba(255,255,255,0.86)',
+                                borderColor: selected
+                                  ? 'rgba(255,255,255,0.34)'
+                                  : isDark
+                                    ? 'rgba(210,226,255,0.16)'
+                                    : 'rgba(15,23,42,0.09)',
+                                shadowColor: selected ? opt.color : 'transparent',
+                                shadowOpacity: selected ? (isDark ? 0.42 : 0.24) : 0,
+                                shadowRadius: 9,
+                                shadowOffset: { width: 0, height: 3 },
+                                elevation: selected ? 4 : 0,
+                                opacity: pressed ? 0.72 : isLockedOut ? 0.44 : 1,
+                              },
+                            ]}
+                          >
+                            {selected && (
+                              <>
+                                <LinearGradient
+                                  colors={opt.grad}
+                                  start={{ x: 0, y: 0 }}
+                                  end={{ x: 1, y: 1 }}
+                                  style={StyleSheet.absoluteFill}
+                                />
+                                <LinearGradient
+                                  pointerEvents="none"
+                                  colors={[
+                                    'transparent',
+                                    'rgba(255,255,255,0.52)',
+                                    'transparent',
+                                  ]}
+                                  start={{ x: 0, y: 0.5 }}
+                                  end={{ x: 1, y: 0.5 }}
+                                  style={styles.pillTopRim}
+                                />
+                              </>
+                            )}
+                            <Ionicons
+                              name={opt.icon}
+                              size={13.5}
+                              color={selected ? '#FFFFFF' : opt.color}
+                            />
+                            <Text
+                              style={[
+                                styles.comboChipText,
+                                { color: selected ? '#FFFFFF' : theme.text },
+                              ]}
+                            >
+                              {t(`missions.${opt.id}`, opt.label)}
+                            </Text>
+                            {selected && (
+                              <View style={styles.comboOrderBadge}>
+                                <Text style={[styles.comboOrderBadgeText, { color: opt.color }]}>
+                                  {orderIdx + 1}
+                                </Text>
+                              </View>
+                            )}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    <Text style={[styles.comboFooterHint, { color: theme.textMuted }]}>
+                      {comboMissions.length === MAX_COMBO_MISSIONS
+                        ? 'Chain ready · Tap an active chip to swap'
+                        : 'Tap to add in order · Tap again to remove'}
+                    </Text>
+                  </View>
                 </View>
               )}
 
@@ -932,14 +1600,21 @@ export default function SetAlarmScreen() {
             style={({ pressed }) => [
               styles.deleteBtn,
               {
-                borderColor: theme.cardBorder,
-                backgroundColor: theme.card,
-                opacity: pressed ? 0.6 : 1,
+                borderColor: `${theme.danger}48`,
+                backgroundColor: isDark ? `${theme.danger}14` : `${theme.danger}10`,
+                opacity: pressed ? 0.65 : 1,
               },
             ]}
           >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', isDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.75)', 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.cardTopRim}
+            />
             <Ionicons name="trash-outline" size={16} color={theme.danger} />
-            <Text style={[styles.deleteText, { color: theme.danger }]}>Delete Alarm</Text>
+            <Text style={[styles.deleteText, { color: theme.danger }]}>{t('setAlarm.deleteAlarm')}</Text>
           </Pressable>
         )}
       </ScrollView>
@@ -961,17 +1636,24 @@ export default function SetAlarmScreen() {
             style={[
               styles.challengeSheet,
               {
-                backgroundColor: theme.bgSecondary,
-                borderColor: theme.cardBorder,
+                backgroundColor: sheetBg,
+                borderColor: groupBorder,
                 paddingBottom: Math.max(insets.bottom, 20),
               },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={sheetRimColors}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.sheetTopRim}
+            />
+            <View style={[styles.dragHandle, { backgroundColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.18)' }]} />
 
             <View style={styles.sheetHeader}>
               <View>
-                <Text style={[styles.sheetTitle, { color: theme.text }]}>Wake-Up Challenge</Text>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>{t('setAlarm.mission')}</Text>
                 <Text style={[styles.sheetSub, { color: theme.textMuted }]}>
                   Complete a quick task to turn off your alarm
                 </Text>
@@ -983,11 +1665,18 @@ export default function SetAlarmScreen() {
                 }}
                 testID="challenge-sheet-done"
                 accessibilityRole="button"
-                accessibilityLabel="Done selecting challenge"
+                accessibilityLabel={t('common.done')}
                 hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+                style={({ pressed }) => [
+                  styles.donePill,
+                  {
+                    backgroundColor: `${theme.accent}1E`,
+                    borderColor: `${theme.accent}52`,
+                    opacity: pressed ? 0.6 : 1,
+                  },
+                ]}
               >
-                <Text style={[styles.doneText, { color: theme.accent }]}>Done</Text>
+                <Text style={[styles.doneText, { color: theme.accent }]}>{t('common.done')}</Text>
               </Pressable>
             </View>
 
@@ -1029,22 +1718,36 @@ export default function SetAlarmScreen() {
             style={[
               styles.soundSheet,
               {
-                backgroundColor: theme.bgSecondary,
-                borderColor: theme.cardBorder,
+                backgroundColor: sheetBg,
+                borderColor: groupBorder,
                 paddingBottom: Math.max(insets.bottom, 16),
               },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={sheetRimColors}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.sheetTopRim}
+            />
+            <View style={[styles.dragHandle, { backgroundColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.18)' }]} />
 
             <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>Ringtone</Text>
+              <Text style={[styles.sheetTitle, { color: theme.text }]}>{t('setAlarm.sound')}</Text>
               <Pressable
                 onPress={closeSoundSheet}
                 hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+                style={({ pressed }) => [
+                  styles.donePill,
+                  {
+                    backgroundColor: `${theme.accent}1E`,
+                    borderColor: `${theme.accent}52`,
+                    opacity: pressed ? 0.6 : 1,
+                  },
+                ]}
               >
-                <Text style={[styles.doneText, { color: theme.accent }]}>Done</Text>
+                <Text style={[styles.doneText, { color: theme.accent }]}>{t('common.done')}</Text>
               </Pressable>
             </View>
 
@@ -1065,15 +1768,15 @@ export default function SetAlarmScreen() {
                     style={({ pressed }) => [
                       styles.soundItem,
                       {
-                        backgroundColor: selected ? theme.card : 'transparent',
-                        borderColor: selected ? theme.cardBorder : 'transparent',
-                        opacity: pressed ? 0.6 : 1,
+                        backgroundColor: selected ? (isDark ? 'rgba(255,255,255,0.08)' : theme.card) : 'transparent',
+                        borderColor: selected ? `${theme.accent}52` : 'transparent',
+                        opacity: pressed ? 0.65 : 1,
                       },
                     ]}
                   >
                     <View style={styles.checkCol}>
                       {selected && (
-                        <Ionicons name="checkmark" size={18} color={theme.accent} />
+                        <Ionicons name="checkmark-circle" size={19} color={theme.accent} />
                       )}
                     </View>
                     <View style={{ flex: 1 }}>
@@ -1095,12 +1798,16 @@ export default function SetAlarmScreen() {
                         hitSlop={10}
                         style={({ pressed }) => [
                           styles.previewBtn,
-                          { opacity: pressed ? 0.45 : 1 },
+                          {
+                            backgroundColor: isPreview ? `${theme.accent}22` : pillTrackBg,
+                            borderColor: isPreview ? `${theme.accent}56` : groupBorder,
+                            opacity: pressed ? 0.55 : 1,
+                          },
                         ]}
                       >
                         <Ionicons
                           name={isPreview ? 'stop' : 'play-outline'}
-                          size={17}
+                          size={15}
                           color={isPreview ? theme.accent : theme.textSecondary}
                         />
                       </Pressable>
@@ -1131,39 +1838,65 @@ export default function SetAlarmScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  ambientOrb: {
+    position: 'absolute',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingBottom: 12,
   },
   headerCenter: {
     alignItems: 'center',
   },
+  cancelPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   cancelText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 15,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13.5,
   },
   headerTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
+    fontSize: 17,
+    letterSpacing: -0.2,
   },
   headerSub: {
-    fontFamily: 'Ubuntu_400Regular',
+    fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
     marginTop: 2,
-    opacity: 0.8,
+    opacity: 0.9,
   },
   saveBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
     borderRadius: 999,
+    position: 'relative',
   },
   saveText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 13,
     color: '#FFFFFF',
+  },
+  pillTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 1,
+  },
+  cardTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1,
+    zIndex: 2,
   },
   content: {
     paddingHorizontal: 18,
@@ -1171,10 +1904,26 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   card: {
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
     paddingHorizontal: 16,
-    paddingVertical: 15,
+    paddingVertical: 16,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#000000',
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  deltaBar: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 4,
+    marginTop: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -1183,12 +1932,12 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 14.5,
   },
   sectionValue: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    opacity: 0.75,
+    opacity: 0.78,
   },
   daysGrid: {
     flexDirection: 'row',
@@ -1196,36 +1945,60 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   dayBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
   },
   dayBtnText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 12,
   },
+  templateChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
   presetRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
+    gap: 4,
+    marginTop: 14,
+    padding: 4,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   presetChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    overflow: 'hidden',
+    position: 'relative',
   },
   presetText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
   },
   groupCard: {
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
     paddingHorizontal: 16,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#000000',
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
   },
   listRow: {
     flexDirection: 'row',
@@ -1239,9 +2012,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   rowIconBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1249,23 +2022,23 @@ const styles = StyleSheet.create({
   rowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 11,
   },
   rowTitle: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
+    fontSize: 14.5,
   },
   rowHint: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
+    fontSize: 11.5,
     marginTop: 2,
-    opacity: 0.75,
+    opacity: 0.76,
   },
   inlineInput: {
     flex: 1,
     marginLeft: 16,
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
+    fontSize: 14.5,
     paddingVertical: 2,
   },
   rowRight: {
@@ -1279,31 +2052,186 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   statusPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
   },
   statusPillText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
   },
-  segRow: {
+  segTrack: {
     flexDirection: 'row',
-    gap: 6,
+    padding: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    gap: 2,
   },
   subSegRow: {
     flexDirection: 'row',
-    gap: 6,
     paddingBottom: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  comboBuilderWrap: {
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  comboBuilderCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  comboTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 16,
+    height: 1,
+    zIndex: 2,
+  },
+  comboHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  comboHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  comboEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 0.8,
+  },
+  comboCountPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  comboCountText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    fontVariant: ['tabular-nums'],
+  },
+  comboClearBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  comboClearText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 10.5,
+  },
+  comboPreviewBar: {
+    borderRadius: 13,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 5,
+  },
+  comboStepRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 5,
+  },
+  comboPreviewPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingLeft: 3,
+    paddingRight: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  comboPreviewBadge: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  comboPreviewBadgeText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
+  },
+  comboPreviewPillText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
+  },
+  comboPreviewLine: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 10.5,
+    opacity: 0.78,
+  },
+  comboEmptyText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11.5,
+    textAlign: 'center',
+    paddingVertical: 2,
+  },
+  comboChipsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  comboChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  comboChipText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
+  comboOrderBadge: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 1,
+  },
+  comboOrderBadgeText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    fontVariant: ['tabular-nums'],
+  },
+  comboFooterHint: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 10.5,
+    opacity: 0.7,
+    textAlign: 'center',
   },
   segChip: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'transparent',
     alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
   },
   segText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -1313,11 +2241,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 14,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: 7,
+    paddingVertical: 15,
+    borderRadius: 20,
+    borderWidth: 1,
     marginTop: 4,
+    overflow: 'hidden',
+    position: 'relative',
   },
   deleteText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -1325,15 +2255,17 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(0,0,0,0.48)',
     justifyContent: 'flex-end',
   },
   challengeSheet: {
     maxHeight: '78%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
     paddingTop: 12,
+    overflow: 'hidden',
+    position: 'relative',
   },
   challengeSheetBody: {
     paddingHorizontal: 18,
@@ -1342,18 +2274,26 @@ const styles = StyleSheet.create({
   },
   soundSheet: {
     height: '76%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
     paddingTop: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  sheetTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 28,
+    right: 28,
+    height: 1.2,
   },
   dragHandle: {
-    width: 36,
+    width: 38,
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 10,
-    opacity: 0.6,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -1364,7 +2304,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
+    fontSize: 17.5,
   },
   sheetSub: {
     fontFamily: 'Ubuntu_400Regular',
@@ -1372,26 +2312,32 @@ const styles = StyleSheet.create({
     marginTop: 2,
     opacity: 0.75,
   },
+  donePill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   doneText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13,
   },
   soundList: {
     paddingHorizontal: 16,
     paddingBottom: 20,
-    gap: 4,
+    gap: 5,
   },
   soundItem: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1,
     borderColor: 'transparent',
   },
   checkCol: {
-    width: 26,
+    width: 28,
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
@@ -1403,11 +2349,13 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
     marginTop: 1,
-    opacity: 0.7,
+    opacity: 0.72,
   },
   previewBtn: {
     width: 34,
     height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

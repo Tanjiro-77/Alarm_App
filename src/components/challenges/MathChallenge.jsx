@@ -183,6 +183,20 @@ export default function MathChallenge({
       {/* Top Mission Header */}
       <View style={styles.topBar}>
         <View style={[styles.missionBadge, { backgroundColor: `${MATH_ACCENT}24`, borderColor: `${MATH_ACCENT}55` }]}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.20)', 'transparent']}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.46)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.pillSpecularTop}
+          />
           <Ionicons name="calculator" size={13} color={MATH_ACCENT} />
           <Text style={[styles.missionBadgeText, { color: MATH_ACCENT }]}>
             MATH · {String(difficulty).toUpperCase()}
@@ -208,11 +222,22 @@ export default function MathChallenge({
                     ? theme.success || '#10B981'
                     : active
                     ? MATH_ACCENT
-                    : 'rgba(148,163,184,0.2)',
+                    : 'rgba(255,255,255,0.10)',
+                  borderColor: done || active ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.12)',
                   flex: active ? 1.6 : 1,
                 },
               ]}
-            />
+            >
+              {(done || active) && (
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255,255,255,0.36)', 'transparent']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              )}
+            </View>
           );
         })}
       </View>
@@ -222,20 +247,41 @@ export default function MathChallenge({
         style={[
           styles.heroCard,
           {
-            backgroundColor: theme.card,
-            borderColor: `${accentColor}66`,
+            backgroundColor: 'rgba(18,24,40,0.72)',
+            borderColor: `${accentColor}62`,
             transform: [{ translateX: shakeAnim }, { scale: cardPopAnim }],
           },
         ]}
       >
         <LinearGradient
           pointerEvents="none"
-          colors={[`${accentColor}30`, `${MATH_GRAD[1]}14`, 'transparent']}
-          start={{ x: 0.2, y: 0 }}
-          end={{ x: 0.8, y: 1 }}
-          style={StyleSheet.absoluteFill}
+          colors={['rgba(255,255,255,0.15)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']}
+          start={{ x: 0.08, y: 0 }}
+          end={{ x: 0.92, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
         />
-        <View style={[styles.specularLine, { backgroundColor: `${accentColor}88` }]} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={[`${accentColor}2E`, `${MATH_GRAD[1]}14`, 'transparent']}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.85, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+        />
+        <View pointerEvents="none" style={styles.cardInnerBevel} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', 'rgba(255,255,255,0.58)', 'transparent']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.specularLine}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', `${accentColor}66`, 'transparent']}
+          start={{ x: 0.05, y: 0.5 }}
+          end={{ x: 0.95, y: 0.5 }}
+          style={styles.specularBottom}
+        />
 
         <View style={styles.cardHeaderRow}>
           <Text
@@ -273,11 +319,18 @@ export default function MathChallenge({
           style={[
             styles.answerSlot,
             {
-              backgroundColor: 'rgba(0,0,0,0.28)',
-              borderColor: inputValue ? `${accentColor}77` : theme.cardBorder,
+              backgroundColor: 'rgba(6,10,20,0.46)',
+              borderColor: inputValue ? `${accentColor}82` : 'rgba(255,255,255,0.16)',
             },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.08)', 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 16 }]}
+          />
           <Text
             style={[
               styles.inputText,
@@ -325,20 +378,48 @@ export default function MathChallenge({
                       backgroundColor: isClear
                         ? 'rgba(245,158,11,0.16)'
                         : isBack
-                        ? 'rgba(239,68,68,0.14)'
-                        : theme.card,
+                        ? 'rgba(239,68,68,0.15)'
+                        : 'rgba(255,255,255,0.08)',
                       borderColor: isClear
-                        ? 'rgba(245,158,11,0.45)'
+                        ? 'rgba(245,158,11,0.48)'
                         : isBack
-                        ? 'rgba(239,68,68,0.42)'
+                        ? 'rgba(239,68,68,0.45)'
                         : pressed
-                        ? `${MATH_ACCENT}88`
-                        : theme.cardBorder,
+                        ? `${MATH_ACCENT}96`
+                        : 'rgba(255,255,255,0.18)',
                       transform: [{ scale: pressed ? 0.92 : 1 }],
                     },
                   ]}
                   android_ripple={{ color: `${MATH_ACCENT}38` }}
                 >
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={
+                      isClear
+                        ? ['rgba(251,191,36,0.20)', 'rgba(255,255,255,0.02)']
+                        : isBack
+                        ? ['rgba(248,113,113,0.18)', 'rgba(255,255,255,0.02)']
+                        : ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']
+                    }
+                    start={{ x: 0.1, y: 0 }}
+                    end={{ x: 0.9, y: 1 }}
+                    style={[StyleSheet.absoluteFill, { borderRadius: 18 }]}
+                  />
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={[
+                      'transparent',
+                      isClear
+                        ? 'rgba(253,230,138,0.48)'
+                        : isBack
+                        ? 'rgba(254,202,202,0.44)'
+                        : 'rgba(255,255,255,0.46)',
+                      'transparent',
+                    ]}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={styles.keySpecularTop}
+                  />
                   {isBack ? (
                     <Ionicons
                       name="backspace"
@@ -377,7 +458,7 @@ export default function MathChallenge({
           styles.submitBtnWrap,
           {
             shadowColor: MATH_ACCENT,
-            shadowOpacity: canSubmit ? 0.5 : 0,
+            shadowOpacity: canSubmit ? 0.52 : 0,
             opacity: !canSubmit ? 0.38 : pressed ? 0.86 : 1,
             transform: [{ scale: pressed && canSubmit ? 0.97 : 1 }],
           },
@@ -389,6 +470,20 @@ export default function MathChallenge({
           end={{ x: 1, y: 0 }}
           style={styles.submitGrad}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.03)', 'transparent']}
+            start={{ x: 0.15, y: 0 }}
+            end={{ x: 0.85, y: 0.85 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.68)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.btnSpecularTop}
+          />
           <Text style={styles.submitBtnText}>
             {isLastProblem ? 'Unlock & Dismiss' : 'Check Answer'}
           </Text>
@@ -447,10 +542,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  pillSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 14,
+    right: 14,
+    height: 1,
   },
   missionBadgeText: {
     fontFamily: 'Ubuntu_700Bold',
@@ -468,27 +572,45 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   stepSegment: {
-    height: 5,
+    height: 6,
     borderRadius: 3,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
   heroCard: {
     borderRadius: 24,
-    borderWidth: 1.5,
+    borderWidth: 1.2,
     paddingTop: 14,
     paddingBottom: 16,
     paddingHorizontal: 18,
     alignItems: 'center',
     overflow: 'hidden',
     position: 'relative',
+    shadowColor: '#000',
+    shadowOpacity: 0.34,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  cardInnerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 23,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   specularLine: {
     position: 'absolute',
     top: 0,
-    left: 36,
-    right: 36,
-    height: 1.5,
-    borderRadius: 1,
-    opacity: 0.85,
+    left: 24,
+    right: 24,
+    height: 1.2,
+  },
+  specularBottom: {
+    position: 'absolute',
+    bottom: 0,
+    left: 28,
+    right: 28,
+    height: StyleSheet.hairlineWidth,
   },
   cardHeaderRow: {
     marginBottom: 6,
@@ -524,6 +646,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
+    overflow: 'hidden',
+    position: 'relative',
   },
   inputText: {
     fontFamily: 'Ubuntu_700Bold',
@@ -552,6 +676,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  keySpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 16,
+    height: 1,
+  },
+  btnSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1.2,
   },
   keyText: {
     fontFamily: 'Ubuntu_700Bold',
@@ -559,6 +699,8 @@ const styles = StyleSheet.create({
   },
   submitBtnWrap: {
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
     overflow: 'hidden',
     marginTop: 4,
     shadowRadius: 16,
@@ -572,6 +714,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 20,
+    position: 'relative',
   },
   submitBtnText: {
     fontFamily: 'Ubuntu_700Bold',

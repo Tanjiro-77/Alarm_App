@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mornix",
     "slug": "bydrop-alarm",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "sdkVersion": "58.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -11,7 +11,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mornix.app",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -28,7 +28,7 @@
     },
     "android": {
       "package": "com.mornix.app",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0E17"
@@ -106,7 +106,9 @@
         }
       ],
       "./plugins/withAlarmCapabilities",
+      "./plugins/withNativeAlarmEngine",
       "./plugins/withAppShortcuts",
+      "./plugins/withAndroidWidgets",
       "expo-asset",
       [
         "expo-audio",

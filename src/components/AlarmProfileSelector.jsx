@@ -11,10 +11,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
 import { showAlert } from './AppAlert';
 import { loadSettings } from '../services/storage';
+import { isLightSurface, withAlpha } from './LiquidGlass';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -226,6 +228,17 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
   const defaultProfiles = profiles.filter((p) => !p.id.startsWith('custom_'));
   const customProfiles = profiles.filter((p) => p.id.startsWith('custom_'));
   const currentProfile = profiles.find((p) => p.id === profile) || profiles[0];
+  const activeColor = currentProfile?.color || theme.accent;
+  const isLight =
+    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
+  const glassCardBg = isLight
+    ? 'rgba(255,255,255,0.74)'
+    : withAlpha(theme.card, 0.74, 'rgba(18,24,40,0.74)');
+  const glassSheetBg = isLight
+    ? 'rgba(255,255,255,0.94)'
+    : withAlpha(theme.bgSecondary || theme.card, 0.94, 'rgba(16,21,34,0.94)');
+  const glassBorder = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(182,204,255,0.20)';
+  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.44)';
 
   return (
     <View>
@@ -240,16 +253,33 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
         style={({ pressed }) => [
           styles.quickSwitcher,
           {
-            backgroundColor: theme.card,
-            borderColor: `${currentProfile?.color || theme.accent}38`,
-            borderRadius: 18,
-            paddingVertical: 11,
-            paddingHorizontal: 14,
-            opacity: pressed ? 0.78 : 1,
+            backgroundColor: glassCardBg,
+            borderColor: isLight ? 'rgba(255,255,255,0.88)' : withAlpha(activeColor, 0.28),
+            shadowColor: isLight ? '#0F172A' : '#000000',
+            shadowOpacity: isLight ? 0.07 : 0.26,
+            opacity: pressed ? 0.82 : 1,
             transform: [{ scale: pressed ? 0.985 : 1 }],
           },
         ]}
       >
+        <LinearGradient
+          pointerEvents="none"
+          colors={
+            isLight
+              ? ['rgba(255,255,255,0.74)', 'rgba(244,248,255,0.20)', withAlpha(activeColor, 0.04)]
+              : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', withAlpha(activeColor, 0.06)]
+          }
+          start={{ x: 0.06, y: 0 }}
+          end={{ x: 0.94, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', specularPeak, 'transparent']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.cardSpecularTop}
+        />
         <View
           style={[
             styles.iconBadge,
@@ -257,30 +287,30 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
               width: 32,
               height: 32,
               borderRadius: 10,
-              backgroundColor: `${currentProfile?.color || theme.accent}24`,
+              backgroundColor: withAlpha(activeColor, isLight ? 0.14 : 0.2),
               borderWidth: 1,
-              borderColor: `${currentProfile?.color || theme.accent}44`,
+              borderColor: withAlpha(activeColor, isLight ? 0.28 : 0.36),
             },
           ]}
         >
           <Ionicons
             name={currentProfile?.icon || 'alarm-outline'}
             size={16}
-            color={currentProfile?.color || theme.accent}
+            color={activeColor}
           />
         </View>
         <Text style={[styles.quickSwitcherName, { color: theme.text }]} numberOfLines={1}>
           {currentProfile?.name || 'All Alarms'}
         </Text>
+        <View style={{ flex: 1 }} />
         <View
-          style={{
-            paddingHorizontal: 9,
-            paddingVertical: 3.5,
-            borderRadius: 999,
-            backgroundColor: `${theme.text}0D`,
-            borderWidth: 1,
-            borderColor: `${theme.text}14`,
-          }}
+          style={[
+            styles.switchPill,
+            {
+              backgroundColor: isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.08)',
+              borderColor: isLight ? 'rgba(15,23,42,0.10)' : 'rgba(255,255,255,0.14)',
+            },
+          ]}
         >
           <Text
             style={{
@@ -309,10 +339,33 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
             onPress={() => {}}
             style={[
               styles.modalSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              { backgroundColor: glassSheetBg, borderColor: glassBorder },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={
+                isLight
+                  ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.2)', 'transparent']
+                  : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
+              }
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 0.45 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', specularPeak, 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.sheetSpecularTop}
+            />
+            <View
+              style={[
+                styles.dragHandle,
+                { backgroundColor: isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.28)' },
+              ]}
+            />
 
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>Alarm Profiles</Text>
@@ -459,10 +512,33 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
               onPress={() => {}}
               style={[
                 styles.modalSheet,
-                { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+                { backgroundColor: glassSheetBg, borderColor: glassBorder },
               ]}
             >
-              <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  isLight
+                    ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.2)', 'transparent']
+                    : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
+                }
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 0.45 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', specularPeak, 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.sheetSpecularTop}
+              />
+              <View
+                style={[
+                  styles.dragHandle,
+                  { backgroundColor: isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.28)' },
+                ]}
+              />
 
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: theme.text }]}>
@@ -596,14 +672,28 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
                     style={({ pressed }) => [
                       styles.saveBtn,
                       {
-                        backgroundColor: theme.accent,
-                        opacity: !customName.trim() ? 0.45 : pressed ? 0.85 : 1,
+                        shadowColor: theme.accent,
+                        opacity: !customName.trim() ? 0.45 : pressed ? 0.88 : 1,
                       },
                     ]}
                   >
-                    <Text style={styles.saveBtnText}>
-                      {editingProfile ? 'Save Changes' : 'Create Profile'}
-                    </Text>
+                    <LinearGradient
+                      colors={[theme.accent, theme.accentGradEnd || theme.secondary || theme.accent]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.saveBtnGrad}
+                    >
+                      <LinearGradient
+                        pointerEvents="none"
+                        colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
+                        start={{ x: 0, y: 0.5 }}
+                        end={{ x: 1, y: 0.5 }}
+                        style={styles.btnSpecularTop}
+                      />
+                      <Text style={styles.saveBtnText}>
+                        {editingProfile ? 'Save Changes' : 'Create Profile'}
+                      </Text>
+                    </LinearGradient>
                   </Pressable>
 
                   {editingProfile && (
@@ -634,8 +724,26 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  cardSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: 1.2,
+  },
+  switchPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   iconBadge: {
     width: 30,
@@ -657,15 +765,26 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(4,6,12,0.58)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     maxHeight: '86%',
     paddingTop: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  sheetSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 32,
+    right: 32,
+    height: 1.2,
   },
   dragHandle: {
     width: 36,
@@ -797,8 +916,23 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     borderRadius: 999,
+    overflow: 'hidden',
+    shadowOpacity: 0.34,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  saveBtnGrad: {
     paddingVertical: 13,
     alignItems: 'center',
+    position: 'relative',
+  },
+  btnSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1.2,
   },
   saveBtnText: {
     fontFamily: 'Ubuntu_500Medium',

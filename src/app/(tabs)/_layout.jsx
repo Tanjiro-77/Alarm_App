@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useCompactMetrics } from '../../hooks/useResponsive';
+import { useTranslation } from '../../hooks/useTranslation';
 
 const TABS = [
   { name: 'alarms', title: 'Alarms', icon: 'alarm', iconOutline: 'alarm-outline' },
@@ -15,68 +16,162 @@ const TABS = [
   { name: 'stats', title: 'Stats', icon: 'analytics', iconOutline: 'analytics-outline' },
 ];
 
-function TabIcon({ name, color, focused, accent, accentEnd, compact }) {
-  const scale = useRef(new Animated.Value(focused ? 1.06 : 1)).current;
+function LiquidGlassDockBackground({ isDark, accent, accentEnd, tintBg }) {
+  const sheenColors = isDark
+    ? [
+        'rgba(226, 238, 255, 0.16)',
+        'rgba(164, 192, 255, 0.05)',
+        'rgba(10, 14, 26, 0.04)',
+      ]
+    : [
+        'rgba(255, 255, 255, 0.94)',
+        'rgba(244, 248, 255, 0.72)',
+        'rgba(226, 234, 250, 0.62)',
+      ];
+
+  const topRimColors = isDark
+    ? ['transparent', 'rgba(232, 242, 255, 0.56)', 'rgba(255, 255, 255, 0.72)', 'rgba(232, 242, 255, 0.56)', 'transparent']
+    : ['transparent', 'rgba(255, 255, 255, 0.95)', '#FFFFFF', 'rgba(255, 255, 255, 0.95)', 'transparent'];
+
+  const topBorderColor = isDark
+    ? 'rgba(232, 242, 255, 0.42)'
+    : 'rgba(255, 255, 255, 0.96)';
+
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.glassShell,
+        {
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          backgroundColor: tintBg,
+          borderTopColor: topBorderColor,
+        },
+      ]}
+    >
+      {/* Solid opaque safety base so scroll content never bleeds through */}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: isDark ? '#0B0E17' : '#F8FAFC', opacity: 0.96 },
+        ]}
+      />
+
+      {/* Frosted diagonal optical sheen */}
+      <LinearGradient
+        colors={sheenColors}
+        start={{ x: 0.05, y: 0 }}
+        end={{ x: 0.95, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+
+      {/* Subtle chromatic edge wash */}
+      <LinearGradient
+        colors={[`${accent}${isDark ? '22' : '10'}`, 'transparent', `${accentEnd}${isDark ? '1C' : '0C'}`]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={StyleSheet.absoluteFill}
+      />
+
+      {/* Specular curved top-rim highlight */}
+      <LinearGradient
+        colors={topRimColors}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={[styles.topRim, { left: 20, right: 20 }]}
+      />
+    </View>
+  );
+}
+
+function TabIcon({ name, color, focused, accent, accentEnd, compact, isDark }) {
+  const scale = useRef(new Animated.Value(focused ? 1.04 : 1)).current;
+  const bubbleOpacity = useRef(new Animated.Value(focused ? 1 : 0)).current;
 
   useEffect(() => {
-    Animated.spring(scale, {
-      toValue: focused ? 1.06 : 1,
-      friction: 6,
-      tension: 120,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, [focused, scale]);
+    Animated.parallel([
+      Animated.spring(scale, {
+        toValue: focused ? 1.05 : 1,
+        friction: 7,
+        tension: 140,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(bubbleOpacity, {
+        toValue: focused ? 1 : 0,
+        duration: 180,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, [focused, scale, bubbleOpacity]);
+
+  const bubbleBorder = isDark ? `${accent}78` : `${accent}52`;
+  const bubbleTopSheen = isDark ? 'rgba(255, 255, 255, 0.34)' : 'rgba(255, 255, 255, 0.90)';
 
   return (
     <Animated.View style={[styles.iconOuter, { transform: [{ scale }] }]}>
-      <View
-        style={[
-          styles.iconWrap,
-          compact && styles.iconWrapCompact,
-          focused && {
-            borderColor: `${accent}62`,
-            borderWidth: 1,
-            shadowColor: accent,
-            shadowOpacity: 0.4,
-            shadowRadius: 8,
-            shadowOffset: { width: 0, height: 2 },
-          },
-        ]}
-      >
-        {focused && (
+      <View style={[styles.iconWrap, compact && styles.iconWrapCompact]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            styles.activeBubble,
+            {
+              opacity: bubbleOpacity,
+              borderColor: bubbleBorder,
+              shadowColor: accent,
+            },
+          ]}
+        >
           <LinearGradient
-            pointerEvents="none"
-            colors={[`${accent}38`, `${accentEnd}22`]}
+            colors={
+              isDark
+                ? [`${accent}42`, `${accentEnd}2B`]
+                : [`${accent}24`, `${accentEnd}18`]
+            }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
-        )}
+          {/* Glossy liquid bubble top highlight */}
+          <LinearGradient
+            colors={['transparent', bubbleTopSheen, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.bubbleRim}
+          />
+        </Animated.View>
+
         <Ionicons name={name} size={compact ? 18 : 20} color={color} />
       </View>
-      {focused && (
+
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.activePipWrap, { opacity: bubbleOpacity }]}
+      >
         <LinearGradient
           colors={[accent, accentEnd]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={[styles.activeDot, { shadowColor: accent }]}
+          style={[styles.activePip, { shadowColor: accent }]}
         />
-      )}
+      </Animated.View>
     </Animated.View>
   );
 }
 
 export default function TabsLayout() {
   const { theme, haptic } = useAlarmStore();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const ui = useCompactMetrics();
-  const bottomOffset = Math.max(insets.bottom, 10);
+  const bottomOffset = Math.max(insets.bottom, 8);
+  const pillRadius = 24;
 
-  const dockBg = theme.tabBar || (theme.isDark ? 'rgba(13, 17, 29, 0.96)' : 'rgba(255, 255, 255, 0.97)');
-  const dockBorder = theme.isDark
-    ? 'rgba(176, 200, 248, 0.22)'
-    : 'rgba(15, 23, 42, 0.10)';
+  const isDark = Boolean(theme.isDark);
   const accentEnd = theme.accentGradEnd || theme.secondary || theme.accent;
+  const dockBg = isDark ? '#0B0E17' : '#F8FAFC';
+  const inactiveTint = isDark ? 'rgba(214, 226, 250, 0.58)' : 'rgba(51, 65, 85, 0.62)';
 
   return (
     <Tabs
@@ -88,37 +183,42 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: theme.bg },
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.accent,
-        tabBarInactiveTintColor: theme.textMuted,
+        tabBarInactiveTintColor: inactiveTint,
+        tabBarBackground: () => (
+          <LiquidGlassDockBackground
+            isDark={isDark}
+            accent={theme.accent}
+            accentEnd={accentEnd}
+            pillRadius={pillRadius}
+            tintBg={dockBg}
+          />
+        ),
         tabBarLabelStyle: {
           fontFamily: 'Ubuntu_500Medium',
-          fontSize: ui.isSmall ? 9 : 9.5,
-          letterSpacing: 0.25,
+          fontSize: ui.isSmall ? 9.2 : 9.8,
+          letterSpacing: 0.2,
           marginTop: 2,
+          marginBottom: 1,
         },
         tabBarStyle: {
-          position: 'absolute',
-          left: ui.isSmall ? 12 : 14,
-          right: ui.isSmall ? 12 : 14,
-          bottom: bottomOffset,
           backgroundColor: dockBg,
-          borderTopWidth: 1,
-          borderWidth: 1,
-          borderColor: dockBorder,
-          borderTopColor: theme.isDark ? 'rgba(218, 232, 255, 0.28)' : 'rgba(255,255,255,0.9)',
-          borderRadius: 26,
-          height: ui.dockHeight,
-          paddingTop: 5,
-          paddingBottom: 5,
-          paddingHorizontal: 6,
-          elevation: Platform.OS === 'android' ? 14 : 0,
-          shadowColor: theme.isDark ? theme.accent : '#000',
-          shadowOpacity: theme.isDark ? 0.22 : 0.14,
-          shadowRadius: 20,
-          shadowOffset: { width: 0, height: 10 },
+          borderTopWidth: 0,
+          borderWidth: 0,
+          height: ui.dockHeight + bottomOffset,
+          paddingTop: 7,
+          paddingBottom: bottomOffset + 2,
+          paddingHorizontal: 8,
+          overflow: 'hidden',
+          elevation: Platform.OS === 'android' ? 12 : 0,
+          shadowColor: isDark ? '#020617' : '#0F172A',
+          shadowOpacity: isDark ? 0.45 : 0.12,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: -6 },
         },
         tabBarItemStyle: {
           paddingHorizontal: 2,
           height: ui.dockHeight - 10,
+          justifyContent: 'center',
         },
       }}
       screenListeners={{
@@ -130,7 +230,7 @@ export default function TabsLayout() {
           key={tab.name}
           name={tab.name}
           options={{
-            title: tab.title,
+            title: t(`tabs.${tab.name}`, tab.title),
             tabBarButtonTestID: `tab-${tab.name}`,
             tabBarIcon: ({ color, focused }) => (
               <TabIcon
@@ -140,6 +240,7 @@ export default function TabsLayout() {
                 accent={theme.accent}
                 accentEnd={accentEnd}
                 compact={ui.isSmall}
+                isDark={isDark}
               />
             ),
           }}
@@ -152,31 +253,67 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
+  glassShell: {
+    ...StyleSheet.absoluteFillObject,
+    borderTopWidth: 1,
+    overflow: 'hidden',
+  },
+  topRim: {
+    position: 'absolute',
+    top: 0,
+    height: 1.5,
+    borderRadius: 1,
+  },
+  bottomRim: {
+    position: 'absolute',
+    bottom: 0,
+    height: 1,
+    borderRadius: 1,
+    opacity: 0.72,
+  },
   iconOuter: {
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   iconWrap: {
-    width: 46,
-    height: 29,
-    borderRadius: 15,
+    width: 52,
+    height: 31,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
+    position: 'relative',
   },
   iconWrapCompact: {
-    width: 41,
-    height: 26,
-    borderRadius: 13,
+    width: 45,
+    height: 28,
   },
-  activeDot: {
+  activeBubble: {
+    borderRadius: 999,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  bubbleRim: {
     position: 'absolute',
-    top: -4,
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 1,
+  },
+  activePipWrap: {
+    position: 'absolute',
+    top: -5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activePip: {
     width: 18,
-    height: 3,
+    height: 2.5,
     borderRadius: 2,
-    shadowOpacity: 0.95,
+    shadowOpacity: 0.9,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 0 },
   },

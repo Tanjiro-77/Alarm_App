@@ -69,6 +69,24 @@ export const CHALLENGE_TYPES = [
     difficulty: ['Easy', 'Medium', 'Hard'],
     defaultDifficulty: 'Medium',
   },
+  {
+    id: 'steps',
+    name: 'Walk Steps',
+    description: 'Get out of bed and walk to dismiss your alarm',
+    icon: 'walk-outline',
+    color: '#14B8A6',
+    difficulty: ['Easy', 'Medium', 'Hard'],
+    defaultDifficulty: 'Medium',
+  },
+  {
+    id: 'photo',
+    name: 'Photo Spot',
+    description: 'Take a photo of your sink, desk, or window to prove you are up',
+    icon: 'camera-outline',
+    color: '#0EA5E9',
+    difficulty: null,
+    defaultDifficulty: null,
+  },
 ];
 
 export const MATH_DIFFICULTY = {
@@ -87,6 +105,12 @@ export const SHAKE_DIFFICULTY = {
   Light: { threshold: 15, duration: 3000 },
   Medium: { threshold: 25, duration: 5000 },
   Intense: { threshold: 35, duration: 8000 },
+};
+
+export const STEPS_DIFFICULTY = {
+  Easy: { steps: 15 },
+  Medium: { steps: 30 },
+  Hard: { steps: 50 },
 };
 
 export const MEMORY_COLORS = [
@@ -193,4 +217,8 @@ export function generateTypingPrompt(difficulty = 'Medium', exclude = null) {
 
 export function getShakeConfig(difficulty = 'Medium') {
   return SHAKE_DIFFICULTY[difficulty] || SHAKE_DIFFICULTY.Medium;
+}
+
+export function getStepsConfig(difficulty = 'Medium') {
+  return STEPS_DIFFICULTY[difficulty] || STEPS_DIFFICULTY.Medium;
 }

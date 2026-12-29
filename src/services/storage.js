@@ -55,6 +55,7 @@ export const DEFAULT_ALARMS = [];
 
 export const DEFAULT_SETTINGS = {
   themeId: 'obsidian',
+  language: 'en',
   use24Hour: false,
   defaultSnooze: 3,
   snoozeOnStop: true,

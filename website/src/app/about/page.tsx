@@ -5,9 +5,9 @@ import Footer from '@/components/Footer'
 import FeedbackComposer from '@/components/FeedbackComposer'
 
 export const metadata: Metadata = {
-  title: 'About',
+  title: 'About Mornix',
   description:
-    'The story behind Mornix — built by Arnav Khari as an offline-first, zero-ad Android smart alarm clock with 6 wake-up challenges and razor-sharp OLED performance.',
+    'Discover Mornix — an offline-first, zero-ad Android alarm clock with 9 wake-up missions, combo chaining, Wake-Up Check, Sound Power-Up, and keyless live Weather + AQI + 7-day forecast.',
   alternates: { canonical: '/about' },
 }
 
@@ -15,354 +15,1063 @@ const SUPPORT_EMAIL = (
   process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'arnavkhari.77@gmail.com'
 ).trim()
 
-const STATS = [
-  { value: '6', label: 'Wake Missions', accent: '#5B8DEF' },
-  { value: '26', label: 'Offline Sounds', accent: '#F0B262' },
-  { value: '0', label: 'Ads & Trackers', accent: '#4CC39B' },
-  { value: '6', label: 'Glass Themes', accent: '#8B7EF8' },
+const HERO_STATS = [
+  { value: '9', label: 'Wake-Up Missions', sub: 'Plus combo chaining', accent: '#6394FF' },
+  { value: '26', label: 'Sound Profiles', sub: '16 alarm · 10 sleep', accent: '#F0B262' },
+  { value: '7-Day', label: 'Weather & AQI', sub: 'Keyless Open-Meteo', accent: '#4CC39B' },
+  { value: '0', label: 'Ads Forever', sub: 'Zero trackers or paywalls', accent: '#9A84FF' },
 ]
 
-const PILLARS = [
+const PLEDGE_ITEMS = [
+  'Zero Ads Forever',
+  'No Subscriptions',
+  'Zero Trackers',
+  '100% Offline Core',
+  'No Forced Accounts',
+  'Full JSON Backup',
+]
+
+const MISSIONS = [
   {
-    key: 'engine',
-    badge: 'BOOT SAFE',
-    accent: '#5B8DEF',
-    title: 'Exact Alarm Engine',
-    subtitle: 'OS-Level Reliability',
-    text: 'Exact-alarm scheduling with wake lock, full-screen intent, priority channels, and boot restore so Mornix rings even after a reboot.',
+    id: 'math',
+    name: 'Math Problems',
+    category: 'Mind',
+    tag: 'Easy · Med · Hard',
+    desc: 'Solve crisp arithmetic generated fresh every morning before dismissal unlocks.',
+    accent: '#3B82F6',
   },
   {
-    key: 'missions',
-    badge: 'ADAPTIVE',
-    accent: '#F0B262',
-    title: '6 Anti-Snooze Missions',
-    subtitle: 'Real Wake Proof',
-    text: 'Configurable difficulty across Math, Memory sequences, Phone Shake, QR Code, NFC Tag, and Barcode dismissal challenges.',
+    id: 'memory',
+    name: 'Memory Sequence',
+    category: 'Mind',
+    tag: 'Easy · Med · Hard',
+    desc: 'Repeat a growing sequence of colors to pull your brain straight out of fog.',
+    accent: '#8B5CF6',
   },
   {
-    key: 'privacy',
-    badge: 'ON-DEVICE',
+    id: 'typing',
+    name: 'Typing Affirmation',
+    category: 'Mind',
+    tag: 'Easy · Med · Hard',
+    desc: 'Type a morning affirmation accurately to prove full alertness and focus.',
+    accent: '#F43F5E',
+  },
+  {
+    id: 'shake',
+    name: 'Shake Phone',
+    category: 'Motion',
+    tag: 'Light · Med · Intense',
+    desc: 'Accelerometer-powered shaking turns passive snoozing into real movement.',
+    accent: '#F59E0B',
+  },
+  {
+    id: 'steps',
+    name: 'Walk Steps',
+    category: 'Motion',
+    tag: '15 · 30 · 50 Steps',
+    desc: 'Get out of bed and walk your target step count to silence the alarm.',
+    accent: '#14B8A6',
+  },
+  {
+    id: 'photo',
+    name: 'Photo Spot',
+    category: 'Physical',
+    tag: 'Sink · Desk · Window',
+    desc: 'Capture a photo of your real morning spot to confirm you are on your feet.',
+    accent: '#0EA5E9',
+  },
+  {
+    id: 'qr',
+    name: 'Scan QR Code',
+    category: 'Physical',
+    tag: 'Physical Proof',
+    desc: 'Place a printed QR code in your kitchen or bathroom and scan to dismiss.',
+    accent: '#10B981',
+  },
+  {
+    id: 'nfc',
+    name: 'Tap NFC Tag',
+    category: 'Physical',
+    tag: 'Instant Tap',
+    desc: 'Stick an NFC tag by your coffee maker or mirror for one-tap room verification.',
+    accent: '#06B6D4',
+  },
+  {
+    id: 'barcode',
+    name: 'Scan Barcode',
+    category: 'Physical',
+    tag: 'Everyday Object',
+    desc: 'Register your toothpaste, shampoo, or cereal box barcode and scan to finish.',
+    accent: '#EC4899',
+  },
+]
+
+const RELIABILITY_BENTO = [
+  {
+    key: 'wakeup-check',
+    badge: 'ANTI-RELAPSE',
     accent: '#4CC39B',
-    title: 'Offline-First Privacy',
-    subtitle: 'Zero Cloud Tracking',
-    text: 'Zero ads, zero forced accounts, and zero telemetry. Every alarm, routine, and wake score stays strictly on your phone.',
+    title: 'Wake-Up Check',
+    lead: 'Dismissed the alarm? Mornix checks back in.',
+    text: 'A follow-up check verifies you actually stayed awake instead of slipping right back under the covers.',
+    wide: true,
   },
   {
-    key: 'speed',
-    badge: '60× LEANER',
-    accent: '#8B7EF8',
-    title: 'Pure Glass Velocity',
-    subtitle: 'MinuteClock Architecture',
-    text: 'Isolated 1-second tickers, lazy frozen tabs, and GPU-driven transitions keep every screen fluid and battery-friendly.',
+    key: 'power-up',
+    badge: 'DEEP SLEEPERS',
+    accent: '#F0B262',
+    title: 'Sound Power-Up',
+    lead: 'Volume climbs until you respond.',
+    text: 'Gentle start or full-impact warning sirens — Sound Power-Up escalates intensity so heavy sleepers never sleep through a ring.',
+    wide: true,
   },
+  {
+    key: 'exact',
+    badge: 'OS-LEVEL',
+    accent: '#6394FF',
+    title: 'Exact-Alarm Engine',
+    text: 'Built around exact Android alarm scheduling, wake lock, priority channels, and full-screen intent to ring reliably even when locked or closed.',
+  },
+  {
+    key: 'boot',
+    badge: 'REBOOT SAFE',
+    accent: '#9A84FF',
+    title: 'Boot Restore',
+    text: 'Alarms automatically re-register after device restarts so a surprise overnight update never breaks your morning schedule.',
+  },
+  {
+    key: 'audio',
+    badge: '26 PROFILES',
+    accent: '#F06A7E',
+    title: 'Built-In Offline Audio',
+    text: '16 alarm profiles — from gentle sunrise chimes & 432 Hz zen bowl to extreme sirens & vibration-only — plus 10 ambient sleep tracks.',
+  },
+  {
+    key: 'velocity',
+    badge: 'SMOOTH GLASS',
+    accent: '#38BDF8',
+    title: '60× Leaner Clock Architecture',
+    text: 'Isolated minute-clock updates, lazy frozen tabs, and 6 handcrafted Liquid Glass themes keep every interaction fluid and battery-friendly.',
+  },
+]
+
+const WEATHER_DAYS = [
+  { day: 'Today', label: 'Clear', accent: '#F0B262' },
+  { day: 'Day 2', label: 'Breeze', accent: '#6394FF' },
+  { day: 'Day 3', label: 'Partly', accent: '#9A84FF' },
+  { day: 'Day 4', label: 'Sunny', accent: '#F0B262' },
+  { day: 'Day 5', label: 'Clouds', accent: '#60A5FA' },
+  { day: 'Day 6', label: 'Clear', accent: '#4CC39B' },
+  { day: 'Day 7', label: 'Mild', accent: '#38BDF8' },
 ]
 
 const JOURNEY = [
   {
     num: '01',
     tag: 'Foundation',
-    accent: '#5B8DEF',
-    metric: 'OS-Level Triggers',
-    title: 'Exact Android Alarm Engine',
-    text: 'Built around exact-alarm scheduling, wake lock, full-screen intent, and boot restore so Mornix rings on time even when the screen is locked or the app is closed.',
+    accent: '#6394FF',
+    metric: 'Exact Scheduling',
+    title: 'Unmissable Alarm Core',
+    text: 'Engineered exact-alarm scheduling, wake locks, full-screen intent, and boot restore so Mornix rings reliably on locked or rebooted phones.',
   },
   {
     num: '02',
     tag: 'Wake Verification',
     accent: '#F0B262',
-    metric: '6 Wake Modes',
-    title: '6 Anti-Snooze Missions',
-    text: 'Added Math, Memory color sequences, vigorous Phone Shake, QR code scan, NFC tag tap, and product Barcode verification so turning off your alarm actually wakes you up.',
+    metric: '9 Modes + Combos',
+    title: '9 Missions & Combo Chaining',
+    text: 'Expanded from core puzzles to Math, Memory, Typing, Shake, Walk Steps, Photo Spot, QR, NFC, and Barcode — chainable back-to-back.',
   },
   {
     num: '03',
     tag: 'Daily Companion',
     accent: '#4CC39B',
-    metric: 'All-in-One Suite',
-    title: 'Sleep, Focus & Keyless Weather',
-    text: 'Expanded beyond alarms with 90-minute sleep cycles, wind-down routines, 10 offline ambient sounds, Pomodoro focus timers, Wake-Up Score analytics, and free keyless Open-Meteo weather.',
+    metric: 'Zero API Keys',
+    title: 'Sleep, Weather, AQI & Forecast',
+    text: 'Added 90-minute sleep cycles, 10 offline ambient sounds, Pomodoro focus timers, Wake-Up Score heatmaps, and keyless Open-Meteo weather + AQI.',
   },
   {
     num: '04',
-    tag: 'v1.0.0 Launch',
-    accent: '#8B7EF8',
-    metric: 'Celestial Indigo',
-    title: 'Glass UI & Indus Appstore',
-    text: 'Engineered MinuteClockContext (60x fewer renders), lazy frozen tabs, floating glass dock, 6 handcrafted themes, and a signed APK ready for PhonePe Indus Appstore.',
+    tag: 'v1.0.2 Launch',
+    accent: '#9A84FF',
+    metric: 'Liquid Glass UI',
+    title: 'Zero Ads & Indus Appstore',
+    text: 'Refined the floating Liquid Glass dock, Wake-Up Check, Sound Power-Up, 6 themes, and signed Android build for PhonePe Indus Appstore.',
+  },
+]
+
+const PERMISSIONS = [
+  {
+    name: 'Notifications & Exact Alarms',
+    status: 'Required',
+    accent: '#6394FF',
+    detail: 'Needed strictly so your alarms ring on time when the screen is locked or the app is closed.',
+  },
+  {
+    name: 'Camera',
+    status: 'Optional',
+    accent: '#F0B262',
+    detail: 'Used only during QR Code, Barcode, or Photo Spot missions. Photos are handled strictly on-device.',
+  },
+  {
+    name: 'Location',
+    status: 'Optional',
+    accent: '#4CC39B',
+    detail: 'Used only to fetch keyless local weather, AQI, and 7-day forecast from Open-Meteo. Never stored in ads or profiles.',
+  },
+  {
+    name: 'Motion & Sensors',
+    status: 'Optional',
+    accent: '#14B8A6',
+    detail: 'Powers Shake Phone and Walk Steps wake-up missions locally on your phone.',
+  },
+  {
+    name: 'NFC',
+    status: 'Optional',
+    accent: '#06B6D4',
+    detail: 'Used only when you choose the Tap NFC Tag dismissal mission.',
   },
 ]
 
 const STACK = [
-  { name: 'React Native', role: '0.88 Native UI', category: 'Core', accent: '#5B8DEF' },
-  { name: 'Expo SDK 58', role: 'Android Runtime', category: 'Runtime', accent: '#8B7EF8' },
+  { name: 'React Native', role: '0.88.2 Native UI', category: 'Core', accent: '#6394FF' },
+  { name: 'Expo SDK 58', role: 'Android Runtime', category: 'Runtime', accent: '#9A84FF' },
   { name: 'Expo Router', role: 'Typed Navigation', category: 'Routing', accent: '#60A5FA' },
-  { name: 'Expo Audio', role: '16 Alarm + 10 Sleep Tones', category: 'Sound', accent: '#4CC39B' },
-  { name: 'Open-Meteo', role: 'Free Keyless Weather', category: 'Weather', accent: '#F0B262' },
-  { name: 'NFC & Camera', role: 'QR, Tag & Barcode Missions', category: 'Sensors', accent: '#F06A7E' },
-  { name: 'Next.js 14', role: 'Marketing Website', category: 'Web', accent: '#C084FC' },
-  { name: 'Indus Appstore', role: 'PhonePe Android Store', category: 'Store', accent: '#8B7EF8' },
+  { name: 'Expo Audio', role: '16 Alarm + 10 Sleep', category: 'Sound', accent: '#4CC39B' },
+  { name: 'Open-Meteo', role: 'Keyless Weather & AQI', category: 'Weather', accent: '#F0B262' },
+  { name: 'Sensors & NFC', role: 'QR, Steps, Photo & Tag', category: 'Missions', accent: '#F06A7E' },
+  { name: 'Next.js 14', role: 'Product Website', category: 'Web', accent: '#C084FC' },
+  { name: 'Indus Appstore', role: 'PhonePe Distribution', category: 'Store', accent: '#8B7EF8' },
 ]
+
+function MissionIcon({ id }: { id: string }) {
+  switch (id) {
+    case 'math':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="4" y="2" width="16" height="20" rx="3" />
+          <line x1="8" y1="7" x2="16" y2="7" />
+          <line x1="8" y1="12" x2="10" y2="12" />
+          <line x1="14" y1="12" x2="16" y2="12" />
+          <line x1="8" y1="16" x2="10" y2="16" />
+          <line x1="14" y1="16" x2="16" y2="16" />
+        </svg>
+      )
+    case 'memory':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="2" />
+          <rect x="14" y="3" width="7" height="7" rx="2" />
+          <rect x="3" y="14" width="7" height="7" rx="2" />
+          <rect x="14" y="14" width="7" height="7" rx="2" />
+        </svg>
+      )
+    case 'typing':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="3" />
+          <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M8 15h8" />
+        </svg>
+      )
+    case 'shake':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="7" y="4" width="10" height="16" rx="2" />
+          <path d="M3 9c-1 2-1 4 0 6M21 9c1 2 1 4 0 6" />
+        </svg>
+      )
+    case 'steps':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="13" cy="5" r="2" />
+          <path d="M9 21l2-6-3-3 3-3 3 3 3 1M14 15l2 6" />
+        </svg>
+      )
+    case 'photo':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+      )
+    case 'qr':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <path d="M14 14h3v3h-3zM20 14v.01M17 20h4M20 17v3" />
+        </svg>
+      )
+    case 'nfc':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 8.32a7.43 7.43 0 0 1 0 7.36M9.46 6.21a11.76 11.76 0 0 1 0 11.58M12.91 4.1a15.91 15.91 0 0 1 .01 15.8M16.37 2a20.16 20.16 0 0 1 0 20" />
+        </svg>
+      )
+    default:
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14" />
+        </svg>
+      )
+  }
+}
+
+function ReliabilityIcon({ id }: { id: string }) {
+  switch (id) {
+    case 'wakeup-check':
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+      )
+    case 'power-up':
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+      )
+    case 'exact':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 2.5M5 3L2 6M22 6l-3-3" />
+        </svg>
+      )
+    case 'boot':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+          <path d="M21 3v5h-5" />
+        </svg>
+      )
+    case 'audio':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+      )
+    default:
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 14l4-4" />
+          <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+        </svg>
+      )
+  }
+}
 
 export default function AboutPage() {
   return (
     <>
       <Header />
-      <main id="main-content" className="mab-root">
+      <main id="main-content" className="lg-root">
         <style>{`
-          .mab-root {
+          .lg-root {
             position: relative;
             min-height: 100vh;
-            padding: 124px 0 96px;
+            padding: 120px 0 104px;
             overflow: clip;
           }
-          .mab-grid-bg {
+          .lg-grid-bg {
             position: absolute;
             inset: 0 0 auto 0;
-            height: 680px;
+            height: 760px;
             pointer-events: none;
             background-image:
-              linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-            background-size: 44px 44px;
-            mask-image: radial-gradient(ellipse 75% 65% at 50% 15%, #000 20%, transparent 100%);
-            -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 15%, #000 20%, transparent 100%);
+              linear-gradient(color-mix(in srgb, var(--text) 4%, transparent) 1px, transparent 1px),
+              linear-gradient(90deg, color-mix(in srgb, var(--text) 4%, transparent) 1px, transparent 1px);
+            background-size: 48px 48px;
+            mask-image: radial-gradient(ellipse 78% 68% at 50% 14%, #000 18%, transparent 100%);
+            -webkit-mask-image: radial-gradient(ellipse 78% 68% at 50% 14%, #000 18%, transparent 100%);
           }
-          .mab-glow-1,
-          .mab-glow-2 {
+          .lg-orb-a,
+          .lg-orb-b,
+          .lg-orb-c {
             position: absolute;
             border-radius: 9999px;
             filter: blur(130px);
             pointer-events: none;
           }
-          .mab-glow-1 {
-            width: 580px;
-            height: 380px;
-            top: -130px;
-            left: -90px;
+          .lg-orb-a {
+            width: 620px;
+            height: 400px;
+            top: -150px;
+            left: 50%;
+            transform: translateX(-50%);
             background: var(--accent);
-            opacity: 0.32;
+            opacity: 0.30;
           }
-          .mab-glow-2 {
+          .lg-orb-b {
             width: 480px;
             height: 360px;
-            top: 220px;
-            right: -120px;
+            top: 480px;
+            right: -130px;
             background: var(--accent-2);
-            opacity: 0.22;
+            opacity: 0.20;
           }
-          .mab-wrap {
+          .lg-orb-c {
+            width: 460px;
+            height: 360px;
+            top: 1480px;
+            left: -140px;
+            background: #4CC39B;
+            opacity: 0.14;
+          }
+
+          .lg-wrap {
             position: relative;
             z-index: 1;
             display: flex;
             flex-direction: column;
-            gap: 72px;
+            gap: 88px;
           }
 
-          /* ── Hero ── */
-          .mab-hero {
+          /* ── Shared Apple Liquid Glass Surface ── */
+          .lg-glass {
             position: relative;
-            display: grid;
-            grid-template-columns: minmax(0, 1.18fr) minmax(270px, 0.82fr);
-            gap: 44px;
-            align-items: center;
-            padding: 44px;
-            border-radius: 34px;
-            border: 1px solid var(--border-strong);
+            border-radius: 30px;
+            border: 1px solid color-mix(in srgb, var(--border-strong) 88%, transparent);
             background:
-              radial-gradient(110% 90% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 55%),
-              radial-gradient(80% 80% at 100% 100%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 60%),
+              linear-gradient(
+                145deg,
+                color-mix(in srgb, var(--rim) 16%, transparent) 0%,
+                transparent 42%,
+                color-mix(in srgb, var(--accent) 4%, transparent) 100%
+              ),
               var(--card-glass);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            box-shadow: var(--shadow-card);
+            backdrop-filter: blur(26px) saturate(165%);
+            -webkit-backdrop-filter: blur(26px) saturate(165%);
+            box-shadow:
+              inset 0 1px 0 color-mix(in srgb, var(--rim) 90%, transparent),
+              inset 0 -1px 0 color-mix(in srgb, var(--text) 4%, transparent),
+              0 28px 72px -34px rgba(2, 6, 18, 0.72);
             overflow: hidden;
           }
-          .mab-hero-bar {
+          [data-theme="daylight"] .lg-glass {
+            box-shadow:
+              inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+              inset 0 -1px 0 rgba(15, 23, 42, 0.04),
+              0 24px 60px -30px rgba(15, 23, 42, 0.16);
+          }
+          .lg-specular-rim {
             position: absolute;
             top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: var(--gradient-accent);
+            left: 28px;
+            right: 28px;
+            height: 1.5px;
+            background: linear-gradient(
+              90deg,
+              transparent,
+              color-mix(in srgb, var(--rim) 100%, #fff),
+              transparent
+            );
+            opacity: 0.78;
+            pointer-events: none;
           }
-          .mab-brand-row {
-            display: flex;
-            flex-wrap: wrap;
+
+          /* ── Section Heads ── */
+          .lg-sec-head {
+            text-align: center;
+            max-width: 720px;
+            margin: 0 auto 36px;
+          }
+          .lg-eyebrow {
+            display: inline-flex;
             align-items: center;
-            gap: 10px;
-            margin-bottom: 20px;
+            gap: 8px;
+            padding: 5px 13px;
+            border-radius: 9999px;
+            border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border-strong));
+            background: color-mix(in srgb, var(--accent) 11%, transparent);
+            box-shadow: inset 0 1px 0 var(--rim);
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--accent);
           }
-          .mab-logo {
-            width: 44px;
-            height: 44px;
-            border-radius: 13px;
+          .lg-sec-title {
+            font-size: clamp(2rem, 4vw, 3rem);
+            font-weight: 700;
+            letter-spacing: -0.036em;
+            line-height: 1.08;
+            color: var(--text);
+            margin-top: 14px;
+          }
+          .lg-sec-sub {
+            font-size: clamp(0.98rem, 1.3vw, 1.08rem);
+            line-height: 1.66;
+            color: var(--text-secondary);
+            margin-top: 12px;
+          }
+
+          /* ── 1. Launch Hero ── */
+          .lg-hero {
+            padding: 56px 46px 42px;
+            border-radius: 38px;
+            text-align: center;
+            background:
+              radial-gradient(85% 65% at 50% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
+              radial-gradient(60% 60% at 90% 100%, color-mix(in srgb, var(--accent-2) 15%, transparent), transparent 65%),
+              var(--card-glass);
+          }
+          .lg-crest-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            width: 102px;
+            height: 102px;
+            border-radius: 30px;
+            padding: 8px;
+            border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--rim));
+            background: linear-gradient(
+              145deg,
+              color-mix(in srgb, var(--accent) 24%, transparent),
+              color-mix(in srgb, var(--accent-2) 14%, transparent)
+            );
+            box-shadow:
+              inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+              0 24px 64px -16px var(--accent-glow);
+            margin-bottom: 22px;
+          }
+          .lg-crest {
+            width: 100%;
+            height: 100%;
+            border-radius: 23px;
             overflow: hidden;
-            border: 1px solid var(--rim);
-            background: #0B0E17;
-            flex-shrink: 0;
-            box-shadow: 0 10px 24px -10px var(--accent-glow);
+            background: #040713;
+            border: 1px solid rgba(255, 255, 255, 0.16);
           }
-          .mab-logo img {
+          .lg-crest img {
             width: 100%;
             height: 100%;
             object-fit: cover;
             display: block;
           }
-          .mab-version-pill {
+          .lg-hero-pills {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 18px;
+          }
+          .lg-pill-muted {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 13px;
+            border-radius: 9999px;
+            border: 1px solid var(--border-strong);
+            background: color-mix(in srgb, var(--text) 4%, transparent);
+            box-shadow: inset 0 1px 0 var(--rim);
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+          }
+          .lg-hero-title {
+            font-size: clamp(2.55rem, 6vw, 4.55rem);
+            font-weight: 700;
+            line-height: 1.02;
+            letter-spacing: -0.042em;
+            color: var(--text);
+            max-width: 860px;
+            margin: 0 auto 18px;
+          }
+          .lg-hero-sub {
+            font-size: clamp(1.02rem, 1.5vw, 1.2rem);
+            line-height: 1.66;
+            color: var(--text-secondary);
+            max-width: 680px;
+            margin: 0 auto 30px;
+          }
+          .lg-hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 38px;
+          }
+          .lg-metric-strip {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            padding: 16px;
+            border-radius: 26px;
+            border: 1px solid var(--border);
+            background: color-mix(in srgb, var(--surface-sunken) 80%, transparent);
+            box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 55%, transparent);
+          }
+          .lg-metric-cell {
+            padding: 14px 12px;
+            border-radius: 18px;
+            border: 1px solid transparent;
+            transition: background 200ms ease, border-color 200ms ease;
+          }
+          .lg-metric-cell:hover {
+            background: color-mix(in srgb, var(--m-accent) 9%, transparent);
+            border-color: color-mix(in srgb, var(--m-accent) 30%, transparent);
+          }
+          .lg-metric-val {
+            font-size: clamp(1.8rem, 3vw, 2.35rem);
+            font-weight: 700;
+            letter-spacing: -0.035em;
+            line-height: 1.05;
+            font-variant-numeric: tabular-nums;
+          }
+          .lg-metric-lbl {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            margin-top: 5px;
+          }
+          .lg-metric-sub {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 2px;
+          }
+
+          /* ── 2. Manifesto Strip ── */
+          .lg-pledge-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 18px 22px;
+            border-radius: 9999px;
+          }
+          .lg-pledge-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 15px;
+            border-radius: 9999px;
+            border: 1px solid color-mix(in srgb, #4CC39B 34%, var(--border));
+            background: color-mix(in srgb, #4CC39B 10%, transparent);
+            box-shadow: inset 0 1px 0 var(--rim);
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text);
+            white-space: nowrap;
+          }
+          .lg-pledge-check {
+            width: 17px;
+            height: 17px;
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: color-mix(in srgb, #4CC39B 22%, transparent);
+            color: #4CC39B;
+            flex-shrink: 0;
+          }
+
+          /* ── 3. 9 Wake-Up Missions Grid + Combo Strip ── */
+          .lg-missions-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 15px;
+          }
+          .lg-mission-card {
+            padding: 24px;
+            border-radius: 26px;
+            background:
+              radial-gradient(90% 80% at 0% 0%, color-mix(in srgb, var(--ms-accent) 16%, transparent), transparent 64%),
+              var(--card-glass);
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 240ms ease;
+          }
+          .lg-mission-card:hover {
+            transform: translateY(-4px);
+            border-color: color-mix(in srgb, var(--ms-accent) 56%, var(--border-strong));
+            box-shadow:
+              inset 0 1px 0 var(--rim),
+              0 24px 52px -28px color-mix(in srgb, var(--ms-accent) 52%, transparent);
+          }
+          .lg-mission-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+          }
+          .lg-mission-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--ms-accent);
+            background: color-mix(in srgb, var(--ms-accent) 16%, transparent);
+            border: 1px solid color-mix(in srgb, var(--ms-accent) 42%, transparent);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+          }
+          .lg-mission-cat {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            color: var(--ms-accent);
+            background: color-mix(in srgb, var(--ms-accent) 13%, transparent);
+            border: 1px solid color-mix(in srgb, var(--ms-accent) 32%, transparent);
+          }
+          .lg-mission-card h3 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text);
+          }
+          .lg-mission-card p {
+            font-size: 13.5px;
+            line-height: 1.62;
+            color: var(--text-secondary);
+            flex: 1;
+          }
+          .lg-mission-tag {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--ms-accent);
+            padding-top: 10px;
+            border-top: 1px solid color-mix(in srgb, var(--ms-accent) 18%, var(--border));
+          }
+
+          .lg-combo-bar {
+            margin-top: 18px;
+            padding: 24px 28px;
+            border-radius: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            background:
+              linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, transparent), color-mix(in srgb, var(--accent-2) 12%, transparent)),
+              var(--card-glass);
+          }
+          .lg-combo-copy {
+            max-width: 440px;
+          }
+          .lg-combo-copy h3 {
+            font-size: 19px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text);
+          }
+          .lg-combo-copy p {
+            font-size: 13.5px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            line-height: 1.55;
+          }
+          .lg-combo-flow {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+          }
+          .lg-combo-node {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 10px 16px;
+            border-radius: 9999px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text);
+            border: 1px solid color-mix(in srgb, var(--cn-accent) 46%, var(--border));
+            background: color-mix(in srgb, var(--cn-accent) 16%, transparent);
+            box-shadow: inset 0 1px 0 var(--rim);
+          }
+          .lg-combo-arrow {
+            color: var(--text-muted);
+            font-weight: 700;
+            font-size: 15px;
+          }
+
+          /* ── 4. Heavy-Sleeper Reliability Bento ── */
+          .lg-bento {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 15px;
+          }
+          .lg-bento-card {
+            padding: 26px;
+            border-radius: 26px;
+            background:
+              radial-gradient(95% 85% at 0% 0%, color-mix(in srgb, var(--b-accent) 15%, transparent), transparent 64%),
+              var(--card-glass);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+          }
+          .lg-bento-card.is-wide {
+            grid-column: span 2;
+            padding: 30px;
+          }
+          .lg-bento-card:hover {
+            transform: translateY(-3px);
+            border-color: color-mix(in srgb, var(--b-accent) 52%, var(--border-strong));
+          }
+          .lg-bento-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 4px;
+          }
+          .lg-bento-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--b-accent);
+            background: color-mix(in srgb, var(--b-accent) 16%, transparent);
+            border: 1px solid color-mix(in srgb, var(--b-accent) 42%, transparent);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+          }
+          .lg-bento-badge {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            color: var(--b-accent);
+            background: color-mix(in srgb, var(--b-accent) 13%, transparent);
+            border: 1px solid color-mix(in srgb, var(--b-accent) 34%, transparent);
+          }
+          .lg-bento-card h3 {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.024em;
+            color: var(--text);
+          }
+          .lg-bento-lead {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--b-accent);
+            margin-top: -4px;
+          }
+          .lg-bento-card p {
+            font-size: 13.8px;
+            line-height: 1.64;
+            color: var(--text-secondary);
+          }
+
+          /* ── 5. Keyless Weather + AQI + 7-Day Spotlight ── */
+          .lg-weather-card {
+            display: grid;
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+            gap: 36px;
+            align-items: center;
+            padding: 42px;
+            border-radius: 34px;
+            background:
+              radial-gradient(80% 90% at 10% 0%, rgba(76, 195, 155, 0.16), transparent 62%),
+              radial-gradient(75% 85% at 95% 100%, rgba(99, 148, 255, 0.16), transparent 62%),
+              var(--card-glass);
+          }
+          .lg-weather-title {
+            font-size: clamp(1.85rem, 3.4vw, 2.55rem);
+            font-weight: 700;
+            letter-spacing: -0.032em;
+            line-height: 1.08;
+            color: var(--text);
+            margin: 14px 0;
+          }
+          .lg-weather-copy {
+            font-size: 1rem;
+            line-height: 1.66;
+            color: var(--text-secondary);
+            margin-bottom: 22px;
+          }
+          .lg-weather-points {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+          }
+          .lg-weather-point {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text);
+          }
+          .lg-weather-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 9999px;
+            flex-shrink: 0;
+          }
+
+          .lg-wx-preview {
+            padding: 24px;
+            border-radius: 26px;
+            border: 1px solid color-mix(in srgb, var(--rim) 40%, var(--border-strong));
+            background:
+              linear-gradient(155deg, color-mix(in srgb, #4CC39B 11%, transparent), color-mix(in srgb, #6394FF 10%, transparent)),
+              color-mix(in srgb, var(--surface-sunken) 84%, transparent);
+            box-shadow: inset 0 1px 0 var(--rim);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+          }
+          .lg-wx-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+          }
+          .lg-wx-label {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+          }
+          .lg-wx-aqi {
             display: inline-flex;
             align-items: center;
             gap: 6px;
             padding: 5px 11px;
             border-radius: 9999px;
-            border: 1px solid var(--border-strong);
-            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid color-mix(in srgb, #4CC39B 45%, transparent);
+            background: color-mix(in srgb, #4CC39B 16%, transparent);
+            color: #4CC39B;
             font-size: 11px;
             font-weight: 700;
-            letter-spacing: 0.05em;
-            color: var(--text-secondary);
           }
-          .mab-eyebrow {
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.15em;
-            text-transform: uppercase;
-            color: var(--accent);
-          }
-          .mab-title {
-            font-size: clamp(2.25rem, 4.7vw, 3.55rem);
-            font-weight: 700;
-            line-height: 1.03;
-            letter-spacing: -0.035em;
-            color: var(--text);
-            margin: 8px 0 16px;
-          }
-          .mab-bio {
-            font-size: 1.02rem;
-            line-height: 1.72;
-            color: var(--text-secondary);
-            max-width: 570px;
-          }
-          .mab-stats {
-            margin: 28px 0;
-            padding: 18px 20px;
-            border-radius: 22px;
-            border: 1px solid var(--border);
-            background: rgba(255, 255, 255, 0.025);
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 14px;
-          }
-          .mab-stat-item {
-            position: relative;
-            padding-left: 14px;
-          }
-          .mab-stat-item:first-child {
-            padding-left: 0;
-          }
-          .mab-stat-item:not(:first-child)::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 4px;
-            bottom: 4px;
-            width: 1px;
-            background: var(--border);
-          }
-          .mab-stat-val {
-            font-size: 1.55rem;
-            font-weight: 700;
-            letter-spacing: -0.03em;
-            font-variant-numeric: tabular-nums;
-            line-height: 1.1;
-          }
-          .mab-stat-lbl {
-            font-size: 11.5px;
-            color: var(--text-muted);
-            margin-top: 4px;
-          }
-          .mab-actions {
+          .lg-wx-hero-row {
             display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 16px 18px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: color-mix(in srgb, var(--card) 70%, transparent);
+          }
+          .lg-wx-main-title {
+            font-size: 19px;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: -0.02em;
+          }
+          .lg-wx-main-sub {
+            font-size: 12.5px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+          }
+          .lg-wx-sun {
+            width: 48px;
+            height: 48px;
+            border-radius: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #F0B262;
+            background: color-mix(in srgb, #F0B262 18%, transparent);
+            border: 1px solid color-mix(in srgb, #F0B262 40%, transparent);
+            flex-shrink: 0;
+          }
+          .lg-wx-days {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 6px;
+          }
+          .lg-wx-day {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 4px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: color-mix(in srgb, var(--card) 58%, transparent);
+            text-align: center;
+          }
+          .lg-wx-day-name {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+          }
+          .lg-wx-day-bar {
+            width: 16px;
+            height: 4px;
+            border-radius: 9999px;
+          }
+          .lg-wx-day-lbl {
+            font-size: 9.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+          }
+          .lg-wx-footnote {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-align: right;
           }
 
-          /* ── Portrait Card ── */
-          .mab-portrait-wrap {
-            display: flex;
-            justify-content: center;
+          /* ── 6. Creator & Philosophy ── */
+          .lg-creator-card {
+            display: grid;
+            grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.28fr);
+            gap: 40px;
+            align-items: center;
+            padding: 40px;
+            border-radius: 34px;
+            background:
+              radial-gradient(85% 90% at 100% 0%, color-mix(in srgb, var(--accent-2) 15%, transparent), transparent 60%),
+              var(--card-glass);
           }
-          .mab-portrait-ring {
+          .lg-portrait-ring {
             position: relative;
             width: 100%;
-            max-width: 332px;
+            max-width: 316px;
             aspect-ratio: 4 / 5;
+            margin: 0 auto;
             padding: 3px;
-            border-radius: 32px;
+            border-radius: 30px;
             background: var(--gradient-accent);
-            box-shadow: 0 30px 72px -22px var(--accent-glow);
+            box-shadow: 0 28px 66px -22px var(--accent-glow);
           }
-          .mab-portrait-inner {
+          .lg-portrait-inner {
             position: relative;
             width: 100%;
             height: 100%;
-            border-radius: 29px;
+            border-radius: 27px;
             overflow: hidden;
             background: #040713;
           }
-          .mab-portrait-inner img {
+          .lg-portrait-inner img {
             width: 100%;
             height: 100%;
             object-fit: cover;
             object-position: center 15%;
             display: block;
-            transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
           }
-          .mab-portrait-ring:hover .mab-portrait-inner img {
-            transform: scale(1.035);
-          }
-          .mab-portrait-scrim {
+          .lg-portrait-scrim {
             position: absolute;
             inset: 0;
-            background: linear-gradient(
-              180deg,
-              rgba(4, 7, 19, 0.45) 0%,
-              transparent 26%,
-              transparent 56%,
-              rgba(4, 7, 19, 0.88) 100%
-            );
+            background: linear-gradient(180deg, rgba(4,7,19,0.28) 0%, transparent 32%, transparent 58%, rgba(4,7,19,0.88) 100%);
             pointer-events: none;
           }
-          .mab-portrait-top {
-            position: absolute;
-            top: 14px;
-            left: 14px;
-            right: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-          }
-          .mab-portrait-brand {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 10px;
-            border-radius: 9999px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            background: rgba(4, 7, 19, 0.68);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            color: #fff;
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0.13em;
-          }
-          .mab-portrait-brand img {
-            width: 16px;
-            height: 16px;
-            border-radius: 4px;
-          }
-          .mab-glass-badge {
+          .lg-portrait-badge {
             position: absolute;
             left: 14px;
             right: 14px;
@@ -373,30 +1082,29 @@ export default function AboutPage() {
             gap: 10px;
             padding: 13px 15px;
             border-radius: 20px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            background: rgba(4, 7, 19, 0.74);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(6, 10, 22, 0.76);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
-            color: #fff;
+            color: #FFFFFF;
           }
-          .mab-portrait-name {
+          .lg-portrait-name {
             font-size: 15.5px;
             font-weight: 700;
-            letter-spacing: -0.015em;
           }
-          .mab-portrait-role {
+          .lg-portrait-role {
             font-size: 11px;
             color: rgba(255, 255, 255, 0.76);
             margin-top: 2px;
           }
-          .mab-active-pill {
+          .lg-live-pill {
             display: inline-flex;
             align-items: center;
             gap: 6px;
             padding: 5px 10px;
             border-radius: 9999px;
-            border: 1px solid rgba(52, 211, 153, 0.45);
-            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid rgba(76, 195, 155, 0.45);
+            background: rgba(76, 195, 155, 0.2);
             color: #A7F3D0;
             font-size: 10px;
             font-weight: 700;
@@ -404,194 +1112,57 @@ export default function AboutPage() {
             text-transform: uppercase;
             flex-shrink: 0;
           }
-          .mab-active-dot {
+          .lg-live-dot {
             width: 6.5px;
             height: 6.5px;
             border-radius: 9999px;
-            background: #34D399;
-            box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
-            animation: mab-pulse 2s infinite;
+            background: #4CC39B;
           }
-          @keyframes mab-pulse {
-            0% {
-              opacity: 1;
-              box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65);
-            }
-            70% {
-              opacity: 0.55;
-              box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
-            }
-            100% {
-              opacity: 1;
-              box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
-            }
-          }
-
-          /* ── Section Heads ── */
-          .mab-sec-head {
-            text-align: center;
-            max-width: 640px;
-            margin: 0 auto 28px;
-          }
-          .mab-sec-title {
-            font-size: clamp(1.7rem, 3.2vw, 2.4rem);
+          .lg-creator-title {
+            font-size: clamp(1.8rem, 3.2vw, 2.45rem);
             font-weight: 700;
-            letter-spacing: -0.028em;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
             color: var(--text);
-            margin-top: 8px;
-            line-height: 1.12;
+            margin: 14px 0;
           }
-          .mab-sec-sub {
-            font-size: 0.96rem;
-            line-height: 1.65;
+          .lg-creator-bio {
+            font-size: 1rem;
+            line-height: 1.72;
             color: var(--text-secondary);
-            margin-top: 10px;
+            margin-bottom: 14px;
+          }
+          .lg-creator-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 22px;
           }
 
-          /* ── Pillars Bento ── */
-          .mab-pillars {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
-          }
-          .mab-pillar {
-            position: relative;
-            padding: 26px;
-            border-radius: 26px;
-            border: 1px solid var(--border);
-            background:
-              radial-gradient(90% 90% at 0% 0%, color-mix(in srgb, var(--p-accent) 13%, transparent), transparent 62%),
-              var(--card);
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            overflow: hidden;
-            transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
-          }
-          .mab-pillar::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 2.5px;
-            background: linear-gradient(90deg, var(--p-accent), transparent 82%);
-            opacity: 0.85;
-          }
-          .mab-pillar:hover {
-            border-color: color-mix(in srgb, var(--p-accent) 55%, var(--border-strong));
-            transform: translateY(-3px);
-            box-shadow: 0 20px 44px -26px color-mix(in srgb, var(--p-accent) 45%, transparent);
-          }
-          .mab-pillar-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 4px;
-          }
-          .mab-pillar-icon {
-            width: 42px;
-            height: 42px;
-            border-radius: 13px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--p-accent);
-            background: color-mix(in srgb, var(--p-accent) 16%, transparent);
-            border: 1px solid color-mix(in srgb, var(--p-accent) 40%, transparent);
-          }
-          .mab-pillar-badge {
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-            padding: 4px 10px;
-            border-radius: 9999px;
-            color: var(--p-accent);
-            background: color-mix(in srgb, var(--p-accent) 14%, transparent);
-            border: 1px solid color-mix(in srgb, var(--p-accent) 34%, transparent);
-          }
-          .mab-pillar h3 {
-            font-size: 18.5px;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            color: var(--text);
-          }
-          .mab-pillar-sub {
-            font-size: 12.5px;
-            font-weight: 600;
-            color: var(--p-accent);
-            margin-top: -6px;
-          }
-          .mab-pillar p {
-            font-size: 14px;
-            line-height: 1.65;
-            color: var(--text-secondary);
-          }
-
-          /* ── Journey Chapters ── */
-          .mab-journey {
+          /* ── Journey ── */
+          .lg-journey {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 15px;
+            gap: 14px;
+            margin-top: 20px;
           }
-          .mab-chapter {
-            position: relative;
+          .lg-chapter {
             padding: 24px 22px 20px;
             border-radius: 24px;
-            border: 1px solid var(--border);
             background:
-              radial-gradient(100% 75% at 0% 0%, color-mix(in srgb, var(--ch-accent) 14%, transparent), transparent 65%),
-              var(--card);
+              radial-gradient(100% 75% at 0% 0%, color-mix(in srgb, var(--ch-accent) 14%, transparent), transparent 64%),
+              var(--card-glass);
             display: flex;
             flex-direction: column;
-            gap: 11px;
-            overflow: hidden;
-            transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+            gap: 10px;
           }
-          .mab-chapter::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, var(--ch-accent), transparent 85%);
-          }
-          .mab-chapter:hover {
-            border-color: color-mix(in srgb, var(--ch-accent) 55%, var(--border-strong));
-            transform: translateY(-3px);
-            box-shadow: 0 22px 44px -28px color-mix(in srgb, var(--ch-accent) 45%, transparent);
-          }
-          .mab-chapter-watermark {
-            position: absolute;
-            right: 12px;
-            bottom: -14px;
-            font-size: 5rem;
-            font-weight: 700;
-            line-height: 1;
-            letter-spacing: -0.05em;
-            color: var(--ch-accent);
-            opacity: 0.08;
-            pointer-events: none;
-            user-select: none;
-          }
-          .mab-chapter-top {
+          .lg-ch-top {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
           }
-          .mab-chapter-num {
-            font-size: 1.15rem;
-            font-weight: 700;
-            color: var(--ch-accent);
-            opacity: 0.65;
-            letter-spacing: -0.03em;
-            font-variant-numeric: tabular-nums;
-          }
-          .mab-chapter-tag {
+          .lg-ch-tag {
             font-size: 10px;
             font-weight: 700;
             letter-spacing: 0.08em;
@@ -599,445 +1170,693 @@ export default function AboutPage() {
             padding: 4px 10px;
             border-radius: 9999px;
             color: var(--ch-accent);
-            background: color-mix(in srgb, var(--ch-accent) 16%, transparent);
-            border: 1px solid color-mix(in srgb, var(--ch-accent) 36%, transparent);
+            background: color-mix(in srgb, var(--ch-accent) 15%, transparent);
+            border: 1px solid color-mix(in srgb, var(--ch-accent) 34%, transparent);
           }
-          .mab-chapter h3 {
-            font-size: 17px;
+          .lg-ch-num {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--ch-accent);
+            opacity: 0.7;
+            font-variant-numeric: tabular-nums;
+          }
+          .lg-chapter h3 {
+            font-size: 16.5px;
             font-weight: 700;
             color: var(--text);
-            line-height: 1.25;
             letter-spacing: -0.015em;
           }
-          .mab-chapter p {
-            font-size: 13.5px;
-            line-height: 1.62;
+          .lg-chapter p {
+            font-size: 13.2px;
+            line-height: 1.6;
             color: var(--text-secondary);
             flex: 1;
           }
-          .mab-chapter-foot {
-            margin-top: 6px;
-            padding-top: 12px;
-            border-top: 1px solid color-mix(in srgb, var(--ch-accent) 20%, var(--border));
-            display: flex;
-            align-items: center;
-            gap: 7px;
+          .lg-ch-foot {
+            padding-top: 10px;
+            border-top: 1px solid color-mix(in srgb, var(--ch-accent) 18%, var(--border));
             font-size: 11px;
             font-weight: 700;
-            letter-spacing: 0.03em;
             color: var(--ch-accent);
           }
-          .mab-chapter-dot {
-            width: 6px;
-            height: 6px;
+
+          /* ── 7. Privacy & Permissions Transparency ── */
+          .lg-privacy-card {
+            padding: 36px;
+            border-radius: 32px;
+          }
+          .lg-perm-rows {
+            display: flex;
+            flex-direction: column;
+          }
+          .lg-perm-row {
+            display: grid;
+            grid-template-columns: minmax(190px, 0.32fr) 92px minmax(0, 1fr);
+            gap: 16px;
+            align-items: center;
+            padding: 16px 0;
+            border-bottom: 1px solid var(--border);
+          }
+          .lg-perm-row:last-child {
+            border-bottom: none;
+            padding-bottom: 4px;
+          }
+          .lg-perm-name {
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--text);
+          }
+          .lg-perm-status {
+            display: inline-flex;
+            justify-content: center;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 4px 10px;
             border-radius: 9999px;
-            background: var(--ch-accent);
-            flex-shrink: 0;
+            color: var(--pr-accent);
+            background: color-mix(in srgb, var(--pr-accent) 14%, transparent);
+            border: 1px solid color-mix(in srgb, var(--pr-accent) 34%, transparent);
+          }
+          .lg-perm-detail {
+            font-size: 13.5px;
+            line-height: 1.56;
+            color: var(--text-secondary);
+          }
+          .lg-privacy-foot {
+            margin-top: 22px;
+            padding-top: 18px;
+            border-top: 1px solid var(--border-strong);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 24px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
           }
 
           /* ── Feedback ── */
-          .mab-feedback-wrap {
+          .lg-feedback-wrap {
             max-width: 780px;
             width: 100%;
             margin: 0 auto;
           }
 
           /* ── Tech Stack ── */
-          .mab-stack {
+          .lg-stack {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 13px;
           }
-          .mab-stack-item {
-            position: relative;
-            padding: 19px;
-            border-radius: 20px;
-            border: 1px solid var(--border);
-            background: var(--card);
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            transition: border-color 180ms ease, transform 180ms ease, background 180ms ease;
+          .lg-stack-item {
+            padding: 20px;
+            border-radius: 22px;
+            transition: transform 200ms ease, border-color 200ms ease;
           }
-          .mab-stack-item:hover {
-            border-color: color-mix(in srgb, var(--st-accent) 60%, var(--border-strong));
-            background:
-              radial-gradient(90% 90% at 0% 0%, color-mix(in srgb, var(--st-accent) 12%, transparent), transparent 65%),
-              var(--card);
+          .lg-stack-item:hover {
             transform: translateY(-2px);
+            border-color: color-mix(in srgb, var(--st-accent) 55%, var(--border-strong));
           }
-          .mab-stack-top {
+          .lg-stack-top {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
           }
-          .mab-stack-dot {
+          .lg-stack-dot {
             width: 8px;
             height: 8px;
             border-radius: 9999px;
             background: var(--st-accent);
-            box-shadow: 0 0 12px var(--st-accent);
+            box-shadow: 0 0 10px var(--st-accent);
           }
-          .mab-stack-cat {
+          .lg-stack-cat {
             font-size: 10px;
             font-weight: 700;
             letter-spacing: 0.08em;
             text-transform: uppercase;
             color: var(--text-muted);
           }
-          .mab-stack-name {
+          .lg-stack-name {
             font-size: 15.5px;
             font-weight: 700;
             color: var(--text);
-            margin-top: 4px;
-          }
-          .mab-stack-role {
-            font-size: 12.5px;
-            color: var(--text-secondary);
-          }
-
-          /* ── Closing CTA Banner ── */
-          .mab-cta {
-            position: relative;
-            padding: 40px 36px;
-            border-radius: 30px;
-            border: 1px solid var(--border-strong);
-            background:
-              radial-gradient(75% 120% at 15% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
-              radial-gradient(65% 120% at 88% 100%, color-mix(in srgb, var(--accent-2) 15%, transparent), transparent 62%),
-              var(--card);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 28px;
-            overflow: hidden;
-          }
-          .mab-cta::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: var(--gradient-accent);
-          }
-          .mab-cta-copy {
-            max-width: 540px;
-          }
-          .mab-cta-title {
-            font-size: clamp(1.5rem, 2.8vw, 2.1rem);
-            font-weight: 700;
-            letter-spacing: -0.025em;
-            color: var(--text);
-            margin-top: 6px;
-          }
-          .mab-cta-sub {
-            font-size: 0.95rem;
-            line-height: 1.6;
-            color: var(--text-secondary);
             margin-top: 8px;
           }
-          .mab-cta-actions {
+          .lg-stack-role {
+            font-size: 12.5px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+          }
+
+          /* ── Closing CTA ── */
+          .lg-cta {
+            padding: 54px 40px;
+            border-radius: 36px;
+            text-align: center;
+            background:
+              radial-gradient(75% 110% at 50% 0%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 64%),
+              radial-gradient(60% 100% at 88% 100%, color-mix(in srgb, var(--accent-2) 18%, transparent), transparent 66%),
+              var(--card-glass);
+          }
+          .lg-cta-logo {
+            width: 64px;
+            height: 64px;
+            border-radius: 20px;
+            overflow: hidden;
+            margin: 0 auto 18px;
+            border: 1px solid color-mix(in srgb, var(--rim) 70%, var(--accent));
+            background: #040713;
+            box-shadow: 0 18px 44px -12px var(--accent-glow);
+          }
+          .lg-cta-logo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+          }
+          .lg-cta-title {
+            font-size: clamp(2rem, 3.8vw, 3rem);
+            font-weight: 700;
+            letter-spacing: -0.035em;
+            color: var(--text);
+            line-height: 1.08;
+            margin-top: 12px;
+          }
+          .lg-cta-sub {
+            font-size: 1.02rem;
+            line-height: 1.65;
+            color: var(--text-secondary);
+            max-width: 560px;
+            margin: 12px auto 28px;
+          }
+          .lg-cta-actions {
             display: flex;
             flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
             gap: 12px;
-            flex-shrink: 0;
           }
 
           /* ── Responsive ── */
-          @media (max-width: 1020px) {
-            .mab-journey {
+          @media (max-width: 1040px) {
+            .lg-missions-grid {
               grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .lg-journey {
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .lg-bento {
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .lg-bento-card.is-wide {
+              grid-column: span 2;
+            }
+            .lg-combo-bar {
+              flex-direction: column;
+              align-items: flex-start;
             }
           }
           @media (max-width: 880px) {
-            .mab-hero {
+            .lg-weather-card,
+            .lg-creator-card {
               grid-template-columns: 1fr;
               padding: 30px;
-              gap: 32px;
+              gap: 28px;
             }
-            .mab-stack {
+            .lg-stack {
               grid-template-columns: repeat(2, minmax(0, 1fr));
             }
-            .mab-cta {
-              flex-direction: column;
-              align-items: flex-start;
-              padding: 30px;
+            .lg-perm-row {
+              grid-template-columns: 1fr auto;
+              gap: 8px 12px;
+            }
+            .lg-perm-detail {
+              grid-column: 1 / -1;
+            }
+            .lg-pledge-strip {
+              border-radius: 26px;
             }
           }
           @media (max-width: 680px) {
-            .mab-pillars {
-              grid-template-columns: 1fr;
+            .lg-hero {
+              padding: 40px 22px 28px;
+              border-radius: 28px;
             }
-            .mab-stats {
+            .lg-metric-strip {
               grid-template-columns: repeat(2, minmax(0, 1fr));
-              gap: 16px;
             }
-            .mab-stat-item:nth-child(odd) {
-              padding-left: 0;
-            }
-            .mab-stat-item:nth-child(odd)::before {
-              display: none;
+            .lg-wx-days {
+              grid-template-columns: repeat(4, minmax(0, 1fr));
             }
           }
-          @media (max-width: 520px) {
-            .mab-root {
-              padding: 102px 0 72px;
+          @media (max-width: 560px) {
+            .lg-root {
+              padding: 100px 0 76px;
             }
-            .mab-wrap {
-              gap: 54px;
+            .lg-wrap {
+              gap: 64px;
             }
-            .mab-hero {
-              padding: 24px;
-              border-radius: 26px;
-            }
-            .mab-journey,
-            .mab-stack {
+            .lg-missions-grid,
+            .lg-bento,
+            .lg-journey,
+            .lg-stack {
               grid-template-columns: 1fr;
+            }
+            .lg-bento-card.is-wide {
+              grid-column: span 1;
+            }
+            .lg-privacy-card,
+            .lg-cta {
+              padding: 28px 22px;
             }
           }
           @media (prefers-reduced-motion: reduce) {
-            .mab-active-dot,
-            .mab-portrait-inner img,
-            .mab-pillar,
-            .mab-chapter,
-            .mab-stack-item {
-              animation: none !important;
+            .lg-mission-card,
+            .lg-bento-card,
+            .lg-stack-item,
+            .lg-metric-cell {
               transition: none !important;
             }
           }
         `}</style>
 
-        <div className="mab-grid-bg" aria-hidden="true" />
-        <div className="mab-glow-1" aria-hidden="true" />
-        <div className="mab-glow-2" aria-hidden="true" />
+        <div className="lg-grid-bg" aria-hidden="true" />
+        <div className="lg-orb-a" aria-hidden="true" />
+        <div className="lg-orb-b" aria-hidden="true" />
+        <div className="lg-orb-c" aria-hidden="true" />
 
-        <div className="bda-container mab-wrap">
-          {/* Creator Spotlight */}
-          <section className="mab-hero" aria-labelledby="about-heading">
-            <div className="mab-hero-bar" aria-hidden="true" />
-            <div>
-              <div className="mab-brand-row">
-                <span className="mab-logo">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/logo.png" alt="Mornix logo" width={44} height={44} />
-                </span>
-                <span className="bda-chip">
-                  <span className="bda-status-dot" aria-hidden="true" />
-                  Story Behind Mornix
-                </span>
-                <span className="mab-version-pill">v1.0.0 · Indus Live</span>
-              </div>
+        <div className="bda-container lg-wrap">
+          {/* 1. Liquid Glass Launch Hero */}
+          <section className="lg-glass lg-hero" aria-labelledby="about-heading">
+            <div className="lg-specular-rim" aria-hidden="true" />
 
-              <div className="mab-eyebrow">Built by Arnav Khari</div>
-              <h1 id="about-heading" className="mab-title">
-                Why <span className="bda-text-gradient">Mornix</span> was built.
-              </h1>
-              <p className="mab-bio">
-                Most alarm apps are slow, cluttered with ads, and lock basic wake-up tools behind
-                subscriptions. Mornix was built from scratch to prove an Android alarm clock can
-                be ultra-fast, pure OLED, 100% offline-first, and genuinely fun to use every morning.
-              </p>
-
-              <div className="mab-stats" aria-label="Mornix highlights">
-                {STATS.map((stat) => (
-                  <div key={stat.label} className="mab-stat-item">
-                    <div className="mab-stat-val" style={{ color: stat.accent }}>
-                      {stat.value}
-                    </div>
-                    <div className="mab-stat-lbl">{stat.label}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mab-actions">
-                <a
-                  href={`mailto:${SUPPORT_EMAIL}?subject=Mornix%20Feedback`}
-                  className="bda-btn bda-btn-primary"
-                >
-                  Email Arnav
-                </a>
-                <Link href="/#download" className="bda-btn bda-btn-ghost">
-                  Download Mornix
-                </Link>
+            <div className="lg-crest-wrap">
+              <div className="lg-crest">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logo.png" alt="Mornix app icon" width={86} height={86} />
               </div>
             </div>
 
-            <div className="mab-portrait-wrap">
-              <div className="mab-portrait-ring">
-                <div className="mab-portrait-inner">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/developer-photo.jpg"
-                    alt="Arnav Khari — Creator of Mornix"
-                    width={332}
-                    height={415}
-                  />
-                  <div className="mab-portrait-scrim" aria-hidden="true" />
+            <div className="lg-hero-pills">
+              <span className="bda-chip">
+                <span className="bda-status-dot" aria-hidden="true" />
+                Mornix v1.0.2
+              </span>
+              <span className="lg-pill-muted">PhonePe Indus Appstore</span>
+              <span className="lg-pill-muted">Zero Ads · Offline-First</span>
+            </div>
 
-                  <div className="mab-portrait-top">
-                    <span className="mab-portrait-brand">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="/logo.png" alt="" width={16} height={16} aria-hidden="true" />
-                      MORNIX
-                    </span>
+            <h1 id="about-heading" className="lg-hero-title">
+              Every morning, <span className="bda-text-gradient">unmissable.</span>
+            </h1>
+
+            <p className="lg-hero-sub">
+              An ultra-crisp Android alarm clock engineered with Liquid Glass precision,
+              9 anti-snooze wake-up missions, combo chaining, heavy-sleeper safeguards,
+              and keyless live weather + AQI — with zero ads forever.
+            </p>
+
+            <div className="lg-hero-actions">
+              <Link href="/#download" className="bda-btn bda-btn-primary">
+                Download Mornix
+              </Link>
+              <a href="#missions" className="bda-btn bda-btn-ghost">
+                Explore 9 Missions
+              </a>
+              <a
+                href={`mailto:${SUPPORT_EMAIL}?subject=Mornix%20Feedback`}
+                className="bda-btn bda-btn-ghost"
+              >
+                Email Creator
+              </a>
+            </div>
+
+            <div className="lg-metric-strip" aria-label="Verified app capabilities">
+              {HERO_STATS.map((stat) => (
+                <div
+                  key={stat.label}
+                  className="lg-metric-cell"
+                  style={{ ['--m-accent' as string]: stat.accent }}
+                >
+                  <div className="lg-metric-val" style={{ color: stat.accent }}>
+                    {stat.value}
                   </div>
+                  <div className="lg-metric-lbl">{stat.label}</div>
+                  <div className="lg-metric-sub">{stat.sub}</div>
+                </div>
+              ))}
+            </div>
+          </section>
 
-                  <div className="mab-glass-badge">
-                    <div>
-                      <div className="mab-portrait-name">Arnav Khari</div>
-                      <div className="mab-portrait-role">Creator &amp; Architect</div>
+          {/* 2. Zero-Ads & Offline-First Manifesto Strip */}
+          <section className="lg-glass lg-pledge-strip" aria-label="Mornix zero-ads and privacy pledge">
+            <div className="lg-specular-rim" aria-hidden="true" />
+            {PLEDGE_ITEMS.map((item) => (
+              <span key={item} className="lg-pledge-pill">
+                <span className="lg-pledge-check" aria-hidden="true">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+                {item}
+              </span>
+            ))}
+          </section>
+
+          {/* 3. 9 Wake-Up Missions + Combo Chaining */}
+          <section id="missions" aria-labelledby="missions-heading">
+            <div className="lg-sec-head">
+              <span className="lg-eyebrow">9 Wake-Up Missions</span>
+              <h2 id="missions-heading" className="lg-sec-title">
+                Proof you&apos;re awake. Not just a tap.
+              </h2>
+              <p className="lg-sec-sub">
+                Pick from nine physical, mental, and motion missions — or chain multiple
+                missions together so turning off your alarm actually gets you out of bed.
+              </p>
+            </div>
+
+            <div className="lg-missions-grid">
+              {MISSIONS.map((m) => (
+                <article
+                  key={m.id}
+                  className="lg-glass lg-mission-card"
+                  style={{ ['--ms-accent' as string]: m.accent }}
+                >
+                  <div className="lg-specular-rim" aria-hidden="true" />
+                  <div className="lg-mission-top">
+                    <span className="lg-mission-icon" aria-hidden="true">
+                      <MissionIcon id={m.id} />
+                    </span>
+                    <span className="lg-mission-cat">{m.category}</span>
+                  </div>
+                  <h3>{m.name}</h3>
+                  <p>{m.desc}</p>
+                  <div className="lg-mission-tag">{m.tag}</div>
+                </article>
+              ))}
+            </div>
+
+            <div className="lg-glass lg-combo-bar">
+              <div className="lg-specular-rim" aria-hidden="true" />
+              <div className="lg-combo-copy">
+                <h3>Combo Chaining</h3>
+                <p>
+                  One mission too easy? Stack multiple challenges in a row on a single alarm
+                  so you must clear the whole sequence to dismiss.
+                </p>
+              </div>
+              <div className="lg-combo-flow" aria-label="Example mission combo chain">
+                <span className="lg-combo-node" style={{ ['--cn-accent' as string]: '#F59E0B' }}>
+                  Shake Phone
+                </span>
+                <span className="lg-combo-arrow" aria-hidden="true">→</span>
+                <span className="lg-combo-node" style={{ ['--cn-accent' as string]: '#3B82F6' }}>
+                  Math Problems
+                </span>
+                <span className="lg-combo-arrow" aria-hidden="true">→</span>
+                <span className="lg-combo-node" style={{ ['--cn-accent' as string]: '#10B981' }}>
+                  Scan QR Code
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* 4. Heavy-Sleeper Reliability Bento Grid */}
+          <section aria-labelledby="reliability-heading">
+            <div className="lg-sec-head">
+              <span className="lg-eyebrow">Heavy-Sleeper Reliability</span>
+              <h2 id="reliability-heading" className="lg-sec-title">
+                Engineered for mornings that can&apos;t miss.
+              </h2>
+              <p className="lg-sec-sub">
+                From Wake-Up Check to Sound Power-Up and OS-level exact scheduling, every
+                layer is built to beat deep sleep and survive restarts.
+              </p>
+            </div>
+
+            <div className="lg-bento">
+              {RELIABILITY_BENTO.map((card) => (
+                <article
+                  key={card.key}
+                  className={`lg-glass lg-bento-card${card.wide ? ' is-wide' : ''}`}
+                  style={{ ['--b-accent' as string]: card.accent }}
+                >
+                  <div className="lg-specular-rim" aria-hidden="true" />
+                  <div className="lg-bento-top">
+                    <span className="lg-bento-icon" aria-hidden="true">
+                      <ReliabilityIcon id={card.key} />
+                    </span>
+                    <span className="lg-bento-badge">{card.badge}</span>
+                  </div>
+                  <h3>{card.title}</h3>
+                  {card.lead && <div className="lg-bento-lead">{card.lead}</div>}
+                  <p>{card.text}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          {/* 5. Keyless Live Weather, AQI & 7-Day Forecast Spotlight */}
+          <section aria-labelledby="weather-heading">
+            <div className="lg-glass lg-weather-card">
+              <div className="lg-specular-rim" aria-hidden="true" />
+              <div>
+                <span className="lg-eyebrow">Keyless Weather &amp; AQI</span>
+                <h2 id="weather-heading" className="lg-weather-title">
+                  Morning sky, air quality &amp; 7-day forecast — zero API keys.
+                </h2>
+                <p className="lg-weather-copy">
+                  Open Mornix and see your local forecast instantly. Powered by Open-Meteo,
+                  it delivers live conditions, Air Quality Index (AQI), and a 7-day outlook
+                  without logins, API keys, or ad-supported weather clutter.
+                </p>
+                <div className="lg-weather-points">
+                  <div className="lg-weather-point">
+                    <span className="lg-weather-dot" style={{ background: '#4CC39B' }} />
+                    Live local conditions &amp; Air Quality Index (AQI)
+                  </div>
+                  <div className="lg-weather-point">
+                    <span className="lg-weather-dot" style={{ background: '#6394FF' }} />
+                    Full 7-day outlook built straight into your morning view
+                  </div>
+                  <div className="lg-weather-point">
+                    <span className="lg-weather-dot" style={{ background: '#F0B262' }} />
+                    Zero API key setup, zero accounts, zero tracking profiles
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg-wx-preview" aria-label="Illustrative weather and AQI layout preview">
+                <div className="lg-wx-head">
+                  <span className="lg-wx-label">Morning Forecast View</span>
+                  <span className="lg-wx-aqi">AQI Integrated</span>
+                </div>
+
+                <div className="lg-wx-hero-row">
+                  <div>
+                    <div className="lg-wx-main-title">Keyless Live Weather</div>
+                    <div className="lg-wx-main-sub">Conditions · Humidity · Wind · AQI</div>
+                  </div>
+                  <span className="lg-wx-sun" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                  </span>
+                </div>
+
+                <div className="lg-wx-days">
+                  {WEATHER_DAYS.map((d) => (
+                    <div key={d.day} className="lg-wx-day">
+                      <span className="lg-wx-day-name">{d.day}</span>
+                      <span className="lg-wx-day-bar" style={{ background: d.accent }} />
+                      <span className="lg-wx-day-lbl">{d.label}</span>
                     </div>
-                    <span className="mab-active-pill">
-                      <span className="mab-active-dot" aria-hidden="true" />
-                      Active Dev
-                    </span>
-                  </div>
+                  ))}
+                </div>
+
+                <div className="lg-wx-footnote">
+                  Illustrative layout preview · Powered by Open-Meteo
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Engineering Pillars */}
-          <section aria-labelledby="pillars-heading">
-            <div className="mab-sec-head">
-              <div className="mab-eyebrow">Architecture</div>
-              <h2 id="pillars-heading" className="mab-sec-title">
-                Engineered for mornings that never miss
-              </h2>
-              <p className="mab-sec-sub">
-                Four core principles guide every screen, trigger, and millisecond inside Mornix.
-              </p>
-            </div>
-            <div className="mab-pillars">
-              {PILLARS.map((pillar) => (
-                <article
-                  key={pillar.key}
-                  className="mab-pillar"
-                  style={{ ['--p-accent' as string]: pillar.accent }}
-                >
-                  <div className="mab-pillar-top">
-                    <span className="mab-pillar-icon" aria-hidden="true">
-                      {pillar.key === 'engine' && (
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                          <path d="m9 12 2 2 4-4" />
-                        </svg>
-                      )}
-                      {pillar.key === 'missions' && (
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                        </svg>
-                      )}
-                      {pillar.key === 'privacy' && (
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                        </svg>
-                      )}
-                      {pillar.key === 'speed' && (
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M12 14l4-4" />
-                          <path d="M3.34 19a10 10 0 1 1 17.32 0" />
-                        </svg>
-                      )}
-                    </span>
-                    <span className="mab-pillar-badge">{pillar.badge}</span>
-                  </div>
-                  <h3>{pillar.title}</h3>
-                  <div className="mab-pillar-sub">{pillar.subtitle}</div>
-                  <p>{pillar.text}</p>
-                </article>
-              ))}
-            </div>
-          </section>
+          {/* 6. Creator & Philosophy + Journey */}
+          <section id="developer" aria-labelledby="creator-heading">
+            <div className="lg-glass lg-creator-card">
+              <div className="lg-specular-rim" aria-hidden="true" />
 
-          {/* 4-Chapter Mornix Journey */}
-          <section aria-labelledby="journey-heading">
-            <div className="mab-sec-head">
-              <div className="mab-eyebrow">Progression</div>
-              <h2 id="journey-heading" className="mab-sec-title">
-                From first alarm trigger to v1.0.0 launch
-              </h2>
+              <div className="lg-portrait-ring">
+                <div className="lg-portrait-inner">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/developer-photo.jpg"
+                    alt="Arnav Khari — Creator & Developer of Mornix"
+                    width={316}
+                    height={395}
+                  />
+                  <div className="lg-portrait-scrim" aria-hidden="true" />
+                  <div className="lg-portrait-badge">
+                    <div>
+                      <div className="lg-portrait-name">Arnav Khari</div>
+                      <div className="lg-portrait-role">Creator &amp; Developer · Meerut, India</div>
+                    </div>
+                    <span className="lg-live-pill">
+                      <span className="lg-live-dot" aria-hidden="true" />
+                      v1.0.2
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <span className="lg-eyebrow">Creator &amp; Philosophy</span>
+                <h2 id="creator-heading" className="lg-creator-title">
+                  Built because alarms deserve better than ads.
+                </h2>
+                <p className="lg-creator-bio">
+                  Most alarm apps feel sluggish, drown mornings in full-screen ads, and lock
+                  essential wake-up missions behind recurring subscriptions. Mornix was built
+                  from scratch by Arnav Khari to prove an Android alarm clock can be calm,
+                  razor-fast, 100% offline-first, and genuinely enjoyable to open every morning.
+                </p>
+                <p className="lg-creator-bio">
+                  Every decision — from isolated minute-clock rendering to 6 handcrafted Liquid
+                  Glass themes, local JSON backup, and keyless Open-Meteo weather — respects
+                  your battery, your attention, and your privacy.
+                </p>
+                <div className="lg-creator-actions">
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}?subject=Mornix%20Feedback`}
+                    className="bda-btn bda-btn-primary"
+                    aria-label={`Email Arnav at ${SUPPORT_EMAIL}`}
+                  >
+                    Email Arnav
+                  </a>
+                  <Link href="/#download" className="bda-btn bda-btn-ghost">
+                    Get Mornix v1.0.2
+                  </Link>
+                </div>
+              </div>
             </div>
-            <div className="mab-journey">
+
+            <div className="lg-journey" aria-label="Mornix development journey">
               {JOURNEY.map((ch) => (
                 <article
                   key={ch.num}
-                  className="mab-chapter"
+                  className="lg-glass lg-chapter"
                   style={{ ['--ch-accent' as string]: ch.accent }}
                 >
-                  <span className="mab-chapter-watermark" aria-hidden="true">
-                    {ch.num}
-                  </span>
-                  <div className="mab-chapter-top">
-                    <span className="mab-chapter-tag">{ch.tag}</span>
-                    <span className="mab-chapter-num">{ch.num}</span>
+                  <div className="lg-specular-rim" aria-hidden="true" />
+                  <div className="lg-ch-top">
+                    <span className="lg-ch-tag">{ch.tag}</span>
+                    <span className="lg-ch-num">{ch.num}</span>
                   </div>
                   <h3>{ch.title}</h3>
                   <p>{ch.text}</p>
-                  <div className="mab-chapter-foot">
-                    <span className="mab-chapter-dot" aria-hidden="true" />
-                    {ch.metric}
-                  </div>
+                  <div className="lg-ch-foot">{ch.metric}</div>
                 </article>
               ))}
             </div>
           </section>
 
-          {/* Interactive Feedback Composer */}
-          <section id="feedback" className="mab-feedback-wrap" aria-labelledby="feedback-heading">
-            <div className="mab-sec-head">
-              <div className="mab-eyebrow">Feedback Studio</div>
-              <h2 id="feedback-heading" className="mab-sec-title">
-                Shape the next Mornix update
+          {/* 7. Privacy & Permissions Transparency */}
+          <section id="privacy" aria-labelledby="privacy-heading">
+            <div className="lg-sec-head">
+              <span className="lg-eyebrow">Privacy &amp; Permissions</span>
+              <h2 id="privacy-heading" className="lg-sec-title">
+                Transparent down to every permission.
               </h2>
-              <p className="mab-sec-sub">
-                Spot a bug or have a mission idea? Messages go directly to the developer.
+              <p className="lg-sec-sub">
+                Your alarms, routines, and wake-up stats belong on your phone — not on an ad server.
+              </p>
+            </div>
+
+            <div className="lg-glass lg-privacy-card">
+              <div className="lg-specular-rim" aria-hidden="true" />
+              <div className="lg-perm-rows">
+                {PERMISSIONS.map((perm) => (
+                  <div
+                    key={perm.name}
+                    className="lg-perm-row"
+                    style={{ ['--pr-accent' as string]: perm.accent }}
+                  >
+                    <div className="lg-perm-name">{perm.name}</div>
+                    <span className="lg-perm-status">{perm.status}</span>
+                    <div className="lg-perm-detail">{perm.detail}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="lg-privacy-foot">
+                <span>Zero Ad SDKs</span>
+                <span>Zero Behavioral Telemetry</span>
+                <span>Zero Cloud Lock-In</span>
+                <span>Export &amp; Restore JSON Anytime</span>
+              </div>
+            </div>
+          </section>
+
+          {/* 8. Interactive Feedback Studio */}
+          <section id="feedback" className="lg-feedback-wrap" aria-labelledby="feedback-heading">
+            <div className="lg-sec-head">
+              <span className="lg-eyebrow">Feedback Studio</span>
+              <h2 id="feedback-heading" className="lg-sec-title">
+                Shape the next Mornix update.
+              </h2>
+              <p className="lg-sec-sub">
+                Found a bug or have an idea for a new wake-up mission? Messages go directly to the creator.
               </p>
             </div>
             <FeedbackComposer />
           </section>
 
-          {/* Tech Stack */}
+          {/* 9. Tech Stack */}
           <section aria-labelledby="stack-heading">
-            <div className="mab-sec-head">
-              <div className="mab-eyebrow">Tech Stack</div>
-              <h2 id="stack-heading" className="mab-sec-title">
-                Technologies behind Mornix
+            <div className="lg-sec-head">
+              <span className="lg-eyebrow">Under the Hood</span>
+              <h2 id="stack-heading" className="lg-sec-title">
+                Built on modern native technology.
               </h2>
             </div>
-            <div className="mab-stack">
+            <div className="lg-stack">
               {STACK.map((item) => (
                 <div
                   key={item.name}
-                  className="mab-stack-item"
+                  className="lg-glass lg-stack-item"
                   style={{ ['--st-accent' as string]: item.accent }}
                 >
-                  <div className="mab-stack-top">
-                    <span className="mab-stack-dot" aria-hidden="true" />
-                    <span className="mab-stack-cat">{item.category}</span>
+                  <div className="lg-specular-rim" aria-hidden="true" />
+                  <div className="lg-stack-top">
+                    <span className="lg-stack-dot" aria-hidden="true" />
+                    <span className="lg-stack-cat">{item.category}</span>
                   </div>
-                  <div className="mab-stack-name">{item.name}</div>
-                  <div className="mab-stack-role">{item.role}</div>
+                  <div className="lg-stack-name">{item.name}</div>
+                  <div className="lg-stack-role">{item.role}</div>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* Closing CTA */}
-          <section className="mab-cta" aria-labelledby="cta-heading">
-            <div className="mab-cta-copy">
-              <div className="mab-eyebrow">PhonePe Indus Appstore</div>
-              <h2 id="cta-heading" className="mab-cta-title">
-                Wake up sharp. Zero excuses.
-              </h2>
-              <p className="mab-cta-sub">
-                Experience an ad-free, offline-first smart alarm clock crafted for pure OLED speed.
-              </p>
+          {/* 10. Closing Launch CTA */}
+          <section className="lg-glass lg-cta" aria-labelledby="cta-heading">
+            <div className="lg-specular-rim" aria-hidden="true" />
+            <div className="lg-cta-logo">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt="Mornix logo" width={64} height={64} />
             </div>
-            <div className="mab-cta-actions">
+            <span className="lg-eyebrow">PhonePe Indus Appstore</span>
+            <h2 id="cta-heading" className="lg-cta-title">
+              Wake up sharp. Zero ads forever.
+            </h2>
+            <p className="lg-cta-sub">
+              Download Mornix v1.0.2 for Android — 9 wake-up missions, Wake-Up Check,
+              Sound Power-Up, keyless weather &amp; AQI, and pure Liquid Glass speed.
+            </p>
+            <div className="lg-cta-actions">
               <Link href="/#download" className="bda-btn bda-btn-primary">
                 Download Mornix
               </Link>

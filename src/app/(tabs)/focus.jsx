@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
+import { useTranslation } from '../../hooks/useTranslation';
 import { formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
 import { cancelTimerNotification, scheduleTimerNotification } from '../../services/alarmScheduler';
@@ -31,12 +32,6 @@ const POMODORO_PRESETS = [
   { name: 'Deep Work', work: 90, break: 20, longBreak: 30, sessions: 2, color: '#F0B262' },
 ];
 
-const PHASE_LABELS = {
-  work: 'Focus Time',
-  break: 'Short Break',
-  longBreak: 'Long Break',
-};
-
 const formatHours = (minutes) => {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -45,11 +40,63 @@ const formatHours = (minutes) => {
   return `${m}m`;
 };
 
+// Lightweight Apple Liquid Glass surface helpers (no nested BlurViews)
+const getGlassBg = (theme, elevated = false) => {
+  if (!theme.isDark) {
+    return elevated ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.82)';
+  }
+  return elevated ? `${theme.cardElevated}EB` : `${theme.card}DC`;
+};
+
+const getSheetBg = (theme) =>
+  theme.isDark ? `${theme.bgSecondary}F5` : 'rgba(250,251,254,0.96)';
+
+const getRimColor = (theme) =>
+  theme.rim || (theme.isDark ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.95)');
+
+function GlassTopRim({ theme, inset = 22, opacity = 1 }) {
+  const rim = getRimColor(theme);
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={['transparent', rim, 'transparent']}
+      start={{ x: 0, y: 0.5 }}
+      end={{ x: 1, y: 0.5 }}
+      style={[styles.specularRim, { left: inset, right: inset, opacity }]}
+    />
+  );
+}
+
+function GlassFrostSheen({ theme }) {
+  const colors = theme.isDark
+    ? ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.015)', 'transparent']
+    : ['rgba(255,255,255,0.88)', 'rgba(255,255,255,0.32)', 'transparent'];
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={colors}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0.85, y: 0.9 }}
+      style={StyleSheet.absoluteFill}
+    />
+  );
+}
+
 export default function FocusTabScreen() {
   const insets = useSafeAreaInsets();
   const ui = useCompactMetrics();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const { settings, theme, haptic } = useAlarmStore();
+  const { t } = useTranslation();
+
+  const phaseLabels = useMemo(
+    () => ({
+      work: t('focus.focusPhase'),
+      break: t('focus.shortBreak'),
+      longBreak: t('focus.longBreak'),
+    }),
+    [t]
+  );
 
   const [focusSessions, setFocusSessions] = useState([]);
   const [currentPreset, setCurrentPreset] = useState(POMODORO_PRESETS[0]);
@@ -122,7 +169,11 @@ export default function FocusTabScreen() {
   );
 
   const activeColor = phaseColors[phase];
+  const secondaryRingColor = phase === 'work' ? theme.accentGradEnd || theme.secondary : '#38BDF8';
   const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
+  const glassBg = getGlassBg(theme);
+  const sunkenBg = theme.surfaceSunken || (theme.isDark ? 'rgba(4,6,14,0.46)' : 'rgba(15,23,42,0.04)');
+  const rimColor = getRimColor(theme);
 
   const cycleCompleted = completedSessions % currentPreset.sessions;
   const currentCycleIndex =
@@ -224,7 +275,7 @@ export default function FocusTabScreen() {
     await audioEngine.stopAlarmSound();
     setCompletedTimer(null);
     endAtRef.current = Date.now() + timeRemaining * 1000;
-    scheduleTimerNotification(FOCUS_TIMER_ID, PHASE_LABELS[phase], timeRemaining);
+    scheduleTimerNotification(FOCUS_TIMER_ID, phaseLabels[phase], timeRemaining);
     setIsRunning(true);
   };
 
@@ -236,7 +287,7 @@ export default function FocusTabScreen() {
       setIsRunning(false);
     } else {
       endAtRef.current = Date.now() + timeRemaining * 1000;
-      scheduleTimerNotification(FOCUS_TIMER_ID, PHASE_LABELS[phase], timeRemaining);
+      scheduleTimerNotification(FOCUS_TIMER_ID, phaseLabels[phase], timeRemaining);
       setIsRunning(true);
     }
   };
@@ -333,21 +384,36 @@ export default function FocusTabScreen() {
     };
   }, [focusSessions]);
 
+  const haloSize = size + 24;
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      {/* Living phase-reactive ambient atmosphere */}
       <LinearGradient
         pointerEvents="none"
-        colors={[`${activeColor}20`, `${activeColor}06`, 'transparent']}
+        colors={[
+          `${activeColor}${theme.isDark ? '26' : '16'}`,
+          `${secondaryRingColor}${theme.isDark ? '10' : '08'}`,
+          'transparent',
+        ]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
+        style={styles.topAura}
       />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${secondaryRingColor}${theme.isDark ? '12' : '08'}`, 'transparent']}
+        start={{ x: 1, y: 0 }}
+        end={{ x: 0.2, y: 0.85 }}
+        style={styles.cornerAura}
+      />
+
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
             paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: dockHeight + 28,
+            paddingBottom: 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -358,8 +424,10 @@ export default function FocusTabScreen() {
       >
         {/* Header */}
         <View style={styles.headerRow}>
-          <View>
-            <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Focus</Text>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>
+              {t('focus.title')}
+            </Text>
             <Text style={[styles.headerSub, { color: theme.textMuted }]}>
               {currentPreset.name} · {currentPreset.work}m work / {currentPreset.break}m break
             </Text>
@@ -373,13 +441,15 @@ export default function FocusTabScreen() {
               }}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Focus statistics"
+              accessibilityLabel={t('focus.stats')}
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  backgroundColor: theme.card,
+                  backgroundColor: glassBg,
                   borderColor: theme.cardBorder,
-                  opacity: pressed ? 0.55 : 1,
+                  borderTopColor: rimColor,
+                  transform: [{ scale: pressed ? 0.93 : 1 }],
+                  opacity: pressed ? 0.72 : 1,
                 },
               ]}
             >
@@ -392,20 +462,15 @@ export default function FocusTabScreen() {
               }}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Create custom preset"
+              accessibilityLabel={t('focus.customPreset')}
               style={({ pressed }) => [
                 styles.addBtn,
                 {
-                  overflow: 'hidden',
-                  borderWidth: 1,
-                  borderColor: 'rgba(255,255,255,0.22)',
                   backgroundColor: theme.accent,
+                  borderColor: 'rgba(255,255,255,0.28)',
                   shadowColor: theme.accent,
-                  shadowOpacity: 0.42,
-                  shadowRadius: 10,
-                  shadowOffset: { width: 0, height: 4 },
-                  elevation: 5,
-                  opacity: pressed ? 0.84 : 1,
+                  transform: [{ scale: pressed ? 0.93 : 1 }],
+                  opacity: pressed ? 0.86 : 1,
                 },
               ]}
             >
@@ -415,12 +480,13 @@ export default function FocusTabScreen() {
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
-              <Ionicons name="add" size={19} color="#FFFFFF" />
+              <GlassTopRim theme={theme} inset={6} opacity={0.75} />
+              <Ionicons name="add" size={20} color="#FFFFFF" />
             </Pressable>
           </View>
         </View>
 
-        {/* Preset Pills */}
+        {/* Liquid Glass Pomodoro Preset Pills */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -435,26 +501,34 @@ export default function FocusTabScreen() {
                 style={({ pressed }) => [
                   styles.presetChip,
                   {
-                    overflow: 'hidden',
-                    backgroundColor: active ? preset.color : theme.card,
-                    borderColor: active ? 'rgba(255,255,255,0.22)' : theme.cardBorder,
+                    backgroundColor: active ? preset.color : glassBg,
+                    borderColor: active ? 'rgba(255,255,255,0.28)' : theme.cardBorder,
+                    borderTopColor: active ? 'rgba(255,255,255,0.48)' : rimColor,
                     shadowColor: active ? preset.color : 'transparent',
                     shadowOpacity: active ? 0.36 : 0,
                     shadowRadius: 10,
                     shadowOffset: { width: 0, height: 4 },
                     elevation: active ? 5 : 0,
-                    opacity: pressed ? 0.78 : 1,
+                    transform: [{ scale: pressed ? 0.96 : 1 }],
                   },
                 ]}
               >
-                {active && (
+                {active ? (
                   <LinearGradient
                     colors={[preset.color, theme.accentGradEnd || preset.color]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={StyleSheet.absoluteFill}
                   />
+                ) : (
+                  <GlassFrostSheen theme={theme} />
                 )}
+                <View
+                  style={[
+                    styles.presetDot,
+                    { backgroundColor: active ? 'rgba(255,255,255,0.9)' : preset.color },
+                  ]}
+                />
                 <Text
                   style={[
                     styles.presetText,
@@ -476,60 +550,65 @@ export default function FocusTabScreen() {
           })}
         </ScrollView>
 
-        {/* Focus Ring Hero Card */}
+        {/* Focus Timer Hero Ring Card */}
         <View
           style={[
-            styles.ringSection,
+            styles.heroCard,
             {
-              backgroundColor: theme.card,
-              borderColor: `${activeColor}38`,
-              borderWidth: 1,
-              borderRadius: 26,
-              paddingVertical: 24,
-              paddingHorizontal: 16,
-              overflow: 'hidden',
-              position: 'relative',
+              backgroundColor: glassBg,
+              borderColor: `${activeColor}42`,
             },
           ]}
         >
+          <GlassFrostSheen theme={theme} />
           <LinearGradient
             pointerEvents="none"
-            colors={[`${activeColor}28`, `${theme.accentGradEnd || activeColor}10`, 'transparent']}
+            colors={[
+              `${activeColor}${theme.isDark ? '28' : '16'}`,
+              `${secondaryRingColor}${theme.isDark ? '12' : '08'}`,
+              'transparent',
+            ]}
             start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 0.9 }}
+            end={{ x: 0.5, y: 0.92 }}
             style={StyleSheet.absoluteFill}
           />
-          <LinearGradient
+          <GlassTopRim theme={theme} inset={26} />
+          <View
             pointerEvents="none"
-            colors={['transparent', `${theme.text}36`, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1 }}
+            style={[
+              styles.auraOrbTopRight,
+              { backgroundColor: activeColor, opacity: theme.isDark ? 0.16 : 0.09 },
+            ]}
           />
           <View
             pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: -54,
-              right: -46,
-              width: 150,
-              height: 150,
-              borderRadius: 75,
-              backgroundColor: activeColor,
-              opacity: 0.15,
-            }}
+            style={[
+              styles.auraOrbBottomLeft,
+              { backgroundColor: secondaryRingColor, opacity: theme.isDark ? 0.12 : 0.07 },
+            ]}
           />
-          <View style={styles.phaseIndicator}>
+
+          {/* Phase Capsule */}
+          <View
+            style={[
+              styles.phaseCapsule,
+              {
+                backgroundColor: `${activeColor}${theme.isDark ? '20' : '14'}`,
+                borderColor: `${activeColor}4C`,
+                borderTopColor: rimColor,
+              },
+            ]}
+          >
             <View style={[styles.phaseDot, { backgroundColor: activeColor }]} />
             <Text style={[styles.phaseLabel, { color: activeColor }]}>
-              {PHASE_LABELS[phase]}
+              {phaseLabels[phase]}
             </Text>
-            <Text style={[styles.sessionCount, { color: theme.textMuted }]}>
-              • {currentCycleIndex}/{currentPreset.sessions}
+            <Text style={[styles.sessionCount, { color: theme.textSecondary }]}>
+              {currentCycleIndex}/{currentPreset.sessions}
             </Text>
           </View>
 
-          {/* Session Cycle Dots */}
+          {/* Session Cycle Pips */}
           <View style={styles.cycleDots}>
             {Array.from({ length: currentPreset.sessions }).map((_, idx) => {
               const done =
@@ -544,9 +623,11 @@ export default function FocusTabScreen() {
                       backgroundColor: done
                         ? activeColor
                         : current
-                        ? `${activeColor}55`
+                        ? `${activeColor}66`
                         : theme.cardBorder,
-                      width: current ? 18 : 7,
+                      borderColor: current ? activeColor : 'transparent',
+                      borderWidth: current ? 1 : 0,
+                      width: current ? 22 : done ? 10 : 7,
                     },
                   ]}
                 />
@@ -554,66 +635,97 @@ export default function FocusTabScreen() {
             })}
           </View>
 
-          <View style={styles.ringWrap}>
-            <PrecisionRing
-              size={size}
-              strokeWidth={stroke}
-              progress={progress}
-              color={activeColor}
-              secondaryColor={phase === 'work' ? theme.accentGradEnd || theme.secondary : '#38BDF8'}
-              trackColor={theme.cardBorder}
-              tickColor={theme.textMuted}
-              majorTickColor={theme.textSecondary}
-              active={isRunning}
-              gradientId={`focusRing-${phase}`}
-            >
-              <View style={styles.ringCenter}>
-                <Text style={[styles.ringDigits, { color: theme.text, fontSize: ui.ringDigits }]}>
-                  {formatTimerRemaining(timeRemaining)}
-                </Text>
-                <Text style={[styles.ringStatus, { color: activeColor }]}>
-                  {isRunning ? 'IN FOCUS' : 'PAUSED'}
-                </Text>
-              </View>
-            </PrecisionRing>
+          {/* Frosted Glass Ring Vessel */}
+          <View
+            style={[
+              styles.ringHalo,
+              {
+                width: haloSize,
+                height: haloSize,
+                borderRadius: haloSize / 2,
+                backgroundColor: sunkenBg,
+                borderColor: `${activeColor}30`,
+                borderTopColor: rimColor,
+              },
+            ]}
+          >
+            <View style={styles.ringWrap}>
+              <PrecisionRing
+                size={size}
+                strokeWidth={stroke}
+                progress={progress}
+                color={activeColor}
+                secondaryColor={secondaryRingColor}
+                trackColor={theme.cardBorder}
+                tickColor={theme.textMuted}
+                majorTickColor={theme.textSecondary}
+                active={isRunning}
+                gradientId={`focusRing-${phase}`}
+              >
+                <View style={styles.ringCenter}>
+                  <Text style={[styles.ringDigits, { color: theme.text, fontSize: ui.ringDigits }]}>
+                    {formatTimerRemaining(timeRemaining)}
+                  </Text>
+                  <View
+                    style={[
+                      styles.ringStatusPill,
+                      {
+                        backgroundColor: isRunning
+                          ? `${activeColor}22`
+                          : theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(15,23,42,0.05)',
+                        borderColor: isRunning ? `${activeColor}4A` : theme.cardBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.ringStatus,
+                        { color: isRunning ? activeColor : theme.textMuted },
+                      ]}
+                    >
+                      {isRunning ? 'IN FOCUS' : 'PAUSED'}
+                    </Text>
+                  </View>
+                </View>
+              </PrecisionRing>
+            </View>
           </View>
 
+          {/* Tactile Glass Controls */}
           <View style={styles.ringActions}>
             <Pressable
               onPress={() => resetTimer()}
               hitSlop={8}
               testID="focus-reset-button"
               accessibilityRole="button"
-              accessibilityLabel="Reset timer"
+              accessibilityLabel={t('focus.reset')}
               style={({ pressed }) => [
                 styles.circleBtn,
                 {
-                  backgroundColor: theme.card,
+                  backgroundColor: sunkenBg,
                   borderColor: theme.cardBorder,
-                  opacity: pressed ? 0.55 : 1,
+                  borderTopColor: rimColor,
+                  transform: [{ scale: pressed ? 0.92 : 1 }],
+                  opacity: pressed ? 0.7 : 1,
                 },
               ]}
             >
-              <Ionicons name="refresh" size={18} color={theme.textSecondary} />
+              <Ionicons name="refresh" size={19} color={theme.textSecondary} />
             </Pressable>
 
             <Pressable
               onPress={toggleTimer}
               testID="focus-toggle-button"
               accessibilityRole="button"
-              accessibilityLabel={isRunning ? 'Pause focus timer' : 'Start focus timer'}
+              accessibilityLabel={isRunning ? t('focus.pause') : t('focus.start')}
               style={({ pressed }) => [
                 styles.mainPlayBtn,
                 {
-                  overflow: 'hidden',
-                  borderWidth: 1,
-                  borderColor: 'rgba(255,255,255,0.22)',
+                  borderColor: 'rgba(255,255,255,0.32)',
                   backgroundColor: isRunning ? theme.danger : activeColor,
                   shadowColor: isRunning ? theme.danger : activeColor,
-                  shadowOpacity: 0.5,
-                  shadowRadius: 16,
-                  shadowOffset: { width: 0, height: 7 },
-                  elevation: 8,
                   transform: [{ scale: pressed ? 0.96 : 1 }],
                   opacity: pressed ? 0.9 : 1,
                 },
@@ -623,15 +735,16 @@ export default function FocusTabScreen() {
                 colors={
                   isRunning
                     ? [theme.danger, '#D94F64']
-                    : [activeColor, theme.accentGradEnd || activeColor]
+                    : [activeColor, secondaryRingColor]
                 }
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
-              <Ionicons name={isRunning ? 'pause' : 'play'} size={18} color="#FFFFFF" />
+              <GlassTopRim theme={theme} inset={18} opacity={0.85} />
+              <Ionicons name={isRunning ? 'pause' : 'play'} size={19} color="#FFFFFF" />
               <Text style={styles.mainPlayText}>
-                {isRunning ? 'Pause' : 'Start'}
+                {isRunning ? t('focus.pause') : t('focus.start')}
               </Text>
             </Pressable>
 
@@ -640,17 +753,19 @@ export default function FocusTabScreen() {
               hitSlop={8}
               testID="focus-skip-button"
               accessibilityRole="button"
-              accessibilityLabel="Skip phase"
+              accessibilityLabel={t('focus.skip')}
               style={({ pressed }) => [
                 styles.circleBtn,
                 {
-                  backgroundColor: theme.card,
+                  backgroundColor: sunkenBg,
                   borderColor: theme.cardBorder,
-                  opacity: pressed ? 0.55 : 1,
+                  borderTopColor: rimColor,
+                  transform: [{ scale: pressed ? 0.92 : 1 }],
+                  opacity: pressed ? 0.7 : 1,
                 },
               ]}
             >
-              <Ionicons name="play-skip-forward-outline" size={18} color={theme.textSecondary} />
+              <Ionicons name="play-skip-forward-outline" size={19} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
@@ -660,31 +775,26 @@ export default function FocusTabScreen() {
           style={[
             styles.quickStats,
             {
-              backgroundColor: theme.card,
+              backgroundColor: glassBg,
               borderColor: theme.cardBorder,
-              borderWidth: 1,
-              borderRadius: 24,
-              overflow: 'hidden',
-              position: 'relative',
             },
           ]}
         >
+          <GlassFrostSheen theme={theme} />
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}18`, 'transparent', `${theme.success}14`]}
+            colors={[
+              `${theme.accent}${theme.isDark ? '1C' : '0E'}`,
+              'transparent',
+              `${theme.success}${theme.isDark ? '18' : '0C'}`,
+            ]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={StyleSheet.absoluteFill}
           />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', `${theme.text}2E`, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1 }}
-          />
+          <GlassTopRim theme={theme} inset={22} />
           <StatItem
-            label="Today"
+            label={t('world.today')}
             value={formatHours(stats.todayTime)}
             subtitle={`${stats.todaySessions} sess`}
             color={theme.accent}
@@ -712,78 +822,100 @@ export default function FocusTabScreen() {
         {focusSessions.length > 0 ? (
           <View style={styles.listSection}>
             <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-              RECENT SESSIONS
+              {t('focus.recentSessions').toUpperCase()}
             </Text>
             <View
               style={[
                 styles.listCard,
                 {
-                  backgroundColor: theme.card,
+                  backgroundColor: glassBg,
                   borderColor: theme.cardBorder,
-                  overflow: 'hidden',
-                  position: 'relative',
                 },
               ]}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', `${theme.text}2C`, 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
-              />
-              {focusSessions.slice(0, 5).map((session, idx, arr) => (
-                <View
-                  key={session.id}
-                  style={[
-                    styles.sessionRow,
-                    idx < arr.length - 1 && {
-                      borderBottomWidth: StyleSheet.hairlineWidth,
-                      borderBottomColor: theme.cardBorder,
-                    },
-                  ]}
-                >
+              <GlassFrostSheen theme={theme} />
+              <GlassTopRim theme={theme} inset={22} />
+              {focusSessions.slice(0, 5).map((session, idx, arr) => {
+                const isWork = session.type === 'work';
+                const tone = isWork ? theme.accent : theme.success;
+                return (
                   <View
+                    key={session.id}
                     style={[
-                      styles.sessionTypeDot,
-                      {
-                        backgroundColor:
-                          session.type === 'work' ? theme.accent : theme.success,
+                      styles.sessionRow,
+                      idx < arr.length - 1 && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: theme.cardBorder,
                       },
                     ]}
-                  />
-                  <View style={{ flex: 1, paddingRight: 10 }}>
-                    <Text style={[styles.sessionType, { color: theme.text }]} numberOfLines={1}>
-                      {session.type === 'work' ? 'Focus' : 'Break'} • {session.preset}
-                    </Text>
-                    <Text style={[styles.sessionTime, { color: theme.textMuted }]}>
-                      {new Date(session.completedAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}{' '}
-                      · {new Date(session.completedAt).toLocaleDateString()}
-                    </Text>
+                  >
+                    <View
+                      style={[
+                        styles.sessionIconWrap,
+                        { backgroundColor: `${tone}20`, borderColor: `${tone}42` },
+                      ]}
+                    >
+                      <Ionicons
+                        name={isWork ? 'flash-outline' : 'cafe-outline'}
+                        size={14}
+                        color={tone}
+                      />
+                    </View>
+                    <View style={{ flex: 1, paddingRight: 10 }}>
+                      <Text style={[styles.sessionType, { color: theme.text }]} numberOfLines={1}>
+                        {isWork ? t('focus.focusPhase') : t('focus.shortBreak')} • {session.preset}
+                      </Text>
+                      <Text style={[styles.sessionTime, { color: theme.textMuted }]}>
+                        {new Date(session.completedAt).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}{' '}
+                        · {new Date(session.completedAt).toLocaleDateString()}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.sessionDurationPill,
+                        { backgroundColor: sunkenBg, borderColor: theme.cardBorder },
+                      ]}
+                    >
+                      <Text style={[styles.sessionDuration, { color: theme.textSecondary }]}>
+                        {session.duration}m
+                      </Text>
+                    </View>
                   </View>
-                  <Text style={[styles.sessionDuration, { color: theme.textSecondary }]}>
-                    {session.duration}m
-                  </Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
           </View>
         ) : (
-          <View style={styles.emptyState}>
-            <Ionicons
-              name="timer-outline"
-              size={26}
-              color={theme.textMuted}
-              style={{ opacity: 0.45 }}
-            />
-            <Text style={[styles.emptyTitle, { color: theme.textSecondary }]}>
+          <View
+            style={[
+              styles.emptyState,
+              {
+                backgroundColor: glassBg,
+                borderColor: theme.cardBorder,
+              },
+            ]}
+          >
+            <GlassFrostSheen theme={theme} />
+            <GlassTopRim theme={theme} inset={24} opacity={0.8} />
+            <View
+              style={[
+                styles.emptyIconWell,
+                {
+                  backgroundColor: `${activeColor}1A`,
+                  borderColor: `${activeColor}40`,
+                },
+              ]}
+            >
+              <Ionicons name="timer-outline" size={22} color={activeColor} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>
               No focus sessions yet
             </Text>
             <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
-              Start a session to track your deep work
+              Start a session to track your deep work rhythm
             </Text>
           </View>
         )}
@@ -803,23 +935,49 @@ export default function FocusTabScreen() {
             style={[
               styles.completeSheet,
               {
-                backgroundColor: theme.bgSecondary,
+                backgroundColor: getSheetBg(theme),
                 borderColor: theme.cardBorder,
+                borderTopColor: rimColor,
                 paddingBottom: sheetBottomPad,
               },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={[
+                `${completedTimer?.phase === 'work' ? theme.success : theme.secondary}${theme.isDark ? '22' : '12'}`,
+                'transparent',
+              ]}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.sheetTopAura}
+            />
+            <View
+              style={[
+                styles.dragHandle,
+                { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.18)' },
+              ]}
+            />
             <View style={styles.completeHeader}>
-              <Ionicons
-                name={
-                  completedTimer?.phase === 'work'
-                    ? 'checkmark-circle-outline'
-                    : 'cafe-outline'
-                }
-                size={34}
-                color={completedTimer?.phase === 'work' ? theme.success : theme.secondary}
-              />
+              <View
+                style={[
+                  styles.completeIconWell,
+                  {
+                    backgroundColor: `${completedTimer?.phase === 'work' ? theme.success : theme.secondary}22`,
+                    borderColor: `${completedTimer?.phase === 'work' ? theme.success : theme.secondary}4C`,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={
+                    completedTimer?.phase === 'work'
+                      ? 'checkmark-circle-outline'
+                      : 'cafe-outline'
+                  }
+                  size={30}
+                  color={completedTimer?.phase === 'work' ? theme.success : theme.secondary}
+                />
+              </View>
               <Text style={[styles.completeTitle, { color: theme.text }]}>
                 {completedTimer?.phase === 'work' ? 'Focus Session Complete' : 'Break Over'}
               </Text>
@@ -835,14 +993,14 @@ export default function FocusTabScreen() {
                 style={({ pressed }) => [
                   styles.dismissBtn,
                   {
-                    backgroundColor: 'transparent',
+                    backgroundColor: sunkenBg,
                     borderColor: theme.cardBorder,
-                    opacity: pressed ? 0.6 : 1,
+                    opacity: pressed ? 0.65 : 1,
                   },
                 ]}
               >
                 <Text style={[styles.dismissBtnText, { color: theme.textSecondary }]}>
-                  Dismiss
+                  {t('common.close')}
                 </Text>
               </Pressable>
               <Pressable
@@ -850,14 +1008,21 @@ export default function FocusTabScreen() {
                 style={({ pressed }) => [
                   styles.dismissBtn,
                   {
+                    overflow: 'hidden',
                     backgroundColor: activeColor,
-                    borderColor: activeColor,
-                    opacity: pressed ? 0.85 : 1,
+                    borderColor: 'rgba(255,255,255,0.28)',
+                    opacity: pressed ? 0.88 : 1,
                   },
                 ]}
               >
+                <LinearGradient
+                  colors={[activeColor, secondaryRingColor]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
                 <Text style={styles.dismissBtnText}>
-                  Start {PHASE_LABELS[phase]}
+                  {t('focus.start')} {phaseLabels[phase]}
                 </Text>
               </Pressable>
             </View>
@@ -884,14 +1049,39 @@ export default function FocusTabScreen() {
               style={[
                 styles.sheet,
                 {
-                  backgroundColor: theme.bgSecondary,
+                  backgroundColor: getSheetBg(theme),
                   borderColor: theme.cardBorder,
+                  borderTopColor: rimColor,
                   paddingBottom: sheetBottomPad,
                 },
               ]}
             >
-              <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>Custom Pomodoro</Text>
+              <LinearGradient
+                pointerEvents="none"
+                colors={[`${theme.accent}${theme.isDark ? '1E' : '10'}`, 'transparent']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={styles.sheetTopAura}
+              />
+              <View
+                style={[
+                  styles.dragHandle,
+                  { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.18)' },
+                ]}
+              />
+              <View style={styles.customHeader}>
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>{t('focus.customPreset')}</Text>
+                <Pressable
+                  onPress={() => setCustomModalOpen(false)}
+                  hitSlop={10}
+                  style={({ pressed }) => [
+                    styles.sheetCloseBtn,
+                    { backgroundColor: sunkenBg, borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  ]}
+                >
+                  <Ionicons name="close" size={16} color={theme.textSecondary} />
+                </Pressable>
+              </View>
 
               <View style={styles.customInputs}>
                 <LabeledNumberInput
@@ -899,24 +1089,28 @@ export default function FocusTabScreen() {
                   value={customWork}
                   onChangeText={setCustomWork}
                   theme={theme}
+                  sunkenBg={sunkenBg}
                 />
                 <LabeledNumberInput
                   label="Short Break (min)"
                   value={customBreak}
                   onChangeText={setCustomBreak}
                   theme={theme}
+                  sunkenBg={sunkenBg}
                 />
                 <LabeledNumberInput
                   label="Long Break (min)"
                   value={customLongBreak}
                   onChangeText={setCustomLongBreak}
                   theme={theme}
+                  sunkenBg={sunkenBg}
                 />
                 <LabeledNumberInput
-                  label="Sessions / Cycle"
+                  label={t('focus.sessions')}
                   value={customSessions}
                   onChangeText={setCustomSessions}
                   theme={theme}
+                  sunkenBg={sunkenBg}
                 />
               </View>
 
@@ -924,10 +1118,21 @@ export default function FocusTabScreen() {
                 onPress={createCustom}
                 style={({ pressed }) => [
                   styles.createBtn,
-                  { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                  {
+                    borderColor: 'rgba(255,255,255,0.24)',
+                    shadowColor: theme.accent,
+                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                    opacity: pressed ? 0.9 : 1,
+                  },
                 ]}
               >
-                <Text style={styles.createBtnText}>Apply Preset</Text>
+                <LinearGradient
+                  colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Text style={styles.createBtnText}>{t('common.save')}</Text>
               </Pressable>
             </Pressable>
           </Pressable>
@@ -948,18 +1153,37 @@ export default function FocusTabScreen() {
             onPress={() => {}}
             style={[
               styles.statsSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              {
+                backgroundColor: getSheetBg(theme),
+                borderColor: theme.cardBorder,
+                borderTopColor: rimColor,
+              },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={[`${theme.accent}${theme.isDark ? '1E' : '10'}`, 'transparent']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.sheetTopAura}
+            />
+            <View
+              style={[
+                styles.dragHandle,
+                { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.18)' },
+              ]}
+            />
             <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>Focus Statistics</Text>
+              <Text style={[styles.sheetTitle, { color: theme.text }]}>{t('focus.stats')}</Text>
               <Pressable
                 onPress={() => setShowStats(false)}
                 hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
+                style={({ pressed }) => [
+                  styles.sheetCloseBtn,
+                  { backgroundColor: sunkenBg, borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                ]}
               >
-                <Ionicons name="close" size={20} color={theme.textSecondary} />
+                <Ionicons name="close" size={16} color={theme.textSecondary} />
               </Pressable>
             </View>
 
@@ -974,43 +1198,49 @@ export default function FocusTabScreen() {
                 <StatCard
                   title="Total Focus"
                   value={formatHours(stats.totalFocusTime)}
-                  subtitle={`${stats.totalSessions} sessions`}
+                  subtitle={`${stats.totalSessions} ${t('focus.sessions').toLowerCase()}`}
                   icon="timer-outline"
                   color={theme.accent}
                   theme={theme}
+                  glassBg={glassBg}
                 />
                 <StatCard
                   title="This Week"
                   value={formatHours(stats.thisWeekTime)}
-                  subtitle={`${stats.thisWeekSessions} sessions`}
+                  subtitle={`${stats.thisWeekSessions} ${t('focus.sessions').toLowerCase()}`}
                   icon="calendar-outline"
                   color={theme.secondary}
                   theme={theme}
+                  glassBg={glassBg}
                 />
                 <StatCard
-                  title="Today"
+                  title={t('world.today')}
                   value={formatHours(stats.todayTime)}
-                  subtitle={`${stats.todaySessions} sessions`}
+                  subtitle={`${stats.todaySessions} ${t('focus.sessions').toLowerCase()}`}
                   icon="sunny-outline"
                   color={theme.success}
                   theme={theme}
+                  glassBg={glassBg}
                 />
                 <StatCard
                   title="Avg Session"
                   value={`${stats.avgSessionLength}m`}
                   subtitle="Per session"
                   icon="analytics-outline"
-                  color={theme.accent}
+                  color={theme.accentGradEnd || theme.accent}
                   theme={theme}
+                  glassBg={glassBg}
                 />
               </View>
 
               <View
                 style={[
                   styles.chartCard,
-                  { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                  { backgroundColor: glassBg, borderColor: theme.cardBorder },
                 ]}
               >
+                <GlassFrostSheen theme={theme} />
+                <GlassTopRim theme={theme} inset={20} />
                 <Text style={[styles.sectionLabel, { color: theme.textMuted, marginLeft: 0 }]}>
                   WEEKLY FOCUS
                 </Text>
@@ -1025,7 +1255,7 @@ export default function FocusTabScreen() {
   );
 }
 
-function LabeledNumberInput({ label, value, onChangeText, theme }) {
+function LabeledNumberInput({ label, value, onChangeText, theme, sunkenBg }) {
   return (
     <View style={styles.inputGroup}>
       <Text style={[styles.inputLabel, { color: theme.textMuted }]}>{label}</Text>
@@ -1036,7 +1266,7 @@ function LabeledNumberInput({ label, value, onChangeText, theme }) {
         maxLength={3}
         style={[
           styles.customInput,
-          { backgroundColor: theme.card, color: theme.text, borderColor: theme.cardBorder },
+          { backgroundColor: sunkenBg, color: theme.text, borderColor: theme.cardBorder },
         ]}
       />
     </View>
@@ -1046,24 +1276,40 @@ function LabeledNumberInput({ label, value, onChangeText, theme }) {
 function StatItem({ label, value, subtitle, color, theme }) {
   return (
     <View style={styles.statItem}>
-      <Text style={[styles.statItemValue, { color }]}>{value}</Text>
+      <View style={[styles.statAccentDot, { backgroundColor: color }]} />
+      <Text style={[styles.statItemValue, { color: theme.text }]}>{value}</Text>
       <Text style={[styles.statItemLabel, { color: theme.textSecondary }]}>{label}</Text>
       <Text style={[styles.statItemSub, { color: theme.textMuted }]}>{subtitle}</Text>
     </View>
   );
 }
 
-function StatCard({ title, value, subtitle, icon, color, theme }) {
+function StatCard({ title, value, subtitle, icon, color, theme, glassBg }) {
   return (
     <View
       style={[
         styles.statCard,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+        { backgroundColor: glassBg, borderColor: `${color}38` },
       ]}
     >
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${color}${theme.isDark ? '1E' : '12'}`, 'transparent']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <GlassTopRim theme={theme} inset={14} opacity={0.85} />
       <View style={styles.statCardTop}>
         <Text style={[styles.statCardTitle, { color: theme.textMuted }]}>{title}</Text>
-        <Ionicons name={icon} size={15} color={color} style={{ opacity: 0.85 }} />
+        <View
+          style={[
+            styles.statCardIconWell,
+            { backgroundColor: `${color}20`, borderColor: `${color}42` },
+          ]}
+        >
+          <Ionicons name={icon} size={13} color={color} />
+        </View>
       </View>
       <Text style={[styles.statCardValue, { color: theme.text }]}>{value}</Text>
       <Text style={[styles.statCardSub, { color: theme.textMuted }]}>{subtitle}</Text>
@@ -1105,11 +1351,12 @@ function WeeklyFocusChart({ sessions, theme }) {
     <View style={styles.weeklyChart}>
       <View style={styles.chartBars}>
         {weekData.map((d) => {
-          const height = Math.max(4, (d.minutes / maxMinutes) * chartHeight);
+          const height = Math.max(5, (d.minutes / maxMinutes) * chartHeight);
+          const hasData = d.minutes > 0;
           return (
             <View key={d.day} style={styles.barWrapper}>
-              {d.minutes > 0 && (
-                <Text style={[styles.barValue, { color: theme.textMuted }]}>
+              {hasData && (
+                <Text style={[styles.barValue, { color: d.isToday ? theme.accent : theme.textMuted }]}>
                   {d.minutes >= 60 ? `${Math.round((d.minutes / 60) * 10) / 10}h` : `${d.minutes}m`}
                 </Text>
               )}
@@ -1118,18 +1365,31 @@ function WeeklyFocusChart({ sessions, theme }) {
                   styles.chartBar,
                   {
                     height,
-                    backgroundColor: d.isToday
+                    overflow: 'hidden',
+                    backgroundColor: !hasData
+                      ? theme.cardBorder
+                      : d.isToday
                       ? theme.accent
-                      : d.minutes > 0
-                      ? `${theme.accent}70`
-                      : theme.cardBorder,
+                      : `${theme.accent}78`,
                   },
                 ]}
-              />
+              >
+                {d.isToday && hasData && (
+                  <LinearGradient
+                    colors={[theme.accentGradEnd || theme.accent, theme.accent]}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                )}
+              </View>
               <Text
                 style={[
                   styles.barLabel,
-                  { color: d.isToday ? theme.text : theme.textMuted },
+                  {
+                    color: d.isToday ? theme.text : theme.textMuted,
+                    fontFamily: d.isToday ? 'Ubuntu_500Medium' : 'Ubuntu_400Regular',
+                  },
                 ]}
               >
                 {d.day}
@@ -1144,7 +1404,10 @@ function WeeklyFocusChart({ sessions, theme }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 18, gap: 20 },
+  topAura: { position: 'absolute', top: 0, left: 0, right: 0, height: 280 },
+  cornerAura: { position: 'absolute', top: 0, right: 0, width: 220, height: 200 },
+  specularRim: { position: 'absolute', top: 0, height: 1, zIndex: 2 },
+  content: { paddingHorizontal: 18, gap: 16 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1159,7 +1422,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
     marginTop: 2,
-    opacity: 0.75,
+    opacity: 0.78,
   },
   headerBtns: {
     flexDirection: 'row',
@@ -1167,31 +1430,45 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 39,
+    height: 39,
+    borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   addBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 39,
+    height: 39,
+    borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    shadowOpacity: 0.42,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
   },
   presetRow: {
     gap: 8,
+    paddingRight: 4,
   },
   presetChip: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: 6,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  presetDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   presetText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -1202,14 +1479,39 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
-  ringSection: {
-    paddingVertical: 6,
+  heroCard: {
+    borderRadius: 30,
+    borderWidth: 1,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
     alignItems: 'center',
+    overflow: 'hidden',
+    position: 'relative',
   },
-  phaseIndicator: {
+  auraOrbTopRight: {
+    position: 'absolute',
+    top: -60,
+    right: -48,
+    width: 162,
+    height: 162,
+    borderRadius: 81,
+  },
+  auraOrbBottomLeft: {
+    position: 'absolute',
+    bottom: -64,
+    left: -52,
+    width: 158,
+    height: 158,
+    borderRadius: 79,
+  },
+  phaseCapsule: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   phaseDot: {
     width: 6,
@@ -1218,25 +1520,30 @@ const styles = StyleSheet.create({
   },
   phaseLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-    letterSpacing: 0.2,
+    fontSize: 12.5,
+    letterSpacing: 0.25,
   },
   sessionCount: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
-    opacity: 0.75,
+    opacity: 0.85,
   },
   cycleDots: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 10,
+    marginTop: 12,
     marginBottom: 18,
   },
   cycleDot: {
     height: 7,
     borderRadius: 4,
+  },
+  ringHalo: {
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   ringWrap: {
     position: 'relative',
@@ -1246,6 +1553,7 @@ const styles = StyleSheet.create({
   ringCenter: {
     position: 'absolute',
     alignItems: 'center',
+    gap: 6,
   },
   ringDigits: {
     fontFamily: 'Ubuntu_500Medium',
@@ -1253,85 +1561,107 @@ const styles = StyleSheet.create({
     letterSpacing: -1.6,
     fontVariant: ['tabular-nums'],
   },
+  ringStatusPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   ringStatus: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 4,
-    opacity: 0.85,
-    letterSpacing: 0.3,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 0.9,
   },
   ringActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
-    marginTop: 26,
+    marginTop: 24,
   },
   circleBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mainPlayBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
-    paddingHorizontal: 30,
-    height: 48,
+    paddingHorizontal: 34,
+    height: 52,
     borderRadius: 999,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowOpacity: 0.46,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 7 },
+    elevation: 8,
   },
   mainPlayText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
+    fontSize: 15.5,
     color: '#FFFFFF',
   },
   quickStats: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 14,
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingVertical: 15,
+    overflow: 'hidden',
+    position: 'relative',
   },
   statItem: {
     flex: 1,
     alignItems: 'center',
     gap: 2,
   },
+  statAccentDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginBottom: 2,
+  },
   statDivider: {
     width: StyleSheet.hairlineWidth,
-    height: 28,
+    height: 32,
   },
   statItemValue: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
+    fontSize: 18,
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
   statItemLabel: {
-    fontFamily: 'Ubuntu_400Regular',
+    fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
   },
   statItemSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 10,
-    opacity: 0.65,
+    opacity: 0.72,
   },
   listSection: {
     gap: 8,
   },
   sectionLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-    letterSpacing: 0.8,
-    marginLeft: 4,
-    opacity: 0.7,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1,
+    marginLeft: 6,
+    opacity: 0.72,
   },
   listCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 16,
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    overflow: 'hidden',
+    position: 'relative',
   },
   sessionRow: {
     flexDirection: 'row',
@@ -1339,14 +1669,17 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 13,
   },
-  sessionTypeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  sessionIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sessionType: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13.5,
   },
   sessionTime: {
     fontFamily: 'Ubuntu_400Regular',
@@ -1354,54 +1687,92 @@ const styles = StyleSheet.create({
     marginTop: 2,
     opacity: 0.75,
   },
+  sessionDurationPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   sessionDuration: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   emptyState: {
-    paddingVertical: 20,
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  emptyIconWell: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   emptyTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-    marginTop: 4,
+    fontSize: 14.5,
   },
   emptyDesc: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    opacity: 0.75,
+    opacity: 0.76,
     textAlign: 'center',
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(2,4,12,0.52)',
     justifyContent: 'flex-end',
   },
   dragHandle: {
-    width: 36,
+    width: 38,
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 14,
-    opacity: 0.6,
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 20,
     paddingTop: 12,
     gap: 14,
+    overflow: 'hidden',
+    position: 'relative',
   },
   statsSheet: {
     height: '76%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  sheetTopAura: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 110,
+  },
+  customHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -1412,7 +1783,16 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
+    fontSize: 18,
+    letterSpacing: -0.3,
+  },
+  sheetCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   customInputs: {
     flexDirection: 'row',
@@ -1426,12 +1806,12 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
+    fontSize: 11.5,
     marginLeft: 2,
   },
   customInput: {
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontFamily: 'Ubuntu_500Medium',
@@ -1440,33 +1820,52 @@ const styles = StyleSheet.create({
   },
   createBtn: {
     borderRadius: 999,
-    paddingVertical: 13,
+    borderWidth: 1,
+    paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4,
+    overflow: 'hidden',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 6,
   },
   createBtnText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 14.5,
     color: '#FFFFFF',
   },
   completeSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 20,
     paddingTop: 12,
     alignItems: 'center',
+    overflow: 'hidden',
+    position: 'relative',
   },
   completeHeader: {
     alignItems: 'center',
     marginBottom: 22,
-    gap: 6,
+    gap: 8,
+  },
+  completeIconWell: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
   },
   completeTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
-    marginTop: 4,
+    fontSize: 19,
     textAlign: 'center',
+    letterSpacing: -0.3,
   },
   completeSubtitle: {
     fontFamily: 'Ubuntu_400Regular',
@@ -1484,7 +1883,7 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderRadius: 999,
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   dismissBtnText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -1504,16 +1903,26 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     minWidth: '46%',
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 15,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 14,
     gap: 4,
+    overflow: 'hidden',
+    position: 'relative',
   },
   statCardTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 4,
+  },
+  statCardIconWell: {
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statCardValue: {
     fontFamily: 'Ubuntu_500Medium',
@@ -1528,13 +1937,15 @@ const styles = StyleSheet.create({
   statCardSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    opacity: 0.7,
+    opacity: 0.72,
   },
   chartCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 22,
+    borderWidth: 1,
     padding: 16,
     gap: 12,
+    overflow: 'hidden',
+    position: 'relative',
   },
   weeklyChart: {
     paddingTop: 6,
@@ -1552,15 +1963,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   chartBar: {
-    width: 18,
-    borderRadius: 6,
+    width: 20,
+    borderRadius: 8,
   },
   barLabel: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
   },
   barValue: {
-    fontFamily: 'Ubuntu_400Regular',
+    fontFamily: 'Ubuntu_500Medium',
     fontSize: 10,
     fontVariant: ['tabular-nums'],
   },

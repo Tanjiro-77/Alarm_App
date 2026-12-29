@@ -7,15 +7,20 @@ import {
   MATH_DIFFICULTY,
   MEMORY_DIFFICULTY,
   SHAKE_DIFFICULTY,
+  STEPS_DIFFICULTY,
 } from '../../constants/challenges';
+import { isLightSurface, withAlpha as rgbaAlpha } from '../LiquidGlass';
 
 const DIFFICULTY_OPTIONS = {
   math: Object.keys(MATH_DIFFICULTY),
   memory: Object.keys(MEMORY_DIFFICULTY),
   shake: Object.keys(SHAKE_DIFFICULTY),
+  typing: ['Easy', 'Medium', 'Hard'],
+  steps: Object.keys(STEPS_DIFFICULTY),
   qr_code: null,
   nfc: null,
   barcode: null,
+  photo: null,
   none: null,
 };
 
@@ -24,6 +29,9 @@ const MISSION_META = {
   math: { badge: 'BRAIN', power: 2, grad: ['#3B82F6', '#6366F1'], tagline: 'Arithmetic wakes your cortex' },
   memory: { badge: 'FOCUS', power: 2, grad: ['#8B5CF6', '#EC4899'], tagline: 'Recall the glowing sequence' },
   shake: { badge: 'MOTION', power: 2, grad: ['#F59E0B', '#EF4444'], tagline: 'High-energy physical burst' },
+  typing: { badge: 'FOCUS', power: 2, grad: ['#F43F5E', '#EC4899'], tagline: 'Type a phrase to wake your brain' },
+  steps: { badge: 'WALK', power: 3, grad: ['#14B8A6', '#06B6D4'], tagline: 'Walk out of bed to silence' },
+  photo: { badge: 'PHOTO', power: 3, grad: ['#0EA5E9', '#3B82F6'], tagline: 'Snap your sink, desk, or window' },
   qr_code: { badge: 'CAMERA', power: 3, grad: ['#10B981', '#06B6D4'], tagline: 'Forces you out of bed' },
   nfc: { badge: 'TAP TAG', power: 3, grad: ['#06B6D4', '#3B82F6'], tagline: 'Instant tap across the room' },
   barcode: { badge: 'SCAN', power: 3, grad: ['#EC4899', '#F43F5E'], tagline: 'Scan toothpaste or coffee' },
@@ -44,6 +52,16 @@ const DIFFICULTY_STATS = {
     Light: { stat: '3s', detail: '~15 gentle shakes' },
     Medium: { stat: '5s', detail: '~25 brisk shakes' },
     Intense: { stat: '8s', detail: '~40 vigorous shakes' },
+  },
+  typing: {
+    Easy: { stat: 'Short', detail: '4-word morning phrase' },
+    Medium: { stat: 'Medium', detail: 'Full sentence affirmation' },
+    Hard: { stat: 'Long', detail: 'High-focus quote' },
+  },
+  steps: {
+    Easy: { stat: '15 steps', detail: 'Quick walk to the door' },
+    Medium: { stat: '30 steps', detail: 'Full walk to kitchen/bath' },
+    Hard: { stat: '50 steps', detail: 'Heavy sleeper walk-off' },
   },
 };
 
@@ -79,6 +97,8 @@ function getChallengeInfo(challengeId) {
       'Register a blank NFC sticker or card and stick it where you start your morning. Tap your phone to the tag to silence the alarm.',
     barcode:
       'Pick a morning product (toothpaste, face wash, coffee). Keep it away from bed and scan its barcode to dismiss.',
+    photo:
+      'Snap a reference spot like your bathroom sink, desk, or window once. Each morning, take a photo of that same spot to prove you are up.',
     none: 'Standard slide-to-dismiss without an extra wake-up task.',
   };
   return infos[challengeId] || '';
@@ -98,6 +118,13 @@ function ChallengePickerDeck({
   const activeStats = activeDifficulty
     ? DIFFICULTY_STATS[activeId]?.[activeDifficulty]
     : null;
+  const isLight =
+    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
+  const glassCardBg = isLight
+    ? 'rgba(255,255,255,0.74)'
+    : rgbaAlpha(theme.card, 0.74, 'rgba(18,24,40,0.74)');
+  const glassBorder = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(182,204,255,0.18)';
+  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.42)';
 
   return (
     <View style={styles.deck}>
@@ -106,21 +133,41 @@ function ChallengePickerDeck({
         style={[
           styles.heroBanner,
           {
-            backgroundColor: theme.card,
-            borderColor: withAlpha(selectedChallenge.color, '4D'),
+            backgroundColor: glassCardBg,
+            borderColor: isLight
+              ? rgbaAlpha(selectedChallenge.color, 0.3, 'rgba(255,255,255,0.88)')
+              : rgbaAlpha(selectedChallenge.color, 0.34),
           },
         ]}
       >
         <LinearGradient
           pointerEvents="none"
+          colors={
+            isLight
+              ? ['rgba(255,255,255,0.78)', 'rgba(244,248,255,0.18)', 'transparent']
+              : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
+          }
+          start={{ x: 0.08, y: 0 }}
+          end={{ x: 0.92, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          pointerEvents="none"
           colors={[
-            withAlpha(activeMeta.grad[0], '30'),
-            withAlpha(activeMeta.grad[1], '12'),
+            rgbaAlpha(activeMeta.grad[0], isLight ? 0.12 : 0.2),
+            rgbaAlpha(activeMeta.grad[1], isLight ? 0.04 : 0.08),
             'transparent',
           ]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', specularPeak, 'transparent']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.specularTop}
         />
         <LinearGradient
           colors={activeMeta.grad}
@@ -170,9 +217,27 @@ function ChallengePickerDeck({
         <View
           style={[
             styles.diffCard,
-            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            { backgroundColor: glassCardBg, borderColor: glassBorder },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={
+              isLight
+                ? ['rgba(255,255,255,0.72)', 'rgba(244,248,255,0.16)']
+                : ['rgba(224,236,255,0.12)', 'rgba(156,184,240,0.02)']
+            }
+            start={{ x: 0.08, y: 0 }}
+            end={{ x: 0.92, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', specularPeak, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.specularTop}
+          />
           <View style={styles.diffHeader}>
             <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>
               DIFFICULTY
@@ -200,22 +265,35 @@ function ChallengePickerDeck({
                     {
                       borderColor: isSelected
                         ? selectedChallenge.color
-                        : theme.cardBorder,
+                        : isLight
+                          ? 'rgba(15,23,42,0.09)'
+                          : 'rgba(255,255,255,0.12)',
                       backgroundColor: isSelected
                         ? selectedChallenge.color
-                        : theme.bgSecondary || theme.bg,
+                        : isLight
+                          ? 'rgba(255,255,255,0.58)'
+                          : 'rgba(255,255,255,0.045)',
                       transform: [{ scale: pressed ? 0.96 : 1 }],
                     },
                   ]}
                 >
                   {isSelected && (
-                    <LinearGradient
-                      pointerEvents="none"
-                      colors={activeMeta.grad}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={StyleSheet.absoluteFill}
-                    />
+                    <>
+                      <LinearGradient
+                        pointerEvents="none"
+                        colors={activeMeta.grad}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <LinearGradient
+                        pointerEvents="none"
+                        colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
+                        start={{ x: 0, y: 0.5 }}
+                        end={{ x: 1, y: 0.5 }}
+                        style={styles.chipSpecularTop}
+                      />
+                    </>
                   )}
                   <Text
                     style={[
@@ -288,22 +366,37 @@ function ChallengePickerDeck({
               style={({ pressed }) => [
                 styles.challengeOption,
                 {
-                  backgroundColor: theme.card,
-                  borderColor: isSelected ? challenge.color : theme.cardBorder,
+                  backgroundColor: glassCardBg,
+                  borderColor: isSelected ? challenge.color : glassBorder,
                   borderWidth: isSelected ? 1.5 : 1,
                   transform: [{ scale: pressed ? 0.98 : 1 }],
                 },
               ]}
             >
-              {isSelected && (
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={[withAlpha(meta.grad[0], '24'), withAlpha(meta.grad[1], '08')]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={StyleSheet.absoluteFill}
-                />
-              )}
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  isSelected
+                    ? [rgbaAlpha(meta.grad[0], isLight ? 0.12 : 0.16), rgbaAlpha(meta.grad[1], 0.04)]
+                    : isLight
+                      ? ['rgba(255,255,255,0.68)', 'rgba(244,248,255,0.12)']
+                      : ['rgba(224,236,255,0.09)', 'rgba(156,184,240,0.015)']
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0.8 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={[
+                  'transparent',
+                  isSelected ? 'rgba(255,255,255,0.52)' : specularPeak,
+                  'transparent',
+                ]}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.specularTop}
+              />
 
               <View
                 style={[
@@ -424,6 +517,17 @@ export default function ChallengeSelector({
     );
   }
 
+  const isLight =
+    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
+  const glassCardBg = isLight
+    ? 'rgba(255,255,255,0.74)'
+    : rgbaAlpha(theme.card, 0.74, 'rgba(18,24,40,0.74)');
+  const glassSheetBg = isLight
+    ? 'rgba(255,255,255,0.94)'
+    : rgbaAlpha(theme.bgSecondary || theme.card, 0.94, 'rgba(16,21,34,0.94)');
+  const glassBorder = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(182,204,255,0.20)';
+  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.44)';
+
   return (
     <View>
       {/* Current Selection Display Card */}
@@ -437,8 +541,10 @@ export default function ChallengeSelector({
         style={({ pressed }) => [
           styles.selectorCard,
           {
-            backgroundColor: theme.card,
-            borderColor: withAlpha(selectedChallenge.color, '4D'),
+            backgroundColor: glassCardBg,
+            borderColor: isLight
+              ? rgbaAlpha(selectedChallenge.color, 0.28, 'rgba(255,255,255,0.88)')
+              : rgbaAlpha(selectedChallenge.color, 0.32),
             opacity: pressed ? 0.85 : 1,
             transform: [{ scale: pressed ? 0.985 : 1 }],
           },
@@ -446,10 +552,28 @@ export default function ChallengeSelector({
       >
         <LinearGradient
           pointerEvents="none"
-          colors={[withAlpha(activeMeta.grad[0], '28'), 'transparent']}
+          colors={
+            isLight
+              ? ['rgba(255,255,255,0.74)', 'rgba(244,248,255,0.18)', 'transparent']
+              : ['rgba(224,236,255,0.13)', 'rgba(156,184,240,0.03)', 'transparent']
+          }
+          start={{ x: 0.08, y: 0 }}
+          end={{ x: 0.92, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={[rgbaAlpha(activeMeta.grad[0], isLight ? 0.1 : 0.16), 'transparent']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', specularPeak, 'transparent']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.specularTop}
         />
 
         <View style={styles.selectorMain}>
@@ -507,10 +631,33 @@ export default function ChallengeSelector({
             onPress={() => {}}
             style={[
               styles.modalSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              { backgroundColor: glassSheetBg, borderColor: glassBorder },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={
+                isLight
+                  ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.2)', 'transparent']
+                  : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
+              }
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 0.45 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', specularPeak, 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.sheetSpecularTop}
+            />
+            <View
+              style={[
+                styles.dragHandle,
+                { backgroundColor: isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.28)' },
+              ]}
+            />
 
             <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>Wake-Up Mission</Text>
@@ -557,9 +704,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 13,
     padding: 15,
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
     overflow: 'hidden',
+    position: 'relative',
+  },
+  specularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1.2,
+  },
+  chipSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 1.2,
   },
   heroIconWrap: {
     width: 48,
@@ -619,10 +781,12 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   diffCard: {
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     padding: 14,
     gap: 10,
+    overflow: 'hidden',
+    position: 'relative',
   },
   diffHeader: {
     flexDirection: 'row',
@@ -685,6 +849,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     gap: 12,
     overflow: 'hidden',
+    position: 'relative',
   },
   optionIcon: {
     width: 42,
@@ -741,9 +906,10 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
     paddingVertical: 13,
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     overflow: 'hidden',
+    position: 'relative',
   },
   selectorMain: {
     flexDirection: 'row',
@@ -781,15 +947,26 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(4,6,12,0.58)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     maxHeight: '88%',
     paddingTop: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  sheetSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 32,
+    right: 32,
+    height: 1.2,
   },
   dragHandle: {
     width: 38,

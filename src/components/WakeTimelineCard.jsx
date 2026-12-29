@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { formatTimeParts, getNextOccurrence } from '../utils/time';
+import { isLightSurface, withAlpha } from './LiquidGlass';
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -65,22 +66,78 @@ function WakeTimelineCard({ alarms, now, use24Hour, theme, bedtime, onSelectAlar
   const midLabel = formatTimeParts(midHour.getHours(), midHour.getMinutes(), use24Hour).time;
   const endLabel = formatTimeParts(endHour.getHours(), endHour.getMinutes(), use24Hour).time;
 
+  const isLight =
+    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
+  const glassBg = isLight
+    ? 'rgba(255,255,255,0.72)'
+    : withAlpha(theme.card, 0.72, 'rgba(18,24,40,0.72)');
+  const glassBorder = isLight
+    ? 'rgba(255,255,255,0.85)'
+    : withAlpha(theme.accent, 0.24, 'rgba(180,204,255,0.22)');
+  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.42)';
+  const bottomRimPeak = isLight ? 'rgba(255,255,255,0.58)' : withAlpha(theme.accent, 0.26);
+
   return (
     <View
       style={[
         styles.card,
         {
-          backgroundColor: theme.card,
-          borderColor: theme.cardBorder,
+          backgroundColor: glassBg,
+          borderColor: glassBorder,
+          shadowColor: isLight ? '#1E293B' : '#000000',
+          shadowOpacity: isLight ? 0.08 : 0.28,
         },
       ]}
     >
+      {/* Liquid Glass primary body sheen */}
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}18`, 'transparent', `${theme.secondary}12`]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
+        colors={
+          isLight
+            ? ['rgba(255,255,255,0.72)', 'rgba(244,248,255,0.22)', 'rgba(218,228,252,0.06)']
+            : ['rgba(218,232,255,0.13)', 'rgba(156,184,240,0.03)', 'rgba(8,12,24,0.02)']
+        }
+        start={{ x: 0.08, y: 0 }}
+        end={{ x: 0.92, y: 1 }}
         style={StyleSheet.absoluteFill}
+      />
+      {/* Delicate chromatic caustic sweep */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[
+          withAlpha(theme.accent, isLight ? 0.08 : 0.14),
+          'transparent',
+          withAlpha(theme.secondary || theme.accentGradEnd || theme.accent, isLight ? 0.05 : 0.09),
+        ]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0.9 }}
+        style={StyleSheet.absoluteFill}
+      />
+      {/* 1px optical inner bevel */}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.innerBevel,
+          {
+            borderColor: isLight ? 'rgba(255,255,255,0.7)' : 'rgba(220,234,255,0.1)',
+          },
+        ]}
+      />
+      {/* 1px specular top rim */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', specularPeak, 'transparent']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.specularTop}
+      />
+      {/* Specular bottom bounce hairline */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', bottomRimPeak, 'transparent']}
+        start={{ x: 0.05, y: 0.5 }}
+        end={{ x: 0.95, y: 0.5 }}
+        style={styles.specularBottom}
       />
       <View style={styles.headerRow}>
         <View style={styles.titleRow}>
@@ -170,13 +227,35 @@ export default React.memo(WakeTimelineCard);
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 13,
     marginBottom: 14,
     overflow: 'hidden',
     position: 'relative',
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  innerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 21,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  specularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 16,
+    right: 16,
+    height: 1.2,
+  },
+  specularBottom: {
+    position: 'absolute',
+    bottom: 0,
+    left: 20,
+    right: 20,
+    height: StyleSheet.hairlineWidth,
   },
   headerRow: {
     flexDirection: 'row',

@@ -20,6 +20,7 @@ import ChallengeScreen from '../components/challenges/ChallengeScreen';
 import { audioEngine } from '../services/audioEngine';
 import { getAlarmSound } from '../constants/sounds';
 import { useCompactMetrics } from '../hooks/useResponsive';
+import { useTranslation } from '../hooks/useTranslation';
 import { formatTimeParts } from '../utils/time';
 
 let KeepAwake = null;
@@ -41,6 +42,21 @@ try {
   Accelerometer = require('expo-sensors').Accelerometer;
 } catch {
   Accelerometer = null;
+}
+
+const VOICE_ANNOUNCE_DELAY_MS = 1200;
+
+let cachedSpeech;
+function getSpeechModule() {
+  if (cachedSpeech !== undefined) return cachedSpeech;
+  try {
+    // Optional: works automatically when expo-speech is installed.
+    const mod = require('expo-speech');
+    cachedSpeech = mod && typeof mod.speak === 'function' ? mod : null;
+  } catch {
+    cachedSpeech = null;
+  }
+  return cachedSpeech;
 }
 
 export default function AlarmRingingScreen() {
@@ -65,6 +81,7 @@ function AlarmRingingContent({ alarm }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const ui = useCompactMetrics();
+  const { t } = useTranslation();
   const now = useMinuteClock();
   const {
     settings,
@@ -78,11 +95,22 @@ function AlarmRingingContent({ alarm }) {
   const [sunriseProgress, setSunriseProgress] = useState(0);
   const [challengeCompleted, setChallengeCompleted] = useState(false);
   const [volumeBoosted, setVolumeBoosted] = useState(false);
+  const [powerUpActive, setPowerUpActive] = useState(false);
+  const [emergencyProgress, setEmergencyProgress] = useState(0);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const emergencyTimerRef = useRef(null);
+  const voiceTimerRef = useRef(null);
+  const hasAnnouncedRef = useRef(false);
+  const isMountedRef = useRef(true);
 
   const actionLockRef = useRef(false);
   const wave1 = useRef(new Animated.Value(0)).current;
   const wave2 = useRef(new Animated.Value(0)).current;
   const wave3 = useRef(new Animated.Value(0)).current;
+
+  const speechAvailable = Boolean(getSpeechModule());
+  const trimmedLabel = typeof alarm.label === 'string' ? alarm.label.trim() : '';
+  const spokenPhrase = trimmedLabel ? `Time to wake up. ${trimmedLabel}` : '';
 
   const usedSnoozes = snoozeTracker[alarm.id] || 0;
   const maxSnoozes = alarm.maxSnoozes ?? 5;
@@ -91,7 +119,9 @@ function AlarmRingingContent({ alarm }) {
   const canSnooze = unlimitedSnooze || usedSnoozes < maxSnoozes;
   const snoozeMins = alarm.snoozeMinutes || 3;
   const snoozeOnStop = alarm.snoozeOnStop !== false;
-  const hasChallenge = Boolean(alarm.challengeId && alarm.challengeId !== 'none');
+  const hasChallenge =
+    (Boolean(alarm.challengeId && alarm.challengeId !== 'none') ||
+      (Array.isArray(alarm.comboMissions) && alarm.comboMissions.length > 0));
   const showChallenge = hasChallenge && !challengeCompleted;
 
   const exitScreen = useCallback(() => {
@@ -181,6 +211,7 @@ function AlarmRingingContent({ alarm }) {
     });
 
     let sunriseTimer = null;
+    let powerUpTimer = null;
     if (active.sunriseGlow) {
       let step = 0;
       sunriseTimer = setInterval(() => {
@@ -194,9 +225,28 @@ function AlarmRingingContent({ alarm }) {
       }, 800);
     }
 
+    if (active.soundPowerUp && active.soundId !== 'silent') {
+      const waitMs = Math.max(15, Number(active.powerUpSeconds) || 35) * 1000;
+      powerUpTimer = setTimeout(() => {
+        if (cleanedUp) return;
+        setPowerUpActive(true);
+        setVolumeBoosted(true);
+        audioEngine.startAlarmSound({
+          soundId: 'alert_alarm',
+          volume: 1,
+          crescendo: false,
+          vibrate: true,
+          vibrationPattern: 'intense',
+          loop: true,
+        });
+      }, waitMs);
+    }
+
     return () => {
       cleanedUp = true;
       if (sunriseTimer) clearInterval(sunriseTimer);
+      if (powerUpTimer) clearTimeout(powerUpTimer);
+      if (emergencyTimerRef.current) clearInterval(emergencyTimerRef.current);
       audioEngine.stopAlarmSound();
       if (Platform.OS !== 'web') {
         KeepAwake?.deactivateKeepAwake?.('alarm_ringing').catch?.(() => {});
@@ -207,13 +257,93 @@ function AlarmRingingContent({ alarm }) {
     };
   }, [alarm.id]);
 
+  const stopSpeech = useCallback(() => {
+    if (voiceTimerRef.current) {
+      clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    const speech = getSpeechModule();
+    if (speech && typeof speech.stop === 'function') {
+      try {
+        speech.stop();
+      } catch {
+        // ignore speech stop errors
+      }
+    }
+    if (isMountedRef.current) {
+      setIsSpeaking(false);
+    }
+  }, []);
+
+  const speakAlarmLabel = useCallback(
+    (phrase) => {
+      const speech = getSpeechModule();
+      if (!speech || !phrase) return;
+      if (voiceTimerRef.current) {
+        clearTimeout(voiceTimerRef.current);
+        voiceTimerRef.current = null;
+      }
+      try {
+        speech.stop?.();
+        if (isMountedRef.current) setIsSpeaking(true);
+        const finishSpeaking = () => {
+          if (isMountedRef.current) setIsSpeaking(false);
+        };
+        speech.speak(phrase, {
+          rate: 0.95,
+          pitch: 1.0,
+          onDone: finishSpeaking,
+          onStopped: finishSpeaking,
+          onError: finishSpeaking,
+        });
+      } catch {
+        if (isMountedRef.current) setIsSpeaking(false);
+      }
+    },
+    []
+  );
+
+  // Voice Label Reader: announce once after a short delay when enabled
+  useEffect(() => {
+    isMountedRef.current = true;
+    hasAnnouncedRef.current = false;
+
+    const shouldAnnounce =
+      alarm.voiceLabel !== false && Boolean(spokenPhrase) && Boolean(getSpeechModule());
+
+    if (shouldAnnounce) {
+      voiceTimerRef.current = setTimeout(() => {
+        voiceTimerRef.current = null;
+        if (!isMountedRef.current || hasAnnouncedRef.current || actionLockRef.current) return;
+        hasAnnouncedRef.current = true;
+        speakAlarmLabel(spokenPhrase);
+      }, VOICE_ANNOUNCE_DELAY_MS);
+    }
+
+    return () => {
+      isMountedRef.current = false;
+      stopSpeech();
+    };
+  }, [alarm.id, alarm.voiceLabel, spokenPhrase, speakAlarmLabel, stopSpeech]);
+
+  const handleToggleSpeakLabel = useCallback(() => {
+    haptic('light');
+    if (isSpeaking) {
+      stopSpeech();
+      return;
+    }
+    hasAnnouncedRef.current = true;
+    speakAlarmLabel(spokenPhrase);
+  }, [haptic, isSpeaking, speakAlarmLabel, spokenPhrase, stopSpeech]);
+
   const handleTurnOffCompletely = useCallback(async () => {
     if (actionLockRef.current) return;
     actionLockRef.current = true;
+    stopSpeech();
     haptic('success');
     await dismissActiveAlarm(alarm);
     exitScreen();
-  }, [alarm, dismissActiveAlarm, exitScreen, haptic]);
+  }, [alarm, dismissActiveAlarm, exitScreen, haptic, stopSpeech]);
 
   const handleChallengeComplete = useCallback(async () => {
     setChallengeCompleted(true);
@@ -223,10 +353,11 @@ function AlarmRingingContent({ alarm }) {
   const handleSnooze = useCallback(async () => {
     if (actionLockRef.current || !canSnooze) return;
     actionLockRef.current = true;
+    stopSpeech();
     haptic('medium');
     await snoozeActiveAlarm(alarm, snoozeMins);
     exitScreen();
-  }, [alarm, canSnooze, exitScreen, haptic, snoozeActiveAlarm, snoozeMins]);
+  }, [alarm, canSnooze, exitScreen, haptic, snoozeActiveAlarm, snoozeMins, stopSpeech]);
 
   const handleStopWithSnooze = useCallback(async () => {
     if (showChallenge) {
@@ -285,11 +416,37 @@ function AlarmRingingContent({ alarm }) {
   );
   const snoozeUntilStr = `${snoozeTargetParts.time}${snoozeTargetParts.period ? ` ${snoozeTargetParts.period}` : ''}`;
 
-  const statusLabel = showChallenge
-    ? 'Complete challenge to turn off'
+  const startEmergencyHold = () => {
+    if (emergencyTimerRef.current) clearInterval(emergencyTimerRef.current);
+    const startedAt = Date.now();
+    const holdMs = 3000;
+    emergencyTimerRef.current = setInterval(() => {
+      const pct = Math.min(1, (Date.now() - startedAt) / holdMs);
+      setEmergencyProgress(pct);
+      if (pct >= 1) {
+        clearInterval(emergencyTimerRef.current);
+        emergencyTimerRef.current = null;
+        haptic('warning');
+        handleTurnOffCompletely();
+      }
+    }, 60);
+  };
+
+  const cancelEmergencyHold = () => {
+    if (emergencyTimerRef.current) {
+      clearInterval(emergencyTimerRef.current);
+      emergencyTimerRef.current = null;
+    }
+    setEmergencyProgress(0);
+  };
+
+  const statusLabel = powerUpActive
+    ? `${t('ringing.alarmRinging')} · ${t('ringing.maxVol')}`
+    : showChallenge
+    ? t('ringing.completeMission')
     : snoozeOnStop && canSnooze
-    ? `Stop sets ${snoozeMins}m safety snooze`
-    : 'Alarm Ringing';
+    ? `${t('ringing.stop')} · ${t('ringing.snooze')} ${snoozeMins}m`
+    : t('ringing.alarmRinging');
 
   const snoozeSubLabel =
     remainingSnoozes !== null
@@ -316,13 +473,20 @@ function AlarmRingingContent({ alarm }) {
       <LinearGradient
         pointerEvents="none"
         colors={[
-          `${theme.accent}48`,
-          `${theme.accentGradEnd || theme.secondary}1E`,
-          'transparent',
-          `${theme.accent}2C`,
+          powerUpActive ? 'rgba(239,68,68,0.34)' : `${theme.accent}4D`,
+          `${theme.accentGradEnd || theme.secondary || theme.accent}24`,
+          'rgba(255,255,255,0.03)',
+          `${theme.accent}32`,
         ]}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
+        start={{ x: 0.12, y: 0 }}
+        end={{ x: 0.88, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(255,255,255,0.06)', 'transparent', 'transparent']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.7, y: 0.5 }}
         style={StyleSheet.absoluteFill}
       />
 
@@ -338,16 +502,58 @@ function AlarmRingingContent({ alarm }) {
 
       {/* Status Pill + Sound Meta */}
       <View style={styles.topStatusWrap}>
-        <View style={styles.statusPill}>
-          <View style={[styles.statusDot, { backgroundColor: theme.accent }]} />
+        <View
+          style={[
+            styles.statusPill,
+            powerUpActive && styles.statusPillPowerUp,
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={
+              powerUpActive
+                ? ['rgba(239,68,68,0.28)', 'rgba(245,158,11,0.08)', 'rgba(255,255,255,0.02)']
+                : ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.01)']
+            }
+            start={{ x: 0.08, y: 0 }}
+            end={{ x: 0.92, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.pillSpecularTop}
+          />
+          <View
+            style={[
+              styles.statusDot,
+              { backgroundColor: powerUpActive ? '#EF4444' : theme.accent },
+            ]}
+          />
           <Text style={styles.statusText}>{statusLabel}</Text>
         </View>
         <View style={styles.soundMetaRow}>
           <View style={styles.soundBadge}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.13)', 'rgba(255,255,255,0.02)']}
+              start={{ x: 0.1, y: 0 }}
+              end={{ x: 0.9, y: 1 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', 'rgba(255,255,255,0.34)', 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.soundBadgeSpecular}
+            />
             <Ionicons
               name={alarm.soundId === 'silent' ? 'volume-mute-outline' : 'musical-notes-outline'}
               size={12}
-              color="rgba(255,255,255,0.68)"
+              color="rgba(255,255,255,0.78)"
             />
             <Text style={styles.soundBadgeText} numberOfLines={1}>
               {soundName}
@@ -360,14 +566,70 @@ function AlarmRingingContent({ alarm }) {
               style={({ pressed }) => [
                 styles.boostBadge,
                 {
-                  borderColor: `${theme.accent}66`,
-                  backgroundColor: `${theme.accent}24`,
+                  borderColor: `${theme.accent}78`,
+                  backgroundColor: `${theme.accent}2C`,
                   opacity: pressed ? 0.65 : 1,
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(255,255,255,0.22)', 'transparent']}
+                start={{ x: 0.1, y: 0 }}
+                end={{ x: 0.9, y: 1 }}
+                style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.soundBadgeSpecular}
+              />
               <Ionicons name="volume-high" size={12} color="#FFFFFF" />
-              <Text style={styles.boostBadgeText}>Max</Text>
+              <Text style={styles.boostBadgeText}>{t('ringing.maxVol')}</Text>
+            </Pressable>
+          )}
+          {speechAvailable && Boolean(spokenPhrase) && (
+            <Pressable
+              onPress={handleToggleSpeakLabel}
+              testID="alarm-speak-label-button"
+              accessibilityRole="button"
+              accessibilityLabel={
+                isSpeaking ? t('ringing.muteLabel') : t('ringing.speakLabel')
+              }
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.voiceBadge,
+                isSpeaking && {
+                  borderColor: `${theme.accent}78`,
+                  backgroundColor: `${theme.accent}28`,
+                },
+                { opacity: pressed ? 0.65 : 1 },
+              ]}
+            >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.03)']}
+                start={{ x: 0.1, y: 0 }}
+                end={{ x: 0.9, y: 1 }}
+                style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', 'rgba(255,255,255,0.40)', 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.soundBadgeSpecular}
+              />
+              <Ionicons
+                name={isSpeaking ? 'volume-mute-outline' : 'volume-medium-outline'}
+                size={12}
+                color={isSpeaking ? '#FFFFFF' : 'rgba(255,255,255,0.86)'}
+              />
+              <Text style={styles.voiceBadgeText}>
+                {isSpeaking ? t('ringing.muteLabel') : t('ringing.speakLabel')}
+              </Text>
             </Pressable>
           )}
         </View>
@@ -413,7 +675,7 @@ function AlarmRingingContent({ alarm }) {
                 {
                   overflow: 'hidden',
                   borderWidth: 1,
-                  borderColor: 'rgba(255,255,255,0.28)',
+                  borderColor: 'rgba(255,255,255,0.42)',
                   backgroundColor: theme.accent,
                   shadowColor: theme.accent,
                   shadowOpacity: 0.85,
@@ -429,6 +691,14 @@ function AlarmRingingContent({ alarm }) {
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(255,255,255,0.42)', 'rgba(255,255,255,0.06)', 'transparent']}
+                start={{ x: 0.25, y: 0 }}
+                end={{ x: 0.75, y: 0.68 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View pointerEvents="none" style={styles.bellInnerBevel} />
               <Ionicons name="alarm" size={32} color="#FFFFFF" />
             </View>
           </View>
@@ -457,6 +727,7 @@ function AlarmRingingContent({ alarm }) {
           <ChallengeScreen
             challengeId={alarm.challengeId}
             difficulty={alarm.challengeDifficulty}
+            comboMissions={alarm.comboMissions}
             onComplete={handleChallengeComplete}
             theme={theme}
             onTick={() => haptic('light')}
@@ -467,39 +738,94 @@ function AlarmRingingContent({ alarm }) {
       {/* Bottom Controls */}
       <View style={styles.actions}>
         {showChallenge ? (
-          canSnooze && (
+          <View style={{ width: '100%', gap: 10 }}>
+            {canSnooze && (
+              <Pressable
+                onPress={handleSnooze}
+                testID="alarm-snooze-button"
+                accessibilityRole="button"
+                accessibilityLabel={`Snooze for ${snoozeMins} minutes`}
+                style={({ pressed }) => [
+                  styles.snoozeOutlineBtn,
+                  { opacity: pressed ? 0.72 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+                ]}
+              >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0.01)']}
+                  start={{ x: 0.08, y: 0 }}
+                  end={{ x: 0.92, y: 1 }}
+                  style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+                />
+                <View pointerEvents="none" style={styles.pillInnerBevel} />
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.buttonSpecularTop}
+                />
+                <Ionicons name="bed-outline" size={17} color="#FFFFFF" />
+                <Text style={styles.snoozeOutlineText}>
+                  {t('ringing.snooze')} {snoozeMins}m
+                  {remainingSnoozes !== null ? ` (${remainingSnoozes} left)` : ''}
+                </Text>
+              </Pressable>
+            )}
             <Pressable
-              onPress={handleSnooze}
-              testID="alarm-snooze-button"
+              onPressIn={startEmergencyHold}
+              onPressOut={cancelEmergencyHold}
               accessibilityRole="button"
-              accessibilityLabel={`Snooze for ${snoozeMins} minutes`}
-              style={({ pressed }) => [
-                styles.snoozeOutlineBtn,
-                { opacity: pressed ? 0.65 : 1 },
-              ]}
+              accessibilityLabel={t('ringing.holdEmergency')}
+              style={styles.emergencyBtn}
             >
-              <Ionicons name="bed-outline" size={17} color="#FFFFFF" />
-              <Text style={styles.snoozeOutlineText}>
-                Snooze {snoozeMins}m
-                {remainingSnoozes !== null ? ` (${remainingSnoozes} left)` : ''}
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(239,68,68,0.14)', 'rgba(255,255,255,0.02)']}
+                start={{ x: 0.1, y: 0 }}
+                end={{ x: 0.9, y: 1 }}
+                style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', 'rgba(255,196,196,0.34)', 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.buttonSpecularTop}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(239,68,68,0.58)', 'rgba(249,115,22,0.45)']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={[
+                  styles.emergencyFill,
+                  { width: `${Math.round(emergencyProgress * 100)}%` },
+                ]}
+              />
+              <Ionicons name="shield-half-outline" size={13} color="rgba(255,255,255,0.78)" />
+              <Text style={styles.emergencyText}>
+                {emergencyProgress > 0
+                  ? `${t('ringing.holdEmergency')}… ${Math.ceil((1 - emergencyProgress) * 3)}s`
+                  : `${t('ringing.emergencyStop')} (3s)`}
               </Text>
             </Pressable>
-          )
+          </View>
         ) : (
           <>
             <Pressable
               onPress={handleStopWithSnooze}
               testID="alarm-stop-button"
               accessibilityRole="button"
-              accessibilityLabel="Stop alarm"
+              accessibilityLabel={snoozeOnStop && canSnooze ? t('ringing.stop') : t('ringing.turnOff')}
               style={({ pressed }) => [
                 styles.stopBtn,
                 {
                   overflow: 'hidden',
                   paddingVertical: 0,
                   shadowColor: theme.accent,
-                  shadowOpacity: 0.48,
-                  shadowRadius: 18,
+                  shadowOpacity: 0.52,
+                  shadowRadius: 20,
                   shadowOffset: { width: 0, height: 8 },
                   elevation: 10,
                   transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -511,15 +837,25 @@ function AlarmRingingContent({ alarm }) {
                 colors={[theme.accent, theme.accentGradEnd || theme.secondary || theme.accent]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={{
-                  width: '100%',
-                  paddingVertical: 17,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+                style={styles.stopBtnGrad}
               >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.04)', 'transparent']}
+                  start={{ x: 0.15, y: 0 }}
+                  end={{ x: 0.85, y: 0.8 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View pointerEvents="none" style={styles.pillInnerBevel} />
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['transparent', 'rgba(255,255,255,0.68)', 'transparent']}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.buttonSpecularTop}
+                />
                 <Text style={styles.stopBtnText}>
-                  {snoozeOnStop && canSnooze ? 'Stop' : 'Turn Off'}
+                  {snoozeOnStop && canSnooze ? t('ringing.stop') : t('ringing.turnOff')}
                 </Text>
                 {snoozeOnStop && canSnooze && (
                   <Text style={styles.stopSubText}>{snoozeSubLabel}</Text>
@@ -531,7 +867,7 @@ function AlarmRingingContent({ alarm }) {
               onDismiss={handleTurnOffCompletely}
               accent={theme.accent}
               secondary={theme.accentGradEnd || theme.secondary}
-              label="Slide to Turn Off"
+              label={t('ringing.slideToDismiss')}
             />
           </>
         )}
@@ -554,37 +890,68 @@ const styles = StyleSheet.create({
   soundMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
     gap: 8,
   },
   soundBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  soundBadgeSpecular: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 1,
   },
   soundBadgeText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    color: 'rgba(255,255,255,0.72)',
+    color: 'rgba(255,255,255,0.82)',
   },
   boostBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
   },
   boostBadgeText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
     color: '#FFFFFF',
+  },
+  voiceBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  voiceBadgeText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.88)',
   },
   statusPill: {
     flexDirection: 'row',
@@ -594,8 +961,40 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  statusPillPowerUp: {
+    borderColor: 'rgba(239,68,68,0.48)',
+    backgroundColor: 'rgba(239,68,68,0.14)',
+  },
+  pillSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: 1,
+  },
+  pillInnerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  buttonSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1.2,
+  },
+  bellInnerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 32,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.3)',
   },
   statusDot: {
     width: 6,
@@ -688,8 +1087,17 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 60,
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  stopBtnGrad: {
+    width: '100%',
+    paddingVertical: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
   },
   stopBtnText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -700,24 +1108,51 @@ const styles = StyleSheet.create({
   stopSubText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    color: 'rgba(255,255,255,0.78)',
+    color: 'rgba(255,255,255,0.82)',
     marginTop: 1,
   },
   snoozeOutlineBtn: {
     width: '100%',
-    height: 50,
+    height: 52,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.22)',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.26)',
+    backgroundColor: 'rgba(255,255,255,0.10)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    overflow: 'hidden',
+    position: 'relative',
   },
   snoozeOutlineText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
     color: '#FFFFFF',
+  },
+  emergencyBtn: {
+    width: '100%',
+    height: 40,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(239,68,68,0.40)',
+    backgroundColor: 'rgba(239,68,68,0.10)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  emergencyFill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+  },
+  emergencyText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
+    color: 'rgba(255,255,255,0.82)',
   },
 });

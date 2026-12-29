@@ -21,10 +21,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore, useClock, useMinuteClock } from '../../context/AlarmContext';
 import { showToast } from '../../components/Toast';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
+import { useTranslation } from '../../hooks/useTranslation';
 import GlowSwitch from '../../components/GlowSwitch';
 import NightstandModal from '../../components/NightstandModal';
 import BreathingModal from '../../components/BreathingModal';
 import WeatherCard from '../../components/WeatherCard';
+import { QuickNapBar } from '../../components/QuickNapBar';
 import { audioEngine } from '../../services/audioEngine';
 import { SLEEP_SOUNDS, getSleepSound } from '../../constants/sounds';
 import {
@@ -45,6 +47,22 @@ const ROUTINE_STEPS = [
   { id: 'skincare', name: 'Skincare', icon: 'water-outline', defaultDuration: 10, color: '#F97316' },
 ];
 
+const SOUND_VISUALS = {
+  sleep_rain: { icon: 'rainy-outline', color: '#60A5FA', short: 'Rain' },
+  white_noise: { icon: 'radio-outline', color: '#94A3B8', short: 'White Noise' },
+  brown_noise: { icon: 'earth-outline', color: '#D97706', short: 'Brown Noise' },
+  pink_noise: { icon: 'pulse-outline', color: '#F472B6', short: 'Pink Noise' },
+  ocean_waves: { icon: 'water-outline', color: '#22D3EE', short: 'Ocean' },
+  forest_ambience: { icon: 'leaf-outline', color: '#34D399', short: 'Forest' },
+  fireplace: { icon: 'flame-outline', color: '#FB923C', short: 'Fireplace' },
+  wind_chimes: { icon: 'sparkles-outline', color: '#A78BFA', short: 'Chimes' },
+  train_rhythm: { icon: 'train-outline', color: '#818CF8', short: 'Night Train' },
+  heartbeat: { icon: 'heart-outline', color: '#FB7185', short: 'Heartbeat' },
+};
+
+const getSoundVisual = (soundId) =>
+  SOUND_VISUALS[soundId] || { icon: 'musical-notes-outline', color: '#8B7EF8', short: 'Ambience' };
+
 const SOUND_DURATIONS = [15, 30, 45, 60];
 
 const getSleepDurationLabel = (bedH, bedM, wakeH, wakeM) => {
@@ -59,6 +77,54 @@ const getSleepDurationLabel = (bedH, bedM, wakeH, wakeM) => {
 const formatDisplayTime = (parts) =>
   `${parts.time}${parts.period ? ` ${parts.period}` : ''}`;
 
+// Lightweight Apple Liquid Glass surface helpers (no nested BlurViews)
+const getGlassBg = (theme, elevated = false) => {
+  if (!theme.isDark) {
+    return elevated ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.82)';
+  }
+  return elevated ? `${theme.cardElevated}EB` : `${theme.card}DC`;
+};
+
+const getSheetBg = (theme) =>
+  theme.isDark ? `${theme.bgSecondary}F5` : 'rgba(250,251,254,0.96)';
+
+const getRimColor = (theme) =>
+  theme.rim || (theme.isDark ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.95)');
+
+const getCycleTone = (quality, theme) => {
+  if (quality === 'Optimal') return theme.success;
+  if (quality === 'Good') return theme.accent;
+  return theme.secondary;
+};
+
+function GlassTopRim({ theme, inset = 20, opacity = 1 }) {
+  const rim = getRimColor(theme);
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={['transparent', rim, 'transparent']}
+      start={{ x: 0, y: 0.5 }}
+      end={{ x: 1, y: 0.5 }}
+      style={[styles.specularRim, { left: inset, right: inset, opacity }]}
+    />
+  );
+}
+
+function GlassFrostSheen({ theme }) {
+  const colors = theme.isDark
+    ? ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.015)', 'transparent']
+    : ['rgba(255,255,255,0.88)', 'rgba(255,255,255,0.32)', 'transparent'];
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={colors}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0.85, y: 0.9 }}
+      style={StyleSheet.absoluteFill}
+    />
+  );
+}
+
 const LiveNightstandModal = React.memo(function LiveNightstandModal(props) {
   const now = useClock();
   return <NightstandModal {...props} now={now} />;
@@ -69,7 +135,8 @@ export default function SleepTabScreen() {
   const ui = useCompactMetrics();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const now = useMinuteClock();
-  const { alarms, settings, theme, haptic, addAlarm, updateSettings } = useAlarmStore();
+  const { alarms, settings, theme, haptic, addAlarm, createQuickNap, updateSettings } = useAlarmStore();
+  const { t } = useTranslation();
 
   const [nightstandOpen, setNightstandOpen] = useState(false);
   const [breathingOpen, setBreathingOpen] = useState(false);
@@ -89,6 +156,9 @@ export default function SleepTabScreen() {
   const [customStepName, setCustomStepName] = useState('');
 
   const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
+  const glassBg = getGlassBg(theme);
+  const sunkenBg = theme.surfaceSunken || (theme.isDark ? 'rgba(4,6,14,0.46)' : 'rgba(15,23,42,0.04)');
+  const rimColor = getRimColor(theme);
 
   // Load saved routine on mount
   useEffect(() => {
@@ -152,6 +222,25 @@ export default function SleepTabScreen() {
       settings.wakeTargetMinute,
     ]
   );
+
+  const targetHoursValue = useMemo(() => {
+    const bedTotal = settings.bedtimeHour * 60 + settings.bedtimeMinute;
+    const wakeTotal = settings.wakeTargetHour * 60 + settings.wakeTargetMinute;
+    const diff = (wakeTotal - bedTotal + 1440) % 1440 || 1440;
+    return Number.isInteger(diff / 60) ? String(diff / 60) : (diff / 60).toFixed(1);
+  }, [
+    settings.bedtimeHour,
+    settings.bedtimeMinute,
+    settings.wakeTargetHour,
+    settings.wakeTargetMinute,
+  ]);
+
+  const getCycleQualityLabel = (quality) => {
+    if (quality === 'Optimal') return t('sleep.quality.optimal', 'Optimal');
+    if (quality === 'Good') return t('sleep.quality.good', 'Good');
+    if (quality === 'Power') return t('sleep.quality.power', 'Power');
+    return quality;
+  };
 
   const cycles = useMemo(
     () =>
@@ -227,6 +316,14 @@ export default function SleepTabScreen() {
     setSoundSheetOpen(false);
   };
 
+  const selectSound = async (soundId) => {
+    haptic('light');
+    setSelectedSoundId(soundId);
+    if (soundPlaying) {
+      await audioEngine.startSleepAmbience(soundId, 0.5, soundMins);
+    }
+  };
+
   const toggleSound = async () => {
     haptic('medium');
     if (previewTimerRef.current) {
@@ -252,6 +349,28 @@ export default function SleepTabScreen() {
     if (soundPlaying) {
       await audioEngine.startSleepAmbience(selectedSoundId, 0.5, nextMins);
     }
+  };
+
+  const handleStartNap = async (minutes) => {
+    if (typeof createQuickNap === 'function') {
+      return createQuickNap(minutes);
+    }
+    const target = new Date(Date.now() + minutes * 60 * 1000);
+    return addAlarm({
+      hour: target.getHours(),
+      minute: target.getMinutes(),
+      label: `${minutes}m Power Nap`,
+      category: 'Nap',
+      enabled: true,
+      repeatDays: [],
+      soundId: 'sunrise',
+      crescendo: true,
+      sunriseGlow: true,
+      snoozeMinutes: 3,
+      snoozeOnStop: true,
+      challengeId: 'none',
+      challengeDifficulty: null,
+    });
   };
 
   const createWakeAlarm = async () => {
@@ -345,25 +464,55 @@ export default function SleepTabScreen() {
     persistRoutine(savedSteps, routineReminderEnabled, nextTime);
   };
 
+  const applyCycleBedtime = (c, closeSheet = false) => {
+    haptic('light');
+    updateSettings({
+      bedtimeHour: c.bedHour,
+      bedtimeMinute: c.bedMinute,
+      bedtimeReminderEnabled: true,
+    });
+    if (closeSheet) {
+      setCyclesOpen(false);
+    } else {
+      showToast(`Bedtime set to ${c.label} (${c.cycles} cycles)`, 'success', 2000);
+    }
+  };
+
   const totalRoutineMinutes = routineSteps.reduce((sum, s) => sum + s.duration, 0);
+  const selectedSound = getSleepSound(selectedSoundId);
+  const selectedSoundVisual = getSoundVisual(selectedSoundId);
+  const featuredSounds = useMemo(() => SLEEP_SOUNDS.slice(0, 6), []);
 
   const dockHeight = Math.max(insets.bottom, 10) + ui.dockHeight;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      {/* Calm ambient nocturnal wash */}
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}1B`, `${theme.secondary}0A`, 'transparent']}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 240 }}
+        colors={[
+          `${theme.accent}${theme.isDark ? '24' : '16'}`,
+          `${theme.accentGradEnd || theme.secondary}${theme.isDark ? '12' : '0A'}`,
+          'transparent',
+        ]}
+        start={{ x: 0.12, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={styles.topAura}
       />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${theme.secondary}${theme.isDark ? '14' : '0E'}`, 'transparent']}
+        start={{ x: 1, y: 0 }}
+        end={{ x: 0.3, y: 0.9 }}
+        style={styles.cornerAura}
+      />
+
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
             paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: dockHeight + 28,
+            paddingBottom: 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -374,10 +523,12 @@ export default function SleepTabScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Sleep</Text>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>
+              {t('sleep.header', 'Sleep')}
+            </Text>
             <Text style={[styles.headerSub, { color: theme.textMuted }]}>
-              Target {sleepDurationLabel} · {formatDisplayTime(bedParts)} → {formatDisplayTime(wakeParts)}
+              {t('sleep.targetHours', { hours: targetHoursValue })} · {formatDisplayTime(bedParts)} → {formatDisplayTime(wakeParts)}
             </Text>
           </View>
 
@@ -393,9 +544,11 @@ export default function SleepTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  backgroundColor: `${theme.success}1C`,
-                  borderColor: `${theme.success}44`,
-                  opacity: pressed ? 0.6 : 1,
+                  backgroundColor: `${theme.success}${theme.isDark ? '22' : '18'}`,
+                  borderColor: `${theme.success}4A`,
+                  borderTopColor: rimColor,
+                  transform: [{ scale: pressed ? 0.93 : 1 }],
+                  opacity: pressed ? 0.78 : 1,
                 },
               ]}
             >
@@ -412,9 +565,11 @@ export default function SleepTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  backgroundColor: theme.card,
+                  backgroundColor: glassBg,
                   borderColor: theme.cardBorder,
-                  opacity: pressed ? 0.55 : 1,
+                  borderTopColor: rimColor,
+                  transform: [{ scale: pressed ? 0.93 : 1 }],
+                  opacity: pressed ? 0.75 : 1,
                 },
               ]}
             >
@@ -431,9 +586,11 @@ export default function SleepTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  backgroundColor: theme.card,
+                  backgroundColor: glassBg,
                   borderColor: theme.cardBorder,
-                  opacity: pressed ? 0.55 : 1,
+                  borderTopColor: rimColor,
+                  transform: [{ scale: pressed ? 0.93 : 1 }],
+                  opacity: pressed ? 0.75 : 1,
                 },
               ]}
             >
@@ -445,65 +602,44 @@ export default function SleepTabScreen() {
         {/* Sleep Schedule Hero Card */}
         <View
           style={[
-            styles.card,
+            styles.heroCard,
             {
-              backgroundColor: theme.card,
-              borderColor: `${theme.accent}35`,
-              overflow: 'hidden',
-              position: 'relative',
+              backgroundColor: glassBg,
+              borderColor: `${theme.accent}3A`,
             },
           ]}
         >
+          <GlassFrostSheen theme={theme} />
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}2A`, 'transparent', `${theme.secondary}20`]}
+            colors={[
+              `${theme.accent}${theme.isDark ? '2C' : '16'}`,
+              'transparent',
+              `${theme.secondary}${theme.isDark ? '22' : '14'}`,
+            ]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
-          <LinearGradient
+          <GlassTopRim theme={theme} inset={24} />
+          <View
             pointerEvents="none"
-            colors={['transparent', `${theme.text}36`, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 18,
-              right: 18,
-              height: 1,
-            }}
+            style={[
+              styles.auraOrbTopRight,
+              { backgroundColor: theme.secondary, opacity: theme.isDark ? 0.14 : 0.08 },
+            ]}
           />
           <View
             pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: -54,
-              right: -44,
-              width: 150,
-              height: 150,
-              borderRadius: 75,
-              backgroundColor: theme.secondary,
-              opacity: 0.14,
-            }}
-          />
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              bottom: -60,
-              left: -50,
-              width: 156,
-              height: 156,
-              borderRadius: 78,
-              backgroundColor: theme.accent,
-              opacity: 0.16,
-            }}
+            style={[
+              styles.auraOrbBottomLeft,
+              { backgroundColor: theme.accent, opacity: theme.isDark ? 0.16 : 0.09 },
+            ]}
           />
 
           {/* Nocturnal Twilight Horizon Arc */}
-          <View style={{ alignItems: 'center', marginBottom: 4 }}>
-            <Svg width="100%" height={70} viewBox="0 0 320 70">
+          <View style={styles.arcWrap}>
+            <Svg width="100%" height={78} viewBox="0 0 320 78">
               <SvgDefs>
                 <SvgLinearGradient id="sleepArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                   <SvgStop offset="0%" stopColor={theme.accent} />
@@ -513,7 +649,7 @@ export default function SleepTabScreen() {
               </SvgDefs>
               {/* Soft base arc */}
               <SvgPath
-                d="M 28 58 Q 160 -18 292 58"
+                d="M 28 62 Q 160 -20 292 62"
                 stroke={theme.cardBorder}
                 strokeWidth={5}
                 strokeLinecap="round"
@@ -521,59 +657,66 @@ export default function SleepTabScreen() {
               />
               {/* Halo arc */}
               <SvgPath
-                d="M 28 58 Q 160 -18 292 58"
+                d="M 28 62 Q 160 -20 292 62"
                 stroke="url(#sleepArcGrad)"
-                strokeOpacity={0.28}
-                strokeWidth={11}
+                strokeOpacity={theme.isDark ? 0.3 : 0.2}
+                strokeWidth={12}
                 strokeLinecap="round"
                 fill="none"
               />
               {/* Main twilight arc */}
               <SvgPath
-                d="M 28 58 Q 160 -18 292 58"
+                d="M 28 62 Q 160 -20 292 62"
                 stroke="url(#sleepArcGrad)"
                 strokeWidth={4.5}
                 strokeLinecap="round"
                 fill="none"
               />
+              {/* Delicate cycle zenith markers */}
+              <SvgCircle cx={94} cy={32} r={2} fill={theme.text} fillOpacity={0.35} />
+              <SvgCircle cx={160} cy={21} r={2.5} fill={theme.text} fillOpacity={0.5} />
+              <SvgCircle cx={226} cy={32} r={2} fill={theme.text} fillOpacity={0.35} />
               {/* Bedtime moon node */}
-              <SvgCircle cx={28} cy={58} r={9} fill={theme.accent} fillOpacity={0.28} />
-              <SvgCircle cx={28} cy={58} r={4.5} fill={theme.accent} />
+              <SvgCircle cx={28} cy={62} r={10} fill={theme.accent} fillOpacity={0.26} />
+              <SvgCircle cx={28} cy={62} r={4.5} fill={theme.accent} />
               {/* Wake sun node */}
-              <SvgCircle cx={292} cy={58} r={9} fill={theme.secondary} fillOpacity={0.28} />
-              <SvgCircle cx={292} cy={58} r={4.5} fill={theme.secondary} />
+              <SvgCircle cx={292} cy={62} r={10} fill={theme.secondary} fillOpacity={0.26} />
+              <SvgCircle cx={292} cy={62} r={4.5} fill={theme.secondary} />
             </Svg>
             <View
-              style={{
-                position: 'absolute',
-                bottom: 6,
-                paddingHorizontal: 14,
-                paddingVertical: 5,
-                borderRadius: 999,
-                backgroundColor: `${theme.accent}1F`,
-                borderWidth: 1,
-                borderColor: `${theme.accent}44`,
-              }}
+              style={[
+                styles.durationPill,
+                {
+                  backgroundColor: theme.isDark
+                    ? `${theme.accent}24`
+                    : 'rgba(255,255,255,0.88)',
+                  borderColor: `${theme.accent}48`,
+                  borderTopColor: rimColor,
+                },
+              ]}
             >
-              <Text
-                style={{
-                  fontFamily: 'Ubuntu_700Bold',
-                  fontSize: 12,
-                  letterSpacing: 0.6,
-                  color: theme.text,
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {sleepDurationLabel} SLEEP
+              <Text style={[styles.durationPillText, { color: theme.text }]}>
+                {sleepDurationLabel} {t('sleep.header', 'Sleep').toUpperCase()}
               </Text>
             </View>
           </View>
 
           <View style={styles.scheduleTop}>
-            <View style={styles.scheduleBlock}>
+            <View
+              style={[
+                styles.scheduleWell,
+                {
+                  backgroundColor: sunkenBg,
+                  borderColor: theme.cardBorder,
+                  borderTopColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)',
+                },
+              ]}
+            >
               <View style={styles.scheduleLabelRow}>
-                <Ionicons name="bed-outline" size={14} color={theme.accent} />
-                <Text style={[styles.scheduleLabel, { color: theme.textMuted }]}>BEDTIME</Text>
+                <Ionicons name="bed-outline" size={13} color={theme.accent} />
+                <Text style={[styles.scheduleLabel, { color: theme.textMuted }]}>
+                  {t('sleep.bedtime', 'Bedtime').toUpperCase()}
+                </Text>
               </View>
               <Text style={[styles.scheduleTime, { color: theme.text }]}>
                 {formatDisplayTime(bedParts)}
@@ -581,20 +724,28 @@ export default function SleepTabScreen() {
               <View style={styles.miniStepper}>
                 <Pressable
                   onPress={() => stepBedtime(-15)}
-                  hitSlop={8}
+                  hitSlop={6}
                   style={({ pressed }) => [
                     styles.miniStepBtn,
-                    { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                    {
+                      backgroundColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.75)',
+                      borderColor: theme.cardBorder,
+                      opacity: pressed ? 0.5 : 1,
+                    },
                   ]}
                 >
                   <Text style={[styles.miniStepText, { color: theme.textSecondary }]}>-15m</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => stepBedtime(15)}
-                  hitSlop={8}
+                  hitSlop={6}
                   style={({ pressed }) => [
                     styles.miniStepBtn,
-                    { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                    {
+                      backgroundColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.75)',
+                      borderColor: theme.cardBorder,
+                      opacity: pressed ? 0.5 : 1,
+                    },
                   ]}
                 >
                   <Text style={[styles.miniStepText, { color: theme.textSecondary }]}>+15m</Text>
@@ -602,14 +753,34 @@ export default function SleepTabScreen() {
               </View>
             </View>
 
-            <View style={styles.durationPillWrap}>
-              <Ionicons name="arrow-forward" size={16} color={theme.textMuted} />
+            <View
+              style={[
+                styles.arrowBridge,
+                {
+                  backgroundColor: sunkenBg,
+                  borderColor: theme.cardBorder,
+                },
+              ]}
+            >
+              <Ionicons name="arrow-forward" size={13} color={theme.textMuted} />
             </View>
 
-            <View style={[styles.scheduleBlock, { alignItems: 'flex-end' }]}>
+            <View
+              style={[
+                styles.scheduleWell,
+                {
+                  backgroundColor: sunkenBg,
+                  borderColor: theme.cardBorder,
+                  borderTopColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)',
+                  alignItems: 'flex-end',
+                },
+              ]}
+            >
               <View style={styles.scheduleLabelRow}>
-                <Ionicons name="sunny-outline" size={14} color={theme.secondary} />
-                <Text style={[styles.scheduleLabel, { color: theme.textMuted }]}>WAKE UP</Text>
+                <Ionicons name="sunny-outline" size={13} color={theme.secondary} />
+                <Text style={[styles.scheduleLabel, { color: theme.textMuted }]}>
+                  {t('sleep.wakeUp', 'Wake Up').toUpperCase()}
+                </Text>
               </View>
               <Text style={[styles.scheduleTime, { color: theme.text }]}>
                 {formatDisplayTime(wakeParts)}
@@ -617,20 +788,28 @@ export default function SleepTabScreen() {
               <View style={styles.miniStepper}>
                 <Pressable
                   onPress={() => stepWakeTarget(-15)}
-                  hitSlop={8}
+                  hitSlop={6}
                   style={({ pressed }) => [
                     styles.miniStepBtn,
-                    { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                    {
+                      backgroundColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.75)',
+                      borderColor: theme.cardBorder,
+                      opacity: pressed ? 0.5 : 1,
+                    },
                   ]}
                 >
                   <Text style={[styles.miniStepText, { color: theme.textSecondary }]}>-15m</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => stepWakeTarget(15)}
-                  hitSlop={8}
+                  hitSlop={6}
                   style={({ pressed }) => [
                     styles.miniStepBtn,
-                    { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                    {
+                      backgroundColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.75)',
+                      borderColor: theme.cardBorder,
+                      opacity: pressed ? 0.5 : 1,
+                    },
                   ]}
                 >
                   <Text style={[styles.miniStepText, { color: theme.textSecondary }]}>+15m</Text>
@@ -659,6 +838,138 @@ export default function SleepTabScreen() {
           </View>
         </View>
 
+        {/* Quick Power Nap Launcher */}
+        <QuickNapBar
+          onStartNap={handleStartNap}
+          theme={theme}
+          haptic={haptic}
+          now={now}
+          use24Hour={settings.use24Hour}
+          skipSuccessHaptic={typeof createQuickNap === 'function'}
+        />
+
+        {/* Sleep Cycle Horizon Cards */}
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: glassBg,
+              borderColor: theme.cardBorder,
+            },
+          ]}
+        >
+          <GlassFrostSheen theme={theme} />
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}${theme.isDark ? '18' : '0E'}`, 'transparent', `${theme.success}${theme.isDark ? '14' : '0A'}`]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <GlassTopRim theme={theme} inset={22} />
+
+          <View style={[styles.rowBetween, { marginBottom: 12 }]}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={[styles.cardEyebrow, { color: theme.accent }]}>
+                {t('sleep.scheduleHero', 'Sleep Schedule').toUpperCase()}
+              </Text>
+              <Text style={[styles.rowSub, { color: theme.textMuted, marginTop: 2 }]}>
+                Optimal bedtimes for a {formatDisplayTime(wakeParts)} wake
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                setCyclesOpen(true);
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Open sleep cycle calculator"
+              style={({ pressed }) => [
+                styles.glassPillLink,
+                {
+                  backgroundColor: sunkenBg,
+                  borderColor: theme.cardBorder,
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.glassPillLinkText, { color: theme.textSecondary }]}>
+                Calculator
+              </Text>
+              <Ionicons name="chevron-forward" size={12} color={theme.textMuted} />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizonScroll}
+          >
+            {cycles.map((c) => {
+              const isSelected =
+                settings.bedtimeHour === c.bedHour && settings.bedtimeMinute === c.bedMinute;
+              const tone = getCycleTone(c.quality, theme);
+              const fillPct = Math.min(100, Math.round((c.cycles / 6) * 100));
+              return (
+                <Pressable
+                  key={c.cycles}
+                  onPress={() => applyCycleBedtime(c, false)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Set bedtime to ${c.label}, ${c.cycles} cycles, ${c.sleepHours}`}
+                  style={({ pressed }) => [
+                    styles.horizonCard,
+                    {
+                      backgroundColor: isSelected
+                        ? `${tone}${theme.isDark ? '24' : '16'}`
+                        : sunkenBg,
+                      borderColor: isSelected ? `${tone}68` : theme.cardBorder,
+                      borderTopColor: isSelected ? rimColor : theme.cardBorder,
+                      transform: [{ scale: pressed ? 0.96 : 1 }],
+                    },
+                  ]}
+                >
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={[`${tone}${isSelected ? '30' : '18'}`, 'transparent']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <View style={styles.rowBetween}>
+                    <View
+                      style={[
+                        styles.qualityDotBadge,
+                        { backgroundColor: `${tone}22`, borderColor: `${tone}48` },
+                      ]}
+                    >
+                      <View style={[styles.miniDot, { backgroundColor: tone }]} />
+                      <Text style={[styles.qualityText, { color: tone }]}>
+                        {getCycleQualityLabel(c.quality)}
+                      </Text>
+                    </View>
+                    {isSelected && (
+                      <Ionicons name="checkmark-circle" size={14} color={tone} />
+                    )}
+                  </View>
+                  <Text style={[styles.horizonTime, { color: theme.text }]}>{c.label}</Text>
+                  <Text style={[styles.horizonMeta, { color: theme.textMuted }]}>
+                    {t('sleep.cyclesCount', { count: c.cycles })} · {c.sleepHours}
+                  </Text>
+                  <View style={[styles.horizonTrack, { backgroundColor: theme.cardBorder }]}>
+                    <LinearGradient
+                      colors={[tone, theme.accentGradEnd || tone]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={[styles.horizonFill, { width: `${fillPct}%` }]}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
         {/* Weather */}
         <WeatherCard
           location={{ autoLocation: true }}
@@ -676,53 +987,36 @@ export default function SleepTabScreen() {
           accessibilityRole="button"
           accessibilityLabel="Open guided breathing studio"
           style={({ pressed }) => [
+            styles.breathingCard,
             {
-              borderRadius: 24,
-              borderWidth: 1,
-              borderColor: `${theme.success}44`,
-              backgroundColor: theme.card,
-              paddingHorizontal: 18,
-              paddingVertical: 16,
-              overflow: 'hidden',
-              position: 'relative',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 14,
+              backgroundColor: glassBg,
+              borderColor: `${theme.success}46`,
               transform: [{ scale: pressed ? 0.985 : 1 }],
               opacity: pressed ? 0.92 : 1,
             },
           ]}
         >
+          <GlassFrostSheen theme={theme} />
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.success}28`, `${theme.accent}12`, 'transparent']}
+            colors={[
+              `${theme.success}${theme.isDark ? '28' : '18'}`,
+              `${theme.accent}${theme.isDark ? '12' : '0A'}`,
+              'transparent',
+            ]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', `${theme.text}32`, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1 }}
-          />
+          <GlassTopRim theme={theme} inset={22} />
           <View
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 16,
-              overflow: 'hidden',
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.24)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              shadowColor: theme.success,
-              shadowOpacity: 0.45,
-              shadowRadius: 12,
-              shadowOffset: { width: 0, height: 4 },
-              elevation: 6,
-            }}
+            style={[
+              styles.breathingIconWell,
+              {
+                borderColor: 'rgba(255,255,255,0.28)',
+                shadowColor: theme.success,
+              },
+            ]}
           >
             <LinearGradient
               colors={[theme.success, '#38BDF8']}
@@ -733,96 +1027,89 @@ export default function SleepTabScreen() {
             <Ionicons name="leaf" size={22} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'Ubuntu_700Bold', fontSize: 10, letterSpacing: 1.2, color: theme.success }}>
+            <Text style={[styles.cardEyebrow, { color: theme.success }]}>
               WIND-DOWN STUDIO
             </Text>
-            <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 16, color: theme.text, marginTop: 1 }}>
+            <Text style={[styles.breathingTitle, { color: theme.text }]}>
               Guided Breathing
             </Text>
-            <Text style={{ fontFamily: 'Ubuntu_400Regular', fontSize: 12, color: theme.textSecondary, marginTop: 1 }}>
+            <Text style={[styles.breathingSub, { color: theme.textSecondary }]}>
               4-7-8 Sleep · Box Calm · Energize
             </Text>
           </View>
           <View
-            style={{
-              paddingHorizontal: 11,
-              paddingVertical: 6,
-              borderRadius: 999,
-              backgroundColor: `${theme.success}22`,
-              borderWidth: 1,
-              borderColor: `${theme.success}48`,
-            }}
+            style={[
+              styles.startPill,
+              {
+                backgroundColor: `${theme.success}22`,
+                borderColor: `${theme.success}4E`,
+                borderTopColor: rimColor,
+              },
+            ]}
           >
-            <Text style={{ fontFamily: 'Ubuntu_700Bold', fontSize: 10.5, color: theme.success, letterSpacing: 0.5 }}>
-              START
-            </Text>
+            <Text style={[styles.startPillText, { color: theme.success }]}>START</Text>
           </View>
         </Pressable>
 
-        {/* Quick Tools Group: Nightstand + Sleep Sounds */}
+        {/* Sleep Sounds Glass Tile Deck */}
         <View
           style={[
-            styles.groupCard,
+            styles.card,
             {
-              backgroundColor: theme.card,
-              borderColor: theme.cardBorder,
-              overflow: 'hidden',
-              position: 'relative',
+              backgroundColor: glassBg,
+              borderColor: soundPlaying ? `${selectedSoundVisual.color}55` : theme.cardBorder,
             },
           ]}
         >
+          <GlassFrostSheen theme={theme} />
           <LinearGradient
             pointerEvents="none"
-            colors={['transparent', `${theme.text}2E`, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1, zIndex: 2 }}
-          />
-          <Pressable
-            onPress={() => {
-              haptic('light');
-              setNightstandOpen(true);
-            }}
-            style={({ pressed }) => [
-              styles.groupRow,
-              { borderBottomColor: theme.cardBorder, opacity: pressed ? 0.6 : 1 },
+            colors={[
+              `${selectedSoundVisual.color}${theme.isDark ? (soundPlaying ? '2A' : '18') : '12'}`,
+              'transparent',
+              `${theme.secondary}${theme.isDark ? '12' : '08'}`,
             ]}
-          >
-            <View style={styles.leftRow}>
-              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.accent}1A` }]}>
-                <Ionicons name="moon-outline" size={16} color={theme.accent} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Nightstand Clock</Text>
-                <Text style={[styles.rowSub, { color: theme.textMuted }]}>
-                  Pure black bedside display
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.55 }} />
-          </Pressable>
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <GlassTopRim theme={theme} inset={22} />
 
-          <View style={[styles.groupRow, { borderBottomWidth: 0 }]}>
+          <View style={styles.rowBetween}>
             <Pressable
               onPress={() => {
                 haptic('light');
                 setSoundSheetOpen(true);
               }}
-              style={({ pressed }) => [styles.leftRow, { opacity: pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [styles.leftRow, { opacity: pressed ? 0.65 : 1 }]}
             >
-              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.secondary}1A` }]}>
-                <Ionicons name="musical-notes-outline" size={16} color={theme.secondary} />
+              <View
+                style={[
+                  styles.rowIconBadge,
+                  {
+                    backgroundColor: `${selectedSoundVisual.color}22`,
+                    borderColor: `${selectedSoundVisual.color}48`,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={selectedSoundVisual.icon}
+                  size={17}
+                  color={selectedSoundVisual.color}
+                />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Sleep Sounds</Text>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>
+                  {t('sleep.soundsSection', 'Sleep Sounds')}
+                </Text>
                 <Text
                   style={[
                     styles.rowSub,
-                    { color: soundPlaying ? theme.accent : theme.textMuted },
+                    { color: soundPlaying ? selectedSoundVisual.color : theme.textMuted },
                   ]}
                   numberOfLines={1}
                 >
-                  {getSleepSound(selectedSoundId).name}
+                  {selectedSound.name}
                   {soundPlaying ? ` • Playing (${soundMins}m)` : ''}
                 </Text>
               </View>
@@ -834,7 +1121,11 @@ export default function SleepTabScreen() {
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.durationChip,
-                  { borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                  {
+                    backgroundColor: sunkenBg,
+                    borderColor: theme.cardBorder,
+                    opacity: pressed ? 0.5 : 1,
+                  },
                 ]}
               >
                 <Text style={[styles.stepText, { color: theme.textSecondary }]}>{soundMins}m</Text>
@@ -843,73 +1134,350 @@ export default function SleepTabScreen() {
               <Pressable
                 onPress={toggleSound}
                 hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={soundPlaying ? 'Pause sleep sound' : 'Play sleep sound'}
                 style={({ pressed }) => [
                   styles.playCircle,
                   {
-                    backgroundColor: soundPlaying ? theme.accent : 'transparent',
-                    borderColor: soundPlaying ? theme.accent : theme.cardBorder,
-                    opacity: pressed ? 0.65 : 1,
+                    overflow: 'hidden',
+                    backgroundColor: soundPlaying ? selectedSoundVisual.color : sunkenBg,
+                    borderColor: soundPlaying
+                      ? 'rgba(255,255,255,0.28)'
+                      : theme.cardBorder,
+                    shadowColor: soundPlaying ? selectedSoundVisual.color : 'transparent',
+                    shadowOpacity: soundPlaying ? 0.45 : 0,
+                    shadowRadius: 10,
+                    shadowOffset: { width: 0, height: 3 },
+                    elevation: soundPlaying ? 5 : 0,
+                    transform: [{ scale: pressed ? 0.92 : 1 }],
                   },
                 ]}
               >
+                {soundPlaying && (
+                  <LinearGradient
+                    colors={[selectedSoundVisual.color, theme.accentGradEnd || selectedSoundVisual.color]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                )}
                 <Ionicons
                   name={soundPlaying ? 'pause' : 'play'}
-                  size={14}
+                  size={15}
                   color={soundPlaying ? '#FFFFFF' : theme.text}
                 />
               </Pressable>
             </View>
           </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.soundTilesScroll}
+          >
+            {featuredSounds.map((sound) => {
+              const visual = getSoundVisual(sound.id);
+              const active = selectedSoundId === sound.id;
+              return (
+                <Pressable
+                  key={sound.id}
+                  onPress={() => selectSound(sound.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${sound.name}`}
+                  style={({ pressed }) => [
+                    styles.soundTile,
+                    {
+                      backgroundColor: active
+                        ? `${visual.color}${theme.isDark ? '24' : '18'}`
+                        : sunkenBg,
+                      borderColor: active ? `${visual.color}65` : theme.cardBorder,
+                      borderTopColor: active ? rimColor : theme.cardBorder,
+                      transform: [{ scale: pressed ? 0.95 : 1 }],
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.soundTileIcon,
+                      {
+                        backgroundColor: active
+                          ? `${visual.color}2E`
+                          : theme.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(255,255,255,0.8)',
+                        borderColor: `${visual.color}${active ? '58' : '30'}`,
+                      },
+                    ]}
+                  >
+                    <Ionicons name={visual.icon} size={17} color={visual.color} />
+                  </View>
+                  <Text
+                    style={[
+                      styles.soundTileLabel,
+                      { color: active ? theme.text : theme.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {visual.short}
+                  </Text>
+                  <Text style={[styles.soundTileCat, { color: theme.textMuted }]} numberOfLines={1}>
+                    {active && soundPlaying ? 'Playing' : sound.category}
+                  </Text>
+                </Pressable>
+              );
+            })}
+
+            <Pressable
+              onPress={() => {
+                haptic('light');
+                setSoundSheetOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Browse all sleep sounds"
+              style={({ pressed }) => [
+                styles.soundTile,
+                styles.soundTileMore,
+                {
+                  backgroundColor: sunkenBg,
+                  borderColor: theme.cardBorder,
+                  opacity: pressed ? 0.65 : 1,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.soundTileIcon,
+                  {
+                    backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.7)',
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
+              >
+                <Ionicons name="grid-outline" size={16} color={theme.textSecondary} />
+              </View>
+              <Text style={[styles.soundTileLabel, { color: theme.textSecondary }]}>
+                All {SLEEP_SOUNDS.length}
+              </Text>
+              <Text style={[styles.soundTileCat, { color: theme.textMuted }]}>Library</Text>
+            </Pressable>
+          </ScrollView>
         </View>
 
+        {/* Bedside Nightstand Clock Card */}
+        <Pressable
+          onPress={() => {
+            haptic('light');
+            setNightstandOpen(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Open nightstand clock"
+          style={({ pressed }) => [
+            styles.nightstandCard,
+            {
+              backgroundColor: glassBg,
+              borderColor: theme.cardBorder,
+              transform: [{ scale: pressed ? 0.985 : 1 }],
+              opacity: pressed ? 0.88 : 1,
+            },
+          ]}
+        >
+          <GlassFrostSheen theme={theme} />
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.accent}${theme.isDark ? '18' : '0E'}`, 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0.8 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <GlassTopRim theme={theme} inset={22} />
+          <View style={styles.leftRow}>
+            <View
+              style={[
+                styles.rowIconBadge,
+                {
+                  backgroundColor: `${theme.accent}1E`,
+                  borderColor: `${theme.accent}42`,
+                },
+              ]}
+            >
+              <Ionicons name="moon-outline" size={16} color={theme.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.rowTitle, { color: theme.text }]}>
+                {t('sleep.nightstandLink', 'Nightstand Mode')}
+              </Text>
+              <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                {t('sleep.nightstandSub', 'Dim bedside clock with weather & next alarm')}
+              </Text>
+            </View>
+          </View>
+          <View
+            style={[
+              styles.chevronCircle,
+              { backgroundColor: sunkenBg, borderColor: theme.cardBorder },
+            ]}
+          >
+            <Ionicons name="chevron-forward" size={14} color={theme.textSecondary} />
+          </View>
+        </Pressable>
+
         {/* Bedtime Routine Card */}
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: glassBg,
+              borderColor: theme.cardBorder,
+            },
+          ]}
+        >
+          <GlassFrostSheen theme={theme} />
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.success}${theme.isDark ? '16' : '0D'}`, 'transparent', `${theme.accent}${theme.isDark ? '12' : '08'}`]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <GlassTopRim theme={theme} inset={22} />
+
           <Pressable
             onPress={() => {
               haptic('light');
               setRoutineOpen(true);
             }}
-            style={({ pressed }) => [styles.rowBetween, { opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [styles.rowBetween, { opacity: pressed ? 0.65 : 1 }]}
           >
             <View style={styles.leftRow}>
-              <View style={[styles.rowIconBadge, { backgroundColor: `${theme.success}1A` }]}>
+              <View
+                style={[
+                  styles.rowIconBadge,
+                  {
+                    backgroundColor: `${theme.success}1E`,
+                    borderColor: `${theme.success}44`,
+                  },
+                ]}
+              >
                 <Ionicons name="list-outline" size={16} color={theme.success} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, { color: theme.text }]}>Bedtime Routine</Text>
+                <Text style={[styles.rowTitle, { color: theme.text }]}>
+                  {t('sleep.routineSection', 'Bedtime Routine')}
+                </Text>
                 <Text style={[styles.rowSub, { color: theme.textMuted }]}>
                   {routineSteps.length > 0
                     ? `${routineSteps.length} steps • ${totalRoutineMinutes}m wind-down`
-                    : 'Build a wind-down checklist'}
+                    : t('sleep.routineSubtitle', 'Wind down with simple nightly habits')}
                 </Text>
               </View>
             </View>
-            <Text style={[styles.actionLink, { color: theme.accent }]}>
-              {routineSteps.length > 0 ? 'Edit' : 'Add'}
-            </Text>
+            <View
+              style={[
+                styles.glassPillLink,
+                {
+                  backgroundColor: `${theme.accent}1A`,
+                  borderColor: `${theme.accent}42`,
+                },
+              ]}
+            >
+              <Text style={[styles.actionLink, { color: theme.accent }]}>
+                {routineSteps.length > 0 ? 'Edit' : 'Add'}
+              </Text>
+            </View>
           </Pressable>
 
-          {routineSteps.length > 0 && (
+          {routineSteps.length > 0 ? (
             <View style={styles.routinePreview}>
-              {routineSteps.slice(0, 4).map((step) => (
-                <View key={step.id} style={styles.routineStepPreview}>
-                  <View style={[styles.stepDot, { backgroundColor: step.color }]} />
-                  <Text
-                    style={[styles.stepPreviewName, { color: theme.textSecondary }]}
-                    numberOfLines={1}
+              {/* Segmented wind-down timeline bar */}
+              <View style={[styles.routineBarTrack, { backgroundColor: sunkenBg }]}>
+                {routineSteps.map((step) => (
+                  <View
+                    key={`bar_${step.id}`}
+                    style={[
+                      styles.routineBarSeg,
+                      {
+                        flex: Math.max(1, step.duration),
+                        backgroundColor: step.color,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+
+              <View style={styles.routineStepTiles}>
+                {routineSteps.slice(0, 4).map((step) => (
+                  <View
+                    key={step.id}
+                    style={[
+                      styles.routineStepTile,
+                      {
+                        backgroundColor: sunkenBg,
+                        borderColor: theme.cardBorder,
+                      },
+                    ]}
                   >
-                    {step.name}
-                  </Text>
-                  <Text style={[styles.stepPreviewDuration, { color: theme.textMuted }]}>
-                    {step.duration}m
-                  </Text>
-                </View>
-              ))}
+                    <View
+                      style={[
+                        styles.routineStepIconWrap,
+                        { backgroundColor: `${step.color}20`, borderColor: `${step.color}42` },
+                      ]}
+                    >
+                      <Ionicons
+                        name={step.icon || 'sparkles-outline'}
+                        size={13}
+                        color={step.color}
+                      />
+                    </View>
+                    <Text
+                      style={[styles.stepPreviewName, { color: theme.text }]}
+                      numberOfLines={1}
+                    >
+                      {step.name}
+                    </Text>
+                    <View
+                      style={[
+                        styles.durationMicroPill,
+                        {
+                          backgroundColor: `${step.color}18`,
+                          borderColor: `${step.color}36`,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.stepPreviewDuration, { color: step.color }]}>
+                        {step.duration}m
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
               {routineSteps.length > 4 && (
                 <Text style={[styles.stepPreviewMore, { color: theme.textMuted }]}>
-                  +{routineSteps.length - 4} more steps
+                  +{routineSteps.length - 4} more steps scheduled
                 </Text>
               )}
+            </View>
+          ) : (
+            <View style={styles.emptyRoutineHints}>
+              {['Dim Lights', 'No Screens', 'Read a Book'].map((hint) => (
+                <Pressable
+                  key={hint}
+                  onPress={() => {
+                    haptic('light');
+                    setRoutineOpen(true);
+                  }}
+                  style={({ pressed }) => [
+                    styles.hintPill,
+                    {
+                      backgroundColor: sunkenBg,
+                      borderColor: theme.cardBorder,
+                      opacity: pressed ? 0.6 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons name="add" size={12} color={theme.textMuted} />
+                  <Text style={[styles.hintPillText, { color: theme.textSecondary }]}>{hint}</Text>
+                </Pressable>
+              ))}
             </View>
           )}
         </View>
@@ -929,37 +1497,62 @@ export default function SleepTabScreen() {
             style={[
               styles.sheet,
               {
-                backgroundColor: theme.bgSecondary,
+                backgroundColor: getSheetBg(theme),
                 borderColor: theme.cardBorder,
+                borderTopColor: rimColor,
                 paddingBottom: sheetBottomPad,
               },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={[`${theme.accent}${theme.isDark ? '1E' : '10'}`, 'transparent']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.sheetTopAura}
+            />
+            <View style={[styles.dragHandle, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.18)' }]} />
 
             <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>Sleep Cycles</Text>
+              <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                {t('sleep.cycles', 'Cycles')}
+              </Text>
               <Pressable
                 onPress={() => setCyclesOpen(false)}
                 hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.65 })}
+                style={({ pressed }) => [
+                  styles.sheetCloseBtn,
+                  { backgroundColor: sunkenBg, borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                ]}
               >
-                <Ionicons name="close" size={20} color={theme.textSecondary} />
+                <Ionicons name="close" size={16} color={theme.textSecondary} />
               </Pressable>
             </View>
 
             <View style={styles.sheetBody}>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.rowSub, { color: theme.textMuted, fontSize: 13 }]}>
-                  Wake Target
+              <View
+                style={[
+                  styles.targetStrip,
+                  { backgroundColor: sunkenBg, borderColor: theme.cardBorder },
+                ]}
+              >
+                <Text style={[styles.rowSub, { color: theme.textMuted, fontSize: 13, marginTop: 0 }]}>
+                  {t('sleep.wakeUp', 'Wake Up')}
                 </Text>
                 <View style={styles.stepRow}>
                   <Pressable
                     onPress={() => stepWakeTarget(-15)}
                     hitSlop={10}
-                    style={({ pressed }) => [styles.ghostStepBtn, { opacity: pressed ? 0.4 : 1 }]}
+                    style={({ pressed }) => [
+                      styles.ghostStepBtn,
+                      {
+                        backgroundColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.8)',
+                        borderColor: theme.cardBorder,
+                        opacity: pressed ? 0.5 : 1,
+                      },
+                    ]}
                   >
-                    <Ionicons name="remove" size={16} color={theme.textSecondary} />
+                    <Ionicons name="remove" size={15} color={theme.textSecondary} />
                   </Pressable>
                   <Text style={[styles.timeVal, { color: theme.accent }]}>
                     {formatDisplayTime(wakeParts)}
@@ -967,56 +1560,77 @@ export default function SleepTabScreen() {
                   <Pressable
                     onPress={() => stepWakeTarget(15)}
                     hitSlop={10}
-                    style={({ pressed }) => [styles.ghostStepBtn, { opacity: pressed ? 0.4 : 1 }]}
+                    style={({ pressed }) => [
+                      styles.ghostStepBtn,
+                      {
+                        backgroundColor: theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.8)',
+                        borderColor: theme.cardBorder,
+                        opacity: pressed ? 0.5 : 1,
+                      },
+                    ]}
                   >
-                    <Ionicons name="add" size={16} color={theme.textSecondary} />
+                    <Ionicons name="add" size={15} color={theme.textSecondary} />
                   </Pressable>
                 </View>
               </View>
 
               <View style={styles.cyclesGrid}>
-                {cycles.map((c) => (
-                  <Pressable
-                    key={c.cycles}
-                    onPress={() => {
-                      haptic('light');
-                      updateSettings({
-                        bedtimeHour: c.bedHour,
-                        bedtimeMinute: c.bedMinute,
-                        bedtimeReminderEnabled: true,
-                      });
-                      setCyclesOpen(false);
-                    }}
-                    style={({ pressed }) => [
-                      styles.cycleChip,
-                      {
-                        backgroundColor: theme.card,
-                        borderColor:
-                          c.quality === 'Optimal' ? theme.success : theme.cardBorder,
-                        opacity: pressed ? 0.6 : 1,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.cycleTime, { color: theme.text }]}>{c.label}</Text>
-                    <Text
-                      style={[
-                        styles.cycleMeta,
-                        { color: c.quality === 'Optimal' ? theme.success : theme.textMuted },
+                {cycles.map((c) => {
+                  const tone = getCycleTone(c.quality, theme);
+                  const isOptimal = c.quality === 'Optimal';
+                  return (
+                    <Pressable
+                      key={c.cycles}
+                      onPress={() => applyCycleBedtime(c, true)}
+                      style={({ pressed }) => [
+                        styles.cycleChip,
+                        {
+                          backgroundColor: isOptimal
+                            ? `${tone}${theme.isDark ? '1E' : '12'}`
+                            : glassBg,
+                          borderColor: isOptimal ? `${tone}5C` : theme.cardBorder,
+                          borderTopColor: isOptimal ? rimColor : theme.cardBorder,
+                          transform: [{ scale: pressed ? 0.96 : 1 }],
+                        },
                       ]}
                     >
-                      {c.cycles} cycles • {c.sleepHours}
-                    </Text>
-                  </Pressable>
-                ))}
+                      <LinearGradient
+                        pointerEvents="none"
+                        colors={[`${tone}20`, 'transparent']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                      />
+                      <View style={styles.rowBetween}>
+                        <Text style={[styles.cycleTime, { color: theme.text }]}>{c.label}</Text>
+                        <View style={[styles.miniDot, { backgroundColor: tone }]} />
+                      </View>
+                      <Text style={[styles.cycleMeta, { color: isOptimal ? tone : theme.textMuted }]}>
+                        {t('sleep.cyclesCount', { count: c.cycles })} • {c.sleepHours} · {getCycleQualityLabel(c.quality)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
 
               <Pressable
                 onPress={createWakeAlarm}
                 style={({ pressed }) => [
                   styles.ctaBtn,
-                  { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                  {
+                    borderColor: 'rgba(255,255,255,0.24)',
+                    shadowColor: theme.accent,
+                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                    opacity: pressed ? 0.9 : 1,
+                  },
                 ]}
               >
+                <LinearGradient
+                  colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
                 <Text style={styles.ctaText}>
                   Set {formatDisplayTime(wakeParts)} Alarm
                 </Text>
@@ -1040,19 +1654,35 @@ export default function SleepTabScreen() {
             onPress={() => {}}
             style={[
               styles.tallSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              {
+                backgroundColor: getSheetBg(theme),
+                borderColor: theme.cardBorder,
+                borderTopColor: rimColor,
+              },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={[`${theme.success}${theme.isDark ? '18' : '0E'}`, 'transparent']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.sheetTopAura}
+            />
+            <View style={[styles.dragHandle, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.18)' }]} />
 
             <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>Bedtime Routine</Text>
+              <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                {t('sleep.routineSection', 'Bedtime Routine')}
+              </Text>
               <Pressable
                 onPress={() => setRoutineOpen(false)}
                 hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.65 })}
+                style={({ pressed }) => [
+                  styles.sheetCloseBtn,
+                  { backgroundColor: sunkenBg, borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                ]}
               >
-                <Ionicons name="close" size={20} color={theme.textSecondary} />
+                <Ionicons name="close" size={16} color={theme.textSecondary} />
               </Pressable>
             </View>
 
@@ -1080,7 +1710,7 @@ export default function SleepTabScreen() {
                   <View
                     style={[
                       styles.routineListBox,
-                      { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                      { backgroundColor: glassBg, borderColor: theme.cardBorder },
                     ]}
                   >
                     {routineSteps.map((step, idx) => (
@@ -1165,9 +1795,11 @@ export default function SleepTabScreen() {
                         style={({ pressed }) => [
                           styles.activityChip,
                           {
-                            backgroundColor: theme.card,
-                            borderColor: isAdded ? theme.accent : theme.cardBorder,
-                            opacity: isAdded ? 0.45 : pressed ? 0.6 : 1,
+                            backgroundColor: isAdded
+                              ? `${theme.accent}1A`
+                              : sunkenBg,
+                            borderColor: isAdded ? `${theme.accent}55` : theme.cardBorder,
+                            opacity: isAdded ? 0.55 : pressed ? 0.6 : 1,
                           },
                         ]}
                       >
@@ -1199,7 +1831,7 @@ export default function SleepTabScreen() {
                     style={[
                       styles.customStepInput,
                       {
-                        backgroundColor: theme.card,
+                        backgroundColor: sunkenBg,
                         borderColor: theme.cardBorder,
                         color: theme.text,
                       },
@@ -1211,11 +1843,18 @@ export default function SleepTabScreen() {
                     style={({ pressed }) => [
                       styles.customStepAddBtn,
                       {
+                        overflow: 'hidden',
                         backgroundColor: theme.accent,
-                        opacity: !customStepName.trim() ? 0.4 : pressed ? 0.8 : 1,
+                        opacity: !customStepName.trim() ? 0.4 : pressed ? 0.82 : 1,
                       },
                     ]}
                   >
+                    <LinearGradient
+                      colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
                     <Ionicons name="add" size={18} color="#FFFFFF" />
                   </Pressable>
                 </View>
@@ -1247,7 +1886,14 @@ export default function SleepTabScreen() {
                       <Pressable
                         onPress={() => stepRoutineReminder(-15)}
                         hitSlop={10}
-                        style={({ pressed }) => [styles.ghostStepBtn, { opacity: pressed ? 0.4 : 1 }]}
+                        style={({ pressed }) => [
+                          styles.ghostStepBtn,
+                          {
+                            backgroundColor: sunkenBg,
+                            borderColor: theme.cardBorder,
+                            opacity: pressed ? 0.4 : 1,
+                          },
+                        ]}
                       >
                         <Text style={[styles.stepText, { color: theme.textMuted }]}>-15m</Text>
                       </Pressable>
@@ -1257,7 +1903,14 @@ export default function SleepTabScreen() {
                       <Pressable
                         onPress={() => stepRoutineReminder(15)}
                         hitSlop={10}
-                        style={({ pressed }) => [styles.ghostStepBtn, { opacity: pressed ? 0.4 : 1 }]}
+                        style={({ pressed }) => [
+                          styles.ghostStepBtn,
+                          {
+                            backgroundColor: sunkenBg,
+                            borderColor: theme.cardBorder,
+                            opacity: pressed ? 0.4 : 1,
+                          },
+                        ]}
                       >
                         <Text style={[styles.stepText, { color: theme.textMuted }]}>+15m</Text>
                       </Pressable>
@@ -1275,9 +1928,20 @@ export default function SleepTabScreen() {
                 }}
                 style={({ pressed }) => [
                   styles.ctaBtn,
-                  { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 },
+                  {
+                    borderColor: 'rgba(255,255,255,0.24)',
+                    shadowColor: theme.accent,
+                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                    opacity: pressed ? 0.9 : 1,
+                  },
                 ]}
               >
+                <LinearGradient
+                  colors={[theme.accent, theme.accentGradEnd || theme.accent]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
                 <Text style={styles.ctaText}>Save Routine</Text>
               </Pressable>
             </ScrollView>
@@ -1299,19 +1963,35 @@ export default function SleepTabScreen() {
             onPress={() => {}}
             style={[
               styles.tallSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              {
+                backgroundColor: getSheetBg(theme),
+                borderColor: theme.cardBorder,
+                borderTopColor: rimColor,
+              },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={[`${selectedSoundVisual.color}${theme.isDark ? '1C' : '10'}`, 'transparent']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.sheetTopAura}
+            />
+            <View style={[styles.dragHandle, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.18)' }]} />
 
             <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>Sleep Sounds</Text>
+              <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                {t('sleep.soundsSection', 'Sleep Sounds')}
+              </Text>
               <Pressable
                 onPress={closeSoundSheet}
                 hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.4 : 0.65 })}
+                style={({ pressed }) => [
+                  styles.sheetCloseBtn,
+                  { backgroundColor: sunkenBg, borderColor: theme.cardBorder, opacity: pressed ? 0.5 : 1 },
+                ]}
               >
-                <Ionicons name="close" size={20} color={theme.textSecondary} />
+                <Ionicons name="close" size={16} color={theme.textSecondary} />
               </Pressable>
             </View>
 
@@ -1320,41 +2000,50 @@ export default function SleepTabScreen() {
               showsVerticalScrollIndicator={false}
             >
               {SLEEP_SOUNDS.map((sound) => {
+                const visual = getSoundVisual(sound.id);
                 const selected = selectedSoundId === sound.id;
                 const isPreviewing = previewingId === sound.id;
                 return (
                   <Pressable
                     key={sound.id}
-                    onPress={async () => {
-                      haptic('light');
-                      setSelectedSoundId(sound.id);
-                      if (soundPlaying) {
-                        await audioEngine.startSleepAmbience(sound.id, 0.5, soundMins);
-                      }
-                    }}
+                    onPress={() => selectSound(sound.id)}
                     style={({ pressed }) => [
                       styles.soundItem,
                       {
-                        backgroundColor: selected ? theme.card : 'transparent',
-                        borderColor: selected ? theme.cardBorder : 'transparent',
-                        opacity: pressed ? 0.6 : 1,
+                        backgroundColor: selected
+                          ? `${visual.color}${theme.isDark ? '20' : '14'}`
+                          : sunkenBg,
+                        borderColor: selected ? `${visual.color}62` : theme.cardBorder,
+                        borderTopColor: selected ? rimColor : theme.cardBorder,
+                        opacity: pressed ? 0.72 : 1,
                       },
                     ]}
                   >
-                    <View style={styles.checkCol}>
-                      {selected && (
-                        <Ionicons name="checkmark" size={16} color={theme.accent} />
-                      )}
+                    <View
+                      style={[
+                        styles.soundItemIconWrap,
+                        {
+                          backgroundColor: `${visual.color}20`,
+                          borderColor: `${visual.color}48`,
+                        },
+                      ]}
+                    >
+                      <Ionicons name={visual.icon} size={17} color={visual.color} />
                     </View>
                     <View style={{ flex: 1, paddingRight: 10 }}>
-                      <Text
-                        style={[
-                          styles.soundItemName,
-                          { color: selected ? theme.text : theme.textSecondary },
-                        ]}
-                      >
-                        {sound.name}
-                      </Text>
+                      <View style={styles.soundNameRow}>
+                        <Text
+                          style={[
+                            styles.soundItemName,
+                            { color: selected ? theme.text : theme.textSecondary },
+                          ]}
+                        >
+                          {sound.name}
+                        </Text>
+                        {selected && (
+                          <Ionicons name="checkmark-circle" size={14} color={visual.color} />
+                        )}
+                      </View>
                       <Text
                         style={[styles.soundItemMeta, { color: theme.textMuted }]}
                         numberOfLines={1}
@@ -1365,15 +2054,21 @@ export default function SleepTabScreen() {
                     <Pressable
                       onPress={() => handlePreviewSound(sound.id)}
                       hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel={isPreviewing ? `Stop previewing ${sound.name}` : `Preview ${sound.name}`}
                       style={({ pressed }) => [
-                        styles.iconBtnSmall,
-                        { opacity: pressed ? 0.4 : 1 },
+                        styles.previewPillBtn,
+                        {
+                          backgroundColor: isPreviewing ? `${visual.color}26` : 'transparent',
+                          borderColor: isPreviewing ? `${visual.color}58` : theme.cardBorder,
+                          opacity: pressed ? 0.5 : 1,
+                        },
                       ]}
                     >
                       <Ionicons
-                        name={isPreviewing ? 'stop' : 'play-outline'}
-                        size={16}
-                        color={isPreviewing ? theme.accent : theme.textMuted}
+                        name={isPreviewing ? 'stop' : 'play'}
+                        size={13}
+                        color={isPreviewing ? visual.color : theme.textSecondary}
                       />
                     </Pressable>
                   </Pressable>
@@ -1409,12 +2104,15 @@ export default function SleepTabScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  topAura: { position: 'absolute', top: 0, left: 0, right: 0, height: 280 },
+  cornerAura: { position: 'absolute', top: 0, right: 0, width: 240, height: 220 },
+  specularRim: { position: 'absolute', top: 0, height: 1, zIndex: 2 },
   content: { paddingHorizontal: 18, gap: 14 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   pageTitle: {
     fontFamily: 'Ubuntu_500Medium',
@@ -1425,7 +2123,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
     marginTop: 2,
-    opacity: 0.75,
+    opacity: 0.78,
   },
   headerActions: {
     flexDirection: 'row',
@@ -1433,51 +2131,84 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 39,
+    height: 39,
+    borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconBtnSmall: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  card: {
-    borderRadius: 20,
+  heroCard: {
+    borderRadius: 28,
     borderWidth: 1,
     padding: 18,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  groupCard: {
-    borderRadius: 20,
+  card: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 16,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  nightstandCard: {
+    borderRadius: 22,
     borderWidth: 1,
     paddingHorizontal: 16,
-  },
-  groupRow: {
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  rowIconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  auraOrbTopRight: {
+    position: 'absolute',
+    top: -58,
+    right: -44,
+    width: 156,
+    height: 156,
+    borderRadius: 78,
+  },
+  auraOrbBottomLeft: {
+    position: 'absolute',
+    bottom: -62,
+    left: -48,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+  },
+  arcWrap: {
     alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  durationPill: {
+    position: 'absolute',
+    bottom: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  durationPillText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11.5,
+    letterSpacing: 0.7,
+    fontVariant: ['tabular-nums'],
   },
   scheduleTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
   },
-  scheduleBlock: {
+  scheduleWell: {
     flex: 1,
-    gap: 4,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    gap: 3,
   },
   scheduleLabelRow: {
     flexDirection: 'row',
@@ -1488,47 +2219,174 @@ const styles = StyleSheet.create({
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 10,
     letterSpacing: 0.7,
-    opacity: 0.75,
+    opacity: 0.8,
   },
   scheduleTime: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 20,
+    fontSize: 19,
     letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
   },
   miniStepper: {
     flexDirection: 'row',
-    gap: 6,
-    marginTop: 4,
+    gap: 5,
+    marginTop: 5,
   },
   miniStepBtn: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
   miniStepText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
-  },
-  durationPillWrap: {
-    paddingHorizontal: 6,
-    alignItems: 'center',
-  },
-  durationPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  durationPillText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
+    fontSize: 10.5,
     fontVariant: ['tabular-nums'],
+  },
+  arrowBridge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardDivider: {
     height: StyleSheet.hairlineWidth,
     marginVertical: 14,
+  },
+  cardEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.15,
+  },
+  glassPillLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  glassPillLinkText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
+  },
+  horizonScroll: {
+    gap: 10,
+    paddingRight: 4,
+  },
+  horizonCard: {
+    width: 136,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 12,
+    gap: 5,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  qualityDotBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  miniDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  qualityText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 0.3,
+  },
+  horizonTime: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 16.5,
+    letterSpacing: -0.3,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  horizonMeta: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  horizonTrack: {
+    height: 4,
+    borderRadius: 2,
+    marginTop: 4,
+    overflow: 'hidden',
+  },
+  horizonFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  breathingCard: {
+    borderRadius: 26,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    overflow: 'hidden',
+    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  breathingIconWell: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  breathingTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 16,
+    marginTop: 1,
+  },
+  breathingSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    marginTop: 1,
+  },
+  startPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  startPillText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.6,
+  },
+  rowIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chevronCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   leftRow: {
     flexDirection: 'row',
@@ -1544,27 +2402,107 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 14.5,
   },
   rowSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
     marginTop: 2,
-    opacity: 0.75,
+    opacity: 0.78,
   },
   actionLink: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontSize: 12,
   },
-  routinePreview: {
-    marginTop: 14,
-    paddingLeft: 46,
-    gap: 7,
-  },
-  routineStepPreview: {
+  soundControls: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  durationChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  playCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  soundTilesScroll: {
+    gap: 9,
+    marginTop: 14,
+    paddingRight: 4,
+  },
+  soundTile: {
+    width: 96,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 9,
+    alignItems: 'center',
+    gap: 5,
+  },
+  soundTileMore: {
+    borderStyle: 'dashed',
+  },
+  soundTileIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 1,
+  },
+  soundTileLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  soundTileCat: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 10,
+    opacity: 0.75,
+  },
+  routinePreview: {
+    marginTop: 14,
+    gap: 10,
+  },
+  routineBarTrack: {
+    flexDirection: 'row',
+    height: 5,
+    borderRadius: 3,
+    overflow: 'hidden',
+    gap: 2,
+  },
+  routineBarSeg: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  routineStepTiles: {
+    gap: 7,
+  },
+  routineStepTile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  routineStepIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   stepDot: {
     width: 6,
@@ -1577,26 +2515,52 @@ const styles = StyleSheet.create({
     fontSize: 13,
     flex: 1,
   },
+  durationMicroPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   stepPreviewDuration: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    opacity: 0.7,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   stepPreviewMore: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    opacity: 0.65,
-    marginTop: 2,
+    opacity: 0.7,
+    marginLeft: 4,
+  },
+  emptyRoutineHints: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    marginTop: 13,
+  },
+  hintPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  hintPillText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 11.5,
   },
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   ghostStepBtn: {
-    paddingHorizontal: 4,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   stepText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -1605,53 +2569,48 @@ const styles = StyleSheet.create({
   },
   timeVal: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 14.5,
     fontVariant: ['tabular-nums'],
-  },
-  soundControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  durationChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  playCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(2,4,12,0.52)',
     justifyContent: 'flex-end',
   },
   dragHandle: {
-    width: 36,
+    width: 38,
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 14,
-    opacity: 0.55,
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
+    overflow: 'hidden',
+    position: 'relative',
   },
   tallSheet: {
     height: '82%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  sheetTopAura: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 110,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -1662,49 +2621,75 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
+    fontSize: 18,
+    letterSpacing: -0.3,
+  },
+  sheetCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sheetBody: {
     paddingHorizontal: 20,
-    paddingTop: 6,
-    gap: 18,
+    paddingTop: 4,
+    gap: 16,
+  },
+  targetStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   sectionLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-    letterSpacing: 0.8,
-    opacity: 0.7,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1,
+    opacity: 0.72,
   },
   cyclesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
   },
   cycleChip: {
-    width: '48.5%',
+    width: '48.2%',
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 13,
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
   },
   cycleTime: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
+    fontSize: 17,
     fontVariant: ['tabular-nums'],
   },
   cycleMeta: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    marginTop: 2,
+    marginTop: 3,
   },
   ctaBtn: {
     borderRadius: 999,
-    paddingVertical: 13,
+    borderWidth: 1,
+    paddingVertical: 14,
     alignItems: 'center',
+    overflow: 'hidden',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 6,
   },
   ctaText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 14.5,
     color: '#FFFFFF',
   },
   routineSection: {
@@ -1718,19 +2703,19 @@ const styles = StyleSheet.create({
   routineEmptyText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
-    opacity: 0.7,
+    opacity: 0.72,
     paddingVertical: 6,
   },
   routineListBox: {
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
+    borderWidth: 1,
     paddingHorizontal: 12,
   },
   routineStepRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   reorderCol: {
     alignItems: 'center',
@@ -1767,7 +2752,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   activityName: {
     fontFamily: 'Ubuntu_400Regular',
@@ -1787,17 +2772,17 @@ const styles = StyleSheet.create({
   },
   customStepInput: {
     flex: 1,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 13,
     paddingVertical: 10,
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
   },
   customStepAddBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1807,29 +2792,47 @@ const styles = StyleSheet.create({
   },
   soundList: {
     paddingHorizontal: 16,
-    gap: 4,
+    gap: 8,
   },
   soundItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
     paddingHorizontal: 12,
     paddingVertical: 11,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  soundItemIconWrap: {
+    width: 38,
+    height: 38,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  checkCol: {
-    width: 24,
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+  soundNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   soundItemName: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
+    flexShrink: 1,
   },
   soundItemMeta: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
     marginTop: 2,
-    opacity: 0.7,
+    opacity: 0.72,
+  },
+  previewPillBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../services/audioEngine';
+import { isLightSurface, withAlpha } from './LiquidGlass';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -194,6 +195,11 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
 
   const accent = pattern.color || theme.accent;
   const accentEnd = pattern.gradEnd || theme.accentGradEnd || accent;
+  const isLight =
+    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.bg || theme?.card);
+  const glassSurface = isLight ? 'rgba(255,255,255,0.74)' : 'rgba(255,255,255,0.08)';
+  const glassBorder = isLight ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.16)';
+  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(255,255,255,0.44)';
 
   return (
     <Modal
@@ -206,7 +212,7 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
         style={[
           styles.root,
           {
-            backgroundColor: theme.isDark ? '#070A12' : theme.bg,
+            backgroundColor: isLight ? theme.bg : '#070A12',
             paddingTop: Math.max(insets.top, 20) + 12,
             paddingBottom: Math.max(insets.bottom, 20) + 20,
           },
@@ -214,7 +220,7 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
       >
         <LinearGradient
           pointerEvents="none"
-          colors={[`${accent}28`, 'transparent', `${accentEnd}22`]}
+          colors={[withAlpha(accent, isLight ? 0.14 : 0.2), 'transparent', withAlpha(accentEnd, isLight ? 0.12 : 0.16)]}
           start={{ x: 0.2, y: 0 }}
           end={{ x: 0.8, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -238,12 +244,19 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
               style={({ pressed }) => [
                 styles.topIconBtn,
                 {
-                  backgroundColor: hapticCues ? `${accent}24` : theme.card,
-                  borderColor: hapticCues ? `${accent}55` : theme.cardBorder,
-                  opacity: pressed ? 0.6 : 1,
+                  backgroundColor: hapticCues ? withAlpha(accent, isLight ? 0.16 : 0.22) : glassSurface,
+                  borderColor: hapticCues ? withAlpha(accent, 0.42) : glassBorder,
+                  opacity: pressed ? 0.65 : 1,
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', specularPeak, 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.iconSpecularTop}
+              />
               <Ionicons
                 name={hapticCues ? 'pulse' : 'pulse-outline'}
                 size={18}
@@ -258,12 +271,19 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
               style={({ pressed }) => [
                 styles.topIconBtn,
                 {
-                  backgroundColor: theme.card,
-                  borderColor: theme.cardBorder,
-                  opacity: pressed ? 0.6 : 1,
+                  backgroundColor: glassSurface,
+                  borderColor: glassBorder,
+                  opacity: pressed ? 0.65 : 1,
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', specularPeak, 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.iconSpecularTop}
+              />
               <Ionicons name="close" size={20} color={theme.text} />
             </Pressable>
           </View>
@@ -280,12 +300,19 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
                 style={({ pressed }) => [
                   styles.patternPill,
                   {
-                    backgroundColor: active ? `${item.color}24` : theme.card,
-                    borderColor: active ? `${item.color}66` : theme.cardBorder,
+                    backgroundColor: active ? withAlpha(item.color, isLight ? 0.14 : 0.2) : glassSurface,
+                    borderColor: active ? withAlpha(item.color, 0.46) : glassBorder,
                     opacity: pressed ? 0.72 : 1,
                   },
                 ]}
               >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['transparent', active ? 'rgba(255,255,255,0.58)' : specularPeak, 'transparent']}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.pillSpecularTop}
+                />
                 <Ionicons
                   name={item.icon}
                   size={14}
@@ -343,6 +370,13 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
               end={{ x: 1, y: 1 }}
               style={StyleSheet.absoluteFill}
             />
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.42)', 'rgba(255,255,255,0.06)', 'transparent']}
+              start={{ x: 0.25, y: 0 }}
+              end={{ x: 0.75, y: 0.75 }}
+              style={StyleSheet.absoluteFill}
+            />
             <View style={styles.orbInnerGlass} />
           </Animated.View>
 
@@ -370,8 +404,8 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
                   style={[
                     styles.tempoChip,
                     {
-                      backgroundColor: isCurrent ? `${accent}26` : theme.card,
-                      borderColor: isCurrent ? `${accent}66` : theme.cardBorder,
+                      backgroundColor: isCurrent ? withAlpha(accent, isLight ? 0.16 : 0.22) : glassSurface,
+                      borderColor: isCurrent ? withAlpha(accent, 0.48) : glassBorder,
                     },
                   ]}
                 >
@@ -406,12 +440,19 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
             style={({ pressed }) => [
               styles.secondaryBtn,
               {
-                backgroundColor: theme.card,
-                borderColor: theme.cardBorder,
+                backgroundColor: glassSurface,
+                borderColor: glassBorder,
                 opacity: pressed ? 0.65 : 1,
               },
             ]}
           >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', specularPeak, 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.iconSpecularTop}
+            />
             <Ionicons name="refresh" size={19} color={theme.textSecondary} />
           </Pressable>
 
@@ -433,6 +474,13 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
               end={{ x: 1, y: 0 }}
               style={styles.primaryGrad}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.btnSpecularTop}
+              />
               <Ionicons
                 name={running ? 'pause' : 'play'}
                 size={19}
@@ -483,6 +531,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  iconSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 1.2,
   },
   patternRow: {
     flexDirection: 'row',
@@ -499,6 +556,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: 14,
     borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  pillSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 1.2,
   },
   patternText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -608,6 +674,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
   },
   primaryBtn: {
     flex: 1,
@@ -625,6 +693,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    position: 'relative',
+  },
+  btnSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 26,
+    right: 26,
+    height: 1.2,
   },
   primaryText: {
     fontFamily: 'Ubuntu_500Medium',

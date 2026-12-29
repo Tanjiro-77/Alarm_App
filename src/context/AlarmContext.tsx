@@ -25,14 +25,17 @@ import {
   cancelAlarmNotifications,
   cancelSnoozeNotifications,
   cancelTimerNotification,
+  cancelWakeUpCheckNotifications,
   initializeAlarmScheduler,
   requestAlarmPermissions,
   scheduleSnoozeNotification,
   scheduleTimerNotification,
+  scheduleWakeUpCheckNotification,
   syncAllAlarms,
   syncBedtimeReminder,
   syncRoutineReminder,
 } from '../services/alarmScheduler';
+import { maybeRequestStoreReview } from '../services/reviewAndShare';
 import { audioEngine } from '../services/audioEngine';
 import { DEFAULT_WORLD_CITY_IDS } from '../constants/worldCities';
 import { applySmartAlarmTime, getUpcomingOccurrences } from '../utils/time';
@@ -489,8 +492,11 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       if (actionId === 'DISMISS') {
         const storedAlarms = alarmsRef.current.length ? alarmsRef.current : await loadAlarms();
         const match = storedAlarms.find((a) => a.id === data.alarmId);
-        // Never allow bypassing a wake-up challenge directly from the notification shade.
-        if (match?.challengeId && match.challengeId !== 'none') {
+        // Never allow bypassing a wake-up challenge or combo directly from the notification shade.
+        const hasMission =
+          Boolean(match?.challengeId && match.challengeId !== 'none') ||
+          (Array.isArray(match?.comboMissions) && match.comboMissions.length > 0);
+        if (hasMission) {
           triggerRinging(match);
           return;
         }
@@ -679,12 +685,25 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         await saveHistory(nextHistory);
         trackEvent('alarm_dismissed', { snoozed: count > 0 });
 
-        // Disable one-time alarms automatically after ringing
+        // Schedule Wake-Up Check follow-up when enabled (unless this IS the check itself)
         const exists = alarmsRef.current.find((a) => a.id === alarm.id);
+        if (exists?.wakeUpCheck && !alarm.isWakeUpCheck) {
+          await scheduleWakeUpCheckNotification(exists, exists.wakeUpCheckMinutes || 3);
+        } else if (alarm.isWakeUpCheck) {
+          await cancelWakeUpCheckNotifications(alarm.id);
+        }
+
+        // Disable one-time alarms automatically after ringing
         if (exists && (!exists.repeatDays || exists.repeatDays.length === 0)) {
           await updateAlarm(alarm.id, { enabled: false });
         }
         updateSnoozeTracker((prev) => ({ ...prev, [alarm.id]: 0 }));
+
+        // Prompt store review politely on on-time wake milestones
+        if (count === 0) {
+          const onTimeTotal = historyRef.current.filter((h) => h.onTime).length;
+          maybeRequestStoreReview(onTimeTotal);
+        }
       }
       setActiveRingingAlarm(null);
     },

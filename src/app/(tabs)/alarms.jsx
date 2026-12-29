@@ -23,35 +23,24 @@ import NightstandModal from '../../components/NightstandModal';
 import BreathingModal from '../../components/BreathingModal';
 import WakeTimelineCard from '../../components/WakeTimelineCard';
 import AlarmProfileSelector from '../../components/AlarmProfileSelector';
+import MorningChecklistCard from '../../components/MorningChecklistCard';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
+import { useTranslation } from '../../hooks/useTranslation';
 import {
   formatCountdown,
   formatTimeParts,
   formatTimerRemaining,
   getNextEnabledAlarm,
-  pad2,
 } from '../../utils/time';
 
 const NAP_PRESETS = [10, 15, 25, 30, 45, 60, 90];
 
 const ALARM_FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'active', label: 'Active' },
-  { id: 'missions', label: 'Missions' },
-  { id: 'once', label: 'One-time' },
+  { id: 'all', labelKey: 'alarms.filters.all' },
+  { id: 'active', labelKey: 'alarms.filters.enabled' },
+  { id: 'missions', labelKey: 'alarms.filters.missions' },
+  { id: 'once', labelKey: 'setAlarm.once' },
 ];
-
-// Isolated 1-second ticker so the rest of AlarmsTabScreen only re-renders once per minute!
-const LiveSecondsPill = React.memo(function LiveSecondsPill({ theme }) {
-  const now = useClock();
-  return (
-    <View style={[styles.liveSecPill, { borderColor: `${theme.text}1A` }]}>
-      <Text style={[styles.liveSecText, { color: theme.textSecondary }]}>
-        {pad2(now.getSeconds())}s
-      </Text>
-    </View>
-  );
-});
 
 const LiveNightstandModal = React.memo(function LiveNightstandModal(props) {
   const now = useClock();
@@ -62,6 +51,7 @@ const LiveSnoozeBanner = React.memo(function LiveSnoozeBanner({
   activeSnooze,
   theme,
   onCancel,
+  t,
 }) {
   const now = useClock();
   const remainingSecs = activeSnooze
@@ -104,7 +94,7 @@ const LiveSnoozeBanner = React.memo(function LiveSnoozeBanner({
         ]}
       >
         <Text style={[styles.dismissSnoozeText, { color: theme.accent }]}>
-          Turn Off
+          {t('ringing.turnOff')}
         </Text>
       </Pressable>
     </View>
@@ -116,6 +106,7 @@ export default function AlarmsTabScreen() {
   const insets = useSafeAreaInsets();
   const ui = useCompactMetrics();
   const { columns, contentPadding, maxContentWidth } = useResponsiveLayout();
+  const { t } = useTranslation();
   const now = useMinuteClock();
   const {
     alarms,
@@ -147,6 +138,19 @@ export default function AlarmsTabScreen() {
   const [listFilter, setListFilter] = useState('all');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Double-tap / long-press timers for the hero time card
+  const heroLastTapRef = useRef(0);
+  const heroTapTimerRef = useRef(null);
+  const heroLongPressedRef = useRef(false);
+
+  const isDark = theme.isDark !== false;
+
+  useEffect(() => {
+    return () => {
+      if (heroTapTimerRef.current) clearTimeout(heroTapTimerRef.current);
+    };
+  }, []);
 
   // Subtle native-driver breathing pulse for the live status dot
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -229,27 +233,35 @@ export default function AlarmsTabScreen() {
 
   const greetingLabel = useMemo(() => {
     const h = now.getHours();
-    const part = h < 12 ? 'GOOD MORNING' : h < 17 ? 'GOOD AFTERNOON' : 'GOOD EVENING';
+    const part = (
+      h < 5
+        ? t('alarms.greetingNight')
+        : h < 12
+          ? t('alarms.greetingMorning')
+          : h < 17
+            ? t('alarms.greetingAfternoon')
+            : t('alarms.greetingEvening')
+    ).toUpperCase();
     const datePart = now.toLocaleDateString(undefined, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
     }).toUpperCase();
     return `${part} · ${datePart}`;
-  }, [now]);
+  }, [now, t]);
 
   const liveClock = formatTimeParts(now.getHours(), now.getMinutes(), settings.use24Hour);
 
   const nextSubtitle = useMemo(() => {
-    if (!nextAlarmInfo) return 'No active alarms';
+    if (!nextAlarmInfo) return t('alarms.noUpcoming');
     const p = formatTimeParts(
       nextAlarmInfo.alarm.hour,
       nextAlarmInfo.alarm.minute,
       settings.use24Hour
     );
     const timeStr = `${p.time}${p.period ? ` ${p.period}` : ''}`;
-    return `Next ring ${formatCountdown(nextAlarmInfo.nextDate, now)} • ${timeStr}`;
-  }, [nextAlarmInfo, now, settings.use24Hour]);
+    return `${t('alarms.ringsIn', { time: formatCountdown(nextAlarmInfo.nextDate, now) })} • ${timeStr}`;
+  }, [nextAlarmInfo, now, settings.use24Hour, t]);
 
   const handleCardToggle = useCallback((id) => toggleAlarm(id), [toggleAlarm]);
   const handleCardEdit = useCallback(
@@ -263,6 +275,142 @@ export default function AlarmsTabScreen() {
     },
     [haptic]
   );
+
+  const handleCardLongPress = useCallback(
+    (alarm) => {
+      const hasRepeat = Array.isArray(alarm.repeatDays) && alarm.repeatDays.length > 0;
+      if (hasRepeat && alarm.enabled) {
+        haptic('medium');
+        toggleSkipNext(alarm.id);
+        showToast(
+          alarm.skipNext ? t('alarms.resumedToast') : t('alarms.skippedToast'),
+          'info',
+          2400
+        );
+        return;
+      }
+
+      haptic('light');
+      showAlert(
+        alarm.label || 'Alarm',
+        alarm.enabled
+          ? 'Quick actions for this one-time alarm:'
+          : 'This alarm is turned off. What would you like to do?',
+        [
+          {
+            text: alarm.enabled ? 'Duplicate' : 'Turn On',
+            onPress: () => {
+              haptic('success');
+              if (alarm.enabled) {
+                duplicateAlarm(alarm.id);
+                showToast(t('alarms.duplicatedToast'), 'success', 2000);
+              } else {
+                toggleAlarm(alarm.id);
+                showToast(t('alarms.resumedToast'), 'success', 2000);
+              }
+            },
+          },
+          {
+            text: 'More Actions',
+            onPress: () => setActionAlarm(alarm),
+          },
+          {
+            text: t('common.delete'),
+            style: 'destructive',
+            onPress: async () => {
+              haptic('warning');
+              const snapshot = { ...alarm };
+              delete snapshot.id;
+              await deleteAlarm(alarm.id);
+              showToast(t('alarms.deletedToast'), 'info', 4500, {
+                label: 'UNDO',
+                onPress: async () => {
+                  haptic('success');
+                  await addAlarm(snapshot);
+                  showToast(t('alarms.resumedToast'), 'success', 2000);
+                },
+              });
+            },
+          },
+          { text: t('common.cancel'), style: 'cancel' },
+        ]
+      );
+    },
+    [addAlarm, deleteAlarm, duplicateAlarm, haptic, t, toggleAlarm, toggleSkipNext]
+  );
+
+  const handleHeroPress = useCallback(() => {
+    if (heroLongPressedRef.current) {
+      heroLongPressedRef.current = false;
+      return;
+    }
+    const nowMs = Date.now();
+    const delta = nowMs - heroLastTapRef.current;
+    if (delta > 0 && delta < 270) {
+      if (heroTapTimerRef.current) {
+        clearTimeout(heroTapTimerRef.current);
+        heroTapTimerRef.current = null;
+      }
+      heroLastTapRef.current = 0;
+      haptic('medium');
+      setNightstandOpen(true);
+      return;
+    }
+    heroLastTapRef.current = nowMs;
+    if (heroTapTimerRef.current) clearTimeout(heroTapTimerRef.current);
+    heroTapTimerRef.current = setTimeout(() => {
+      heroTapTimerRef.current = null;
+      if (nextAlarmInfo) {
+        haptic('light');
+        router.push({ pathname: '/set-alarm', params: { id: nextAlarmInfo.alarm.id } });
+      } else {
+        haptic('medium');
+        router.push('/set-alarm');
+      }
+    }, 250);
+  }, [haptic, nextAlarmInfo, router]);
+
+  const getNapTargetLabel = useCallback(
+    (mins) => {
+      const target = new Date(now.getTime() + mins * 60000);
+      const p = formatTimeParts(target.getHours(), target.getMinutes(), settings.use24Hour);
+      return `${p.time}${p.period ? ` ${p.period}` : ''}`;
+    },
+    [now, settings.use24Hour]
+  );
+
+  const handleHeroLongPress = useCallback(() => {
+    heroLongPressedRef.current = true;
+    heroLastTapRef.current = 0;
+    if (heroTapTimerRef.current) {
+      clearTimeout(heroTapTimerRef.current);
+      heroTapTimerRef.current = null;
+    }
+    haptic('medium');
+    showAlert(t('quickNap.title'), 'Start a one-time nap alarm right now?', [
+      {
+        text: '15 min Nap',
+        onPress: () => {
+          haptic('success');
+          createQuickNap(15);
+          showToast(t('quickNap.toastSet', { time: getNapTargetLabel(15) }), 'success', 2200);
+        },
+      },
+      {
+        text: '25 min Nap',
+        onPress: () => {
+          haptic('success');
+          createQuickNap(25);
+          showToast(t('quickNap.toastSet', { time: getNapTargetLabel(25) }), 'success', 2200);
+        },
+      },
+      {
+        text: 'All Presets',
+        onPress: () => setNapModalOpen(true),
+      },
+      { text: t('common.cancel'), style: 'cancel' },
+    ]);
+  }, [createQuickNap, getNapTargetLabel, haptic, t]);
 
   const isMultiCol = columns >= 2;
   const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
@@ -282,7 +430,7 @@ export default function AlarmsTabScreen() {
     haptic('success');
     setNapModalOpen(false);
     await createQuickNap(mins);
-    showToast(`${mins}m Power Nap set`, 'success', 2200);
+    showToast(t('quickNap.toastSet', { time: getNapTargetLabel(mins) }), 'success', 2200);
   };
 
   const handleConfirmDelete = async (target) => {
@@ -291,12 +439,12 @@ export default function AlarmsTabScreen() {
     const snapshot = { ...target };
     delete snapshot.id;
     await deleteAlarm(target.id);
-    showToast(`Deleted "${target.label || 'Alarm'}"`, 'info', 4500, {
+    showToast(t('alarms.deletedToast'), 'info', 4500, {
       label: 'UNDO',
       onPress: async () => {
         haptic('success');
         await addAlarm(snapshot);
-        showToast('Alarm restored', 'success', 2000);
+        showToast(t('alarms.resumedToast'), 'success', 2000);
       },
     });
   };
@@ -314,12 +462,6 @@ export default function AlarmsTabScreen() {
       'success',
       2200
     );
-  };
-
-  const getNapTargetLabel = (mins) => {
-    const target = new Date(now.getTime() + mins * 60000);
-    const p = formatTimeParts(target.getHours(), target.getMinutes(), settings.use24Hour);
-    return `${p.time}${p.period ? ` ${p.period}` : ''}`;
   };
 
   const contentStyle = {
@@ -346,7 +488,7 @@ export default function AlarmsTabScreen() {
         contentContainerStyle={[
           styles.scrollContent,
           contentStyle,
-          { paddingTop: Math.max(insets.top, 12) + 12, paddingBottom: dockHeight + 88 },
+          { paddingTop: Math.max(insets.top, 12) + 12, paddingBottom: ui.fabSize + 36 },
         ]}
         refreshControl={
           <RefreshControl
@@ -377,7 +519,7 @@ export default function AlarmsTabScreen() {
                 {greetingLabel}
               </Text>
             </View>
-            <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Alarms</Text>
+            <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>{t('tabs.alarms')}</Text>
           </View>
 
           <View style={styles.headerActions}>
@@ -391,12 +533,25 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  backgroundColor: theme.card,
-                  borderColor: theme.cardBorder,
-                  opacity: pressed ? 0.55 : 1,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.76)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.08)',
+                  opacity: pressed ? 0.6 : 1,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  isDark
+                    ? ['rgba(255,255,255,0.12)', 'transparent']
+                    : ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.35)']
+                }
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="flash-outline" size={18} color={theme.textSecondary} />
             </Pressable>
             <Pressable
@@ -409,12 +564,25 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  backgroundColor: theme.card,
-                  borderColor: theme.cardBorder,
-                  opacity: pressed ? 0.55 : 1,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.76)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.08)',
+                  opacity: pressed ? 0.6 : 1,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  isDark
+                    ? ['rgba(255,255,255,0.12)', 'transparent']
+                    : ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.35)']
+                }
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="moon-outline" size={18} color={theme.textSecondary} />
             </Pressable>
             <Pressable
@@ -428,58 +596,102 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.iconBtn,
                 {
-                  backgroundColor: theme.card,
-                  borderColor: theme.cardBorder,
-                  opacity: pressed ? 0.55 : 1,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.76)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.08)',
+                  opacity: pressed ? 0.6 : 1,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  isDark
+                    ? ['rgba(255,255,255,0.12)', 'transparent']
+                    : ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.35)']
+                }
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="settings-outline" size={18} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
 
-        {/* Monumental Live Command Center Card */}
+        {/* Monumental Apple Liquid Glass Live Command Center Card */}
         <Pressable
-          onPress={() => {
-            if (nextAlarmInfo) {
-              haptic('light');
-              router.push({ pathname: '/set-alarm', params: { id: nextAlarmInfo.alarm.id } });
-            } else {
-              haptic('medium');
-              router.push('/set-alarm');
-            }
-          }}
+          onPress={handleHeroPress}
+          onLongPress={handleHeroLongPress}
+          delayLongPress={420}
           accessibilityRole="button"
           accessibilityLabel={
             nextAlarmInfo
               ? `Next alarm ${nextAlarmInfo.alarm.label || 'Alarm'}`
               : 'Create your first alarm'
           }
+          accessibilityHint="Double-tap for nightstand clock, hold for quick power nap"
           style={({ pressed }) => [
             styles.commandCard,
             {
-              backgroundColor: theme.card,
-              borderColor: nextAlarmInfo ? `${theme.accent}48` : theme.cardBorder,
-              transform: [{ scale: pressed ? 0.988 : 1 }],
+              backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.82)',
+              borderColor: nextAlarmInfo
+                ? `${theme.accent}52`
+                : isDark
+                  ? 'rgba(255,255,255,0.15)'
+                  : 'rgba(15,23,42,0.09)',
+              transform: [{ scale: pressed ? 0.986 : 1 }],
               shadowColor: nextAlarmInfo ? theme.accent : '#000',
-              shadowOpacity: nextAlarmInfo ? 0.18 : 0.08,
+              shadowOpacity: isDark ? (nextAlarmInfo ? 0.24 : 0.14) : (nextAlarmInfo ? 0.16 : 0.08),
             },
           ]}
         >
+          {/* Multi-stop Liquid Glass refraction fill */}
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}36`, `${theme.accentGradEnd || theme.secondary}1C`, 'transparent']}
+            colors={
+              isDark
+                ? [
+                    'rgba(255,255,255,0.12)',
+                    `${theme.accent}2E`,
+                    `${theme.accentGradEnd || theme.secondary}16`,
+                    'rgba(255,255,255,0.02)',
+                  ]
+                : [
+                    'rgba(255,255,255,0.96)',
+                    `${theme.accent}18`,
+                    `${theme.accentGradEnd || theme.secondary}0C`,
+                    'rgba(255,255,255,0.62)',
+                  ]
+            }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
+          {/* Crisp top specular rim */}
           <LinearGradient
             pointerEvents="none"
-            colors={['transparent', `${theme.text}3E`, 'transparent']}
+            colors={[
+              'transparent',
+              isDark ? 'rgba(255,255,255,0.56)' : 'rgba(255,255,255,0.98)',
+              'transparent',
+            ]}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={styles.commandTopRim}
+          />
+          {/* Bottom inner glass bounce rim */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[
+              'transparent',
+              isDark ? `${theme.accent}3C` : 'rgba(15,23,42,0.06)',
+              'transparent',
+            ]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.commandBottomRim}
           />
           <View
             pointerEvents="none"
@@ -495,7 +707,7 @@ export default function AlarmsTabScreen() {
               height: 154,
               borderRadius: 77,
               backgroundColor: theme.secondary,
-              opacity: 0.14,
+              opacity: isDark ? 0.14 : 0.08,
             }}
           />
 
@@ -515,14 +727,37 @@ export default function AlarmsTabScreen() {
                   styles.commandStatusText,
                   { color: nextAlarmInfo ? theme.accent : theme.textMuted },
                 ]}
+                numberOfLines={1}
               >
                 {nextAlarmInfo
-                  ? `NEXT IN ${formatCountdown(nextAlarmInfo.nextDate, now).toUpperCase()}`
-                  : 'NO ARMED ALARMS'}
+                  ? t('alarms.ringsIn', { time: formatCountdown(nextAlarmInfo.nextDate, now) }).toUpperCase()
+                  : t('alarms.noUpcoming').toUpperCase()}
               </Text>
             </View>
 
-            <LiveSecondsPill theme={theme} />
+            <Pressable
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                haptic('medium');
+                setNightstandOpen(true);
+              }}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Open nightstand clock"
+              style={({ pressed }) => [
+                styles.heroHintPill,
+                {
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.72)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.09)',
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="moon-outline" size={11} color={theme.textSecondary} />
+              <Text style={[styles.heroHintText, { color: theme.textSecondary }]}>
+                {t('alarms.nightstand')}
+              </Text>
+            </Pressable>
           </View>
 
           <View style={styles.commandClockRow}>
@@ -534,14 +769,22 @@ export default function AlarmsTabScreen() {
                 style={{
                   marginLeft: 8,
                   marginBottom: ui.isSmall ? 6 : 9,
-                  paddingHorizontal: 9,
-                  paddingVertical: 3,
-                  borderRadius: 10,
-                  backgroundColor: `${theme.accent}22`,
+                  paddingHorizontal: 10,
+                  paddingVertical: 3.5,
+                  borderRadius: 11,
+                  backgroundColor: isDark ? `${theme.accent}28` : `${theme.accent}14`,
                   borderWidth: 1,
-                  borderColor: `${theme.accent}48`,
+                  borderColor: `${theme.accent}52`,
+                  overflow: 'hidden',
                 }}
               >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255,255,255,0.22)', 'transparent']}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
                 <Text style={[styles.commandPeriod, { color: theme.accent, marginLeft: 0, marginBottom: 0 }]}>
                   {liveClock.period}
                 </Text>
@@ -549,25 +792,31 @@ export default function AlarmsTabScreen() {
             )}
           </View>
 
-          <Text style={[styles.commandSub, { color: theme.textSecondary }]} numberOfLines={1}>
-            {nextAlarmInfo
-              ? (() => {
-                  const p = formatTimeParts(
-                    nextAlarmInfo.alarm.hour,
-                    nextAlarmInfo.alarm.minute,
-                    settings.use24Hour
-                  );
-                  return `${p.time}${p.period ? ` ${p.period}` : ''} · ${nextAlarmInfo.alarm.label || 'Alarm'}`;
-                })()
-              : nextSubtitle}
-          </Text>
+          <View style={styles.commandSubRow}>
+            <Text style={[styles.commandSub, { color: theme.textSecondary, flex: 1 }]} numberOfLines={1}>
+              {nextAlarmInfo
+                ? (() => {
+                    const p = formatTimeParts(
+                      nextAlarmInfo.alarm.hour,
+                      nextAlarmInfo.alarm.minute,
+                      settings.use24Hour
+                    );
+                    return `${p.time}${p.period ? ` ${p.period}` : ''} · ${nextAlarmInfo.alarm.label || 'Alarm'}`;
+                  })()
+                : nextSubtitle}
+            </Text>
+            <Text style={[styles.heroNapHint, { color: theme.textMuted }]}>{t('alarms.nap')}</Text>
+          </View>
 
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={[
               styles.commandQuickRow,
-              { borderTopColor: `${theme.text}14`, gap: 8 },
+              {
+                borderTopColor: isDark ? 'rgba(255,255,255,0.11)' : 'rgba(15,23,42,0.08)',
+                gap: 8,
+              },
             ]}
           >
             <Pressable
@@ -579,14 +828,26 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.commandActionChip,
                 {
-                  backgroundColor: `${theme.text}0D`,
-                  borderColor: `${theme.text}14`,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.72)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.92)',
                   opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  isDark
+                    ? ['rgba(255,255,255,0.12)', 'transparent']
+                    : ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.3)']
+                }
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="flash" size={13} color={theme.secondary} />
-              <Text style={[styles.commandActionText, { color: theme.text }]}>Power Nap</Text>
+              <Text style={[styles.commandActionText, { color: theme.text }]}>{t('alarms.powerNap')}</Text>
             </Pressable>
 
             <Pressable
@@ -600,12 +861,20 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.commandActionChip,
                 {
-                  backgroundColor: `${theme.success}18`,
-                  borderColor: `${theme.success}3D`,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? `${theme.success}1F` : `${theme.success}14`,
+                  borderColor: `${theme.success}48`,
                   opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(255,255,255,0.14)', 'transparent']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="leaf" size={13} color={theme.success} />
               <Text style={[styles.commandActionText, { color: theme.text }]}>Breathe</Text>
             </Pressable>
@@ -619,14 +888,26 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.commandActionChip,
                 {
-                  backgroundColor: `${theme.text}0D`,
-                  borderColor: `${theme.text}14`,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.72)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.92)',
                   opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  isDark
+                    ? ['rgba(255,255,255,0.12)', 'transparent']
+                    : ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.3)']
+                }
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="moon" size={13} color={theme.accent} />
-              <Text style={[styles.commandActionText, { color: theme.text }]}>Nightstand</Text>
+              <Text style={[styles.commandActionText, { color: theme.text }]}>{t('alarms.nightstand')}</Text>
             </Pressable>
 
             <Pressable
@@ -640,14 +921,26 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.commandActionChip,
                 {
-                  backgroundColor: `${theme.text}0D`,
-                  borderColor: `${theme.text}14`,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.72)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.92)',
                   opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  isDark
+                    ? ['rgba(255,255,255,0.12)', 'transparent']
+                    : ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.3)']
+                }
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="globe-outline" size={13} color={theme.info || theme.accent} />
-              <Text style={[styles.commandActionText, { color: theme.text }]}>World</Text>
+              <Text style={[styles.commandActionText, { color: theme.text }]}>{t('world.title')}</Text>
             </Pressable>
 
             <Pressable
@@ -661,14 +954,26 @@ export default function AlarmsTabScreen() {
               style={({ pressed }) => [
                 styles.commandActionChip,
                 {
-                  backgroundColor: `${theme.text}0D`,
-                  borderColor: `${theme.text}14`,
+                  overflow: 'hidden',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.72)',
+                  borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.92)',
                   opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  isDark
+                    ? ['rgba(255,255,255,0.12)', 'transparent']
+                    : ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.3)']
+                }
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="stopwatch-outline" size={13} color={theme.accentGradEnd || theme.accent} />
-              <Text style={[styles.commandActionText, { color: theme.text }]}>Stopwatch</Text>
+              <Text style={[styles.commandActionText, { color: theme.text }]}>{t('stopwatch.title')}</Text>
             </Pressable>
           </ScrollView>
         </Pressable>
@@ -683,12 +988,23 @@ export default function AlarmsTabScreen() {
           onSelectAlarm={handleCardEdit}
         />
 
-        {/* Alarm Profile Selector */}
+        {/* Alarm Profile Selector (Liquid Glass rim overlay) */}
         <View style={styles.profileWrap}>
           <AlarmProfileSelector
             profile={activeProfile?.id || 'all'}
             onProfileChange={handleProfileChange}
             theme={theme}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={[
+              'transparent',
+              isDark ? 'rgba(255,255,255,0.36)' : 'rgba(255,255,255,0.95)',
+              'transparent',
+            ]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.profileGlassRim}
           />
         </View>
 
@@ -715,18 +1031,40 @@ export default function AlarmsTabScreen() {
                         styles.filterChip,
                         {
                           overflow: 'hidden',
-                          backgroundColor: active ? theme.accent : theme.card,
-                          borderColor: active ? 'rgba(255,255,255,0.22)' : theme.cardBorder,
+                          backgroundColor: active
+                            ? theme.accent
+                            : isDark
+                              ? 'rgba(255,255,255,0.065)'
+                              : 'rgba(255,255,255,0.74)',
+                          borderColor: active
+                            ? 'rgba(255,255,255,0.32)'
+                            : isDark
+                              ? 'rgba(255,255,255,0.13)'
+                              : 'rgba(15,23,42,0.08)',
                           opacity: pressed ? 0.72 : 1,
                         },
                       ]}
                     >
+                      <LinearGradient
+                        pointerEvents="none"
+                        colors={
+                          active
+                            ? [theme.accent, theme.accentGradEnd || theme.accent]
+                            : isDark
+                              ? ['rgba(255,255,255,0.09)', 'transparent']
+                              : ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.35)']
+                        }
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                      />
                       {active && (
                         <LinearGradient
-                          colors={[theme.accent, theme.accentGradEnd || theme.accent]}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={StyleSheet.absoluteFill}
+                          pointerEvents="none"
+                          colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
+                          start={{ x: 0, y: 0.5 }}
+                          end={{ x: 1, y: 0.5 }}
+                          style={styles.chipTopRim}
                         />
                       )}
                       <Text
@@ -735,7 +1073,7 @@ export default function AlarmsTabScreen() {
                           { color: active ? '#FFFFFF' : theme.textSecondary },
                         ]}
                       >
-                        {chip.label}
+                        {t(chip.labelKey)}
                       </Text>
                     </Pressable>
                   );
@@ -756,12 +1094,32 @@ export default function AlarmsTabScreen() {
                 style={({ pressed }) => [
                   styles.searchToggleBtn,
                   {
-                    backgroundColor: searchOpen ? `${theme.accent}24` : theme.card,
-                    borderColor: searchOpen ? `${theme.accent}55` : theme.cardBorder,
+                    overflow: 'hidden',
+                    backgroundColor: searchOpen
+                      ? `${theme.accent}28`
+                      : isDark
+                        ? 'rgba(255,255,255,0.07)'
+                        : 'rgba(255,255,255,0.74)',
+                    borderColor: searchOpen
+                      ? `${theme.accent}60`
+                      : isDark
+                        ? 'rgba(255,255,255,0.13)'
+                        : 'rgba(15,23,42,0.08)',
                     opacity: pressed ? 0.65 : 1,
                   },
                 ]}
               >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={
+                    isDark
+                      ? ['rgba(255,255,255,0.11)', 'transparent']
+                      : ['rgba(255,255,255,0.9)', 'rgba(255,255,255,0.3)']
+                  }
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
                 <Ionicons
                   name={searchOpen ? 'close' : 'search'}
                   size={15}
@@ -774,14 +1132,17 @@ export default function AlarmsTabScreen() {
               <View
                 style={[
                   styles.searchBox,
-                  { backgroundColor: theme.card, borderColor: `${theme.accent}42` },
+                  {
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.82)',
+                    borderColor: `${theme.accent}48`,
+                  },
                 ]}
               >
                 <Ionicons name="search" size={15} color={theme.textMuted} />
                 <TextInput
                   value={searchQuery}
                   onChangeText={setSearchQuery}
-                  placeholder="Search by label or sound…"
+                  placeholder={t('alarms.searchPlaceholder')}
                   placeholderTextColor={theme.textMuted}
                   autoFocus
                   style={[styles.searchInput, { color: theme.text }]}
@@ -801,6 +1162,7 @@ export default function AlarmsTabScreen() {
           <LiveSnoozeBanner
             activeSnooze={activeSnooze}
             theme={theme}
+            t={t}
             onCancel={() => {
               haptic('medium');
               cancelSnooze();
@@ -826,20 +1188,20 @@ export default function AlarmsTabScreen() {
                         'Turn Off All Alarms',
                         `Disable all ${enabledCount} active alarms?`,
                         [
-                          { text: 'Cancel', style: 'cancel' },
+                          { text: t('common.cancel'), style: 'cancel' },
                           {
-                            text: 'Turn Off All',
+                            text: t('alarms.disableAll'),
                             style: 'destructive',
                             onPress: () => {
                               setAllAlarmsEnabled(false);
-                              showToast('All alarms turned off', 'info', 2000);
+                              showToast(t('alarms.allDisabledToast'), 'info', 2000);
                             },
                           },
                         ]
                       );
                     } else {
                       setAllAlarmsEnabled(true);
-                    showToast('All alarms enabled', 'success', 2000);
+                    showToast(t('alarms.allEnabledToast'), 'success', 2000);
                     }
                   }}
                   hitSlop={8}
@@ -853,7 +1215,7 @@ export default function AlarmsTabScreen() {
                       { color: enabledCount > 0 ? theme.accent : theme.success, opacity: 1 },
                     ]}
                   >
-                    {enabledCount > 0 ? 'Disable All' : 'Enable All'}
+                    {enabledCount > 0 ? t('alarms.disableAll') : t('alarms.enableAll')}
                   </Text>
                 </Pressable>
               )}
@@ -873,12 +1235,12 @@ export default function AlarmsTabScreen() {
               <Ionicons name="alarm-outline" size={28} color={theme.textMuted} />
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              {sortedAlarms.length > 0 ? 'No alarms in this profile' : 'No alarms scheduled'}
+              {sortedAlarms.length > 0 ? t('alarms.noFilterMatches') : t('alarms.emptyTitle')}
             </Text>
             <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
               {sortedAlarms.length > 0
-                ? 'This profile hides alarms that do not repeat on its days. Switch profiles to see them.'
-                : 'Tap + to create your first alarm or start a quick power nap'}
+                ? t('alarms.longPressHint')
+                : t('alarms.emptyDesc')}
             </Text>
             <Pressable
               onPress={() => {
@@ -911,7 +1273,7 @@ export default function AlarmsTabScreen() {
                 style={StyleSheet.absoluteFill}
               />
               <Ionicons name="add" size={17} color="#FFFFFF" />
-              <Text style={styles.emptyBtnText}>Add Alarm</Text>
+              <Text style={styles.emptyBtnText}>{t('alarms.newAlarm')}</Text>
             </Pressable>
           </View>
         ) : (
@@ -926,11 +1288,15 @@ export default function AlarmsTabScreen() {
                   onToggle={handleCardToggle}
                   onEdit={handleCardEdit}
                   onMore={handleCardMore}
+                  onLongPress={handleCardLongPress}
                 />
               </View>
             ))}
           </View>
         )}
+
+        {/* Daily Morning Habit Checklist */}
+        <MorningChecklistCard theme={theme} haptic={haptic} />
       </ScrollView>
 
       {/* Floating Action Button */}
@@ -956,7 +1322,7 @@ export default function AlarmsTabScreen() {
             shadowRadius: 16,
             shadowOffset: { width: 0, height: 8 },
             elevation: 10,
-            bottom: dockHeight + 14,
+            bottom: 18,
             overflow: 'hidden',
             transform: [{ scale: pressed ? 0.92 : 1 }],
             opacity: pressed ? 0.92 : 1,
@@ -969,6 +1335,13 @@ export default function AlarmsTabScreen() {
           end={{ x: 1, y: 1 }}
           style={{ width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' }}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.58)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.fabTopRim}
+          />
           <Ionicons name="add" size={ui.isSmall ? 25 : 28} color="#FFFFFF" />
         </LinearGradient>
       </Pressable>
@@ -994,9 +1367,9 @@ export default function AlarmsTabScreen() {
             ]}
           >
             <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
-            <Text style={[styles.sheetTitle, { color: theme.text }]}>Quick Power Nap</Text>
+            <Text style={[styles.sheetTitle, { color: theme.text }]}>{t('quickNap.title')}</Text>
             <Text style={[styles.sheetSub, { color: theme.textMuted }]}>
-              One-time alarm starting from now
+              {t('quickNap.subtitle')}
             </Text>
             <View style={styles.napGrid}>
               {NAP_PRESETS.map((m) => (
@@ -1087,7 +1460,7 @@ export default function AlarmsTabScreen() {
                   style={({ pressed }) => [styles.sheetRow, { opacity: pressed ? 0.5 : 1 }]}
                 >
                   <Ionicons name="create-outline" size={19} color={theme.textSecondary} />
-                  <Text style={[styles.sheetRowText, { color: theme.text }]}>Edit Alarm</Text>
+                  <Text style={[styles.sheetRowText, { color: theme.text }]}>{t('alarms.editAlarm')}</Text>
                 </Pressable>
 
                 <Pressable
@@ -1104,7 +1477,7 @@ export default function AlarmsTabScreen() {
                 >
                   <Ionicons name="notifications-outline" size={19} color={theme.accent} />
                   <Text style={[styles.sheetRowText, { color: theme.text }]}>
-                    Preview Alarm Ring
+                    {t('alarms.preview')}
                   </Text>
                 </Pressable>
 
@@ -1118,7 +1491,7 @@ export default function AlarmsTabScreen() {
                         setActionAlarm(null);
                         toggleSkipNext(target.id);
                         showToast(
-                          target.skipNext ? 'Skip cancelled' : 'Skipping next ring',
+                          target.skipNext ? t('alarms.resumedToast') : t('alarms.skippedToast'),
                           'info',
                           2000
                         );
@@ -1131,7 +1504,7 @@ export default function AlarmsTabScreen() {
                         color={theme.secondary}
                       />
                       <Text style={[styles.sheetRowText, { color: theme.text }]}>
-                        {actionAlarm.skipNext ? 'Cancel Skip Next' : 'Skip Next Ring'}
+                        {actionAlarm.skipNext ? t('alarms.resumeAlarm') : t('alarms.skipNext')}
                       </Text>
                     </Pressable>
                   )}
@@ -1142,7 +1515,7 @@ export default function AlarmsTabScreen() {
                     const target = actionAlarm;
                     setActionAlarm(null);
                     duplicateAlarm(target.id);
-                    showToast('Alarm duplicated', 'success', 2000);
+                    showToast(t('alarms.duplicatedToast'), 'success', 2000);
                   }}
                   style={({ pressed }) => [styles.sheetRow, { opacity: pressed ? 0.5 : 1 }]}
                 >
@@ -1157,7 +1530,7 @@ export default function AlarmsTabScreen() {
                   style={({ pressed }) => [styles.sheetRow, { opacity: pressed ? 0.5 : 1 }]}
                 >
                   <Ionicons name="trash-outline" size={19} color={theme.danger} />
-                  <Text style={[styles.sheetRowText, { color: theme.danger }]}>Delete Alarm</Text>
+                  <Text style={[styles.sheetRowText, { color: theme.danger }]}>{t('setAlarm.deleteAlarm')}</Text>
                 </Pressable>
               </>
             )}
@@ -1249,6 +1622,21 @@ const styles = StyleSheet.create({
   },
   profileWrap: {
     marginBottom: 12,
+    position: 'relative',
+  },
+  profileGlassRim: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1,
+  },
+  chipTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 1,
   },
   filterBlock: {
     gap: 10,
@@ -1448,6 +1836,13 @@ const styles = StyleSheet.create({
     right: 26,
     height: 1,
   },
+  commandBottomRim: {
+    position: 'absolute',
+    bottom: 0,
+    left: 34,
+    right: 34,
+    height: 1,
+  },
   commandGlowOrb: {
     position: 'absolute',
     top: -60,
@@ -1461,12 +1856,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 6,
   },
   commandStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
+    flexShrink: 1,
   },
   pulseDot: {
     width: 7,
@@ -1478,17 +1875,21 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     letterSpacing: 1.1,
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
-  liveSecPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  heroHintPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  liveSecText: {
+  heroHintText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
+    fontSize: 10.5,
+    letterSpacing: 0.2,
   },
   commandClockRow: {
     flexDirection: 'row',
@@ -1507,11 +1908,22 @@ const styles = StyleSheet.create({
     fontSize: 18,
     letterSpacing: 0.6,
   },
+  commandSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 2,
+    marginBottom: 14,
+  },
   commandSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13.5,
-    marginTop: 2,
-    marginBottom: 14,
+  },
+  heroNapHint: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 10.5,
+    opacity: 0.68,
+    letterSpacing: 0.2,
   },
   commandQuickRow: {
     flexDirection: 'row',
@@ -1532,6 +1944,13 @@ const styles = StyleSheet.create({
   commandActionText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11.5,
+  },
+  fabTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 1,
   },
   fab: {
     position: 'absolute',

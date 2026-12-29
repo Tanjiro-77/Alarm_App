@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { pad2 } from '../utils/time';
+import { isLightSurface, withAlpha as rgbaAlpha } from './LiquidGlass';
 
 const ITEM_HEIGHT = 48;
 const VISIBLE_COUNT = 5;
@@ -18,11 +19,6 @@ const PERIODS = ['AM', 'PM'];
 const HOUR_12_LOOPS = 1; // 12 items
 const HOUR_24_LOOPS = 1; // 24 items
 const MINUTE_LOOPS = 1; // 60 items
-
-const withAlpha = (color, hexAlpha) =>
-  typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(color)
-    ? `${color}${hexAlpha}`
-    : color;
 
 /**
  * Single cylindrical drum item driven entirely by UI-thread Animated interpolation.
@@ -387,12 +383,46 @@ export default function TimeWheelPicker({
     [isPM, onChange, safeHour, safeMinute]
   );
 
-  const fadeColor = theme.card || '#141A29';
-  const fadeTransparent = withAlpha(fadeColor, '00');
+  const isLight =
+    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
+  const fadeColor = theme.card || (isLight ? '#FFFFFF' : '#141A29');
+  const fadeTransparent = rgbaAlpha(fadeColor, 0, 'rgba(20,26,41,0)');
 
   return (
-    <View style={[styles.drumRoot, { backgroundColor: fadeColor }]}>
-      {/* Unified Alarmy-style Full-Width Selection Band */}
+    <View
+      style={[
+        styles.drumRoot,
+        {
+          backgroundColor: fadeColor,
+          borderColor: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(182,204,255,0.16)',
+        },
+      ]}
+    >
+      {/* Subtle Liquid Glass top sheen */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={
+          isLight
+            ? ['rgba(255,255,255,0.52)', 'rgba(255,255,255,0.0)', 'rgba(130,165,245,0.04)']
+            : ['rgba(224,236,255,0.08)', 'rgba(255,255,255,0.0)', 'rgba(164,190,255,0.04)']
+        }
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[
+          'transparent',
+          isLight ? 'rgba(255,255,255,0.95)' : 'rgba(232,242,255,0.34)',
+          'transparent',
+        ]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.drumSpecularTop}
+      />
+
+      {/* Unified Apple Liquid Glass Selection Lens */}
       <View
         pointerEvents="none"
         style={[
@@ -400,12 +430,44 @@ export default function TimeWheelPicker({
           {
             top: SIDE_PADDING,
             height: ITEM_HEIGHT,
-            backgroundColor: withAlpha(theme.accent, '1A'),
-            borderColor: withAlpha(theme.accent, '4A'),
+            backgroundColor: rgbaAlpha(theme.accent, isLight ? 0.11 : 0.13),
+            borderColor: rgbaAlpha(theme.accent, isLight ? 0.3 : 0.34),
           },
         ]}
       >
-        <View style={[styles.bandTopHighlight, { backgroundColor: withAlpha(theme.accent, '66') }]} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={
+            isLight
+              ? ['rgba(255,255,255,0.72)', 'rgba(255,255,255,0.12)', rgbaAlpha(theme.accent, 0.08)]
+              : ['rgba(232,242,255,0.18)', 'rgba(255,255,255,0.02)', rgbaAlpha(theme.accent, 0.12)]
+          }
+          start={{ x: 0.1, y: 0 }}
+          end={{ x: 0.9, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            'transparent',
+            isLight ? 'rgba(255,255,255,0.98)' : rgbaAlpha(theme.accent, 0.65),
+            'transparent',
+          ]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.bandTopHighlight}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            'transparent',
+            isLight ? 'rgba(255,255,255,0.65)' : 'rgba(232,242,255,0.22)',
+            'transparent',
+          ]}
+          start={{ x: 0.05, y: 0.5 }}
+          end={{ x: 0.95, y: 0.5 }}
+          style={styles.bandBottomHighlight}
+        />
         <View style={[styles.bandTickLeft, { backgroundColor: theme.accent }]} />
         <View style={[styles.bandTickRight, { backgroundColor: theme.accent }]} />
       </View>
@@ -467,7 +529,7 @@ export default function TimeWheelPicker({
       {/* Seamless Top & Bottom Cylindrical Fade Masks */}
       <LinearGradient
         pointerEvents="none"
-        colors={[fadeColor, withAlpha(fadeColor, 'CC'), fadeTransparent]}
+        colors={[fadeColor, rgbaAlpha(fadeColor, 0.8), fadeTransparent]}
         locations={[0, 0.45, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
@@ -475,7 +537,7 @@ export default function TimeWheelPicker({
       />
       <LinearGradient
         pointerEvents="none"
-        colors={[fadeTransparent, withAlpha(fadeColor, 'CC'), fadeColor]}
+        colors={[fadeTransparent, rgbaAlpha(fadeColor, 0.8), fadeColor]}
         locations={[0, 0.55, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
@@ -491,8 +553,17 @@ const styles = StyleSheet.create({
     width: '100%',
     height: WHEEL_HEIGHT,
     overflow: 'hidden',
-    borderRadius: 18,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
+  },
+  drumSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1.2,
+    zIndex: 3,
   },
   unifiedBand: {
     position: 'absolute',
@@ -506,10 +577,16 @@ const styles = StyleSheet.create({
   bandTopHighlight: {
     position: 'absolute',
     top: 0,
+    left: 20,
+    right: 20,
+    height: 1.2,
+  },
+  bandBottomHighlight: {
+    position: 'absolute',
+    bottom: 0,
     left: 24,
     right: 24,
-    height: 1,
-    opacity: 0.6,
+    height: StyleSheet.hairlineWidth,
   },
   bandTickLeft: {
     position: 'absolute',

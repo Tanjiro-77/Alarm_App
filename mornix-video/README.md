@@ -1,4 +1,4 @@
-# Mornix v1.0.0 — Silent Launch Video (Obsidian Sunrise)
+# Mornix v1.0.2 — Silent Launch Video (Obsidian Sunrise)
 
 Agency-grade, **visual-only (silent)** Remotion launch video designed for adding voiceover and background music later in **Filmora**.
 

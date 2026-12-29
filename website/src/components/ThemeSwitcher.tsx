@@ -69,11 +69,21 @@ export default function ThemeSwitcher({ compact = false }: { compact?: boolean }
           gap: 6px;
           padding: 5px 9px;
           border-radius: 9999px;
-          border: 1px solid var(--border-strong);
-          background: var(--card-glass);
-          box-shadow: inset 0 1px 0 var(--rim);
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
+          border: 1px solid var(--border-refract);
+          border-top-color: var(--rim-strong);
+          background: var(--glass-sheen), var(--card-glass-elevated);
+          box-shadow:
+            inset 0 1px 0 var(--rim-strong),
+            var(--glass-inner-shadow),
+            0 8px 20px -12px rgba(2, 5, 14, 0.48);
+          backdrop-filter: blur(18px) saturate(155%);
+          -webkit-backdrop-filter: blur(18px) saturate(155%);
+        }
+        [data-theme="daylight"] .bts-compact {
+          box-shadow:
+            inset 0 1px 0 var(--rim-strong),
+            var(--glass-inner-shadow),
+            0 8px 18px -12px rgba(15, 23, 42, 0.16);
         }
         .bts-dot {
           width: 17px;
@@ -84,7 +94,13 @@ export default function ThemeSwitcher({ compact = false }: { compact?: boolean }
           padding: 0;
           position: relative;
           flex-shrink: 0;
-          transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 180ms ease;
+          box-shadow:
+            inset 0 1px 1px rgba(255, 255, 255, 0.45),
+            inset 0 -1px 1px rgba(0, 0, 0, 0.24);
+          transition:
+            transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+            border-color 160ms ease,
+            box-shadow 180ms ease;
         }
         .bts-dot:hover {
           transform: scale(1.18);
@@ -92,7 +108,10 @@ export default function ThemeSwitcher({ compact = false }: { compact?: boolean }
         .bts-dot.active {
           border-color: var(--text);
           transform: scale(1.16);
-          box-shadow: 0 0 12px var(--accent-glow);
+          box-shadow:
+            inset 0 1px 1px rgba(255, 255, 255, 0.55),
+            0 0 0 2px var(--accent-soft),
+            0 0 14px var(--accent-glow);
         }
         .bts-full {
           display: flex;
@@ -106,9 +125,15 @@ export default function ThemeSwitcher({ compact = false }: { compact?: boolean }
           gap: 10px;
           padding: 10px 18px;
           border-radius: 9999px;
-          border: 1px solid var(--border-strong);
-          background: var(--card-glass);
-          box-shadow: inset 0 1px 0 var(--rim);
+          border: 1px solid var(--border-refract);
+          border-top-color: var(--rim-strong);
+          background: var(--glass-sheen), var(--card-glass-elevated);
+          box-shadow:
+            inset 0 1px 0 var(--rim-strong),
+            var(--glass-inner-shadow),
+            0 10px 24px -16px rgba(2, 5, 14, 0.46);
+          backdrop-filter: blur(18px) saturate(155%);
+          -webkit-backdrop-filter: blur(18px) saturate(155%);
           color: var(--text-secondary);
           font-size: 13.5px;
           font-weight: 600;
@@ -120,16 +145,31 @@ export default function ThemeSwitcher({ compact = false }: { compact?: boolean }
             background 180ms ease,
             box-shadow 180ms ease;
         }
+        [data-theme="daylight"] .bts-pill {
+          box-shadow:
+            inset 0 1px 0 var(--rim-strong),
+            var(--glass-inner-shadow),
+            0 10px 22px -16px rgba(15, 23, 42, 0.16);
+        }
         .bts-pill:hover {
           transform: translateY(-2px);
           color: var(--text);
-          border-color: var(--accent);
+          border-color: color-mix(in srgb, var(--accent) 54%, var(--border-refract));
+          border-top-color: var(--rim-strong);
+          box-shadow:
+            inset 0 1px 0 var(--rim-strong),
+            var(--glass-inner-shadow),
+            0 14px 30px -16px var(--accent-glow);
         }
         .bts-pill.active {
           color: var(--text);
-          border-color: var(--accent);
-          background: var(--accent-soft);
-          box-shadow: inset 0 1px 0 var(--rim), 0 10px 26px -12px var(--accent-glow);
+          border-color: color-mix(in srgb, var(--accent) 68%, var(--rim-strong));
+          border-top-color: var(--rim-strong);
+          background: var(--glass-sheen), var(--accent-soft);
+          box-shadow:
+            inset 0 1px 0 var(--rim-strong),
+            var(--glass-inner-shadow),
+            0 12px 28px -12px var(--accent-glow);
         }
         .bts-swatch {
           display: inline-flex;
@@ -139,10 +179,17 @@ export default function ThemeSwitcher({ compact = false }: { compact?: boolean }
           width: 15px;
           height: 15px;
           border-radius: 9999px;
-          border: 1.5px solid rgba(255, 255, 255, 0.28);
+          border: 1.5px solid color-mix(in srgb, var(--text) 22%, rgba(255, 255, 255, 0.25));
+          box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35);
         }
         .bts-swatch span + span {
           margin-left: -6px;
+        }
+        @supports not (backdrop-filter: blur(1px)) {
+          .bts-compact,
+          .bts-pill {
+            background: var(--card);
+          }
         }
         @media (max-width: 480px) {
           .bts-pill {

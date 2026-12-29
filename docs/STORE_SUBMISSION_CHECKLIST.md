@@ -8,7 +8,7 @@ This checklist targets **Android only**: **Google Play Store** (`.aab`) and **Ph
 - [ ] **MANUAL:** Create app in **Google Play Console**; enable Play App Signing.
 - [ ] **MANUAL:** Create app in **PhonePe Indus Appstore Developer Console** (`indusappstore.com`).
 - [ ] **MANUAL:** Configure Android upload keystore via `eas credentials` (use the same signing key for consistent updates).
-- [ ] Verify `app.json` version `1.0.0` and Android `versionCode` `1` (EAS `production` auto-increments).
+- [ ] Verify `app.json` version `1.0.2` and Android `versionCode` `2` (EAS `production` auto-increments).
 - [ ] Confirm `android.blockedPermissions` keeps `android.permission.RECORD_AUDIO` excluded.
 
 ## 2. Build Commands (EAS)
@@ -33,8 +33,8 @@ This checklist targets **Android only**: **Google Play Store** (`.aab`) and **Ph
 
 ## 4. Store Listing Copy
 
-- **App Name:** Mornix
-- **Short Description (≤80 chars):** Smart alarm with 6 wake-up challenges, sleep sounds & focus timer
+- **App Name (ASO):** `Mornix: Alarm Clock & Missions` (≤30 chars)
+- **Short Description (≤80 chars):** No-ads heavy sleeper alarm with 9 missions, wake-up check, weather & focus timer
 - **Category:** Tools / Productivity (avoid medical claims)
 - **Privacy Policy URL:** `https://<domain>/privacy/`
 - **Terms of Service URL:** `https://<domain>/terms/`
@@ -62,7 +62,9 @@ This checklist targets **Android only**: **Google Play Store** (`.aab`) and **Ph
 
 - [ ] Create/edit/delete/duplicate alarm, Quick Templates, Enable/Disable All, Skip Next.
 - [ ] Background alarm rings over lock screen with `USE_FULL_SCREEN_INTENT` and Snooze/Turn Off actions.
-- [ ] All 6 challenges work (Math, Memory, Shake, QR, Barcode, NFC) and cannot be bypassed from notifications.
+- [ ] All 9 challenges work (Math, Memory, Shake, Typing, Steps, Photo, QR, Barcode, NFC) + Combo Chaining and cannot be bypassed from notifications.
+- [ ] Wake-Up Check, Sound Power-Up, Anti-Cheat Lock, and 3s Hold Emergency Stop verified on device.
+- [ ] Reliability Wizard (OEM battery guide + lock-screen alarm test) works cleanly on Android.
 - [ ] Default Ringtone, Default Snooze, Default Volume Fade-In, Clear History, Reset All Data in Settings.
 - [ ] Stopwatch & World Clock reachable from Settings → Tools (and Stopwatch from Timer header).
 - [ ] Export / Import JSON round-trip works and re-syncs alarms immediately.

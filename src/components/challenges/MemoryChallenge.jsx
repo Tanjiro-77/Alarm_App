@@ -178,6 +178,20 @@ export default function MemoryChallenge({
             { backgroundColor: `${MEMORY_ACCENT}26`, borderColor: `${MEMORY_ACCENT}55` },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.20)', 'transparent']}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.46)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.pillSpecularTop}
+          />
           <Ionicons name="grid" size={13} color={MEMORY_ACCENT} />
           <Text style={[styles.missionBadgeText, { color: MEMORY_ACCENT }]}>
             MEMORY · {String(difficulty).toUpperCase()}
@@ -196,23 +210,52 @@ export default function MemoryChallenge({
       <View
         style={[
           styles.sequenceCard,
-          { backgroundColor: theme.card, borderColor: `${statusColor}55` },
+          { backgroundColor: 'rgba(18,24,40,0.72)', borderColor: `${statusColor}5C` },
         ]}
       >
         <LinearGradient
           pointerEvents="none"
-          colors={[`${statusColor}26`, `${MEMORY_ACCENT}0C`, 'transparent']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={StyleSheet.absoluteFill}
+          colors={['rgba(255,255,255,0.15)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']}
+          start={{ x: 0.08, y: 0 }}
+          end={{ x: 0.92, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={[`${statusColor}28`, `${MEMORY_ACCENT}10`, 'transparent']}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.85, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+        />
+        <View pointerEvents="none" style={styles.cardInnerBevel} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', 'rgba(255,255,255,0.54)', 'transparent']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.cardSpecularTop}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', `${statusColor}55`, 'transparent']}
+          start={{ x: 0.05, y: 0.5 }}
+          end={{ x: 0.95, y: 0.5 }}
+          style={styles.cardSpecularBottom}
         />
 
         <View
           style={[
             styles.statusPill,
-            { backgroundColor: `${statusColor}20`, borderColor: `${statusColor}55` },
+            { backgroundColor: `${statusColor}22`, borderColor: `${statusColor}58` },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.40)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.pillSpecularTop}
+          />
           <Animated.View
             style={[
               styles.statusDot,
@@ -330,12 +373,20 @@ export default function MemoryChallenge({
                 pointerEvents="none"
                 colors={
                   isLit
-                    ? ['rgba(255,255,255,0.45)', 'transparent']
-                    : [`${colorDef.color}44`, 'transparent']
+                    ? ['rgba(255,255,255,0.48)', 'rgba(255,255,255,0.08)', 'transparent']
+                    : [`${colorDef.color}42`, 'rgba(255,255,255,0.06)', 'transparent']
                 }
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 0.85 }}
+                start={{ x: 0.15, y: 0 }}
+                end={{ x: 0.85, y: 0.9 }}
                 style={StyleSheet.absoluteFill}
+              />
+              <View pointerEvents="none" style={styles.padInnerBevel} />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', isLit ? 'rgba(255,255,255,0.82)' : 'rgba(255,255,255,0.42)', 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.padSpecularTop}
               />
               <View
                 style={[
@@ -401,10 +452,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  pillSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 14,
+    right: 14,
+    height: 1,
   },
   missionBadgeText: {
     fontFamily: 'Ubuntu_700Bold',
@@ -418,12 +478,38 @@ const styles = StyleSheet.create({
   },
   sequenceCard: {
     borderRadius: 24,
-    borderWidth: 1.5,
+    borderWidth: 1.2,
     paddingVertical: 20,
     paddingHorizontal: 16,
     alignItems: 'center',
     gap: 18,
     overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#000',
+    shadowOpacity: 0.34,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  cardInnerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 23,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+  cardSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1.2,
+  },
+  cardSpecularBottom: {
+    position: 'absolute',
+    bottom: 0,
+    left: 28,
+    right: 28,
+    height: StyleSheet.hairlineWidth,
   },
   statusPill: {
     flexDirection: 'row',
@@ -433,6 +519,8 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
   },
   statusDot: {
     width: 7,
@@ -477,12 +565,26 @@ const styles = StyleSheet.create({
     width: '48%',
     height: 82,
     borderRadius: 22,
-    borderWidth: 1.5,
+    borderWidth: 1.2,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 10,
     overflow: 'hidden',
+    position: 'relative',
+  },
+  padInnerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 21,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.16)',
+  },
+  padSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1.2,
   },
   colorOrb: {
     width: 24,

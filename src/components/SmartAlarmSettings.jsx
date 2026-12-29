@@ -1,8 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlowSwitch from './GlowSwitch';
+import { isLightSurface, withAlpha } from './LiquidGlass';
 
 const MIN_WINDOW = 10;
 const MAX_WINDOW = 60;
@@ -16,6 +18,15 @@ export default function SmartAlarmSettings({ alarm, onUpdate, theme, haptic }) {
   const [showInfo, setShowInfo] = useState(false);
 
   const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
+  const isLight =
+    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
+  const glassSheetBg = isLight
+    ? 'rgba(255,255,255,0.94)'
+    : withAlpha(theme.bgSecondary || theme.card, 0.94, 'rgba(16,21,34,0.94)');
+  const glassBorder = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(182,204,255,0.20)';
+  const chipBg = isLight ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.06)';
+  const chipBorder = isLight ? 'rgba(15,23,42,0.10)' : 'rgba(255,255,255,0.14)';
+  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.44)';
 
   const emitUpdate = useCallback(
     (nextEnabled, nextWindow) => {
@@ -100,8 +111,9 @@ export default function SmartAlarmSettings({ alarm, onUpdate, theme, haptic }) {
                 style={({ pressed }) => [
                   styles.stepBtn,
                   {
-                    borderColor: theme.cardBorder,
-                    opacity: smartWindow <= MIN_WINDOW ? 0.35 : pressed ? 0.5 : 1,
+                    backgroundColor: chipBg,
+                    borderColor: chipBorder,
+                    opacity: smartWindow <= MIN_WINDOW ? 0.35 : pressed ? 0.55 : 1,
                   },
                 ]}
               >
@@ -115,8 +127,9 @@ export default function SmartAlarmSettings({ alarm, onUpdate, theme, haptic }) {
                 style={({ pressed }) => [
                   styles.stepBtn,
                   {
-                    borderColor: theme.cardBorder,
-                    opacity: smartWindow >= MAX_WINDOW ? 0.35 : pressed ? 0.5 : 1,
+                    backgroundColor: chipBg,
+                    borderColor: chipBorder,
+                    opacity: smartWindow >= MAX_WINDOW ? 0.35 : pressed ? 0.55 : 1,
                   },
                 ]}
               >
@@ -126,7 +139,15 @@ export default function SmartAlarmSettings({ alarm, onUpdate, theme, haptic }) {
           </View>
 
           {/* Example preview of the window */}
-          <View style={[styles.previewRow, { borderBottomColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.previewRow,
+              {
+                backgroundColor: isLight ? 'rgba(255,255,255,0.62)' : withAlpha(theme.accent, 0.08),
+                borderColor: isLight ? 'rgba(15,23,42,0.08)' : withAlpha(theme.accent, 0.2),
+              },
+            ]}
+          >
             <Text style={[styles.rowSubInline, { color: theme.textMuted }]}>
               This alarm may ring anywhere between{' '}
               <Text style={{ color: theme.textSecondary }}>
@@ -151,10 +172,33 @@ export default function SmartAlarmSettings({ alarm, onUpdate, theme, haptic }) {
             onPress={() => {}}
             style={[
               styles.infoSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              { backgroundColor: glassSheetBg, borderColor: glassBorder },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={
+                isLight
+                  ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.2)', 'transparent']
+                  : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
+              }
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 0.45 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', specularPeak, 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.sheetSpecularTop}
+            />
+            <View
+              style={[
+                styles.dragHandle,
+                { backgroundColor: isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.28)' },
+              ]}
+            />
 
             <View style={styles.infoHeader}>
               <Text style={[styles.infoTitle, { color: theme.text }]}>How Smart Wake Window Works</Text>
@@ -171,7 +215,15 @@ export default function SmartAlarmSettings({ alarm, onUpdate, theme, haptic }) {
               contentContainerStyle={[styles.infoContent, { paddingBottom: sheetBottomPad }]}
               showsVerticalScrollIndicator={false}
             >
-              <View style={styles.infoSection}>
+              <View
+                style={[
+                  styles.infoSection,
+                  {
+                    backgroundColor: isLight ? 'rgba(255,255,255,0.68)' : 'rgba(255,255,255,0.045)',
+                    borderColor: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.10)',
+                  },
+                ]}
+              >
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Wake Earlier</Text>
                 <Text style={[styles.infoText, { color: theme.textSecondary }]}>
                   Instead of always ringing at the exact set time, Smart Wake Window picks a
@@ -181,7 +233,15 @@ export default function SmartAlarmSettings({ alarm, onUpdate, theme, haptic }) {
                 </Text>
               </View>
 
-              <View style={styles.infoSection}>
+              <View
+                style={[
+                  styles.infoSection,
+                  {
+                    backgroundColor: isLight ? 'rgba(255,255,255,0.68)' : 'rgba(255,255,255,0.045)',
+                    borderColor: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.10)',
+                  },
+                ]}
+              >
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>
                   Consistent, Not Random Every Time
                 </Text>
@@ -192,7 +252,15 @@ export default function SmartAlarmSettings({ alarm, onUpdate, theme, haptic }) {
                 </Text>
               </View>
 
-              <View style={styles.infoSection}>
+              <View
+                style={[
+                  styles.infoSection,
+                  {
+                    backgroundColor: isLight ? 'rgba(255,255,255,0.68)' : 'rgba(255,255,255,0.045)',
+                    borderColor: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.10)',
+                  },
+                ]}
+              >
                 <Text style={[styles.infoSectionTitle, { color: theme.text }]}>Privacy</Text>
                 <Text style={[styles.infoText, { color: theme.textSecondary }]}>
                   No sensors, microphones, or sleep tracking are used. Everything is computed
@@ -239,8 +307,11 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   previewRow: {
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginTop: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   stepRow: {
     flexDirection: 'row',
@@ -248,10 +319,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stepBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   stepText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -266,15 +337,26 @@ const styles = StyleSheet.create({
   },
   infoBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(4,6,12,0.58)',
     justifyContent: 'flex-end',
   },
   infoSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     maxHeight: '84%',
     paddingTop: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  sheetSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 32,
+    right: 32,
+    height: 1.2,
   },
   dragHandle: {
     width: 36,
@@ -298,10 +380,13 @@ const styles = StyleSheet.create({
   infoContent: {
     paddingHorizontal: 20,
     paddingTop: 4,
-    gap: 18,
+    gap: 12,
   },
   infoSection: {
     gap: 6,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   infoSectionTitle: {
     fontFamily: 'Ubuntu_500Medium',

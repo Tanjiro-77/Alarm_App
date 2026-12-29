@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { isLightSurface, withAlpha } from './LiquidGlass';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const APP_ICON = require('../../assets/icon.png');
@@ -289,10 +290,11 @@ export function AlertContainer({ theme }) {
       ? [buttons[1], buttons[0]]
       : buttons;
 
-  const surfaceBg = t.isDark ? '#121622' : '#FFFFFF';
-  const cancelBg = t.isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)';
-  const cancelBorder = t.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.10)';
-  const rimColor = t.isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.08)';
+  const isLight = typeof t.isDark === 'boolean' ? !t.isDark : isLightSurface(t.card);
+  const surfaceBg = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(18,24,38,0.90)';
+  const cancelBg = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.08)';
+  const cancelBorder = isLight ? 'rgba(15,23,42,0.11)' : 'rgba(255,255,255,0.15)';
+  const rimColor = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.46)';
 
   const handleBackdropPress = () => {
     if (!current.cancelable) return;
@@ -387,6 +389,13 @@ export function AlertContainer({ theme }) {
           end={{ x: 1, y: 0 }}
           style={styles.btnGradientFill}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.btnSpecularTop}
+          />
           <Text style={[styles.btnPrimaryText, { color: '#FFFFFF' }]} numberOfLines={1}>
             {label}
           </Text>
@@ -414,19 +423,48 @@ export function AlertContainer({ theme }) {
             styles.card,
             {
               backgroundColor: surfaceBg,
-              borderColor: `${visuals.color}42`,
+              borderColor: isLight
+                ? 'rgba(255,255,255,0.88)'
+                : withAlpha(visuals.color, 0.34, 'rgba(182,204,255,0.24)'),
               opacity: cardOp,
               transform: [{ scale: cardScale }, { translateY: cardY }],
             },
           ]}
         >
+          {/* Liquid Glass primary body sheen */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={
+              isLight
+                ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.28)', 'rgba(218,228,252,0.06)']
+                : ['rgba(224,236,255,0.16)', 'rgba(156,184,240,0.04)', 'rgba(8,12,24,0.04)']
+            }
+            start={{ x: 0.08, y: 0 }}
+            end={{ x: 0.92, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           {/* Ambient radial-like top glow */}
           <LinearGradient
             pointerEvents="none"
-            colors={[`${visuals.color}24`, `${visuals.color}06`, 'transparent']}
+            colors={[
+              withAlpha(visuals.color, isLight ? 0.12 : 0.2),
+              withAlpha(visuals.color, isLight ? 0.03 : 0.05),
+              'transparent',
+            ]}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 0.78 }}
             style={StyleSheet.absoluteFill}
+          />
+
+          {/* Optical inner bevel */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.innerBevel,
+              {
+                borderColor: isLight ? 'rgba(255,255,255,0.72)' : 'rgba(220,234,255,0.12)',
+              },
+            ]}
           />
 
           {/* Glowing top accent bar */}
@@ -484,9 +522,12 @@ export function AlertContainer({ theme }) {
           </View>
 
           {/* Inner specular rim */}
-          <View
+          <LinearGradient
             pointerEvents="none"
-            style={[styles.innerRim, { backgroundColor: rimColor }]}
+            colors={['transparent', rimColor, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.innerRim}
           />
 
           {/* Title */}
@@ -564,12 +605,17 @@ const styles = StyleSheet.create({
     right: 0,
     height: 3.5,
   },
+  innerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 29,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   innerRim: {
     position: 'absolute',
     top: 3.5,
-    left: 34,
-    right: 34,
-    height: StyleSheet.hairlineWidth,
+    left: 28,
+    right: 28,
+    height: 1.2,
   },
   medallionHalo: {
     width: 74,
@@ -679,6 +725,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
+    position: 'relative',
+  },
+  btnSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: 1.2,
   },
   btnPrimaryText: {
     fontFamily: 'Ubuntu_700Bold',

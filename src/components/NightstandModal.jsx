@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formatCountdown, formatTimeParts, pad2 } from '../utils/time';
 import { audioEngine } from '../services/audioEngine';
+import { LiquidGlass, withAlpha } from './LiquidGlass';
 
 let KeepAwake = null;
 try {
@@ -23,6 +24,14 @@ try {
 
 const NIGHTSTAND_KEY = '@mornix_nightstand_v1';
 const DIM_LEVELS = [0.25, 0.5, 0.75, 1.0];
+const ACCENT_OPTIONS = [
+  { key: 'theme', label: 'Theme', color: null },
+  { key: 'amber', label: 'Amber', color: '#F5AD42' },
+  { key: 'crimson', label: 'Red', color: '#FF5370' },
+  { key: 'ice', label: 'Ice', color: '#7CC6FF' },
+  { key: 'sage', label: 'Sage', color: '#4CC39B' },
+];
+const ACCENT_KEYS = ACCENT_OPTIONS.map((a) => a.key);
 
 export default function NightstandModal({
   visible,
@@ -34,11 +43,12 @@ export default function NightstandModal({
 }) {
   const insets = useSafeAreaInsets();
   const [dimLevel, setDimLevel] = useState(0.75);
+  const [accentKey, setAccentKey] = useState('theme');
   const [rainActive, setRainActive] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const originalBrightnessRef = useRef(null);
 
-  // Load persisted dim level on mount
+  // Load persisted nightstand preferences on mount
   useEffect(() => {
     let mounted = true;
     AsyncStorage.getItem(NIGHTSTAND_KEY)
@@ -47,6 +57,9 @@ export default function NightstandModal({
         const parsed = JSON.parse(raw);
         if (typeof parsed.dimLevel === 'number' && DIM_LEVELS.includes(parsed.dimLevel)) {
           setDimLevel(parsed.dimLevel);
+        }
+        if (typeof parsed.accentKey === 'string' && ACCENT_KEYS.includes(parsed.accentKey)) {
+          setAccentKey(parsed.accentKey);
         }
       })
       .catch(() => {})
@@ -58,12 +71,15 @@ export default function NightstandModal({
     };
   }, []);
 
-  // Persist dim level when changed
+  // Persist dim level and bedside accent when changed
   useEffect(() => {
     if (loaded) {
-      AsyncStorage.setItem(NIGHTSTAND_KEY, JSON.stringify({ dimLevel })).catch(() => {});
+      AsyncStorage.setItem(
+        NIGHTSTAND_KEY,
+        JSON.stringify({ dimLevel, accentKey })
+      ).catch(() => {});
     }
-  }, [loaded, dimLevel]);
+  }, [loaded, dimLevel, accentKey]);
 
   // Keep awake + capture/restore device brightness while visible
   useEffect(() => {
@@ -105,6 +121,11 @@ export default function NightstandModal({
       Brightness?.setBrightnessAsync?.(dimLevel).catch?.(() => {});
     }
   }, [visible, dimLevel]);
+
+  const themeAccent = theme?.accent || '#6394FF';
+  const activePreset =
+    ACCENT_OPTIONS.find((opt) => opt.key === accentKey) || ACCENT_OPTIONS[0];
+  const displayAccent = activePreset.color || themeAccent;
 
   const parts = formatTimeParts(now.getHours(), now.getMinutes(), use24Hour);
   const secs = pad2(now.getSeconds());
@@ -152,32 +173,61 @@ export default function NightstandModal({
         style={[
           styles.root,
           {
-            paddingTop: Math.max(insets.top, 20) + 16,
-            paddingBottom: Math.max(insets.bottom, 20) + 20,
+            paddingTop: Math.max(insets.top, 20) + 14,
+            paddingBottom: Math.max(insets.bottom, 20) + 18,
           },
         ]}
       >
+        {/* Ultra-subtle OLED-safe top/bottom horizon tint (center stays pure #000000) */}
         <LinearGradient
           pointerEvents="none"
-          colors={[`${theme.accent}16`, 'transparent', `${theme.accent}10`]}
+          colors={[
+            withAlpha(displayAccent, 0.08),
+            'transparent',
+            'transparent',
+            withAlpha(displayAccent, 0.06),
+          ]}
+          locations={[0, 0.28, 0.72, 1]}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
-        {/* Top Bar */}
+
+        {/* Floating Top Liquid Glass Controls */}
         <View style={styles.topBar}>
-          <View style={styles.statusRow}>
-            <Ionicons name="moon-outline" size={13} color="rgba(255,255,255,0.45)" />
+          <LiquidGlass
+            tint="oled"
+            intensity="pill"
+            accentColor={displayAccent}
+            borderColor="rgba(255,255,255,0.12)"
+            contentStyle={styles.statusPillContent}
+          >
+            <View
+              style={[
+                styles.liveDot,
+                { backgroundColor: withAlpha(displayAccent, 0.85) },
+              ]}
+            />
+            <Ionicons name="moon-outline" size={12} color="rgba(255,255,255,0.58)" />
             <Text style={styles.statusText}>Bedside</Text>
-          </View>
+          </LiquidGlass>
+
           <Pressable
             onPress={onClose}
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel="Close bedside clock"
-            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.35 : 0.7 }]}
+            style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1 })}
           >
-            <Ionicons name="close" size={22} color="#FFFFFF" />
+            <LiquidGlass
+              tint="oled"
+              intensity="pill"
+              borderColor="rgba(255,255,255,0.16)"
+              style={styles.closePill}
+              contentStyle={styles.closePillContent}
+            >
+              <Ionicons name="close" size={19} color="rgba(255,255,255,0.84)" />
+            </LiquidGlass>
           </Pressable>
         </View>
 
@@ -189,9 +239,11 @@ export default function NightstandModal({
           ]}
         >
           <View style={styles.timeRow}>
-            <Text style={[styles.hugeTime, { color: theme.accent }]}>{parts.time}</Text>
+            <Text style={[styles.hugeTime, { color: displayAccent }]}>
+              {parts.time}
+            </Text>
             <View style={styles.sideCol}>
-              <Text style={[styles.secsText, { color: theme.accent }]}>{secs}</Text>
+              <Text style={[styles.secsText, { color: displayAccent }]}>{secs}</Text>
               {!!parts.period && <Text style={styles.periodText}>{parts.period}</Text>}
             </View>
           </View>
@@ -199,90 +251,206 @@ export default function NightstandModal({
           <Text style={styles.dateText}>{dateStr}</Text>
 
           {nextAlarmLabel ? (
-            <View style={styles.nextAlarmRow}>
-              <Ionicons name="alarm-outline" size={14} color="rgba(255,255,255,0.48)" />
+            <LiquidGlass
+              tint="oled"
+              intensity="pill"
+              accentColor={displayAccent}
+              borderColor={withAlpha(displayAccent, 0.22)}
+              style={styles.alarmPill}
+              contentStyle={styles.alarmPillContent}
+            >
+              <Ionicons
+                name="alarm-outline"
+                size={13}
+                color={withAlpha(displayAccent, 0.85)}
+              />
               <Text style={styles.nextAlarmText}>{nextAlarmLabel}</Text>
-            </View>
+            </LiquidGlass>
           ) : (
             <Text style={styles.noAlarmText}>No active alarm</Text>
           )}
         </View>
 
-        {/* Bottom Controls Glass Capsule */}
-        <View
-          style={[
-            styles.bottomControls,
-            {
-              borderRadius: 28,
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.12)',
-              backgroundColor: 'rgba(255,255,255,0.05)',
-              paddingVertical: 14,
-              paddingHorizontal: 18,
-              alignSelf: 'stretch',
-            },
-          ]}
+        {/* Floating Bottom Liquid Glass Dock */}
+        <LiquidGlass
+          tint="oled"
+          intensity="elevated"
+          radius={28}
+          accentColor={displayAccent}
+          borderColor="rgba(255,255,255,0.13)"
+          style={styles.bottomDock}
+          contentStyle={styles.bottomDockContent}
         >
+          {/* Dimming Row */}
           <View style={styles.dimRow}>
-            <Ionicons name="sunny-outline" size={14} color="rgba(255,255,255,0.35)" />
-            {DIM_LEVELS.map((lvl) => {
-              const active = dimLevel === lvl;
-              return (
-                <Pressable
-                  key={lvl}
-                  onPress={() => setDimLevel(lvl)}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Brightness ${Math.round(lvl * 100)} percent`}
-                  style={({ pressed }) => [
-                    styles.dimChip,
-                    active && { backgroundColor: `${theme.accent}22` },
-                    { opacity: pressed ? 0.5 : 1 },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.dimChipText,
-                      active && { color: theme.accent, opacity: 1 },
+            <Ionicons
+              name="sunny-outline"
+              size={14}
+              color="rgba(255,255,255,0.42)"
+            />
+            <View style={styles.dimTrack}>
+              {DIM_LEVELS.map((lvl) => {
+                const active = dimLevel === lvl;
+                return (
+                  <Pressable
+                    key={lvl}
+                    onPress={() => setDimLevel(lvl)}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Brightness ${Math.round(lvl * 100)} percent`}
+                    style={({ pressed }) => [
+                      styles.dimChipPressable,
+                      { opacity: pressed ? 0.55 : 1 },
                     ]}
                   >
-                    {Math.round(lvl * 100)}%
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    {active ? (
+                      <LiquidGlass
+                        tint="oled"
+                        intensity="pill"
+                        accentColor={displayAccent}
+                        borderColor={withAlpha(displayAccent, 0.42)}
+                        style={styles.dimChipActiveBg}
+                        contentStyle={styles.dimChipInner}
+                      >
+                        <Text
+                          style={[
+                            styles.dimChipText,
+                            { color: displayAccent, opacity: 1 },
+                          ]}
+                        >
+                          {Math.round(lvl * 100)}%
+                        </Text>
+                      </LiquidGlass>
+                    ) : (
+                      <View style={styles.dimChipInner}>
+                        <Text style={styles.dimChipText}>
+                          {Math.round(lvl * 100)}%
+                        </Text>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
 
-          <Pressable
-            onPress={toggleRain}
-            accessibilityRole="button"
-            accessibilityLabel={rainActive ? 'Stop rain ambience' : 'Start sleep rain ambience'}
-            style={({ pressed }) => [
-              styles.rainBtn,
-              {
-                borderColor: rainActive ? `${theme.accent}66` : 'rgba(255,255,255,0.12)',
-                backgroundColor: rainActive ? `${theme.accent}14` : 'transparent',
-                opacity: pressed ? 0.6 : 1,
-              },
-            ]}
-          >
-            <Ionicons
-              name={rainActive ? 'rainy' : 'rainy-outline'}
-              size={16}
-              color={rainActive ? theme.accent : 'rgba(255,255,255,0.5)'}
-            />
-            <Text style={[styles.rainText, rainActive && { color: theme.accent }]}>
-              {rainActive ? 'Rain Ambience • 45m' : 'Sleep Rain Ambience'}
-            </Text>
-          </Pressable>
-        </View>
+          <View style={styles.dockDivider} />
+
+          {/* Bedside Accent Color Toggle Row */}
+          <View style={styles.accentRow}>
+            <View style={styles.accentLabelWrap}>
+              <Ionicons
+                name="color-palette-outline"
+                size={13}
+                color="rgba(255,255,255,0.42)"
+              />
+              <Text style={styles.accentLabel}>{activePreset.label}</Text>
+            </View>
+            <View style={styles.swatchRow}>
+              {ACCENT_OPTIONS.map((opt) => {
+                const swatchColor = opt.color || themeAccent;
+                const active = accentKey === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    onPress={() => setAccentKey(opt.key)}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Bedside accent ${opt.label}`}
+                    style={({ pressed }) => [
+                      styles.swatchRing,
+                      active && {
+                        borderColor: withAlpha(swatchColor, 0.72),
+                        backgroundColor: withAlpha(swatchColor, 0.16),
+                      },
+                      { opacity: pressed ? 0.55 : 1 },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.swatchDot,
+                        { backgroundColor: swatchColor },
+                      ]}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Action Pills: Rain Ambience + Dismiss Pill */}
+          <View style={styles.actionRow}>
+            <Pressable
+              onPress={toggleRain}
+              accessibilityRole="button"
+              accessibilityLabel={
+                rainActive ? 'Stop rain ambience' : 'Start sleep rain ambience'
+              }
+              style={({ pressed }) => [
+                styles.rainPressable,
+                { opacity: pressed ? 0.65 : 1 },
+              ]}
+            >
+              <LiquidGlass
+                tint="oled"
+                intensity="pill"
+                accentColor={rainActive ? displayAccent : undefined}
+                borderColor={
+                  rainActive
+                    ? withAlpha(displayAccent, 0.5)
+                    : 'rgba(255,255,255,0.14)'
+                }
+                contentStyle={styles.actionPillContent}
+              >
+                <Ionicons
+                  name={rainActive ? 'rainy' : 'rainy-outline'}
+                  size={15}
+                  color={rainActive ? displayAccent : 'rgba(255,255,255,0.62)'}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.rainText,
+                    rainActive && { color: displayAccent },
+                  ]}
+                >
+                  {rainActive ? 'Rain • 45m' : 'Sleep Rain'}
+                </Text>
+              </LiquidGlass>
+            </Pressable>
+
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss bedside mode"
+              style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+            >
+              <LiquidGlass
+                tint="oled"
+                intensity="pill"
+                borderColor="rgba(255,255,255,0.18)"
+                contentStyle={styles.dismissPillContent}
+              >
+                <Ionicons
+                  name="chevron-down"
+                  size={15}
+                  color="rgba(255,255,255,0.78)"
+                />
+                <Text style={styles.dismissText}>Exit</Text>
+              </LiquidGlass>
+            </Pressable>
+          </View>
+        </LiquidGlass>
 
         {/* Software Dim Overlay (rendered last so it visibly dims OLED/Web content) */}
         <View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: '#000000', opacity: Math.max(0, (1 - dimLevel) * 0.72) },
+            {
+              backgroundColor: '#000000',
+              opacity: Math.max(0, (1 - dimLevel) * 0.72),
+            },
           ]}
         />
       </View>
@@ -295,27 +463,37 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#000000',
     justifyContent: 'space-between',
-    paddingHorizontal: 28,
+    paddingHorizontal: 22,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  statusRow: {
+  statusPillContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+    paddingVertical: 7,
+    paddingHorizontal: 13,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   statusText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.45)',
-    letterSpacing: 0.4,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.68)',
+    letterSpacing: 0.3,
   },
-  closeBtn: {
-    width: 36,
-    height: 36,
+  closePill: {
+    width: 38,
+    height: 38,
+  },
+  closePillContent: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -356,16 +534,20 @@ const styles = StyleSheet.create({
     marginTop: 4,
     letterSpacing: 0.2,
   },
-  nextAlarmRow: {
+  alarmPill: {
     marginTop: 22,
+  },
+  alarmPillContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
   },
   nextAlarmText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    color: 'rgba(255,255,255,0.58)',
+    color: 'rgba(255,255,255,0.68)',
     fontVariant: ['tabular-nums'],
   },
   noAlarmText: {
@@ -374,40 +556,115 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: 'rgba(255,255,255,0.3)',
   },
-  bottomControls: {
-    alignItems: 'center',
-    gap: 18,
+  bottomDock: {
+    alignSelf: 'stretch',
+  },
+  bottomDockContent: {
+    paddingVertical: 15,
+    paddingHorizontal: 16,
+    gap: 13,
   },
   dimRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
+    gap: 10,
   },
-  dimChip: {
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 999,
+  dimTrack: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  dimChipPressable: {
+    flex: 1,
+  },
+  dimChipActiveBg: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  dimChipInner: {
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dimChipText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12.5,
-    color: 'rgba(255,255,255,0.38)',
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.42)',
     fontVariant: ['tabular-nums'],
   },
-  rainBtn: {
+  dockDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+  },
+  accentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  accentLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  accentLabel: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.52)',
+  },
+  swatchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  swatchRing: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  rainPressable: {
+    flex: 1,
+  },
+  actionPillContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 7,
     paddingVertical: 11,
-    paddingHorizontal: 20,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
   },
   rainText: {
-    fontFamily: 'Ubuntu_400Regular',
+    fontFamily: 'Ubuntu_500Medium',
     fontSize: 13,
-    color: 'rgba(255,255,255,0.5)',
+    color: 'rgba(255,255,255,0.68)',
+  },
+  dismissPillContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 11,
+    paddingHorizontal: 18,
+  },
+  dismissText: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.82)',
   },
 });

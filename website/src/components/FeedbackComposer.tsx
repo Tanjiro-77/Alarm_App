@@ -34,12 +34,34 @@ export default function FeedbackComposer() {
           position: relative;
           padding: 36px;
           border-radius: 28px;
-          border: 1px solid var(--border-strong);
-          background: var(--card-glass);
-          box-shadow: var(--shadow-card);
-          backdrop-filter: blur(18px);
-          -webkit-backdrop-filter: blur(18px);
+          border: 1px solid var(--border-refract);
+          border-top-color: var(--rim-strong);
+          background: var(--glass-sheen), var(--card-glass-elevated);
+          box-shadow:
+            var(--shadow-card),
+            0 0 60px -38px var(--accent-glow);
+          backdrop-filter: blur(22px) saturate(160%);
+          -webkit-backdrop-filter: blur(22px) saturate(160%);
           overflow: hidden;
+        }
+        .mfb-card::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          padding: 1px;
+          background: linear-gradient(
+            145deg,
+            var(--rim-strong) 0%,
+            color-mix(in srgb, var(--accent) 48%, transparent) 24%,
+            transparent 50%,
+            color-mix(in srgb, var(--accent-2) 38%, transparent) 100%
+          );
+          -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+          -webkit-mask-composite: xor;
+          mask-composite: exclude;
+          opacity: 0.42;
+          pointer-events: none;
         }
         .mfb-top-bar {
           position: absolute;
@@ -47,9 +69,11 @@ export default function FeedbackComposer() {
           left: 0;
           right: 0;
           height: 3px;
-          background: var(--gradient-accent);
+          background: var(--gradient-accent-wide);
         }
         .mfb-head {
+          position: relative;
+          z-index: 1;
           text-align: center;
           max-width: 540px;
           margin: 0 auto 26px;
@@ -67,6 +91,8 @@ export default function FeedbackComposer() {
           margin-top: 8px;
         }
         .mfb-cats {
+          position: relative;
+          z-index: 1;
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 10px;
@@ -75,19 +101,39 @@ export default function FeedbackComposer() {
         .mfb-cat {
           padding: 11px 10px;
           border-radius: 14px;
-          border: 1px solid var(--border);
-          background: var(--bg-secondary);
+          border: 1px solid var(--border-refract);
+          border-top-color: var(--rim);
+          background: var(--glass-sheen), var(--surface-sunken);
+          box-shadow: inset 0 1px 0 var(--rim), var(--glass-inner-shadow);
           color: var(--text-secondary);
           font-size: 13px;
           font-weight: 600;
           cursor: pointer;
-          transition: border-color 150ms ease, background 150ms ease, color 150ms ease, transform 150ms ease;
+          transition:
+            border-color 160ms ease,
+            background 160ms ease,
+            color 160ms ease,
+            box-shadow 160ms ease,
+            transform 160ms ease;
         }
         .mfb-cat:hover {
-          border-color: var(--border-strong);
+          border-color: color-mix(in srgb, var(--accent) 44%, var(--border-refract));
+          color: var(--text);
           transform: translateY(-1px);
         }
+        .mfb-cat.active {
+          border-color: color-mix(in srgb, var(--cat-color) 72%, var(--rim-strong));
+          border-top-color: var(--rim-strong);
+          background: var(--glass-sheen), color-mix(in srgb, var(--cat-color) 16%, transparent);
+          box-shadow:
+            inset 0 1px 0 var(--rim-strong),
+            var(--glass-inner-shadow),
+            0 10px 22px -12px color-mix(in srgb, var(--cat-color) 58%, transparent);
+          color: var(--text);
+        }
         .mfb-field {
+          position: relative;
+          z-index: 1;
           margin-bottom: 14px;
         }
         .mfb-label {
@@ -103,39 +149,62 @@ export default function FeedbackComposer() {
         .mfb-textarea {
           width: 100%;
           border-radius: 14px;
-          border: 1px solid var(--border-strong);
-          background: var(--bg-secondary);
+          border: 1px solid var(--border-refract);
+          background: var(--surface-sunken);
+          box-shadow:
+            inset 0 1px 2px rgba(0, 0, 0, 0.14),
+            inset 0 -1px 0 color-mix(in srgb, var(--rim) 40%, transparent);
           color: var(--text);
           padding: 12px 14px;
           font-family: inherit;
           font-size: 14px;
           outline: none;
-          transition: border-color 150ms ease;
+          transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+        }
+        [data-theme="daylight"] .mfb-input,
+        [data-theme="daylight"] .mfb-textarea {
+          background: rgba(255, 255, 255, 0.72);
+          box-shadow:
+            inset 0 1px 2px rgba(15, 23, 42, 0.06),
+            inset 0 -1px 0 rgba(255, 255, 255, 0.9);
         }
         .mfb-input:focus,
         .mfb-textarea:focus {
           border-color: var(--accent);
+          box-shadow:
+            inset 0 1px 2px rgba(0, 0, 0, 0.12),
+            0 0 0 3px var(--accent-soft);
         }
         .mfb-textarea {
           resize: vertical;
           min-height: 110px;
         }
         .mfb-actions {
+          position: relative;
+          z-index: 1;
           display: flex;
           flex-wrap: wrap;
           gap: 12px;
           margin-top: 8px;
         }
         .mfb-sent {
+          position: relative;
+          z-index: 1;
           margin-top: 14px;
           padding: 11px 14px;
           border-radius: 14px;
-          border: 1px solid color-mix(in srgb, var(--success) 38%, transparent);
-          background: var(--success-soft);
+          border: 1px solid color-mix(in srgb, var(--success) 42%, var(--border-refract));
+          background: var(--glass-sheen), var(--success-soft);
+          box-shadow: inset 0 1px 0 var(--rim-strong), var(--glass-inner-shadow);
           color: var(--success);
           font-size: 13px;
           font-weight: 600;
           text-align: center;
+        }
+        @supports not (backdrop-filter: blur(1px)) {
+          .mfb-card {
+            background: var(--card);
+          }
         }
         @media (max-width: 640px) {
           .mfb-card { padding: 24px 18px; }
@@ -165,16 +234,9 @@ export default function FeedbackComposer() {
                 setCategory(c.key)
                 setOpened(false)
               }}
-              className="mfb-cat"
-              style={
-                active
-                  ? {
-                      borderColor: c.color,
-                      background: `${c.color}20`,
-                      color: 'var(--text)',
-                    }
-                  : undefined
-              }
+              aria-pressed={active}
+              className={`mfb-cat ${active ? 'active' : ''}`}
+              style={{ ['--cat-color' as string]: c.color }}
             >
               {c.label}
             </button>

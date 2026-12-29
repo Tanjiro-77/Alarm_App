@@ -4,8 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 
-const LAST_UPDATED = 'December 20, 2026'
-const PRIVACY_EMAIL = 'privacy@mornix.app'
+const LAST_UPDATED = 'December 29, 2026 · v1.0.2'
+const PRIVACY_EMAIL = 'arnavkhari.77@gmail.com'
 
 interface TocSection {
   id: string
@@ -41,20 +41,20 @@ const SECTIONS: TocSection[] = [
     number: '03',
     title: 'Data Storage & Security',
     keywords:
-      'asyncstorage offline network weather openweathermap android sandbox ios data protection encryption',
+      'asyncstorage offline network weather open-meteo aqi android sandbox ios data protection encryption',
   },
   {
     id: 'permissions',
     number: '04',
     title: 'Permissions',
     keywords:
-      'notifications exact alarms android camera qr barcode motion accelerometer shake smart-alarm nfc files media custom sounds backup revoke',
+      'notifications exact alarms android wake lock full screen intent boot completed location gps camera qr barcode photo spot motion accelerometer pedometer shake steps nfc files media custom sounds backup record_audio microphone blocked revoke',
   },
   {
     id: 'third-party',
     number: '05',
     title: 'Third-Party Services',
-    keywords: 'advertising tracking sdk sentry crash reports openweathermap weather',
+    keywords: 'advertising tracking sdk sentry crash reports open-meteo openweathermap weather aqi',
   },
   {
     id: 'export-deletion',
@@ -78,43 +78,53 @@ const SECTIONS: TocSection[] = [
     id: 'contact-us',
     number: '09',
     title: 'Contact Us',
-    keywords: 'email privacy@mornix.app questions support data practices',
+    keywords: 'email arnavkhari.77@gmail.com questions support data practices',
   },
 ]
 
 const LOCAL_DATA_ITEMS: string[] = [
-  'Alarm configurations (times, labels, sounds, repeat patterns)',
-  'Alarm history (dismissal times, snooze counts)',
-  'Timer and stopwatch data',
-  'Focus session statistics',
-  'Sleep routine configurations',
-  'World clock city selections',
-  'App settings (theme, preferences, 24-hour format)',
-  'Custom imported sounds',
+  'Alarm configurations (times, labels, sounds, repeat patterns, missions & combos)',
+  'Alarm history (dismissal times, snooze counts, streaks & wake analytics)',
+  'Timer, stopwatch, and Pomodoro focus session statistics',
+  'Sleep routine schedules, bedtime cycles, and world clock city selections',
+  'App settings (theme, language, haptics, 24-hour format, onboarding state)',
+  'Custom imported alarm sounds stored inside the app sandbox',
+  'Photo Spot reference photos captured locally for wake verification',
 ]
 
 const NOT_COLLECTED_ITEMS: string[] = [
-  'Personal identification information',
-  'Location data',
-  'Advertising identifiers',
-  'Contact lists or messages',
+  'Names, emails, accounts, or personal identification information',
+  'Microphone recordings (RECORD_AUDIO is explicitly blocked)',
+  'Advertising identifiers or cross-app tracking profiles',
+  'Contact lists, messages, call logs, or background location history',
 ]
 
 const USAGE_ITEMS: string[] = [
-  'Trigger alarms at scheduled times',
-  'Display alarm history and statistics',
-  'Persist your preferences across app launches',
-  'Enable wake-up challenges (math, memory, shake, QR, NFC, barcode)',
-  'Provide sleep tracking and focus timer statistics',
+  'Schedule and trigger alarms reliably, including after device restarts',
+  'Display alarm history, streaks, and wake consistency analytics',
+  'Persist your chosen theme, sound library, timers, and sleep routines',
+  'Power all 9 wake-up missions and Combo Mission chaining on-device',
+  'Fetch optional keyless live weather, UV, and AQI when you request it',
 ]
 
-const CHALLENGES: string[] = ['Math', 'Memory', 'Shake', 'QR Code', 'NFC Tag', 'Barcode']
+const CHALLENGES: string[] = [
+  'Math',
+  'Memory',
+  'Shake',
+  'Typing',
+  'Walk Steps',
+  'Photo Spot',
+  'QR Code',
+  'NFC Tag',
+  'Barcode',
+  'Combo Chaining',
+]
 
 const EXPORT_ITEMS: string[] = [
-  'Export all data as JSON from Settings → Export Data',
-  'Import data from a backup file',
-  'Delete individual alarms, timers, or history entries',
-  'Uninstalling the app removes all local data',
+  'Export all data as JSON from Settings → Export All Data',
+  'Restore a backup file anytime via Settings → Import Data',
+  'Delete individual alarms, timers, or history entries directly in-app',
+  'Wipe everything locally via Settings → Reset All Data or by uninstalling',
 ]
 
 const PERMISSIONS: PermissionItem[] = [
@@ -130,9 +140,9 @@ const PERMISSIONS: PermissionItem[] = [
     ),
   },
   {
-    title: 'Exact Alarms (Android)',
-    badge: 'Core',
-    description: 'Required for precise alarm timing.',
+    title: 'Exact Alarms, Wake Lock & Full-Screen Intent',
+    badge: 'Core · Android',
+    description: 'Used by Mornix’s native AlarmManager/ForegroundService engine for precise, lock-screen ringing and reboot rescheduling (RECEIVE_BOOT_COMPLETED, VIBRATE).',
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <circle cx="12" cy="13" r="8" />
@@ -143,9 +153,20 @@ const PERMISSIONS: PermissionItem[] = [
     ),
   },
   {
+    title: 'Location (Optional Foreground)',
+    badge: 'Weather',
+    description: 'Used only when you request local live weather and AQI via Open-Meteo. Never stored on any Mornix server or tracked in the background.',
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+        <circle cx="12" cy="10" r="3" />
+      </svg>
+    ),
+  },
+  {
     title: 'Camera',
     badge: 'On Demand',
-    description: 'Used only for QR code and barcode scanning challenges, and requested only when you start one.',
+    description: 'Used only for QR Code, Barcode, and Photo Spot wake-up missions, requested only when you start one. Images remain strictly on your device.',
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
@@ -154,9 +175,9 @@ const PERMISSIONS: PermissionItem[] = [
     ),
   },
   {
-    title: 'Motion / Accelerometer',
+    title: 'Motion / Accelerometer / Steps',
     badge: 'Challenge',
-    description: 'Used for shake-to-dismiss challenges and optional smart-alarm sleep-phase detection.',
+    description: 'Used only for Shake Phone and Walk Steps wake-up missions and optional flip-to-snooze.',
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <rect x="6" y="3" width="12" height="18" rx="2" />
@@ -1174,8 +1195,9 @@ export default function PrivacyPage() {
                   <p className="bp-p">
                     All alarms, history, timers, settings and custom sounds are stored locally on your device via
                     AsyncStorage. Core alarm functionality works offline. Network requests happen only for optional
-                    features: weather lookups (coordinates or city name sent to OpenWeatherMap when weather is loaded)
-                    and opt-in crash/usage diagnostics when you enable them in Settings.
+                    features: weather lookups (coordinates or searched city sent directly to Open-Meteo when you
+                    load live weather &amp; AQI — never stored by Mornix on any server) and strictly opt-in crash/usage
+                    diagnostics when you enable them in Settings.
                   </p>
                   <div className="bp-two-col" style={{ marginBottom: 0 }}>
                     <div className="bp-stat-card">
@@ -1222,9 +1244,15 @@ export default function PrivacyPage() {
                     ))}
                   </div>
 
+                  <div className="bp-callout">
+                    <strong style={{ color: '#6ee7b7' }}>Microphone explicitly blocked:</strong>{' '}
+                    <code>android.permission.RECORD_AUDIO</code> is blocked in Mornix&apos;s Android build
+                    configuration. Mornix never records audio or listens while you sleep.
+                  </div>
+
                   <p className="bp-p" style={{ fontSize: 14, color: '#94a3b8' }}>
-                    You can revoke any permission at any time in your device settings. Core alarm functionality will
-                    still work with system notifications.
+                    You can revoke any optional permission at any time in your device settings. Core alarm
+                    functionality continues to operate with system notifications.
                   </p>
                 </section>
               )}
@@ -1237,9 +1265,13 @@ export default function PrivacyPage() {
                     <h2 className="bp-h2">Third-Party Services</h2>
                   </div>
                   <p className="bp-p">
-                    The app does not include advertising or third-party tracking SDKs. If you opt in to optional
-                    diagnostics, Sentry may process crash reports under its privacy policy. Weather data, when you
-                    choose to load it, is fetched from OpenWeatherMap. No data is shared with any other third party.
+                    The app contains <strong style={{ color: '#f8fafc' }}>zero ads</strong>, zero ad networks, and zero
+                    third-party tracking SDKs. Keyless live weather, UV, and air quality (PM2.5/PM10), when you choose to
+                    load them, are fetched directly from <strong style={{ color: '#f8fafc' }}>Open-Meteo</strong> without
+                    an API key (custom builds may optionally configure OpenWeatherMap instead). Only if you explicitly
+                    enable <strong style={{ color: '#f8fafc' }}>Share Anonymous Diagnostics</strong> in Settings — and a
+                    transport is configured — crash reports may be processed by Sentry or the configured endpoint. No
+                    personal data is sold, rented, or shared with advertisers or data brokers.
                   </p>
                 </section>
               )}

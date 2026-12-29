@@ -9,7 +9,9 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { isLightSurface, withAlpha } from './LiquidGlass';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -134,8 +136,17 @@ export function ToastContainer({ theme }) {
   if (!currentToast) return null;
 
   const { icon, color } = TOAST_TYPES[currentToast.type] || TOAST_TYPES.info;
-  const surfaceBg = theme?.cardElevated || theme?.card || '#151924';
-  const textColor = theme?.text || '#FFFFFF';
+  const isLight =
+    typeof theme?.isDark === 'boolean'
+      ? !theme.isDark
+      : isLightSurface(theme?.cardElevated || theme?.card || '#151924');
+  const surfaceBg = isLight
+    ? 'rgba(255,255,255,0.88)'
+    : withAlpha(theme?.cardElevated || theme?.card || '#151924', 0.88, 'rgba(21,25,36,0.88)');
+  const borderCol = isLight
+    ? withAlpha(color, 0.34, 'rgba(255,255,255,0.88)')
+    : withAlpha(color, 0.42);
+  const textColor = theme?.text || (isLight ? '#0F172A' : '#FFFFFF');
 
   return (
     <Animated.View
@@ -157,17 +168,51 @@ export function ToastContainer({ theme }) {
           styles.toast,
           {
             backgroundColor: surfaceBg,
-            borderColor: `${color}66`,
-            shadowColor: color,
-            shadowOpacity: 0.28,
+            borderColor: borderCol,
+            shadowColor: isLight ? '#0F172A' : color,
+            shadowOpacity: isLight ? 0.14 : 0.32,
           },
         ]}
       >
+        {/* Liquid Glass body sheen */}
+        <LinearGradient
+          pointerEvents="none"
+          colors={
+            isLight
+              ? ['rgba(255,255,255,0.78)', 'rgba(244,248,255,0.22)', withAlpha(color, 0.05)]
+              : ['rgba(232,242,255,0.16)', 'rgba(156,184,240,0.03)', withAlpha(color, 0.08)]
+          }
+          start={{ x: 0.06, y: 0 }}
+          end={{ x: 0.94, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
+        />
         <View
           pointerEvents="none"
-          style={[styles.topGlow, { backgroundColor: `${color}88` }]}
+          style={[
+            styles.innerBevel,
+            { borderColor: isLight ? 'rgba(255,255,255,0.78)' : 'rgba(255,255,255,0.12)' },
+          ]}
         />
-        <View style={[styles.iconBadge, { backgroundColor: `${color}22` }]}>
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            'transparent',
+            isLight ? 'rgba(255,255,255,0.96)' : withAlpha(color, 0.72),
+            'transparent',
+          ]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.topGlow}
+        />
+        <View
+          style={[
+            styles.iconBadge,
+            {
+              backgroundColor: withAlpha(color, isLight ? 0.14 : 0.2),
+              borderColor: withAlpha(color, isLight ? 0.28 : 0.36),
+            },
+          ]}
+        >
           <Ionicons name={icon} size={18} color={color} />
         </View>
         <Text style={[styles.toastMessage, { color: textColor }]} numberOfLines={3}>
@@ -238,26 +283,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
     overflow: 'hidden',
     position: 'relative',
     shadowColor: '#000',
-    shadowOpacity: 0.24,
-    shadowRadius: 16,
+    shadowOpacity: 0.28,
+    shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 10,
+  },
+  innerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   topGlow: {
     position: 'absolute',
     top: 0,
     left: 20,
     right: 20,
-    height: 1.5,
-    borderRadius: 1,
-    opacity: 0.75,
+    height: 1.2,
   },
   actionBtn: {
     paddingHorizontal: 12,
@@ -274,7 +322,8 @@ const styles = StyleSheet.create({
   iconBadge: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

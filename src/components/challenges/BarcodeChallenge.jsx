@@ -546,11 +546,17 @@ export default function BarcodeChallenge({ onComplete, theme, onTick }) {
                 {/* How to Use */}
                 <View style={styles.modalSection}>
                   <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>HOW TO USE</Text>
-                  <Text style={[styles.modalText, { color: theme.textSecondary }]}>
-                    1. Pick a product you use every morning (toothpaste, face wash, vitamins).{'\n'}
-                    2. Enter its barcode number above and keep it in your bathroom or kitchen.{'\n'}
-                    3. When your alarm rings, scan that product to dismiss.
-                  </Text>
+                  <View style={{ gap: 4 }}>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      1. Pick a product you use every morning (toothpaste, face wash, vitamins).
+                    </Text>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      2. Enter its barcode number above and keep it in your bathroom or kitchen.
+                    </Text>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      3. When your alarm rings, scan that product to dismiss.
+                    </Text>
+                  </View>
                 </View>
               </ScrollView>
             </Pressable>

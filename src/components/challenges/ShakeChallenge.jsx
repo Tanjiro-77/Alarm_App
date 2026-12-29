@@ -211,6 +211,20 @@ export default function ShakeChallenge({
             { backgroundColor: `${SHAKE_ACCENT}24`, borderColor: `${SHAKE_ACCENT}55` },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.20)', 'transparent']}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.46)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.pillSpecularTop}
+          />
           <Ionicons name="flame" size={13} color={SHAKE_ACCENT} />
           <Text style={[styles.missionBadgeText, { color: SHAKE_ACCENT }]}>
             SHAKE · {String(difficulty).toUpperCase()}
@@ -247,6 +261,15 @@ export default function ShakeChallenge({
         <Animated.View
           style={[styles.progressRing, { transform: [{ translateX: shakeAnim }] }]}
         >
+          <View pointerEvents="none" style={styles.ringGlassDisc}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'transparent']}
+              start={{ x: 0.15, y: 0 }}
+              end={{ x: 0.85, y: 1 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+            />
+          </View>
           <Svg width={RING_SIZE} height={RING_SIZE}>
             <Defs>
               <SvgGradient id="shakeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -294,10 +317,17 @@ export default function ShakeChallenge({
                   styles.phoneBadge,
                   {
                     backgroundColor: isShaking ? 'rgba(239,68,68,0.22)' : 'rgba(245,158,11,0.18)',
-                    borderColor: isShaking ? '#EF4444' : `${SHAKE_ACCENT}66`,
+                    borderColor: isShaking ? '#EF4444' : `${SHAKE_ACCENT}72`,
                   },
                 ]}
               >
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255,255,255,0.24)', 'transparent']}
+                  start={{ x: 0.1, y: 0 }}
+                  end={{ x: 0.9, y: 1 }}
+                  style={[StyleSheet.absoluteFill, { borderRadius: 15 }]}
+                />
                 <Ionicons
                   name={isShaking ? 'flash' : 'phone-portrait'}
                   size={22}
@@ -319,9 +349,31 @@ export default function ShakeChallenge({
       <View
         style={[
           styles.meterCard,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
+          { backgroundColor: 'rgba(18,24,40,0.72)', borderColor: 'rgba(245,158,11,0.34)' },
         ]}
       >
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'transparent']}
+          start={{ x: 0.08, y: 0 }}
+          end={{ x: 0.92, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(245,158,11,0.16)', 'transparent', 'rgba(239,68,68,0.10)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
+        />
+        <View pointerEvents="none" style={styles.cardInnerBevel} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.cardSpecularTop}
+        />
         <View style={styles.meterBars}>
           {Array.from({ length: ENERGY_BARS }).map((_, idx) => {
             const lit = idx < litBars;
@@ -340,8 +392,8 @@ export default function ShakeChallenge({
                   styles.meterBar,
                   {
                     height: 10 + (idx % 3 === 0 ? 10 : idx % 2 === 0 ? 6 : 3),
-                    backgroundColor: lit ? barColor : 'rgba(148,163,184,0.18)',
-                    opacity: lit ? 1 : 0.7,
+                    backgroundColor: lit ? barColor : 'rgba(255,255,255,0.12)',
+                    opacity: lit ? 1 : 0.72,
                   },
                 ]}
               />
@@ -370,6 +422,20 @@ export default function ShakeChallenge({
             end={{ x: 1, y: 0 }}
             style={styles.manualBtnGrad}
           >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.28)', 'transparent']}
+              start={{ x: 0.15, y: 0 }}
+              end={{ x: 0.85, y: 0.85 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', 'rgba(255,255,255,0.64)', 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.btnSpecularTop}
+            />
             <Ionicons name="hand-left" size={18} color="#FFFFFF" />
             <Text style={styles.manualBtnText}>Tap to Simulate Shake</Text>
           </LinearGradient>
@@ -419,10 +485,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  pillSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 14,
+    right: 14,
+    height: 1,
+  },
+  ringGlassDisc: {
+    position: 'absolute',
+    width: RING_SIZE - 34,
+    height: RING_SIZE - 34,
+    borderRadius: (RING_SIZE - 34) / 2,
+    backgroundColor: 'rgba(18,24,40,0.60)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    overflow: 'hidden',
+  },
+  cardInnerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+  cardSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1.2,
+  },
+  btnSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 22,
+    right: 22,
+    height: 1.2,
   },
   missionBadgeText: {
     fontFamily: 'Ubuntu_700Bold',
@@ -465,6 +570,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
+    overflow: 'hidden',
+    position: 'relative',
   },
   progressNumber: {
     fontFamily: 'Ubuntu_700Bold',
@@ -484,6 +591,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     alignItems: 'center',
     gap: 12,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
   },
   meterBars: {
     flexDirection: 'row',
@@ -503,6 +617,8 @@ const styles = StyleSheet.create({
   },
   manualBtnWrap: {
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
     overflow: 'hidden',
   },
   manualBtnGrad: {
@@ -511,6 +627,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    position: 'relative',
   },
   manualBtnText: {
     fontFamily: 'Ubuntu_700Bold',

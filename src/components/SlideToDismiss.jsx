@@ -119,6 +119,30 @@ export default function SlideToDismiss({
         if (w > 0 && w !== trackWidth) setTrackWidth(w);
       }}
     >
+      {/* Liquid Glass body sheen & top specular hairline */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+      />
+      <View pointerEvents="none" style={styles.innerBevel} />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.specularTop}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', 'rgba(255,255,255,0.18)', 'transparent']}
+        start={{ x: 0.05, y: 0.5 }}
+        end={{ x: 0.95, y: 0.5 }}
+        style={styles.specularBottom}
+      />
+
       {/* Liquid glowing wake trail following the thumb */}
       {trackWidth > 0 && (
         <Animated.View
@@ -169,11 +193,18 @@ export default function SlideToDismiss({
         ]}
       >
         <LinearGradient
-          colors={['#FFFFFF', '#F1F5F9']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+          colors={['#FFFFFF', '#EEF3FA']}
+          start={{ x: 0.1, y: 0 }}
+          end={{ x: 0.9, y: 1 }}
           style={styles.thumbFill}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', 'rgba(255,255,255,0.95)', 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.thumbTopRim}
+          />
           <Ionicons name="arrow-forward" size={22} color="#090B10" />
         </LinearGradient>
       </Animated.View>
@@ -186,13 +217,38 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 62,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.09)',
+    backgroundColor: 'rgba(255, 255, 255, 0.10)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    borderColor: 'rgba(255, 255, 255, 0.24)',
     justifyContent: 'center',
     padding: TRACK_PADDING,
     overflow: 'hidden',
     position: 'relative',
+    shadowColor: '#000',
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  innerBevel: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  specularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 26,
+    right: 26,
+    height: 1.2,
+  },
+  specularBottom: {
+    position: 'absolute',
+    bottom: 0,
+    left: 32,
+    right: 32,
+    height: StyleSheet.hairlineWidth,
   },
   trailWrap: {
     position: 'absolute',
@@ -241,5 +297,13 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  thumbTopRim: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 1.5,
   },
 });

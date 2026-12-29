@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
+import { useTranslation } from '../../hooks/useTranslation';
 import { formatStopwatch } from '../../utils/time';
 
 const LapRow = React.memo(function LapRow({
@@ -15,15 +16,23 @@ const LapRow = React.memo(function LapRow({
   isSlowest,
   isLast,
   theme,
+  t,
 }) {
   const splitFmt = formatStopwatch(lap.splitMs);
   const totalFmt = formatStopwatch(lap.totalMs);
+  const isDark = theme.isDark !== false;
   const rowColor = isFastest ? theme.success : isSlowest ? theme.danger : theme.text;
+  const rowTint = isFastest
+    ? `${theme.success}${isDark ? '12' : '0D'}`
+    : isSlowest
+    ? `${theme.danger}${isDark ? '12' : '0D'}`
+    : 'transparent';
 
   return (
     <View
       style={[
         styles.lapRow,
+        { backgroundColor: rowTint },
         !isLast && {
           borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: theme.cardBorder,
@@ -35,7 +44,7 @@ const LapRow = React.memo(function LapRow({
           <View style={[styles.legendDot, { backgroundColor: rowColor }]} />
         )}
         <Text style={[styles.lapNumText, { color: rowColor }]}>
-          Lap {lap.id}
+          {t('stopwatch.lap')} {lap.id}
         </Text>
       </View>
       <Text style={[styles.lapTime, { color: rowColor }]}>{splitFmt.full}</Text>
@@ -49,42 +58,49 @@ const SplitSummaryBento = React.memo(function SplitSummaryBento({
   avgSplitMs,
   slowSplitMs,
   theme,
+  t,
 }) {
+  const isDark = theme.isDark !== false;
+  const specularSoft = isDark ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.92)';
+  const cards = [
+    { id: 'fastest', label: t('stopwatch.fastest').toUpperCase(), val: bestSplitMs, color: theme.success },
+    { id: 'average', label: t('stopwatch.average').toUpperCase(), val: avgSplitMs, color: theme.accent },
+    { id: 'slowest', label: t('stopwatch.slowest').toUpperCase(), val: slowSplitMs, color: theme.danger },
+  ];
+
   return (
     <View style={styles.splitBentoRow}>
-      <View
-        style={[
-          styles.splitBentoCard,
-          { backgroundColor: theme.card, borderColor: `${theme.success}40` },
-        ]}
-      >
-        <Text style={[styles.splitBentoLabel, { color: theme.success }]}>FASTEST</Text>
-        <Text style={[styles.splitBentoVal, { color: theme.text }]}>
-          {formatStopwatch(bestSplitMs).full}
-        </Text>
-      </View>
-      <View
-        style={[
-          styles.splitBentoCard,
-          { backgroundColor: theme.card, borderColor: `${theme.accent}40` },
-        ]}
-      >
-        <Text style={[styles.splitBentoLabel, { color: theme.accent }]}>AVERAGE</Text>
-        <Text style={[styles.splitBentoVal, { color: theme.text }]}>
-          {formatStopwatch(avgSplitMs).full}
-        </Text>
-      </View>
-      <View
-        style={[
-          styles.splitBentoCard,
-          { backgroundColor: theme.card, borderColor: `${theme.danger}40` },
-        ]}
-      >
-        <Text style={[styles.splitBentoLabel, { color: theme.danger }]}>SLOWEST</Text>
-        <Text style={[styles.splitBentoVal, { color: theme.text }]}>
-          {formatStopwatch(slowSplitMs).full}
-        </Text>
-      </View>
+      {cards.map((c) => (
+        <View
+          key={c.id}
+          style={[
+            styles.splitBentoCard,
+            {
+              backgroundColor: theme.card,
+              borderColor: `${c.color}4A`,
+            },
+          ]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${c.color}${isDark ? '1C' : '12'}`, 'transparent']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 0.85 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', specularSoft, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.bentoTopSpecular}
+          />
+          <Text style={[styles.splitBentoLabel, { color: c.color }]}>{c.label}</Text>
+          <Text style={[styles.splitBentoVal, { color: theme.text }]}>
+            {formatStopwatch(c.val).full}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 });
@@ -95,6 +111,7 @@ const StaticDialFace = React.memo(function StaticDialFace({
   cy,
   radius,
   borderColor,
+  innerRingColor,
   majorColor,
   minorColor,
 }) {
@@ -104,7 +121,7 @@ const StaticDialFace = React.memo(function StaticDialFace({
         const deg = i * 6;
         const isMajor = deg % 30 === 0;
         const rad = ((deg - 90) * Math.PI) / 180;
-        const inner = radius - (isMajor ? 10 : 5);
+        const inner = radius - (isMajor ? 11 : 5);
         const outer = radius - 2;
         return {
           deg,
@@ -120,7 +137,15 @@ const StaticDialFace = React.memo(function StaticDialFace({
 
   return (
     <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-      <Circle cx={cx} cy={cy} r={radius} stroke={borderColor} strokeWidth={1} fill="none" />
+      <Circle cx={cx} cy={cy} r={radius} stroke={borderColor} strokeWidth={1.25} fill="none" />
+      <Circle
+        cx={cx}
+        cy={cy}
+        r={radius - 16}
+        stroke={innerRingColor}
+        strokeWidth={1}
+        fill="none"
+      />
       {ticks.map((t) => (
         <Line
           key={t.deg}
@@ -129,8 +154,9 @@ const StaticDialFace = React.memo(function StaticDialFace({
           x2={t.x2}
           y2={t.y2}
           stroke={t.isMajor ? majorColor : minorColor}
-          strokeOpacity={t.isMajor ? 0.65 : 0.3}
-          strokeWidth={t.isMajor ? 1.5 : 1}
+          strokeOpacity={t.isMajor ? 0.72 : 0.32}
+          strokeWidth={t.isMajor ? 1.8 : 1}
+          strokeLinecap="round"
         />
       ))}
     </Svg>
@@ -143,6 +169,7 @@ export default function StopwatchTabScreen() {
   const ui = useCompactMetrics();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const { theme, haptic } = useAlarmStore();
+  const { t } = useTranslation();
 
   const [running, setRunning] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -150,6 +177,16 @@ export default function StopwatchTabScreen() {
 
   const startEpochRef = useRef(0);
   const baseElapsedRef = useRef(0);
+
+  const isDark = theme.isDark !== false;
+  const specularPeak = isDark ? 'rgba(255,255,255,0.46)' : 'rgba(255,255,255,0.98)';
+  const specularSoft = isDark ? 'rgba(255,255,255,0.30)' : 'rgba(255,255,255,0.90)';
+  const innerRefraction = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.88)';
+  const glassSheenTop = isDark ? 'rgba(255,255,255,0.085)' : 'rgba(255,255,255,0.86)';
+  const glassSheenMid = isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.28)';
+  const glassPillBg = isDark ? 'rgba(255,255,255,0.065)' : 'rgba(255,255,255,0.78)';
+  const glassBorder = theme.rim || theme.cardBorder;
+  const primaryGlowEnd = theme.accentGradEnd || theme.accent;
 
   useEffect(() => {
     if (!running) return;
@@ -261,19 +298,35 @@ export default function StopwatchTabScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      {/* Lightweight atmospheric glass wash */}
       <LinearGradient
         pointerEvents="none"
-        colors={[`${theme.accent}1C`, 'transparent']}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 220 }}
+        colors={[
+          `${theme.accent}${isDark ? '24' : '14'}`,
+          `${primaryGlowEnd}${isDark ? '0E' : '08'}`,
+          'transparent',
+        ]}
+        start={{ x: 0.85, y: 0 }}
+        end={{ x: 0.15, y: 1 }}
+        style={styles.ambientTop}
       />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.ambientOrb,
+          {
+            backgroundColor: theme.accent,
+            opacity: isDark ? 0.09 : 0.06,
+          },
+        ]}
+      />
+
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
             paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: dockHeight + 28,
+            paddingBottom: 28,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -284,7 +337,7 @@ export default function StopwatchTabScreen() {
       >
         {/* Header */}
         <View style={styles.headerRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={styles.headerLeft}>
             <Pressable
               onPress={() => {
                 haptic('light');
@@ -293,173 +346,244 @@ export default function StopwatchTabScreen() {
               }}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={t('common.back')}
               style={({ pressed }) => [
+                styles.backGlassBtn,
                 {
-                  width: 36,
-                  height: 36,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: theme.cardBorder,
-                  backgroundColor: theme.card,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: pressed ? 0.55 : 1,
+                  borderColor: glassBorder,
+                  backgroundColor: glassPillBg,
+                  opacity: pressed ? 0.6 : 1,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={[glassSheenTop, 'transparent']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
               <Ionicons name="chevron-back" size={19} color={theme.text} />
             </Pressable>
             <View>
-              <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>Chronograph</Text>
-              <Text style={[styles.headerSub, { color: running ? theme.accent : theme.textMuted }]}>
-                {statusText}
+              <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>
+                {t('stopwatch.title')}
               </Text>
+              <View style={styles.statusInline}>
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: running ? theme.accent : elapsedMs > 0 ? theme.warning : theme.textMuted },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.headerSub,
+                    { color: running ? theme.accent : theme.textMuted },
+                  ]}
+                >
+                  {statusText}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
 
-        {/* Dial + Digital Readout Hero Card */}
+        {/* Liquid Glass Dial + Readout Hero Card */}
         <View
           style={[
             styles.dialSection,
             {
               backgroundColor: theme.card,
-              borderColor: running ? `${theme.accent}44` : theme.cardBorder,
-              borderWidth: 1,
-              borderRadius: 26,
-              paddingVertical: 24,
-              paddingHorizontal: 18,
-              overflow: 'hidden',
-              position: 'relative',
+              borderColor: running ? `${theme.accent}56` : glassBorder,
+              shadowColor: running ? theme.accent : '#000000',
+              shadowOpacity: isDark ? (running ? 0.24 : 0.3) : 0.09,
+              shadowRadius: running ? 24 : 18,
+              shadowOffset: { width: 0, height: 12 },
+              elevation: 8,
             },
           ]}
         >
           <LinearGradient
             pointerEvents="none"
-            colors={[`${theme.accent}24`, `${theme.accentGradEnd || theme.secondary}0E`, 'transparent']}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 0.9 }}
+            colors={[
+              `${theme.accent}${isDark ? '24' : '10'}`,
+              `${primaryGlowEnd}${isDark ? '0E' : '06'}`,
+              'transparent',
+            ]}
+            start={{ x: 0.8, y: 0 }}
+            end={{ x: 0.2, y: 0.9 }}
             style={StyleSheet.absoluteFill}
           />
           <LinearGradient
             pointerEvents="none"
-            colors={['transparent', `${theme.text}36`, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={{ position: 'absolute', top: 0, left: 18, right: 18, height: 1 }}
+            colors={[glassSheenTop, glassSheenMid, 'transparent']}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 0.6 }}
+            style={StyleSheet.absoluteFill}
           />
           <View
             pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: -50,
-              right: -44,
-              width: 146,
-              height: 146,
-              borderRadius: 73,
-              backgroundColor: theme.accent,
-              opacity: 0.14,
-            }}
+            style={[styles.innerFrame28, { borderColor: innerRefraction }]}
           />
-          <View style={[styles.dialWrap, { width: liveDialSize, height: liveDialSize }]}>
-            <StaticDialFace
-              size={liveDialSize}
-              cx={liveCx}
-              cy={liveCy}
-              radius={liveRadius}
-              borderColor={theme.cardBorder}
-              majorColor={theme.textSecondary}
-              minorColor={theme.textMuted}
-            />
-            <Svg width={liveDialSize} height={liveDialSize}>
-              <G transform={`rotate(${secondAngle} ${liveCx} ${liveCy})`}>
-                <Line
-                  x1={liveCx}
-                  y1={liveCy + 14}
-                  x2={liveCx}
-                  y2={liveCy - liveRadius + 12}
-                  stroke={theme.accent}
-                  strokeOpacity={0.28}
-                  strokeWidth={6}
-                  strokeLinecap="round"
-                />
-                <Line
-                  x1={liveCx}
-                  y1={liveCy + 14}
-                  x2={liveCx}
-                  y2={liveCy - liveRadius + 12}
-                  stroke={theme.accent}
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                />
-                <Circle
-                  cx={liveCx}
-                  cy={liveCy - liveRadius + 12}
-                  r={4.5}
-                  fill="#FFFFFF"
-                  stroke={theme.accent}
-                  strokeWidth={2}
-                />
-              </G>
-              <Circle cx={liveCx} cy={liveCy} r={6} fill={theme.accent} />
-              <Circle cx={liveCx} cy={liveCy} r={2.5} fill="#FFFFFF" />
-            </Svg>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', specularPeak, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.topSpecular}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.heroGlowOrb,
+              {
+                backgroundColor: theme.accent,
+                opacity: isDark ? (running ? 0.18 : 0.11) : 0.07,
+              },
+            ]}
+          />
+
+          {/* Glass Bezel Dial */}
+          <View
+            style={[
+              styles.dialOuterBezel,
+              {
+                width: liveDialSize + 16,
+                height: liveDialSize + 16,
+                borderRadius: (liveDialSize + 16) / 2,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.65)',
+                borderColor: running ? `${theme.accent}42` : glassBorder,
+              },
+            ]}
+          >
+            <View style={[styles.dialWrap, { width: liveDialSize, height: liveDialSize }]}>
+              <StaticDialFace
+                size={liveDialSize}
+                cx={liveCx}
+                cy={liveCy}
+                radius={liveRadius}
+                borderColor={isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)'}
+                innerRingColor={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)'}
+                majorColor={theme.textSecondary}
+                minorColor={theme.textMuted}
+              />
+              <Svg width={liveDialSize} height={liveDialSize}>
+                <G transform={`rotate(${secondAngle} ${liveCx} ${liveCy})`}>
+                  <Line
+                    x1={liveCx}
+                    y1={liveCy + 14}
+                    x2={liveCx}
+                    y2={liveCy - liveRadius + 12}
+                    stroke={theme.accent}
+                    strokeOpacity={0.28}
+                    strokeWidth={6}
+                    strokeLinecap="round"
+                  />
+                  <Line
+                    x1={liveCx}
+                    y1={liveCy + 14}
+                    x2={liveCx}
+                    y2={liveCy - liveRadius + 12}
+                    stroke={theme.accent}
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                  />
+                  <Circle
+                    cx={liveCx}
+                    cy={liveCy - liveRadius + 12}
+                    r={4.5}
+                    fill="#FFFFFF"
+                    stroke={theme.accent}
+                    strokeWidth={2}
+                  />
+                </G>
+                <Circle cx={liveCx} cy={liveCy} r={6} fill={theme.accent} />
+                <Circle cx={liveCx} cy={liveCy} r={2.5} fill="#FFFFFF" />
+              </Svg>
+            </View>
           </View>
 
+          {/* Digital Tabular Readout */}
           <View style={styles.digitsRow}>
             <Text style={[styles.mainDigits, { color: theme.text, fontSize: ui.stopwatchDigits }]}>
               {formatted.main}
             </Text>
-            <Text style={[styles.centis, { color: theme.accent }]}>
-              .{formatted.centis}
-            </Text>
+            <View
+              style={[
+                styles.centisPill,
+                {
+                  backgroundColor: `${theme.accent}${isDark ? '1C' : '12'}`,
+                  borderColor: `${theme.accent}42`,
+                },
+              ]}
+            >
+              <Text style={[styles.centis, { color: theme.accent }]}>
+                .{formatted.centis}
+              </Text>
+            </View>
           </View>
 
-          {/* Controls */}
+          {/* Liquid Glass Pill Controls */}
           <View style={styles.controlsRow}>
             <Pressable
               onPress={running ? recordLap : reset}
               disabled={secondaryDisabled}
               accessibilityRole="button"
-              accessibilityLabel={running ? 'Record lap' : 'Reset stopwatch'}
+              accessibilityLabel={running ? t('stopwatch.lap') : t('stopwatch.reset')}
               style={({ pressed }) => [
                 styles.secondaryBtn,
                 {
-                  backgroundColor: theme.card,
-                  borderColor: theme.cardBorder,
-                  opacity: secondaryDisabled ? 0.4 : pressed ? 0.6 : 1,
+                  backgroundColor: glassPillBg,
+                  borderColor: glassBorder,
+                  opacity: secondaryDisabled ? 0.38 : pressed ? 0.65 : 1,
+                  transform: [{ scale: pressed && !secondaryDisabled ? 0.96 : 1 }],
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={[glassSheenTop, 'transparent']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 0.6 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', specularSoft, 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.pillTopSpecular}
+              />
               <Ionicons
                 name={running ? 'flag-outline' : 'refresh'}
                 size={17}
-                color={theme.textSecondary}
+                color={theme.text}
               />
-              <Text style={[styles.secondaryBtnText, { color: theme.textSecondary }]}>
-                {running ? 'Lap' : 'Reset'}
+              <Text style={[styles.secondaryBtnText, { color: theme.text }]}>
+                {running ? t('stopwatch.lap') : t('stopwatch.reset')}
               </Text>
             </Pressable>
 
             <Pressable
               onPress={toggle}
               accessibilityRole="button"
-              accessibilityLabel={running ? 'Pause stopwatch' : 'Start stopwatch'}
+              accessibilityLabel={
+                running
+                  ? t('stopwatch.pause')
+                  : elapsedMs > 0
+                  ? t('stopwatch.resume')
+                  : t('stopwatch.start')
+              }
               style={({ pressed }) => [
                 styles.primaryBtn,
                 {
-                  overflow: 'hidden',
-                  borderWidth: 1,
-                  borderColor: 'rgba(255,255,255,0.22)',
                   backgroundColor: running ? theme.danger : theme.accent,
+                  borderColor: 'rgba(255,255,255,0.28)',
                   shadowColor: running ? theme.danger : theme.accent,
-                  shadowOpacity: 0.52,
-                  shadowRadius: 16,
-                  shadowOffset: { width: 0, height: 7 },
-                  elevation: 8,
                   transform: [{ scale: pressed ? 0.96 : 1 }],
-                  opacity: pressed ? 0.9 : 1,
+                  opacity: pressed ? 0.92 : 1,
                 },
               ]}
             >
@@ -467,15 +591,33 @@ export default function StopwatchTabScreen() {
                 colors={
                   running
                     ? [theme.danger, '#D94F64']
-                    : [theme.accent, theme.accentGradEnd || theme.accent]
+                    : [theme.accent, primaryGlowEnd]
                 }
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['rgba(255,255,255,0.34)', 'transparent']}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 0.55 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', 'rgba(255,255,255,0.6)', 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.pillTopSpecular}
+              />
               <Ionicons name={running ? 'pause' : 'play'} size={18} color="#FFFFFF" />
               <Text style={styles.primaryBtnText}>
-                {running ? 'Pause' : elapsedMs > 0 ? 'Resume' : 'Start'}
+                {running
+                  ? t('stopwatch.pause')
+                  : elapsedMs > 0
+                  ? t('stopwatch.resume')
+                  : t('stopwatch.start')}
               </Text>
             </Pressable>
           </View>
@@ -488,25 +630,30 @@ export default function StopwatchTabScreen() {
             avgSplitMs={avgSplitMs}
             slowSplitMs={slowSplitMs}
             theme={theme}
+            t={t}
           />
         )}
 
-        {/* Laps List */}
+        {/* Frosted Laps Table */}
         {(laps.length > 0 || elapsedMs > 0) && (
           <View style={styles.lapsSection}>
             <View style={styles.lapsHeaderRow}>
               <Text style={[styles.lapsLabel, { color: theme.textMuted }]}>
-                LAPS ({laps.length})
+                {`${t('stopwatch.laps').toUpperCase()} (${laps.length})`}
               </Text>
               {laps.length >= 2 && (
                 <View style={styles.lapLegend}>
                   <View style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: theme.success }]} />
-                    <Text style={[styles.legendText, { color: theme.textMuted }]}>Best</Text>
+                    <Text style={[styles.legendText, { color: theme.textMuted }]}>
+                      {t('stopwatch.fastest')}
+                    </Text>
                   </View>
                   <View style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: theme.danger }]} />
-                    <Text style={[styles.legendText, { color: theme.textMuted }]}>Slowest</Text>
+                    <Text style={[styles.legendText, { color: theme.textMuted }]}>
+                      {t('stopwatch.slowest')}
+                    </Text>
                   </View>
                 </View>
               )}
@@ -517,16 +664,37 @@ export default function StopwatchTabScreen() {
                 styles.lapsCard,
                 {
                   backgroundColor: theme.card,
-                  borderColor: theme.cardBorder,
-                  borderWidth: 1,
-                  borderRadius: 22,
+                  borderColor: glassBorder,
+                  shadowColor: '#000000',
+                  shadowOpacity: isDark ? 0.25 : 0.06,
+                  shadowRadius: 16,
+                  shadowOffset: { width: 0, height: 8 },
+                  elevation: 5,
                 },
               ]}
             >
+              <LinearGradient
+                pointerEvents="none"
+                colors={['transparent', specularSoft, 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.cardTopSpecular}
+              />
+
               {/* Column Header */}
-              <View style={[styles.lapColHeader, { borderBottomColor: theme.cardBorder }]}>
+              <View
+                style={[
+                  styles.lapColHeader,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(255,255,255,0.035)'
+                      : 'rgba(15,23,42,0.03)',
+                    borderBottomColor: theme.cardBorder,
+                  },
+                ]}
+              >
                 <Text style={[styles.colHeaderText, styles.lapNum, { color: theme.textMuted }]}>
-                  LAP
+                  {t('stopwatch.lap').toUpperCase()}
                 </Text>
                 <Text style={[styles.colHeaderText, { color: theme.textMuted }]}>SPLIT</Text>
                 <Text style={[styles.colHeaderText, { color: theme.textMuted }]}>TOTAL</Text>
@@ -537,6 +705,9 @@ export default function StopwatchTabScreen() {
                 <View
                   style={[
                     styles.lapRow,
+                    {
+                      backgroundColor: `${theme.accent}${isDark ? '14' : '0D'}`,
+                    },
                     laps.length > 0 && {
                       borderBottomWidth: StyleSheet.hairlineWidth,
                       borderBottomColor: theme.cardBorder,
@@ -546,7 +717,7 @@ export default function StopwatchTabScreen() {
                   <View style={[styles.lapNumWrap, styles.lapNum]}>
                     <View style={[styles.liveDot, { backgroundColor: theme.accent }]} />
                     <Text style={[styles.lapNumText, { color: theme.accent }]}>
-                      Lap {laps.length + 1}
+                      {t('stopwatch.lap')} {laps.length + 1}
                     </Text>
                   </View>
                   <Text style={[styles.lapTime, { color: theme.accent }]}>
@@ -558,7 +729,7 @@ export default function StopwatchTabScreen() {
                 </View>
               )}
 
-              {/* Recorded Laps (memoized so 60fps ticking doesn't re-render rows) */}
+              {/* Recorded Laps (memoized so ticking doesn't re-render rows) */}
               {laps.map((lap, idx) => (
                 <LapRow
                   key={lap.id}
@@ -567,6 +738,7 @@ export default function StopwatchTabScreen() {
                   isSlowest={lap.id === slowestId}
                   isLast={idx === laps.length - 1}
                   theme={theme}
+                  t={t}
                 />
               ))}
             </View>
@@ -579,26 +751,122 @@ export default function StopwatchTabScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 18, gap: 20 },
+  ambientTop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 260,
+  },
+  ambientOrb: {
+    position: 'absolute',
+    top: -60,
+    left: -50,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+  },
+  content: { paddingHorizontal: 18, gap: 18 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  backGlassBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
   pageTitle: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 32,
     letterSpacing: -0.8,
   },
-  headerSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
+  statusInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginTop: 2,
-    opacity: 0.8,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  headerSub: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+    opacity: 0.88,
+    fontVariant: ['tabular-nums'],
   },
   dialSection: {
+    borderWidth: 1,
+    borderRadius: 28,
+    paddingVertical: 24,
+    paddingHorizontal: 18,
     alignItems: 'center',
-    paddingVertical: 6,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  innerFrame28: {
+    position: 'absolute',
+    top: 1,
+    left: 1,
+    right: 1,
+    bottom: 1,
+    borderRadius: 27,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  topSpecular: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1.2,
+  },
+  cardTopSpecular: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1,
+    zIndex: 2,
+  },
+  bentoTopSpecular: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 1,
+  },
+  pillTopSpecular: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: 1,
+  },
+  heroGlowOrb: {
+    position: 'absolute',
+    top: -54,
+    right: -46,
+    width: 164,
+    height: 164,
+    borderRadius: 82,
+  },
+  dialOuterBezel: {
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dialWrap: {
     alignItems: 'center',
@@ -606,7 +874,8 @@ const styles = StyleSheet.create({
   },
   digitsRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
+    gap: 8,
     marginTop: 22,
   },
   mainDigits: {
@@ -615,9 +884,15 @@ const styles = StyleSheet.create({
     letterSpacing: -1.4,
     fontVariant: ['tabular-nums'],
   },
+  centisPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
   centis: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 22,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 20,
     fontVariant: ['tabular-nums'],
   },
   controlsRow: {
@@ -630,11 +905,13 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
+    overflow: 'hidden',
+    position: 'relative',
   },
   secondaryBtnText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -644,15 +921,22 @@ const styles = StyleSheet.create({
     flex: 1.35,
     height: 48,
     borderRadius: 999,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
+    overflow: 'hidden',
+    shadowOpacity: 0.48,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 7 },
+    elevation: 8,
   },
   primaryBtnText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 15,
     color: '#FFFFFF',
+    letterSpacing: 0.1,
   },
   splitBentoRow: {
     flexDirection: 'row',
@@ -660,12 +944,14 @@ const styles = StyleSheet.create({
   },
   splitBentoCard: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 8,
     alignItems: 'center',
     gap: 3,
+    overflow: 'hidden',
+    position: 'relative',
   },
   splitBentoLabel: {
     fontFamily: 'Ubuntu_700Bold',
@@ -678,7 +964,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   lapsSection: {
-    gap: 8,
+    gap: 9,
   },
   lapsHeaderRow: {
     flexDirection: 'row',
@@ -689,8 +975,8 @@ const styles = StyleSheet.create({
   lapsLabel: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 11,
-    letterSpacing: 0.8,
-    opacity: 0.7,
+    letterSpacing: 0.9,
+    opacity: 0.72,
   },
   lapLegend: {
     flexDirection: 'row',
@@ -715,31 +1001,34 @@ const styles = StyleSheet.create({
   legendText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    opacity: 0.75,
+    opacity: 0.78,
   },
   lapsCard: {
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 16,
+    borderRadius: 24,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
   },
   lapColHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 10,
+    paddingHorizontal: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   colHeaderText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 10,
-    letterSpacing: 0.7,
-    opacity: 0.65,
+    letterSpacing: 0.8,
+    opacity: 0.72,
   },
   lapRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 13,
+    paddingHorizontal: 16,
   },
   lapNumWrap: {
     flexDirection: 'row',
@@ -747,11 +1036,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   lapNum: {
-    width: 72,
+    width: 74,
   },
   lapNumText: {
-    fontFamily: 'Ubuntu_400Regular',
+    fontFamily: 'Ubuntu_500Medium',
     fontSize: 13,
+    fontVariant: ['tabular-nums'],
   },
   lapTime: {
     fontFamily: 'Ubuntu_500Medium',
@@ -760,8 +1050,8 @@ const styles = StyleSheet.create({
   },
   lapTotal: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    opacity: 0.75,
+    fontSize: 12.5,
+    opacity: 0.78,
     fontVariant: ['tabular-nums'],
   },
 });

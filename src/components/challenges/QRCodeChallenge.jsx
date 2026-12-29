@@ -597,12 +597,17 @@ export default function QRCodeChallenge({ onComplete, theme, onTick }) {
                 {/* Instructions */}
                 <View style={styles.modalSection}>
                   <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>HOW TO USE</Text>
-                  <Text style={[styles.modalText, { color: theme.textSecondary }]}>
-                    1. Generate or enter a unique code above and save it.{'\n'}
-                    2. Print the QR code and place it where you start your morning (bathroom mirror,
-                    coffee maker, desk).{'\n'}
-                    3. When your alarm rings, scan that QR code to dismiss.
-                  </Text>
+                  <View style={{ gap: 4 }}>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      1. Generate or enter a unique code above and save it.
+                    </Text>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      2. Print the QR code and place it where you start your morning (bathroom mirror, coffee maker, desk).
+                    </Text>
+                    <Text style={[styles.modalText, { color: theme.textSecondary }]}>
+                      3. When your alarm rings, scan that QR code to dismiss.
+                    </Text>
+                  </View>
                 </View>
               </ScrollView>
             </Pressable>

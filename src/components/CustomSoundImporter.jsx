@@ -9,12 +9,14 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../services/audioEngine';
 import { getItem, setItem } from '../services/storage';
 import { showAlert } from './AppAlert';
+import { isLightSurface, withAlpha } from './LiquidGlass';
 
 const STORAGE_KEY = '@mornix_custom_sounds_v1';
 const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
@@ -35,6 +37,16 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
 
   const previewTimerRef = useRef(null);
   const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
+  const isLight =
+    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
+  const glassCardBg = isLight
+    ? 'rgba(255,255,255,0.74)'
+    : withAlpha(theme.card, 0.74, 'rgba(18,24,40,0.74)');
+  const glassSheetBg = isLight
+    ? 'rgba(255,255,255,0.94)'
+    : withAlpha(theme.bgSecondary || theme.card, 0.94, 'rgba(16,21,34,0.94)');
+  const glassBorder = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(182,204,255,0.20)';
+  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.44)';
 
   const stopPreview = useCallback(async () => {
     if (previewTimerRef.current) {
@@ -206,12 +218,30 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
           style={({ pressed }) => [
             styles.triggerBtn,
             {
-              backgroundColor: theme.card,
-              borderColor: theme.cardBorder,
-              opacity: pressed ? 0.65 : 1,
+              backgroundColor: glassCardBg,
+              borderColor: isLight ? 'rgba(255,255,255,0.88)' : withAlpha(theme.accent, 0.24),
+              opacity: pressed ? 0.72 : 1,
             },
           ]}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={
+              isLight
+                ? ['rgba(255,255,255,0.72)', 'rgba(244,248,255,0.16)']
+                : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.02)']
+            }
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 16 }]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', specularPeak, 'transparent']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.triggerSpecularTop}
+          />
           <Ionicons name="folder-open-outline" size={17} color={theme.accent} />
           <Text style={[styles.triggerBtnText, { color: theme.text }]}>
             {customSounds.length > 0
@@ -233,10 +263,33 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
             onPress={() => {}}
             style={[
               styles.modalSheet,
-              { backgroundColor: theme.bgSecondary, borderColor: theme.cardBorder },
+              { backgroundColor: glassSheetBg, borderColor: glassBorder },
             ]}
           >
-            <View style={[styles.dragHandle, { backgroundColor: theme.cardBorder }]} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={
+                isLight
+                  ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.2)', 'transparent']
+                  : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
+              }
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 0.45 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={['transparent', specularPeak, 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.sheetSpecularTop}
+            />
+            <View
+              style={[
+                styles.dragHandle,
+                { backgroundColor: isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.28)' },
+              ]}
+            />
 
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>Custom Sounds</Text>
@@ -261,28 +314,46 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
                   style={({ pressed }) => [
                     styles.importBtn,
                     {
-                      backgroundColor: theme.accent,
-                      opacity: importing ? 0.65 : pressed ? 0.85 : 1,
+                      shadowColor: theme.accent,
+                      opacity: importing ? 0.65 : pressed ? 0.88 : 1,
                     },
                   ]}
                 >
-                  {importing ? (
-                    <>
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                      <Text style={styles.importBtnText}>Importing...</Text>
-                    </>
-                  ) : (
-                    <>
-                      <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
-                      <Text style={styles.importBtnText}>Import Audio File</Text>
-                    </>
-                  )}
+                  <LinearGradient
+                    colors={[theme.accent, theme.accentGradEnd || theme.secondary || theme.accent]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.importBtnGrad}
+                  >
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={styles.btnSpecularTop}
+                    />
+                    {importing ? (
+                      <>
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                        <Text style={styles.importBtnText}>Importing...</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
+                        <Text style={styles.importBtnText}>Import Audio File</Text>
+                      </>
+                    )}
+                  </LinearGradient>
                 </Pressable>
 
-                <Text style={[styles.formatText, { color: theme.textMuted }]}>
-                  MP3, WAV, M4A, AAC, OGG, FLAC • Max 50 MB{'\n'}
-                  Plays when ringing in-app (background alerts use Morning Clock)
-                </Text>
+                <View style={styles.formatWrap}>
+                  <Text style={[styles.formatText, { color: theme.textMuted }]}>
+                    MP3, WAV, M4A, AAC, OGG, FLAC • Max 50 MB
+                  </Text>
+                  <Text style={[styles.formatText, { color: theme.textMuted }]}>
+                    Plays when ringing in-app (background alerts use Morning Clock)
+                  </Text>
+                </View>
               </View>
 
               {/* Custom Sounds List */}
@@ -300,7 +371,10 @@ export default function CustomSoundImporter({ onSoundImported, theme, haptic }) 
                   <View
                     style={[
                       styles.listCard,
-                      { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                      {
+                        backgroundColor: isLight ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.045)',
+                        borderColor: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.12)',
+                      },
                     ]}
                   >
                     {customSounds.map((sound, index) => {
@@ -435,8 +509,17 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  triggerSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 20,
+    right: 20,
+    height: 1.2,
   },
   triggerBtnText: {
     fontFamily: 'Ubuntu_500Medium',
@@ -444,15 +527,26 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(4,6,12,0.58)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     maxHeight: '84%',
     paddingTop: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  sheetSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 32,
+    right: 32,
+    height: 1.2,
   },
   dragHandle: {
     width: 36,
@@ -484,22 +578,41 @@ const styles = StyleSheet.create({
   },
   importBtn: {
     width: '100%',
+    borderRadius: 999,
+    overflow: 'hidden',
+    shadowOpacity: 0.34,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  importBtnGrad: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 13,
-    borderRadius: 999,
+    position: 'relative',
+  },
+  btnSpecularTop: {
+    position: 'absolute',
+    top: 0,
+    left: 24,
+    right: 24,
+    height: 1.2,
   },
   importBtnText: {
     fontFamily: 'Ubuntu_500Medium',
     fontSize: 14,
     color: '#FFFFFF',
   },
+  formatWrap: {
+    gap: 2,
+    alignItems: 'center',
+  },
   formatText: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
-    opacity: 0.7,
+    opacity: 0.72,
     textAlign: 'center',
   },
   listSection: {
