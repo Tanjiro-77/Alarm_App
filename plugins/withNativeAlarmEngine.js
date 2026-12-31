@@ -1077,11 +1077,19 @@ module.exports = function withNativeAlarmEngine(config) {
     let contents = mod.modResults.contents;
     if (contents.includes('mornix_alarm_prefs')) return mod;
 
-    if (!contents.includes('import android.view.KeyEvent')) {
+    const requiredImports = [
+      'import android.content.Context',
+      'import android.content.Intent',
+      'import android.os.Build',
+      'import android.view.KeyEvent',
+      'import android.view.WindowManager',
+      `import ${ALARM_PKG}.MornixAlarmService`,
+    ];
+    const missingImports = requiredImports.filter((imp) => !contents.includes(imp));
+    if (missingImports.length > 0) {
       contents = contents.replace(
         /package [^\r\n]+/,
-        (m) =>
-          `${m}\nimport android.content.Context\nimport android.content.Intent\nimport android.os.Build\nimport android.os.Bundle\nimport android.view.KeyEvent\nimport android.view.WindowManager\nimport ${ALARM_PKG}.MornixAlarmService`
+        (m) => `${m}\n${missingImports.join('\n')}`
       );
     }
 
