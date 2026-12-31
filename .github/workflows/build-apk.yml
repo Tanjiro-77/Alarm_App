@@ -95,7 +95,7 @@ jobs:
                 }
                 g = g.replace(/signingConfigs\s*\{/, signingBlock);
                 const replaced = g.replace(
-                  /(release\s*\{[\s\S]*?signingConfig\s*=?\s*)signingConfigs\.debug/,
+                  /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s*=?\s*)signingConfigs\.debug/,
                   "$1signingConfigs.release"
                 );
                 if (replaced === g) {
@@ -133,7 +133,12 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           if [ -n "$APKSIGNER" ]; then
             echo "=== APK SIGNING CERT ==="
-            "$APKSIGNER" verify --print-certs "$APK_DEST" | grep -E "Signer #1|SHA-1|SHA-256" || true
+            CERT_OUT=$("$APKSIGNER" verify --print-certs "$APK_DEST" | grep -E "Signer #1|SHA-1|SHA-256" || true)
+            echo "$CERT_OUT"
+            if echo "$CERT_OUT" | grep -qi "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"; then
+              echo "ERROR: APK is signed with the default DEBUG keystore instead of release keystore!"
+              exit 1
+            fi
           fi
 
       - name: Upload APK artifact
