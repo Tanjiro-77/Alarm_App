@@ -11,6 +11,8 @@
 **Website:** [mornix-swart.vercel.app](https://mornix-swart.vercel.app/) · **Privacy:** [mornix-swart.vercel.app/privacy](https://mornix-swart.vercel.app/privacy) · **Terms:** [mornix-swart.vercel.app/terms](https://mornix-swart.vercel.app/terms)  
 **Target Stores:** **Google Play Store** (`.aab`) & **PhonePe Indus Appstore** (`.apk`)
 
+<a href="https://indusapp.store/16i4761f"><img alt="Get it on PhonePe Appstore" src="https://docstore.indusappstore.com/public/external/developerdashboard-static/default_english.png" height="54" /></a>
+
 > Zero ads · Zero subscriptions · Zero sign-in required · `RECORD_AUDIO` explicitly blocked.
 
 ---

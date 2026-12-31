@@ -1,6 +1,8 @@
 import React from 'react'
 
-const INDUS_STORE_URL = (process.env.NEXT_PUBLIC_INDUS_STORE_URL || '').trim()
+const INDUS_STORE_URL = (
+  process.env.NEXT_PUBLIC_INDUS_STORE_URL || 'https://indusapp.store/16i4761f'
+).trim()
 const ANDROID_PLAY_URL = (process.env.NEXT_PUBLIC_ANDROID_PLAY_STORE_URL || '').trim()
 const GITHUB_URL = (process.env.NEXT_PUBLIC_GITHUB_URL || '').trim().replace(/\/$/, '')
 const SUPPORT_EMAIL = (
