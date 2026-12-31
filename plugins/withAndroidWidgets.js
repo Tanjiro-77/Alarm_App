@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { withAndroidManifest, withDangerousMod } = require('expo-config-plugins');
+const { withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
 
 const PACKAGE_NAME = 'com.mornix.app';
 const WIDGET_PKG = `${PACKAGE_NAME}.widget`;
