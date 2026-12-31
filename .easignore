@@ -1,0 +1,27 @@
+# Standard ignores (EAS uses .easignore instead of .gitignore when present)
+node_modules/
+.git/
+.expo/
+dist/
+web-build/
+coverage/
+*.log
+.env*
+!.env.example
+.DS_Store
+
+# Not needed for Android APK / AAB builds (cuts upload from ~203 MB to ~13 MB!)
+website/
+mornix-video/
+dist-screenshots/
+screenshots/
+sounds/
+store-assets/
+docs/
+scripts/
+.maestro/
+.github/
+design/
+showcase.jpg
+*.md
+*.txt
