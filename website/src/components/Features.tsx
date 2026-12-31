@@ -114,9 +114,9 @@ const BENTO_PILLARS = [
     id: 'sleep',
     span: 2,
     tag: 'Better Rest',
-    title: 'Sleep Cycles, Wind-Down Routines & 10 Offline Sleep Sounds',
-    desc: 'Plan bedtimes using 90-minute cycles (+15m latency), build a daily wind-down checklist, dim into pure-black Nightstand mode, and fall asleep to rain, brown noise, ocean waves, or fireplace completely offline.',
-    chips: ['90m Cycles', 'Nightstand Mode', '10 Offline Sounds', 'Brown Noise', 'Fireplace'],
+    title: 'Sleep Cycles, Sound Mixer & Guided Morning Routine',
+    desc: 'Plan bedtimes using 90-minute cycles, layer rain, brown noise, wind chimes & fireplace with the live Sound Mixer, auto-dim Nightstand mode with the light sensor, and run chained morning routine timers.',
+    chips: ['90m Cycles', '4-Track Mixer', 'Auto-Dim Clock', 'Morning Briefing', 'Routine Flow'],
     accent: '#4CC39B',
   },
   {
@@ -632,7 +632,7 @@ export default function Features() {
 
       <div className="bda-container">
         <header className="bft-head bda-reveal">
-          <span className="bda-overline">Core Pillars · v1.0.2</span>
+          <span className="bda-overline">Core Pillars · v1.1.0</span>
           <h2 id="features-heading" className="bft-title">
             Built like a <span className="bda-text-gradient">flagship instrument.</span>
           </h2>

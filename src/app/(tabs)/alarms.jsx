@@ -18,6 +18,8 @@ import { useAlarmStore, useClock, useMinuteClock } from '../../context/AlarmCont
 import { showToast } from '../../components/Toast';
 import { showAlert } from '../../components/AppAlert';
 import AlarmCard from '../../components/AlarmCard';
+import AlarmTimeline24h from '../../components/AlarmTimeline24h';
+import QuickToolsModal from '../../components/QuickToolsModal';
 import NightstandModal from '../../components/NightstandModal';
 import BreathingModal from '../../components/BreathingModal';
 import WakeTimelineCard from '../../components/WakeTimelineCard';
@@ -156,6 +158,7 @@ export default function AlarmsTabScreen() {
   const [activeProfile, setActiveProfile] = useState(null);
   const [listFilter, setListFilter] = useState('all');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [quickToolsOpen, setQuickToolsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const heroLastTapRef = useRef(0);
@@ -526,6 +529,18 @@ export default function AlarmsTabScreen() {
                 />
               )}
               <GlassIconButton
+                icon="sparkles-outline"
+                size={18}
+                diameter={40}
+                theme={theme}
+                color={theme.accent}
+                onPress={() => {
+                  haptic('light');
+                  setQuickToolsOpen(true);
+                }}
+                accessibilityLabel="Quick text alarm and exam countdown"
+              />
+              <GlassIconButton
                 icon="settings-outline"
                 size={19}
                 diameter={40}
@@ -876,26 +891,35 @@ export default function AlarmsTabScreen() {
             </LiquidGlass>
           </GlassStagger>
         ) : (
-          <View style={isMultiCol ? styles.alarmGrid : undefined}>
-            {visibleAlarms.map((alarm, idx) => (
-              <GlassStagger
-                key={alarm.id}
-                index={idx + 2}
-                style={isMultiCol ? styles.gridItem : undefined}
-              >
-                <AlarmCard
-                  alarm={alarm}
-                  now={now}
-                  use24Hour={settings.use24Hour}
-                  theme={theme}
-                  onToggle={handleCardToggle}
-                  onEdit={handleCardEdit}
-                  onMore={handleCardMore}
-                  onLongPress={handleCardLongPress}
-                />
-              </GlassStagger>
-            ))}
-          </View>
+          <>
+            <AlarmTimeline24h
+              alarms={visibleAlarms}
+              settings={settings}
+              now={now}
+              theme={theme}
+              onSelectAlarm={handleCardEdit}
+            />
+            <View style={isMultiCol ? styles.alarmGrid : undefined}>
+              {visibleAlarms.map((alarm, idx) => (
+                <GlassStagger
+                  key={alarm.id}
+                  index={idx + 2}
+                  style={isMultiCol ? styles.gridItem : undefined}
+                >
+                  <AlarmCard
+                    alarm={alarm}
+                    now={now}
+                    use24Hour={settings.use24Hour}
+                    theme={theme}
+                    onToggle={handleCardToggle}
+                    onEdit={handleCardEdit}
+                    onMore={handleCardMore}
+                    onLongPress={handleCardLongPress}
+                  />
+                </GlassStagger>
+              ))}
+            </View>
+          </>
         )}
         </GlassScreenEnter>
 
@@ -1109,6 +1133,15 @@ export default function AlarmsTabScreen() {
           haptic={haptic}
         />
       )}
+      <QuickToolsModal
+        visible={quickToolsOpen}
+        onClose={() => setQuickToolsOpen(false)}
+        theme={theme}
+        use24Hour={settings.use24Hour}
+        onCreateAlarm={addAlarm}
+        haptic={haptic}
+        bottomInset={insets.bottom}
+      />
     </SafeAreaView>
   );
 }

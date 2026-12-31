@@ -443,7 +443,7 @@ export default function Comparison() {
                     <span className="bcm-mornix-head">
                       <span className="bcm-mornix-name">
                         <span>Mornix</span>
-                        <span className="bcm-ver-badge">v1.0.2</span>
+                        <span className="bcm-ver-badge">v1.1.0</span>
                       </span>
                       <span className="bcm-free-pill">Free Forever</span>
                     </span>

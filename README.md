@@ -1,10 +1,19 @@
-# Mornix
+# Mornix (`v1.1.0`)
 
-Smart alarm clock for iOS and Android built with **Expo SDK 58**, **React Native 0.88**, **Expo Router** and **JavaScript/TypeScript**.
+![Version](https://img.shields.io/badge/version-1.1.0-0A84FF?style=flat-square)
+![Platform](https://img.shields.io/badge/platform-Android-30D158?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-5E5CE6?style=flat-square)
+![Ads](https://img.shields.io/badge/ads-none-FF9F0A?style=flat-square)
 
-**Website:** [mornix-swart.vercel.app](https://mornix-swart.vercel.app/) · **Privacy Policy:** [mornix-swart.vercel.app/privacy](https://mornix-swart.vercel.app/privacy) · **Terms:** [mornix-swart.vercel.app/terms](https://mornix-swart.vercel.app/terms)
+**No-ads, offline-first Android alarm clock** crafted with an **Apple iOS 26 Liquid Glass UI**, built with **Expo SDK 58**, **React Native 0.88**, **Expo Router**, and a custom **Kotlin native `STREAM_ALARM` engine**.
 
-Mornix helps you wake up on time with wake-up challenges, smart wake windows, bedtime routines, sleep sounds, focus sessions, timers, world clocks and wake-history analytics. Everything is stored locally on device by default.
+**Version:** `1.1.0` (`versionCode: 3`) · **Package ID:** `com.mornix.app`  
+**Website:** [mornix-swart.vercel.app](https://mornix-swart.vercel.app/) · **Privacy:** [mornix-swart.vercel.app/privacy](https://mornix-swart.vercel.app/privacy) · **Terms:** [mornix-swart.vercel.app/terms](https://mornix-swart.vercel.app/terms)  
+**Target Stores:** **Google Play Store** (`.aab`) & **PhonePe Indus Appstore** (`.apk`)
+
+> Zero ads · Zero subscriptions · Zero sign-in required · `RECORD_AUDIO` explicitly blocked.
+
+---
 
 ## Screenshots
 
@@ -13,124 +22,156 @@ Mornix helps you wake up on time with wake-up challenges, smart wake windows, be
 | ![Screenshot 1](./screenshots/1.png) | ![Screenshot 2](./screenshots/2.png) | ![Screenshot 3](./screenshots/3.png) | ![Screenshot 4](./screenshots/4.png) |
 | ![Screenshot 5](./screenshots/5.png) | ![Screenshot 6](./screenshots/6.png) | ![Screenshot 7](./screenshots/7.png) | ![Screenshot 8](./screenshots/8.png) |
 
-## Features
+---
 
-- **Alarms**: one-time and repeating alarms, labels, custom sounds, volume/crescendo, vibration patterns, snooze controls, skip-next, quick power nap and a full-screen nightstand clock.
-- **Wake-up challenges**: 9 missions — math problems, memory sequence, shake-to-dismiss, typing affirmation, walk steps, photo spot, QR code, NFC tag, and barcode challenges with **Combo Mission chaining** (e.g., *Shake → Math → Steps*).
-- **Heavy-sleeper reliability**: Wake-Up Check follow-up ring, Sound Power-Up (max-volume backup tone after 35s), Anti-Cheat edit lock, 3-second hold Emergency Stop, OEM Battery Reliability Check wizard, and a native Android `AlarmManager` / `ForegroundService` Expo config plugin (`plugins/withNativeAlarmEngine.js`).
-- **Gentle wake window**: deterministic per-day earlier ring inside a configurable 10–60 min wake window (100% local).
-- **Live weather (keyless)**: Open-Meteo real-time weather, AQI (`pm2_5`, `pm10`), UV index, wind direction/gusts, sunrise/sunset daylight bar, 12-hour forecast, and 7-day forecast with no API key required.
-- **Focus / Pomodoro**: built-in and custom presets, session statistics and weekly charts.
-- **Timer, stopwatch and world clock**: multiple timers with presets, lap timer and timezone preview.
-- **Sleep tab**: bedtime routine builder, sleep-cycle calculator and offline sleep sounds library.
-- **Wake analytics**: on-time rate, streaks, wake consistency, snooze breakdown and per-alarm effectiveness.
-- **Alarm profiles**: Work Week, Weekend, Travel and custom profiles.
-- **Custom sounds**: import MP3/WAV/M4A/AAC/OGG/FLAC files as alarm tones.
-- **App shortcuts**: long-press home-screen quick actions (create alarm, start timer, open focus) configured through the local `plugins/withAppShortcuts.js` config plugin.
-- **Personalisation**: six themes, optional 24-hour time, onboarding flow, streak-triggered Play Store review prompt, 1-tap Share Streak card, and JSON export/import.
-- **Accessibility & layout**: screen-reader hooks, reduce-motion/font-scale support, WCAG contrast helpers, adjustable slider, and responsive tablet/landscape/foldable containers.
+## Highlights & Features
 
-> Home-screen widgets / Live Activities / StandBy widgets are **not** included. The earlier experimental widget configuration and preview assets were removed; only the dependency-free app shortcuts integration remains.
+### Core Alarm Engine (Android-First)
+- **Continuous Alarm Ringing**: Every alarm tone is a seamless **28-second loop** (optimized to `11025 Hz` mono PCM WAV / `64 kbps` MP3 so notification channels ring for a full 28s each, chained for **10 continuous minutes** in Expo Go fallback mode). In native Android builds, `MornixAlarmService.kt` loops `MediaPlayer` infinitely on `STREAM_ALARM` with continuous vibration and `WakeLock` until you tap **Snooze** or **Stop**.
+- **Native Hardware Controls** (`plugins/withNativeAlarmEngine.js`):
+  - Physical **Volume Button** `onKeyDown` hook (`Snooze / Silence / Ignore`).
+  - **Lock-screen wake override** (`setShowWhenLocked` / `setTurnScreenOn` / `FLAG_KEEP_SCREEN_ON`).
+  - **Boot auto-resync** (`MornixBootReceiver.kt`) re-arms `AlarmManager.setAlarmClock` immediately after reboot or timezone change.
+  - **Wake-Up Check** (`MornixWakeUpCheckReceiver.kt`): follow-up `"Still awake?"` check that re-rings loudly after 90s if ignored.
+  - **Android Quick Settings Tile** (`MornixQuickTileService.kt`) in the notification shade.
+- **Smart Snooze & Escalation**:
+  - **Smart Snooze Shrinking** (`10m → 5m → 3m…`) so you can't accidentally snooze forever.
+  - **Multi-Stage Alarm Audio** (gentle *Zen Bowl* for 25s → full selected alarm tone).
+  - **Flip-to-Snooze** (accelerometer face-down detection) & **Flashlight Pulse** (camera torch).
+  - **3-Second Hold Emergency Stop** & **Anti-Cheat Edit Lock**.
 
-## Tech stack
+### 9 Free Wake-Up Missions + Combo Chaining
+Stack multiple missions back-to-back (e.g., *Shake → Math → Steps*):
+1. **Math Problems** (Easy / Medium / Hard)
+2. **Memory Sequence** (color pattern recall)
+3. **Shake Phone** (Light / Medium / Intense)
+4. **Typing Affirmation**
+5. **Walk Steps** (15 / 30 / 50 steps)
+6. **Photo Spot**
+7. **QR Code Scan**
+8. **Barcode Scan**
+9. **NFC Tag Tap**
+
+### Daily Productivity, Study & Sleep Suite
+- **24-Hour Alarm Timeline** showing your sleep window, current time needle, and tappable armed alarm pins.
+- **Natural-Text Quick Alarm & Exam Countdowns** (`"in 45 min"`, `"6:15 am study"`, exam countdowns with 1-tap `5:30 AM` prep alarm).
+- **Holidays & Skip Days Calendar** — tap dates in the next 28 days (or add `YYYY-MM-DD`) to auto-skip repeating alarms.
+- **Morning Briefing** (`expo-speech` voice readout, greeting, live weather + outfit tip, streak, and **1-tap Morning Mood Check-In**).
+- **Morning Routine Timer Flow** — chained countdown steps (*Drink Water → Brush → Stretch → Plan*) with custom step editor.
+- **Interactive Apple-Style Weather & AQI** (keyless Open-Meteo): saved `°C / °F` toggle, dynamic sky atmosphere, L→H range bar, curved SVG sunrise/sunset arc, interactive hourly temperature sparkline, expandable 7-day forecast, US & EU AQI + pollutants (PM2.5, PM10, O₃, NO₂, CO).
+- **Sleep Studio & 4-Track Ambient Sound Mixer**: layer *Rain*, *Brown Noise*, *Wind Chimes*, and *Fireplace* with touch-drag sliders & presets (*Deep Sleep*, *Study Focus*, *Cozy Cabin*), 60s smooth sleep fade-out, 90-min cycle calculator, breathing exercises, and **Light-Sensor Bedside Auto-Dim Clock** (`AUTO`).
+- **Focus / Pomodoro**, **Timers**, **Stopwatch**, and **World Clock** — all accessible from the floating Liquid Glass capsule dock (long-press **Timer** tab for the droplet-morph `Timer / Stopwatch / World` switcher!). Ongoing silent Android status-shade notifications for active Timer & Focus sessions.
+- **Stats & Insights**: Wake-Up Score ring, **Morning Mood** breakdown (`Fresh / Okay / Tired`), Sleep Target & Wake Drift, On-Time/Snoozed charts, weekday consistency, and 1-tap Share Streak card.
+
+### Liquid Glass UI & Experimental Widgets
+- **Apple iOS 26 Liquid Glass Design**: floating detached capsule tab bar, optical glint buttons (`GlassButton` / `GlassIconButton`), instant 1-tap drag-to-slide `GlowSwitch` (`PanResponder`), spring sheets with diagonal glint, and **Sunrise / Sunset Auto-Theme** using real local sun times.
+- **5 Experimental Android Home Screen Widgets** (`plugins/withAndroidWidgets.js`, **Settings → Home Screen Widgets** marked `EXPERIMENTAL`):
+  - **4×2 Liquid Clock & Next Alarm** (live clock, countdown, weather, streak, `+ Alarm`, instant `20m Nap`)
+  - **4×1 Quick Dock Capsule** (customizable 1-tap action pill)
+  - **2×2 Weather & Alarm Tile**
+  - **4×1 Quick Actions Bar** (`Focus`, instant native `20m Nap`, `+ Alarm`)
+  - **2×2 Wake Streak & Stats**
+  - Includes live in-app preview & customization studio (glass style, accent glow, quick button, toggles) + native 1-tap `requestPinAppWidget` pinning in APK/dev builds.
+- **Reliability & Backup**: OEM Battery Guide (`Xiaomi / MIUI`, `Samsung`, `OnePlus`, `Realme / Oppo`, `Vivo / iQOO`, `Pixel / Moto`), 5-second lock-screen alarm test, and full JSON Export / Import backup.
+
+---
+
+## Build & Store Release (Android)
+
+```bash
+# Install dependencies
+npm install
+
+# Run in Expo Go (for UI, weather, mixers & widget previews)
+npx expo start
+
+# Google Play Store bundle (.aab)
+eas build --platform android --profile production
+
+# PhonePe Indus Appstore universal signed APK (.apk)
+eas build --platform android --profile indus-apk
+
+# Local Android dev build (includes native Kotlin alarm engine, widgets & speech)
+npx expo run:android
+```
+
+> **Note:** Expo Go cannot run custom Kotlin native modules (`MornixAlarmService`, volume-button `onKeyDown`, Wake-Up Check receiver, Quick Settings tile, or launcher home-screen widgets). Build an APK/dev client with `eas build` or `npx expo run:android` to test native features on-device.
+
+---
+
+## Tech Stack
 
 | Area | Stack |
 |---|---|
-| App framework | Expo SDK 58, React Native 0.88, Expo Router |
-| Language | JavaScript / JSX + TypeScript hooks |
-| Storage | `@react-native-async-storage/async-storage` |
-| Alarms & timers | `expo-notifications`, `expo-task-manager`, `expo-audio` |
-| Challenges | `expo-camera` (`CameraView`), `react-native-nfc-manager`, `expo-sensors` |
-| UI | `react-native-svg`, `expo-linear-gradient`, `expo-blur`, Ubuntu Google Font |
+| App Framework | Expo SDK 58, React 19.3, React Native 0.88, Expo Router |
+| Language | JavaScript / JSX + TypeScript (`AlarmContext`, hooks) + Kotlin (Android plugins) |
+| Audio & Speech | `expo-audio`, `expo-speech`, native `MediaPlayer` (`STREAM_ALARM`) |
+| Scheduling | `AlarmManager.setAlarmClock`, `expo-notifications`, `expo-task-manager` |
+| Sensors & Hardware | `expo-camera`, `expo-sensors` (`Accelerometer`, `LightSensor`), `react-native-nfc-manager`, `expo-brightness` |
+| Weather | Open-Meteo (keyless live weather, hourly/7-day, US/EU AQI, pollutants) |
+| UI & Graphics | `expo-blur`, `expo-linear-gradient`, `react-native-svg`, Ubuntu Google Font |
+| Storage & Backup | `@react-native-async-storage/async-storage`, `expo-file-system`, `expo-sharing`, `expo-document-picker` |
+| Website | Next.js (`website/`, deployed on Vercel) |
 | Testing | Jest + `jest-expo` + React Native Testing Library, Maestro E2E flows |
-| CI/CD | GitHub Actions, EAS Build / EAS Submit |
 
-## Getting started
+---
 
-```bash
-npm install
-cp .env.example .env.local   # optional: configure domain, weather, telemetry
-npx expo start
-```
+## Permissions (Android)
 
-Press `i` (iOS simulator), `a` (Android emulator) or `w` (web), or scan the QR code with Expo Go. Camera, NFC, native app shortcuts and native notification behaviour should be tested in a development build:
+- **Exact alarms / Full-screen intent / Wake lock / Boot completed / Foreground media playback** — continuous alarm ringing & reboot resync.
+- **Notifications** — alarm, timer, bedtime & Wake-Up Check alerts.
+- **Camera** — QR/Barcode wake-up missions & optional flashlight pulse (no audio recording).
+- **Motion & Light Sensors** — shake/step missions, flip-to-snooze, and bedside auto-dim.
+- **NFC** — NFC tag dismiss mission.
+- **Location (Optional, foreground only)** — local weather & sunrise/sunset auto-theme.
+- **File / Media access** — custom ringtone import & JSON backup/restore.
+- **`RECORD_AUDIO` is explicitly blocked** in `app.json`.
 
-```bash
-npx eas-cli build --profile development --platform all
-```
+---
 
-See [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) for the full account, domain, environment and release setup.
-
-## Environment variables
-
-All variables are optional for local development; see [`.env.example`](./.env.example).
-
-| Variable | Purpose |
-|---|---|
-| `EXPO_PUBLIC_APP_DOMAIN` | Host used for iOS Universal Links and Android App Links (adds `associatedDomains` and auto-verify intent filters through `app.config.js`). |
-| `EXPO_OWNER` / `EAS_PROJECT_ID` | Optional overrides for the Expo account / EAS project already present in `app.json`. |
-| `EXPO_PUBLIC_OPENWEATHER_API_KEY` | Enables live weather from OpenWeatherMap; without it the app uses deterministic demo data. |
-| `EXPO_PUBLIC_SENTRY_DSN` | Optional Sentry DSN. `@sentry/react-native` is lazily required only when a DSN is provided and the user opts in. |
-| `EXPO_PUBLIC_ANALYTICS_ENDPOINT` | Optional privacy-friendly event endpoint; telemetry stays off until the user enables diagnostics in Settings. |
-
-## Permissions
-
-- **Notifications / exact alarms / full-screen intent / wake lock / boot completed** — alarm scheduling and reliable ringing.
-- **Camera** — QR code and barcode wake-up challenges only.
-- **Motion sensors** — shake-to-dismiss challenges and smart wake.
-- **NFC** — NFC tag dismiss challenges.
-- **File/media access** — custom sound import and JSON export/import only.
-
-Microphone, Face ID and Android body-sensor/foreground-service permissions have been removed because the app does not use them.
-
-## Quality checks
+## Quality Checks
 
 ```bash
-npm run lint          # ESLint (Expo config)
-npm run typecheck     # TypeScript check
-npm test              # Jest unit/component tests
-npm run test:ci       # CI mode with coverage
-npx expo-doctor       # Expo project health checks
-npm run generate-assets  # Regenerate OG image + Play feature graphic placeholders (Windows)
+npm run lint         # ESLint (Expo config)
+npm run typecheck    # TypeScript check (tsc --noEmit)
+npm test             # Jest unit & component tests (12 suites, 83 tests)
+npx expo-doctor      # Expo project health checks
 ```
 
-Maestro E2E flows live in [`.maestro/`](./.maestro) (create alarm, ringing + math challenge, plain ringing, timer/focus, stats/settings). See [`docs/TESTING.md`](./docs/TESTING.md).
+---
 
-## CI/CD
-
-- [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) — lint, typecheck, Jest with coverage, `expo-doctor`, plus website lint/build on pull requests and pushes to `main`.
-- [`.github/workflows/eas-build.yml`](./.github/workflows/eas-build.yml) — EAS production build on `v*` tags or manual dispatch (requires the `EXPO_TOKEN` repository secret).
-- [`.github/workflows/eas-submit.yml`](./.github/workflows/eas-submit.yml) — manually dispatched EAS Submit to TestFlight / Play (requires store credentials configured in EAS).
-
-## Project structure
+## Project Structure
 
 ```
-src/app/                 Expo Router screens and tab layout
-src/components/          UI components, challenges, accessibility helpers
-src/context/             AlarmContext (alarms, timers, settings, history, ringing)
-src/constants/           Sounds, weather cities, challenge definitions, themes
-src/hooks/               Responsive layout, accessibility, app shortcuts
-src/services/            Scheduler, audio engine, storage, telemetry, weather, shortcuts
-src/utils/               Time helpers and wake analytics
-plugins/                 Expo config plugins (alarm capabilities, app shortcuts)
-scripts/                 Sound + store asset generation scripts
-website/                 Next.js marketing site (privacy/terms, download, .well-known templates)
-store-assets/            Generated Play feature graphic placeholder to replace before release
+src/app/                 Expo Router screens (tabs, set-alarm, alarm-ringing, settings, widgets, about)
+src/components/          LiquidGlass, GlowSwitch, WeatherCard, MorningBriefingModal, MorningRoutineModal,
+                         SoundMixerSheet, HolidayCalendarSheet, AlarmTimeline24h, QuickToolsModal,
+                         NightstandModal, ReliabilityWizard, 9 wake-up challenges
+src/context/             AlarmContext (alarms, timers, settings, mood history, sunrise theme, widget sync)
+src/services/            alarmScheduler, audioEngine, widgetSync, ongoingTimerNotification, weather, storage
+src/utils/               time, quickAlarmParser, wakeAnalytics
+plugins/                 withNativeAlarmEngine, withAndroidWidgets, withAlarmCapabilities, withAppShortcuts
+assets/sounds/           25 optimized offline tones (15 × 28s alarm loops + 10 ambient sleep tracks)
+website/                 Next.js marketing & legal site (v1.1.0, Vercel-ready)
+docs/                    PLAY_STORE_ASO.md, STORE_SUBMISSION_CHECKLIST.md, DEPLOYMENT.md, TESTING.md
+store-assets/            Google Play & PhonePe Indus Appstore feature graphics
 .maestro/                Maestro E2E flows
-docs/                    Deployment, store submission and testing guides
 ```
+
+---
 
 ## Documentation
 
-- [Deployment & release](./docs/DEPLOYMENT.md)
-- [Store submission checklist](./docs/STORE_SUBMISSION_CHECKLIST.md)
+- [Changelog (`v1.1.0`)](./CHANGELOG.md)
+- [Contributing Guide](./CONTRIBUTING.md)
+- [Support & Troubleshooting](./SUPPORT.md)
+- [Security Policy](./SECURITY.md)
+- [Code of Conduct](./CODE_OF_CONDUCT.md)
+- [Google Play & Indus ASO Launch Pack](./docs/PLAY_STORE_ASO.md)
+- [Store Submission Checklist](./docs/STORE_SUBMISSION_CHECKLIST.md)
+- [Deployment & Release](./docs/DEPLOYMENT.md)
 - [Testing & E2E](./docs/TESTING.md)
-- [TODO / manual follow-ups](./TODO.md)
 
-## License
+## License & Attribution
 
-This project is licensed under the [MIT License](./LICENSE). See [NOTICE](./NOTICE) for design attribution and third-party asset scope.
-
-## Credits & license
-
-Code released under the [MIT License](./LICENSE). Original visual design inspiration: **Simple Alarm App Concept** by **Adrin** — see [NOTICE](./NOTICE) for design credit and third-party asset scope. App icon, generated Open Graph image and Play feature graphic placeholder are project assets; replace the generated placeholders with final artwork before store submission.
+Source code is released under the [MIT License](./LICENSE). See [NOTICE](./NOTICE) for design credit, authorship history, and third-party asset scope.

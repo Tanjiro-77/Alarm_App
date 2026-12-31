@@ -12,6 +12,7 @@ import * as Location from 'expo-location';
 import {
   GlassButton,
   GlassIconButton,
+  GlassPress,
   LiquidBackdrop,
   LiquidGlass,
   withAlpha,
@@ -49,6 +50,7 @@ export default function MorningBriefingModal({
   const [weather, setWeather] = useState(null);
   const [loadingWeather, setLoadingWeather] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [mood, setMood] = useState(null);
 
   const isDark = theme?.isDark !== false;
   const accent = theme?.accent || '#0A84FF';
@@ -266,7 +268,56 @@ export default function MorningBriefingModal({
                 )}
               </View>
 
-              <View style={{ gap: 10, marginTop: 18 }}>
+              {/* 1-Tap Wake-Up Mood & Energy Check-In */}
+              <View style={{ gap: 8, marginTop: 14 }}>
+                <Text style={[styles.weatherSub, { color: textMuted, textAlign: 'center' }]}>
+                  How are you feeling this morning?
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {[
+                    { key: 'fresh', label: 'Fresh', icon: 'happy-outline', color: success },
+                    { key: 'okay', label: 'Okay', icon: 'remove-circle-outline', color: accent },
+                    { key: 'tired', label: 'Tired', icon: 'battery-dead-outline', color: warning },
+                  ].map((opt) => {
+                    const selected = mood === opt.key;
+                    return (
+                      <GlassPress
+                        key={opt.key}
+                        onPress={() => setMood(opt.key)}
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 5,
+                          paddingVertical: 10,
+                          borderRadius: 999,
+                          backgroundColor: selected ? withAlpha(opt.color, 0.24) : pillSurface,
+                          borderWidth: 1,
+                          borderColor: selected ? withAlpha(opt.color, 0.65) : 'transparent',
+                        }}
+                      >
+                        <Ionicons
+                          name={opt.icon}
+                          size={16}
+                          color={selected ? opt.color : textMuted}
+                        />
+                        <Text
+                          style={{
+                            fontFamily: 'Ubuntu_700Bold',
+                            fontSize: 12.5,
+                            color: selected ? opt.color : textColor,
+                          }}
+                        >
+                          {opt.label}
+                        </Text>
+                      </GlassPress>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={{ gap: 10, marginTop: 16 }}>
                 {onStartRoutine ? (
                   <GlassButton
                     label="Start Morning Routine"
@@ -275,7 +326,7 @@ export default function MorningBriefingModal({
                     theme={theme}
                     size="md"
                     fullWidth
-                    onPress={onStartRoutine}
+                    onPress={() => onStartRoutine(mood)}
                   />
                 ) : null}
                 <GlassButton
@@ -284,7 +335,7 @@ export default function MorningBriefingModal({
                   theme={theme}
                   size="lg"
                   fullWidth
-                  onPress={onClose}
+                  onPress={() => onClose?.(mood)}
                 />
               </View>
             </View>

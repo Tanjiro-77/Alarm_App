@@ -8,7 +8,7 @@ This checklist targets **Android only**: **Google Play Store** (`.aab`) and **Ph
 - [ ] **MANUAL:** Create app in **Google Play Console**; enable Play App Signing.
 - [ ] **MANUAL:** Create app in **PhonePe Indus Appstore Developer Console** (`indusappstore.com`).
 - [ ] **MANUAL:** Configure Android upload keystore via `eas credentials` (use the same signing key for consistent updates).
-- [ ] Verify `app.json` version `1.0.2` and Android `versionCode` `2` (EAS `production` auto-increments).
+- [ ] Verify `app.json` version `1.1.0` and Android `versionCode` `3` (EAS `production` auto-increments).
 - [ ] Confirm `android.blockedPermissions` keeps `android.permission.RECORD_AUDIO` excluded.
 
 ## 2. Build Commands (EAS)
@@ -65,6 +65,7 @@ This checklist targets **Android only**: **Google Play Store** (`.aab`) and **Ph
 - [ ] All 9 challenges work (Math, Memory, Shake, Typing, Steps, Photo, QR, Barcode, NFC) + Combo Chaining and cannot be bypassed from notifications.
 - [ ] Wake-Up Check, Sound Power-Up, Anti-Cheat Lock, and 3s Hold Emergency Stop verified on device.
 - [ ] Reliability Wizard (OEM battery guide + lock-screen alarm test) works cleanly on Android.
+- [ ] v1.1.0 features verified: Smart Snooze Shrinking, Multi-Stage Audio, 24h Alarm Timeline, Quick Text Alarm & Exam Countdown, Morning Briefing speech (`expo-speech`) & Mood Check-In, Morning Routine flow, Ambient Sound Mixer, Holidays & Skip Days, Sunrise/Sunset Auto-Theme, and Experimental Home Screen Widgets (`src/app/widgets.jsx`).
 - [ ] Default Ringtone, Default Snooze, Default Volume Fade-In, Clear History, Reset All Data in Settings.
 - [ ] Stopwatch & World Clock reachable from Settings → Tools (and Stopwatch from Timer header).
 - [ ] Export / Import JSON round-trip works and re-syncs alarms immediately.

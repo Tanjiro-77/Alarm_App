@@ -7,7 +7,7 @@ const SUPPORT_EMAIL = (
 ).trim()
 
 const HIGHLIGHTS = [
-  { label: 'v1.0.2 Live', dot: '#4CC39B' },
+  { label: 'v1.1.0 Live', dot: '#4CC39B' },
   { label: 'Expo & React Native', dot: '#5B8DEF' },
   { label: 'Zero Ads Forever', dot: '#8B7EF8' },
   { label: '9 Free Missions', dot: '#F0B262' },
@@ -386,7 +386,7 @@ export default function DeveloperSpotlight() {
                 <div className="bds-portrait-scrim" aria-hidden="true" />
                 <div className="bds-float-badge">
                   <span className="bds-float-dot" aria-hidden="true" />
-                  <span>Creator · v1.0.2</span>
+                  <span>Creator · v1.1.0</span>
                 </div>
               </div>
             </div>

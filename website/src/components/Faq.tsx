@@ -25,7 +25,7 @@ const FAQS = [
   },
   {
     q: 'How do I install the Android APK built via GitHub Actions?',
-    a: 'Run the Build Android APK workflow in GitHub Actions (or grab the release APK attached to any v* tag), download Mornix-v1.0.2.apk on your Android device, allow installing from your browser/files app once, and install directly.',
+    a: 'Run the Build Android APK workflow in GitHub Actions (or grab the release APK attached to any v* tag), download Mornix-v1.1.0.apk on your Android device, allow installing from your browser/files app once, and install directly.',
   },
 ]
 
@@ -290,7 +290,7 @@ export default function Faq() {
             Answers, <span className="bda-text-gradient">no fine print.</span>
           </h2>
           <p className="bfq-sub">
-            Everything you need to know about reliability, offline privacy, and installing Mornix v1.0.2.
+            Everything you need to know about reliability, offline privacy, and installing Mornix v1.1.0.
           </p>
         </header>
 

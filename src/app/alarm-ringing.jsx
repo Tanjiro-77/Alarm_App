@@ -27,6 +27,7 @@ import { getAlarmSound } from '../constants/sounds';
 import { useCompactMetrics } from '../hooks/useResponsive';
 import { useTranslation } from '../hooks/useTranslation';
 import { formatTimeParts } from '../utils/time';
+import { getShrunkSnoozeMinutes } from '../utils/quickAlarmParser';
 
 let CameraView = null;
 let CameraAPI = null;
@@ -118,6 +119,7 @@ function AlarmRingingContent({ alarm }) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [briefingOpen, setBriefingOpen] = useState(false);
   const [routineOpen, setRoutineOpen] = useState(false);
+  const [selectedMood, setSelectedMood] = useState(null);
   const [torchAllowed, setTorchAllowed] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const emergencyTimerRef = useRef(null);
@@ -140,7 +142,11 @@ function AlarmRingingContent({ alarm }) {
   const unlimitedSnooze = maxSnoozes === 99;
   const remainingSnoozes = unlimitedSnooze ? null : Math.max(0, maxSnoozes - usedSnoozes);
   const canSnooze = unlimitedSnooze || usedSnoozes < maxSnoozes;
-  const snoozeMins = alarm.snoozeMinutes || 3;
+  const snoozeMins = getShrunkSnoozeMinutes(
+    alarm.snoozeMinutes || settings.defaultSnooze || 3,
+    usedSnoozes,
+    settings.smartSnoozeShrink !== false
+  );
   const snoozeOnStop = alarm.snoozeOnStop !== false;
   const hasChallenge =
     Boolean(alarm.challengeId && alarm.challengeId !== 'none') ||
@@ -234,6 +240,8 @@ function AlarmRingingContent({ alarm }) {
   // Audio, keep-awake, and sunrise brightness ramp (with cleanup/restore)
   const alarmRef = useRef(alarm);
   alarmRef.current = alarm;
+  const multiStageRef = useRef(Boolean(settings.multiStageAudio));
+  multiStageRef.current = Boolean(settings.multiStageAudio);
   useEffect(() => {
     const active = alarmRef.current;
     let cleanedUp = false;
@@ -256,14 +264,30 @@ function AlarmRingingContent({ alarm }) {
     // Hand off seamlessly from any background native alarm service to the in-app
     // looping player (no echo, loops continuously until user snoozes or stops).
     stopNativeAlarm();
+    const useMultiStage = multiStageRef.current && active.soundId !== 'silent';
     audioEngine.startAlarmSound({
-      soundId: active.soundId || 'morning_clock',
-      volume: active.volume ?? 0.9,
+      soundId: useMultiStage ? 'zen' : active.soundId || 'morning_clock',
+      volume: useMultiStage ? 0.45 : active.volume ?? 0.9,
       crescendo: active.crescendo ?? true,
       vibrate: active.vibrate ?? true,
       vibrationPattern: active.vibrationPattern || 'pulse',
       loop: true,
     });
+
+    let stage2Timer = null;
+    if (useMultiStage) {
+      stage2Timer = setTimeout(() => {
+        if (cleanedUp) return;
+        audioEngine.startAlarmSound({
+          soundId: active.soundId || 'morning_clock',
+          volume: active.volume ?? 0.9,
+          crescendo: false,
+          vibrate: true,
+          vibrationPattern: active.vibrationPattern || 'pulse',
+          loop: true,
+        });
+      }, 25000);
+    }
 
     let sunriseTimer = null;
     let powerUpTimer = null;
@@ -299,6 +323,7 @@ function AlarmRingingContent({ alarm }) {
 
     return () => {
       cleanedUp = true;
+      if (stage2Timer) clearTimeout(stage2Timer);
       if (sunriseTimer) clearInterval(sunriseTimer);
       if (powerUpTimer) clearTimeout(powerUpTimer);
       if (emergencyTimerRef.current) clearInterval(emergencyTimerRef.current);
@@ -443,21 +468,22 @@ function AlarmRingingContent({ alarm }) {
     stopSpeech,
   ]);
 
-  const handleFinishBriefing = useCallback(async () => {
+  const handleFinishBriefing = useCallback(async (mood = null) => {
+    setSelectedMood(mood || null);
     setBriefingOpen(false);
     if (settings.morningRoutineAutoStart) {
       setRoutineOpen(true);
       return;
     }
-    await dismissActiveAlarm(alarm);
+    await dismissActiveAlarm(alarm, mood || null);
     exitScreen();
   }, [alarm, dismissActiveAlarm, exitScreen, settings.morningRoutineAutoStart]);
 
   const handleFinishRoutine = useCallback(async () => {
     setRoutineOpen(false);
-    await dismissActiveAlarm(alarm);
+    await dismissActiveAlarm(alarm, selectedMood);
     exitScreen();
-  }, [alarm, dismissActiveAlarm, exitScreen]);
+  }, [alarm, dismissActiveAlarm, exitScreen, selectedMood]);
 
   const briefingStats = React.useMemo(() => {
     try {
@@ -1050,7 +1076,8 @@ function AlarmRingingContent({ alarm }) {
         <MorningBriefingModal
           visible={briefingOpen}
           onClose={handleFinishBriefing}
-          onStartRoutine={() => {
+          onStartRoutine={(mood) => {
+            setSelectedMood(mood || null);
             setBriefingOpen(false);
             setRoutineOpen(true);
           }}

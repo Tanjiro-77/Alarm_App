@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Easing,
   KeyboardAvoidingView,
@@ -229,6 +230,9 @@ export const LiquidBackdrop = React.memo(function LiquidBackdrop({
   const drift2 = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    // On Android, keep the atmospheric aurora orbs GPU-static so scrolling and tab
+    // transitions stay locked at 60fps with zero background CPU/battery drain.
+    if (Platform.OS === 'android') return undefined;
     const loop1 = Animated.loop(
       Animated.sequence([
         Animated.timing(drift1, {
@@ -524,21 +528,53 @@ export function GlassPress({
   accessibilityState,
   testID,
 }) {
-  const scale = useRef(new Animated.Value(1)).current;
+  const scaleX = useRef(new Animated.Value(1)).current;
+  const scaleY = useRef(new Animated.Value(1)).current;
   const opacity = useRef(new Animated.Value(1)).current;
 
-  const animateTo = (toScale, toOpacity) => {
+  const animatePressIn = () => {
     Animated.parallel([
-      Animated.spring(scale, {
-        toValue: toScale,
-        stiffness: 340,
-        damping: 18,
-        mass: 0.72,
+      Animated.spring(scaleX, {
+        toValue: activeScale * 1.015,
+        stiffness: 420,
+        damping: 22,
+        mass: 0.65,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.spring(scaleY, {
+        toValue: activeScale * 0.985,
+        stiffness: 420,
+        damping: 22,
+        mass: 0.65,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(opacity, {
-        toValue: toOpacity,
-        duration: 110,
+        toValue: 0.92,
+        duration: 90,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start();
+  };
+
+  const animatePressOut = () => {
+    Animated.parallel([
+      Animated.spring(scaleX, {
+        toValue: 1,
+        stiffness: 360,
+        damping: 13,
+        mass: 0.62,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.spring(scaleY, {
+        toValue: 1,
+        stiffness: 360,
+        damping: 13,
+        mass: 0.62,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 140,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start();
@@ -556,11 +592,11 @@ export function GlassPress({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={accessibilityState}
-      onPressIn={() => animateTo(activeScale, 0.9)}
-      onPressOut={() => animateTo(1, 1)}
+      onPressIn={animatePressIn}
+      onPressOut={animatePressOut}
       style={[containerStyle, { opacity: disabled ? 0.45 : 1 }]}
     >
-      <Animated.View style={[style, { transform: [{ scale }], opacity }]}>
+      <Animated.View style={[style, { transform: [{ scaleX }, { scaleY }], opacity }]}>
         {children}
       </Animated.View>
     </Pressable>
@@ -568,7 +604,8 @@ export function GlassPress({
 }
 
 /**
- * Authentic iOS 26 circular Liquid Glass button with spring press bounce.
+ * Authentic iOS 26 circular Liquid Glass lens button with dual specular rims,
+ * refractive frosted sheen, luminous active/danger halo, and spring bounce.
  */
 export function GlassIconButton({
   icon,
@@ -580,30 +617,47 @@ export function GlassIconButton({
   active = false,
   danger = false,
   disabled = false,
-  diameter = 40,
+  diameter = 42,
   blurTarget,
   testID,
   style,
 }) {
   const isDark = theme ? theme.isDark !== false : true;
   const accent = theme?.accent || '#0A84FF';
+  const accentEnd = theme?.accentGradEnd || '#64D2FF';
   const dangerColor = theme?.danger || '#FF453A';
   const useBlur = Platform.OS === 'ios' || Boolean(blurTarget);
-
-  const bg = danger
-    ? dangerColor
-    : active
-      ? accent
-      : isDark
-        ? useBlur
-          ? 'rgba(42, 42, 48, 0.56)'
-          : 'rgba(48, 48, 54, 0.74)'
-        : useBlur
-          ? 'rgba(255, 255, 255, 0.68)'
-          : 'rgba(255, 255, 255, 0.88)';
+  const isFilled = active || danger;
+  const fillStart = danger ? '#FF6961' : accent;
+  const fillEnd = danger ? dangerColor : accentEnd;
 
   const iconColor =
-    danger || active ? (theme?.textOnAccent || '#FFFFFF') : color ?? accent;
+    isFilled ? (theme?.textOnAccent || '#FFFFFF') : color ?? accent;
+
+  const shadowStyle =
+    isFilled && Platform.OS !== 'web'
+      ? {
+          shadowColor: danger ? dangerColor : accent,
+          shadowOpacity: 0.46,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 6,
+        }
+      : Platform.OS !== 'web'
+        ? {
+            shadowColor: '#000000',
+            shadowOpacity: isDark ? 0.34 : 0.10,
+            shadowRadius: 6,
+            shadowOffset: { width: 0, height: 2 },
+            elevation: 2,
+          }
+        : {
+            boxShadow: isFilled
+              ? `0px 4px 14px ${withAlpha(danger ? dangerColor : accent, 0.45)}, inset 0px 1px 0px rgba(255,255,255,0.55)`
+              : isDark
+                ? '0px 4px 12px rgba(0,0,0,0.34), inset 0px 1px 0px rgba(255,255,255,0.30)'
+                : '0px 3px 10px rgba(0,0,0,0.08), inset 0px 1px 0px rgba(255,255,255,1)',
+          };
 
   return (
     <GlassPress
@@ -611,63 +665,78 @@ export function GlassIconButton({
       disabled={disabled}
       testID={testID}
       accessibilityLabel={accessibilityLabel}
-      activeScale={0.88}
+      activeScale={0.86}
       style={[
         styles.iconBtn,
+        shadowStyle,
         Platform.OS === 'web'
           ? {
-              backdropFilter: 'blur(20px) saturate(180%)',
-              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              backdropFilter: 'blur(22px) saturate(190%)',
+              WebkitBackdropFilter: 'blur(22px) saturate(190%)',
             }
           : null,
         {
           width: diameter,
           height: diameter,
           borderRadius: diameter / 2,
-          borderColor:
-            danger || active
-              ? 'rgba(255, 255, 255, 0.30)'
-              : isDark
-                ? 'rgba(255, 255, 255, 0.14)'
-                : 'rgba(255, 255, 255, 0.85)',
-          borderTopColor:
-            danger || active
-              ? 'rgba(255, 255, 255, 0.48)'
-              : isDark
-                ? 'rgba(255, 255, 255, 0.34)'
-                : 'rgba(255, 255, 255, 1)',
+          borderWidth: 1,
+          borderColor: isFilled
+            ? 'rgba(255, 255, 255, 0.34)'
+            : isDark
+              ? 'rgba(255, 255, 255, 0.18)'
+              : 'rgba(255, 255, 255, 0.90)',
+          borderTopColor: isFilled
+            ? 'rgba(255, 255, 255, 0.62)'
+            : isDark
+              ? 'rgba(255, 255, 255, 0.44)'
+              : '#FFFFFF',
         },
         style,
       ]}
     >
-      {useBlur && !danger && !active && (
+      {useBlur && !isFilled && (
         <BlurView
           tint={isDark ? 'systemMaterialDark' : 'systemMaterialLight'}
-          intensity={54}
-          blurReductionFactor={4.5}
+          intensity={62}
+          blurReductionFactor={4.2}
           blurTarget={blurTarget}
           blurMethod={blurTarget ? 'dimezisBlurViewSdk31Plus' : undefined}
           style={[StyleSheet.absoluteFill, { borderRadius: diameter / 2 }]}
         />
       )}
-      <View
-        style={[
-          styles.iconBtnInner,
-          {
-            backgroundColor: bg,
-            borderRadius: diameter / 2,
-          },
-        ]}
-      >
+      <View style={[styles.iconBtnInner, { borderRadius: diameter / 2, overflow: 'hidden' }]}>
+        {isFilled ? (
+          <LinearGradient
+            pointerEvents="none"
+            colors={[fillStart, fillEnd]}
+            start={{ x: 0.15, y: 0 }}
+            end={{ x: 0.85, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : (
+          <LinearGradient
+            pointerEvents="none"
+            colors={
+              isDark
+                ? ['rgba(255,255,255,0.16)', 'rgba(42,42,52,0.72)', 'rgba(22,22,28,0.82)']
+                : ['rgba(255,255,255,0.96)', 'rgba(245,246,252,0.82)', 'rgba(232,235,245,0.86)']
+            }
+            locations={[0, 0.5, 1]}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        {/* Top curved specular dome */}
         <LinearGradient
           pointerEvents="none"
           colors={[
-            isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.8)',
+            isFilled ? 'rgba(255,255,255,0.44)' : isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.98)',
             'transparent',
           ]}
           start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 0.65 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: diameter / 2 }]}
+          end={{ x: 0.5, y: 0.6 }}
+          style={StyleSheet.absoluteFill}
         />
         <Ionicons name={icon} size={size} color={iconColor} />
       </View>
@@ -676,7 +745,11 @@ export function GlassIconButton({
 }
 
 /**
- * Primary / Secondary / Destructive Apple iOS 26 Capsule Liquid Glass Button.
+ * Flagship Apple iOS 26 Capsule Liquid Glass Button.
+ * - Multi-stop refractive glass body (Primary, Secondary/Glass, Danger, Ghost)
+ * - Specular top highlight beam + subtle bottom rim reflection
+ * - Animated diagonal optical glint sweep on every press
+ * - Native `loading` spinner support + liquid spring overshoot bounce
  */
 export function GlassButton({
   label,
@@ -687,6 +760,7 @@ export function GlassButton({
   variant = 'primary',
   size = 'md',
   disabled = false,
+  loading = false,
   fullWidth = false,
   style,
   testID,
@@ -694,12 +768,37 @@ export function GlassButton({
 }) {
   const isDark = theme ? theme.isDark !== false : true;
   const accent = theme?.accent || '#0A84FF';
-  const accentEnd = theme?.accentGradEnd || accent;
+  const accentEnd = theme?.accentGradEnd || '#5AC8FA';
   const danger = theme?.danger || '#FF453A';
   const onAccent = theme?.textOnAccent || '#FFFFFF';
   const textColor = theme?.text || (isDark ? '#FFFFFF' : '#000000');
 
-  const height = size === 'sm' ? 36 : size === 'lg' ? 54 : 46;
+  const glintX = useRef(new Animated.Value(-80)).current;
+  const glintOpacity = useRef(new Animated.Value(0)).current;
+
+  const fireGlint = () => {
+    glintX.setValue(-90);
+    glintOpacity.setValue(0.85);
+    Animated.parallel([
+      Animated.timing(glintX, {
+        toValue: 340,
+        duration: 500,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.sequence([
+        Animated.delay(160),
+        Animated.timing(glintOpacity, {
+          toValue: 0,
+          duration: 340,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]),
+    ]).start();
+  };
+
+  const height = size === 'sm' ? 38 : size === 'lg' ? 56 : 48;
   const fontSize = size === 'sm' ? 13 : size === 'lg' ? 16 : 14.5;
   const iconSize = size === 'sm' ? 15 : size === 'lg' ? 20 : 17;
 
@@ -715,19 +814,25 @@ export function GlassButton({
         ? accent
         : textColor;
 
-  const bgFallback = isDanger
-    ? withAlpha(danger, isDark ? 0.18 : 0.12)
-    : isGhost
-      ? 'transparent'
+  const gradientColors = isPrimary
+    ? [accent, accentEnd]
+    : isDanger
+      ? [withAlpha(danger, isDark ? 0.30 : 0.20), withAlpha(danger, isDark ? 0.16 : 0.10)]
       : isDark
-        ? 'rgba(255, 255, 255, 0.10)'
-        : 'rgba(255, 255, 255, 0.82)';
+        ? ['rgba(255,255,255,0.18)', 'rgba(42,42,54,0.68)', 'rgba(26,26,34,0.78)']
+        : ['rgba(255,255,255,0.96)', 'rgba(244,246,252,0.86)', 'rgba(232,236,246,0.90)'];
+
+  const handlePress = (e) => {
+    if (disabled || loading) return;
+    if (!isGhost) fireGlint();
+    onPress?.(e);
+  };
 
   return (
     <GlassPress
-      onPress={onPress}
-      disabled={disabled}
-      activeScale={0.95}
+      onPress={handlePress}
+      disabled={disabled || loading}
+      activeScale={0.94}
       testID={testID}
       accessibilityLabel={accessibilityLabel || label}
       containerStyle={fullWidth ? { width: '100%' } : undefined}
@@ -736,66 +841,150 @@ export function GlassButton({
         {
           height,
           borderRadius: 999,
-          paddingHorizontal: size === 'sm' ? 14 : size === 'lg' ? 26 : 20,
-          backgroundColor: isPrimary ? accent : bgFallback,
+          paddingHorizontal: size === 'sm' ? 16 : size === 'lg' ? 26 : 22,
+          overflow: 'hidden',
+          backgroundColor: isGhost ? 'transparent' : 'transparent',
+          borderWidth: isGhost ? 0 : 1,
           borderColor: isGhost
             ? 'transparent'
             : isPrimary
-              ? 'rgba(255,255,255,0.28)'
+              ? 'rgba(255,255,255,0.34)'
               : isDanger
-                ? withAlpha(danger, 0.30)
+                ? withAlpha(danger, 0.44)
                 : isDark
-                  ? 'rgba(255,255,255,0.14)'
-                  : 'rgba(0,0,0,0.06)',
+                  ? 'rgba(255,255,255,0.20)'
+                  : 'rgba(255,255,255,0.92)',
           borderTopColor: isGhost
             ? 'transparent'
             : isPrimary
-              ? 'rgba(255,255,255,0.48)'
-              : isDark
-                ? 'rgba(255,255,255,0.28)'
-                : 'rgba(255,255,255,1)',
+              ? 'rgba(255,255,255,0.68)'
+              : isDanger
+                ? withAlpha('#FFFFFF', 0.36)
+                : isDark
+                  ? 'rgba(255,255,255,0.46)'
+                  : '#FFFFFF',
         },
-        isPrimary && Platform.OS !== 'web'
+        !isGhost && Platform.OS !== 'web'
           ? {
-              shadowColor: accent,
-              shadowOpacity: 0.38,
-              shadowRadius: 14,
-              shadowOffset: { width: 0, height: 6 },
-              elevation: 7,
+              shadowColor: isPrimary ? accent : isDanger ? danger : '#000000',
+              shadowOpacity: isPrimary ? 0.46 : isDanger ? 0.28 : isDark ? 0.30 : 0.08,
+              shadowRadius: isPrimary ? 16 : 8,
+              shadowOffset: { width: 0, height: isPrimary ? 6 : 3 },
+              elevation: isPrimary ? 8 : isDark ? 3 : 2,
+            }
+          : null,
+        !isGhost && Platform.OS === 'web'
+          ? {
+              backdropFilter: 'blur(24px) saturate(190%)',
+              WebkitBackdropFilter: 'blur(24px) saturate(190%)',
+              boxShadow: isPrimary
+                ? `0px 8px 22px ${withAlpha(accent, 0.44)}, inset 0px 1px 0px rgba(255,255,255,0.58)`
+                : isDark
+                  ? '0px 6px 18px rgba(0,0,0,0.34), inset 0px 1px 0px rgba(255,255,255,0.30)'
+                  : '0px 4px 14px rgba(0,0,0,0.08), inset 0px 1px 0px rgba(255,255,255,1)',
             }
           : null,
         style,
       ]}
     >
-      {isPrimary && (
+      {!isGhost && (
         <>
           <LinearGradient
             pointerEvents="none"
-            colors={[accent, accentEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+            colors={gradientColors}
+            start={{ x: 0.05, y: 0 }}
+            end={{ x: 0.95, y: 1 }}
+            style={StyleSheet.absoluteFill}
           />
+          {/* Subtle accent refraction tint inside glass/secondary buttons */}
+          {!isPrimary && !isDanger && (
+            <LinearGradient
+              pointerEvents="none"
+              colors={[withAlpha(accent, isDark ? 0.16 : 0.08), 'transparent']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          {/* Top curved crystal dome sheen */}
           <LinearGradient
             pointerEvents="none"
-            colors={['rgba(255,255,255,0.36)', 'transparent']}
+            colors={[
+              isPrimary
+                ? 'rgba(255,255,255,0.42)'
+                : isDark
+                  ? 'rgba(255,255,255,0.20)'
+                  : 'rgba(255,255,255,0.92)',
+              'transparent',
+            ]}
             start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 0.6 }}
-            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+            end={{ x: 0.5, y: 0.58 }}
+            style={StyleSheet.absoluteFill}
           />
+          {/* Razor specular top highlight beam */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[
+              'transparent',
+              isPrimary ? 'rgba(255,255,255,0.85)' : isDark ? 'rgba(255,255,255,0.55)' : '#FFFFFF',
+              'transparent',
+            ]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={{
+              position: 'absolute',
+              top: 0.5,
+              left: 20,
+              right: 20,
+              height: 1.5,
+            }}
+          />
+          {/* Diagonal optical glint sweep on tap */}
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -24,
+              bottom: -24,
+              width: 52,
+              opacity: glintOpacity,
+              transform: [{ translateX: glintX }, { rotate: '22deg' }],
+            }}
+          >
+            <LinearGradient
+              colors={['transparent', 'rgba(255,255,255,0.46)', 'transparent']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
         </>
       )}
       <View style={styles.glassBtnRow}>
-        {icon ? <Ionicons name={icon} size={iconSize} color={fgColor} /> : null}
+        {loading ? (
+          <ActivityIndicator size="small" color={fgColor} />
+        ) : icon ? (
+          <Ionicons name={icon} size={iconSize} color={fgColor} />
+        ) : null}
         {label ? (
           <Text
-            style={[styles.glassBtnLabel, { color: fgColor, fontSize }]}
+            style={[
+              styles.glassBtnLabel,
+              {
+                color: fgColor,
+                fontSize,
+                fontFamily: 'Ubuntu_700Bold',
+                letterSpacing: -0.1,
+              },
+            ]}
             numberOfLines={1}
           >
             {label}
           </Text>
         ) : null}
-        {trailingIcon ? <Ionicons name={trailingIcon} size={iconSize} color={fgColor} /> : null}
+        {!loading && trailingIcon ? (
+          <Ionicons name={trailingIcon} size={iconSize} color={fgColor} />
+        ) : null}
       </View>
     </GlassPress>
   );

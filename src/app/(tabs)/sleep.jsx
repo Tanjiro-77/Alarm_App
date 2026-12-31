@@ -365,7 +365,7 @@ export default function SleepTabScreen() {
         showsVerticalScrollIndicator={false}
       >
         <AppleLargeHeader
-          title={t('sleep.title')}
+          title={t('sleep.header', 'Sleep')}
           subtitle={`${sleepDurationLabel} sleep window`}
           theme={theme}
           trailing={

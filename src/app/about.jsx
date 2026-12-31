@@ -28,7 +28,7 @@ import { THEME_LIST } from '../constants/themes';
 import { LiquidBackdrop, LiquidGlass } from '../components/LiquidGlass';
 import { useTranslation } from '../hooks/useTranslation';
 
-const APP_VERSION = Constants.expoConfig?.version || '1.0.2';
+const APP_VERSION = Constants.expoConfig?.version || '1.1.0';
 const BUILD_NUM = String(Constants.expoConfig?.android?.versionCode || 2);
 const SUPPORT_EMAIL = 'arnavkhari.77@gmail.com';
 const WEBSITE_URL = 'https://mornix-swart.vercel.app/';

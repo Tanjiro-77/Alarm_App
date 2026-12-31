@@ -375,7 +375,7 @@ export default function Header() {
               <img src="/logo.png" alt="" width={34} height={34} />
             </span>
             <span>Mornix</span>
-            <span className="bhd-version-badge tabular-nums">v1.0.2</span>
+            <span className="bhd-version-badge tabular-nums">v1.1.0</span>
           </Link>
 
           <div className="bhd-nav">

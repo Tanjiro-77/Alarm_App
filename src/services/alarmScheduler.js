@@ -127,7 +127,7 @@ export const BACKGROUND_NOTIFICATION_TASK = 'MORNIX_NOTIFICATION_TASK';
 
 export function getChannelIdForSound(soundId) {
   const valid = ALARM_SOUNDS.find((s) => s.id === soundId);
-  return `mornix-${valid ? valid.id : 'radar'}-v2`;
+  return `mornix-${valid ? valid.id : 'radar'}-v3`;
 }
 
 export function isExpoGoRuntime() {
@@ -482,14 +482,14 @@ export async function syncAllAlarms(alarms) {
         });
         scheduledCount += 1;
 
-        // Fallback (Expo Go / iOS / non-native builds): schedule a dense rolling queue
-        // of follow-up chimes on the nearest occurrence so it keeps re-ringing for minutes
+        // Fallback (Expo Go / iOS / non-native builds): every alarm sound is now a full
+        // 28s seamless loop, so chain follow-up rings every 29s for 10 continuous minutes
         // until the user taps Snooze or Stop (all cancelled immediately on dismiss/snooze).
         if (i === 0) {
           const backupOffsetsSec =
             Platform.OS === 'android' && alarm.soundId !== 'silent'
-              ? [4, 8, 12, 16, 22, 28, 36, 45, 55, 65, 80, 95, 110, 125, 145, 165, 190, 215, 240, 270, 300, 360, 420, 480]
-              : [35];
+              ? [29, 58, 87, 116, 145, 174, 203, 232, 261, 290, 320, 350, 380, 410, 440, 470, 500, 530, 560, 590]
+              : [32, 64];
           for (const offsetSec of backupOffsetsSec) {
             const backupDate = new Date(triggerDate.getTime() + offsetSec * 1000);
             await Notifications.scheduleNotificationAsync({

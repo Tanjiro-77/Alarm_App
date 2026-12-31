@@ -2,7 +2,7 @@
 
 **App:** Mornix  
 **Package ID / Bundle ID:** `com.mornix.app`  
-**Version:** `1.0.2` (`versionCode: 2`)  
+**Version:** `1.1.0` (`versionCode: 3`)  
 **Stores:** Google Play Store (`.aab`) & PhonePe Indus Appstore (`.apk`)  
 **Category:** Tools / Productivity (no medical claims)  
 **Website:** `https://mornix-swart.vercel.app/`  
@@ -18,7 +18,7 @@
 
 ## 1. Competitive Positioning (Why Users Switch)
 
-| Friction Point in Paid Alarm Apps | Mornix v1.0.2 (Free, On-Device) |
+| Friction Point in Paid Alarm Apps | Mornix v1.1.0 (Free, On-Device) |
 |---|---|
 | Banner / interstitial ads on wake-up | **Zero ads** — clean lock-screen ringing |
 | ~$60/yr subscription paywalls for core features | **Zero paywalls** — every feature unlocked free |
@@ -200,22 +200,22 @@ Mornix: 広告なしミッションアラーム
 
 ---
 
-## 6. v1.0.2 Launch Release Notes
+## 6. v1.1.0 Release Notes
 
-### Google Play Console (`en-US`, 486 / 500 chars)
+### Google Play Console (`en-US`)
 ```text
-Welcome to Mornix v1.0.2 — the free, ad-free alarm clock built for heavy sleepers!
+Mornix v1.1.0 — Full Liquid Glass redesign & lighter, faster Android build!
 
-• Zero ads, zero subscriptions, 100% offline core
-• 9 free wake-up missions + Combo Chaining (Math, Memory, Shake, Typing, Steps, Photo, QR, Barcode, NFC)
-• Wake-Up Check, Sound Power-Up, Anti-Cheat Lock & 3s Emergency Stop
-• Keyless live weather & AQI (Open-Meteo), hourly & 7-day forecast
-• 10 sleep sounds, Pomodoro Focus, Timers, Stopwatch, World Clock & Stats
-• 6 Liquid Glass themes + JSON backup
+• Full Liquid Glass UI, floating tab bar, instant 1-tap switches & sunrise/sunset theme
+• Continuous native alarm loop, Smart Snooze Shrinking & Multi-Stage Audio
+• 24h Alarm Timeline, Quick Text Alarms, Exam Countdowns & Morning Mood Stats
+• Interactive Weather (°C/°F, curved sun arc, hourly sparkline & US/EU AQI)
+• Morning Briefing (speech), Routine Timer, 4-Track Sound Mixer & Holiday Skip
+• 5 Experimental Home Screen Widgets + ~20 MB smaller audio footprint
 ```
 
 ### Short Localized Release Note Headline (optional for Indus / Play)
-- **hi-IN:** `Mornix v1.0.2 लॉन्च: बिना विज्ञापन, 9 फ्री मिशन + कॉम्बो चेन, वेक-अप चेक, बिना API की लाइव मौसम व AQI, स्लीप साउंड और फोकस टाइमर।`
+- **hi-IN:** `Mornix v1.1.0: नया Liquid Glass UI, तेज़ परफॉर्मेंस, 20 MB छोटा ऑडियो, Smart Snooze, मौसम °C/°F, Exam Countdown और Experimental Widgets।`
 
 ---
 

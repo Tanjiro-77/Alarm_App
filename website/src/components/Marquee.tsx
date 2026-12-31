@@ -7,7 +7,7 @@ type MarqueeItem = {
 }
 
 const ITEMS: MarqueeItem[] = [
-  { label: 'v1.0.2 Live', highlight: true, dot: 'success' },
+  { label: 'v1.1.0 Live', highlight: true, dot: 'success' },
   { label: 'Direct Android APK', highlight: true, dot: 'accent' },
   { label: '9 Wake Missions', highlight: true, dot: 'accent2' },
   { label: 'Combo Chaining', highlight: true, dot: 'accent' },

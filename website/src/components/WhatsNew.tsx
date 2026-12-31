@@ -15,52 +15,52 @@ interface ChangelogItem {
 
 const ITEMS: ChangelogItem[] = [
   {
-    id: 'apk-ci',
-    category: 'Build',
-    badge: 'NEW · v1.0.2',
-    title: 'One-Click GitHub Actions APK Build',
-    desc: 'Automated workflow builds an installable release Android APK (Mornix-v1.0.2.apk) directly on GitHub Actions with optional keystore signing and tag releases.',
+    id: 'liquid-glass-v11',
+    category: 'Alarms',
+    badge: 'NEW · v1.1.0',
+    title: 'Full Liquid Glass UI & Tactile Controls',
+    desc: 'Redesigned floating capsule dock with long-press Timer menu, droplet-morph animations, optical glint buttons, instant 1-tap Liquid Glass switches, and dynamic sunrise/sunset auto-theme.',
+    accent: '#5B9DFF',
+  },
+  {
+    id: 'smart-wake-pack',
+    category: 'Alarms',
+    badge: 'NEW · v1.1.0',
+    title: 'Smart Snooze, Multi-Stage Audio & Mood Stats',
+    desc: 'Shrinking snooze intervals (10→5→3m), soft-to-loud multi-stage escalation, 24-hour alarm timeline, natural-text quick alarms, exam countdowns, and morning mood check-ins.',
     accent: '#4CC39B',
   },
   {
-    id: 'onboarding-tour',
+    id: 'weather-upgrade',
     category: 'Alarms',
-    badge: 'UX UPGRADE',
-    title: 'Instant Replay Onboarding Tour',
-    desc: 'Added a quick-access Tour button right in the Settings header alongside Replay Onboarding so you can revisit setup and permissions anytime without wiping data.',
-    accent: '#6394FF',
+    badge: 'WEATHER UX',
+    title: 'Interactive Weather, °C/°F & Curved Sun Arc',
+    desc: 'Live keyless Open-Meteo weather with saved °C/°F toggle, curved sunrise/sunset arc, interactive hourly temperature sparkline, expandable 7-day forecast, and US/EU AQI.',
+    accent: '#38BDF8',
   },
   {
-    id: 'privacy-sync',
-    category: 'Privacy',
-    badge: 'VERIFIED',
-    title: 'Updated v1.0.2 Privacy & Terms',
-    desc: 'Synced website and in-app policies to reflect keyless Open-Meteo weather & AQI, optional foreground GPS, all 9 missions, and blocked RECORD_AUDIO permission.',
-    accent: '#9A82FF',
-  },
-  {
-    id: 'heavy-sleeper',
-    category: 'Alarms',
-    badge: 'ENGINE',
-    title: 'Heavy-Sleeper Native Alarm Stack',
-    desc: 'Native Android AlarmManager + ForegroundService engine paired with Wake-Up Check, Sound Power-Up boost, Anti-Cheat lock, and 3-second hold Emergency Stop.',
+    id: 'native-android-engine',
+    category: 'Build',
+    badge: 'ANDROID',
+    title: 'Continuous Alarm Engine & Store-Ready Builds',
+    desc: 'Native Android STREAM_ALARM looping service, volume-button actions, lock-screen wake override, Wake-Up Check receiver, Quick Settings tile, and signed Play Store + PhonePe Indus APK builds.',
     accent: '#F06A7E',
   },
   {
-    id: 'combo-missions',
+    id: 'morning-ecosystem',
     category: 'Alarms',
-    badge: '9 MISSIONS',
-    title: 'Combo Mission Chaining',
-    desc: 'Stack Math, Memory, Shake, Typing, Walk Steps, Photo Spot, QR Code, NFC Tag, and Barcode challenges back-to-back for zero-excuse mornings.',
+    badge: 'DAILY FLOW',
+    title: 'Morning Briefing, Routine & Sound Mixer',
+    desc: 'Spoken morning briefing (weather, outfit tip & streak), chained countdown morning routine, 4-track ambient sound mixer, and holiday auto-skip calendar.',
     accent: '#F0B262',
   },
   {
-    id: 'no-mic',
+    id: 'widgets-exp',
     category: 'Privacy',
-    badge: 'SAFE',
-    title: 'Offline-First & Zero Microphone',
-    desc: 'Core alarms, sleep sounds, Focus Studio, and analytics stay 100% local via AsyncStorage. android.permission.RECORD_AUDIO is explicitly blocked in Android manifests.',
-    accent: '#38BDF8',
+    badge: 'EXPERIMENTAL',
+    title: '5 Customizable Home Screen Widgets (Beta)',
+    desc: 'Live in-app widget studio with 5 Liquid Glass Android home screen widgets (Clock, Quick Dock, Weather, Quick Actions with 20m Nap, Streak) — offline-first and zero RECORD_AUDIO.',
+    accent: '#9A82FF',
   },
 ]
 
@@ -362,9 +362,9 @@ export default function WhatsNew() {
       <div className="bwn-glow" aria-hidden="true" />
       <div className="bda-container">
         <header className="bwn-head bda-reveal">
-          <span className="bda-overline">Release Highlights · v1.0.2</span>
+          <span className="bda-overline">Release Highlights · v1.1.0</span>
           <h2 id="whats-new-heading" className="bwn-title">
-            What&apos;s New in <span className="bda-text-gradient">Mornix v1.0.2</span>
+            What&apos;s New in <span className="bda-text-gradient">Mornix v1.1.0</span>
           </h2>
           <p className="bwn-sub">
             Sharper reliability, transparent privacy, faster onboarding replay, and automated GitHub Android APK builds.
@@ -372,7 +372,7 @@ export default function WhatsNew() {
           <div className="bwn-meta">
             <span className="bwn-meta-dot" aria-hidden="true" />
             <span>
-              <strong>Release v1.0.2</strong> · Maintained by Arnav Khari
+              <strong>Release v1.1.0</strong> · Maintained by Arnav Khari
             </span>
           </div>
         </header>

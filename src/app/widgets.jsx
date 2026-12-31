@@ -359,13 +359,26 @@ export default function HomeWidgetsScreen() {
       <View style={styles.headerWrap}>
         <GlassHeaderBar
           title="Home Widgets"
-          subtitle="Real live Android widgets"
+          subtitle="Experimental · Live Android widgets"
           theme={theme}
           onBack={() => {
             haptic('light');
             if (router.canGoBack()) router.back();
             else router.replace('/settings');
           }}
+          right={
+            <View
+              style={[
+                styles.expHeaderBadge,
+                {
+                  backgroundColor: withAlpha('#FF9F0A', isDark ? 0.22 : 0.16),
+                  borderColor: withAlpha('#FF9F0A', 0.48),
+                },
+              ]}
+            >
+              <Text style={styles.expHeaderBadgeText}>EXPERIMENTAL</Text>
+            </View>
+          }
         />
       </View>
 
@@ -377,6 +390,28 @@ export default function HomeWidgetsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <GlassStagger index={0}>
+          <LiquidGlass
+            tint={isDark ? '#241B0D' : '#FFF8EB'}
+            intensity="subtle"
+            radius={22}
+            borderColor={withAlpha('#FF9F0A', isDark ? 0.42 : 0.36)}
+            style={{ marginBottom: 12 }}
+          >
+            <View style={styles.expBanner}>
+              <View style={[styles.expIconCircle, { backgroundColor: withAlpha('#FF9F0A', 0.22) }]}>
+                <Ionicons name="flask-outline" size={18} color="#FF9F0A" />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.expBannerTitle, { color: theme.text }]}>
+                  Experimental Feature
+                </Text>
+                <Text style={[styles.expBannerBody, { color: theme.textMuted }]}>
+                  Live previews & customization work here right now. Pinning native widgets onto your Android home screen is experimental and requires an APK / dev build.
+                </Text>
+              </View>
+            </View>
+          </LiquidGlass>
+
           <GlassButton
             label={syncing ? 'Syncing Live Data...' : 'Sync All Widgets Now'}
             icon="refresh-outline"
@@ -388,7 +423,7 @@ export default function HomeWidgetsScreen() {
           />
           {!nativeReady && (
             <Text style={[styles.runtimeNote, { color: theme.textMuted }]}>
-              Rebuild the Android APK/dev build to install the 5 native home screen widgets.
+              Preview mode active — rebuild Android APK to install the 5 native widgets.
             </Text>
           )}
         </GlassStagger>
@@ -609,6 +644,41 @@ export default function HomeWidgetsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   headerWrap: { paddingHorizontal: 16 },
+  expHeaderBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  expHeaderBadgeText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 0.6,
+    color: '#FF9F0A',
+  },
+  expBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 11,
+    padding: 13,
+  },
+  expIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  expBannerTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13.5,
+  },
+  expBannerBody: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    lineHeight: 16.5,
+  },
   content: { paddingHorizontal: 16, paddingTop: 10, gap: 14 },
   runtimeNote: {
     fontFamily: 'Ubuntu_500Medium',

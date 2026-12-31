@@ -477,6 +477,65 @@ function StatsTabContent() {
 
             {/* Sleep Target & Wake Drift Card */}
             <GlassStagger index={2}>
+              {(() => {
+                const moodLogs = (Array.isArray(history) ? history : []).filter((h) => h && h.mood);
+                if (moodLogs.length === 0) return null;
+                const countFresh = moodLogs.filter((h) => h.mood === 'fresh').length;
+                const countOkay = moodLogs.filter((h) => h.mood === 'okay').length;
+                const countTired = moodLogs.filter((h) => h.mood === 'tired').length;
+                const totalMood = moodLogs.length;
+                return (
+                  <LiquidGlass
+                    tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+                    intensity="regular"
+                    radius={26}
+                    accentColor={success}
+                    style={{ marginBottom: 14 }}
+                  >
+                    <View style={styles.cardBody}>
+                      <View style={styles.cardHeaderRow}>
+                        <Text style={[styles.cardTitle, { color: textColor }]}>Morning Mood</Text>
+                        <Text style={[styles.itemVal, { color: success }]}>
+                          {totalMood} check-in{totalMood === 1 ? '' : 's'}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                        {[
+                          { label: 'Fresh', count: countFresh, color: success },
+                          { label: 'Okay', count: countOkay, color: accent },
+                          { label: 'Tired', count: countTired, color: warning },
+                        ].map((m) => (
+                          <View
+                            key={m.label}
+                            style={{
+                              flex: 1,
+                              backgroundColor: withAlpha(m.color, isDark ? 0.16 : 0.1),
+                              borderRadius: 16,
+                              padding: 12,
+                              alignItems: 'center',
+                              gap: 2,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontFamily: 'Ubuntu_700Bold',
+                                fontSize: 20,
+                                color: m.color,
+                                fontVariant: ['tabular-nums'],
+                              }}
+                            >
+                              {Math.round((m.count / totalMood) * 100)}%
+                            </Text>
+                            <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 11.5, color: textMuted }}>
+                              {m.label}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  </LiquidGlass>
+                );
+              })()}
               <LiquidGlass
                 tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
                 intensity="regular"

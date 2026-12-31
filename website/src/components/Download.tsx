@@ -15,10 +15,10 @@ const INDUS_FEATURES = [
 ]
 
 const APK_FEATURES = [
-  'Universal Android Release APK (Mornix-v1.0.2.apk)',
-  'Built cleanly via GitHub Actions on Ubuntu + Gradle',
-  'All 9 wake-up missions, live weather & AQI, and 6 themes',
-  'Install directly on Android without waiting for store review',
+  'Universal Android Release APK (Mornix-v1.1.0.apk)',
+  'Built cleanly via EAS & GitHub Actions for Play Store & Indus',
+  'All 9 missions, interactive Weather + AQI, Sound Mixer & spoken Briefing',
+  'Experimental 5 Liquid Glass home screen widgets included',
 ]
 
 const PLAY_FEATURES = [
@@ -31,7 +31,7 @@ const PLAY_FEATURES = [
 const INSTALL_STEPS = [
   {
     step: '1',
-    title: 'Download Mornix-v1.0.2.apk',
+    title: 'Download Mornix-v1.1.0.apk',
     desc: 'Grab the universal Android APK from the release card above.',
   },
   {
@@ -528,7 +528,7 @@ export default function Download() {
               </div>
               <span className="bdl-badge bdl-badge-apk">
                 <span className="bdl-live-dot" style={{ background: 'var(--success)' }} aria-hidden="true" />
-                v1.0.2 • APK
+                v1.1.0 • APK
               </span>
             </div>
             <h3 style={{ fontSize: 22, fontWeight: 700 }}>Direct Android APK</h3>

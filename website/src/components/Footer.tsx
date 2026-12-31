@@ -367,7 +367,7 @@ export default function Footer() {
         </div>
 
         <div className="bfo-bottom">
-          <p>© {year} Mornix v1.0.2 · Built by Arnav Khari · All rights reserved.</p>
+          <p>© {year} Mornix v1.1.0 · Built by Arnav Khari · All rights reserved.</p>
           <p>PhonePe Indus Appstore · Google Play Coming Soon · Zero ads.</p>
         </div>
       </div>

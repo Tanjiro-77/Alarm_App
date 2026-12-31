@@ -12,7 +12,7 @@ export const PRIVACY_CONTACT_EMAIL = 'arnavkhari.77@gmail.com';
 export const LEGAL_CONTACT_EMAIL = 'arnavkhari.77@gmail.com';
 
 const LAST_UPDATED = 'December 29, 2026';
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.1.0';
 const WAKE_MISSIONS = CHALLENGE_TYPES.filter((c) => c.id !== 'none');
 const WAKE_MISSION_COUNT = WAKE_MISSIONS.length;
 

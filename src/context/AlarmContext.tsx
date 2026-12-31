@@ -68,6 +68,7 @@ export type HistoryItem = {
   dismissedAt: number;
   snoozeCount: number;
   onTime: boolean;
+  mood?: 'fresh' | 'okay' | 'tired' | null;
   // Legacy fields kept for data saved by older app versions.
   timestamp?: number;
   action?: 'dismissed' | 'snoozed' | 'stopped';
@@ -95,7 +96,7 @@ interface AlarmContextValue {
   deleteAlarm: (id: string) => Promise<void>;
   createQuickNap: (minutes: number) => Promise<void | Alarm>;
   triggerRinging: (alarmOrId: Alarm | string) => void;
-  dismissActiveAlarm: (alarm: Alarm) => Promise<void>;
+  dismissActiveAlarm: (alarm: Alarm, mood?: 'fresh' | 'okay' | 'tired' | null) => Promise<void>;
   snoozeActiveAlarm: (alarm: Alarm, minutes: number) => Promise<void>;
   cancelSnooze: () => Promise<void>;
   updateSettings: (updates: Partial<Settings>) => Promise<void>;
@@ -217,12 +218,45 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
   }, []);
 
   const systemScheme = useColorScheme();
+  const [sunDarkOverride, setSunDarkOverride] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!settings.autoSunTheme) {
+      setSunDarkOverride(null);
+      return;
+    }
+    let active = true;
+    const evaluate = async () => {
+      try {
+        const raw = await getItem('@mornix_widget_weather_cache_v1');
+        const parsed = raw ? JSON.parse(raw) : null;
+        const nowMs = Date.now();
+        if (parsed?.sunrise && parsed?.sunset && parsed.sunset > parsed.sunrise) {
+          if (active) setSunDarkOverride(nowMs < parsed.sunrise || nowMs >= parsed.sunset);
+          return;
+        }
+      } catch {
+        // Fallback to local clock twilight window
+      }
+      const h = new Date().getHours();
+      if (active) setSunDarkOverride(h < 6 || h >= 18);
+    };
+    evaluate();
+    const id = setInterval(evaluate, 5 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, [settings.autoSunTheme]);
+
   const theme = useMemo(() => {
+    if (settings.autoSunTheme && sunDarkOverride !== null) {
+      return sunDarkOverride ? THEMES.obsidian : THEMES.daylight;
+    }
     if (settings.autoTheme) {
       return systemScheme === 'light' ? THEMES.daylight : THEMES.obsidian;
     }
     return (THEMES as Record<string, Theme>)[settings.themeId] || THEMES.obsidian;
-  }, [settings.autoTheme, settings.themeId, systemScheme]);
+  }, [settings.autoSunTheme, settings.autoTheme, settings.themeId, sunDarkOverride, systemScheme]);
 
   const haptic = useCallback(
     (type = 'light') => {
@@ -740,7 +774,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
   );
 
   const dismissActiveAlarm = useCallback(
-    async (alarm) => {
+    async (alarm, mood = null) => {
       stopNativeAlarm();
       await audioEngine.stopAlarmSound();
       await cancelSnoozeNotifications();
@@ -758,6 +792,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
           dismissedAt: Date.now(),
           snoozeCount: count,
           onTime: count === 0,
+          mood: mood || null,
         };
         const nextHistory = [entry, ...historyRef.current].slice(0, 50);
         historyRef.current = nextHistory;

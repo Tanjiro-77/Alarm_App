@@ -97,6 +97,8 @@ export async function saveWidgetWeatherCache(weather) {
     temp: `${Math.round(weather.temperature)}°`,
     condition: String(weather.description || '').trim(),
     city: String(weather.city || '').trim(),
+    sunrise: weather.sunrise || null,
+    sunset: weather.sunset || null,
     updatedAt: Date.now(),
   };
   await setItem(WIDGET_WEATHER_CACHE_KEY, JSON.stringify(payload));
@@ -153,11 +155,18 @@ export async function consumePendingNativeNap() {
 /**
  * Builds and pushes the full live snapshot + user customization straight to
  * all 5 Android home-screen widgets.
+ *
+ * @param {object} [opts]
+ * @param {Array<any>} [opts.alarms]
+ * @param {Array<any>} [opts.history]
+ * @param {Record<string, any>} [opts.settings]
+ * @param {Record<string, any> | null} [opts.configOverride]
+ * @param {Record<string, any> | null} [opts.weatherOverride]
  */
 export async function syncWidgetsLive({
-  alarms,
-  history,
-  settings,
+  alarms = undefined,
+  history = undefined,
+  settings = undefined,
   configOverride = null,
   weatherOverride = null,
 } = {}) {

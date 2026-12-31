@@ -476,7 +476,7 @@ export default function Hero() {
             <img className="bhr-pill-logo" src="/logo.png" alt="Mornix" width={24} height={24} />
             <span className="bda-status-dot" aria-hidden="true" />
             <span className="bhr-pill-greeting">{greeting}</span>
-            <span className="bhr-pill-version tabular-nums">v1.0.2</span>
+            <span className="bhr-pill-version tabular-nums">v1.1.0</span>
             <span className="bhr-pill-sep" aria-hidden="true" />
             <Link href="/about" className="bhr-pill-author">
               {/* eslint-disable-next-line @next/next/no-img-element */}

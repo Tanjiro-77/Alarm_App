@@ -96,6 +96,7 @@ export default function SettingsScreen() {
   const [routineOpen, setRoutineOpen] = useState(false);
   const [holidaySheetOpen, setHolidaySheetOpen] = useState(false);
   const [mixerSheetOpen, setMixerSheetOpen] = useState(false);
+  const [reliabilityOpen, setReliabilityOpen] = useState(false);
 
   const isDark = theme.isDark !== false;
   const groupBg = isDark ? theme.card : '#FFFFFF';
@@ -213,7 +214,7 @@ export default function SettingsScreen() {
 
       const json = JSON.stringify(
         {
-          version: '1.0.2',
+          version: '1.1.0',
           exportedAt: new Date().toISOString(),
           alarms: alarmsData,
           settings: settingsData,
@@ -309,7 +310,7 @@ export default function SettingsScreen() {
       <View style={styles.headerWrap}>
         <GlassHeaderBar
           title={t('settings.title', 'Settings')}
-          subtitle="Mornix v1.0.2"
+          subtitle="Mornix v1.1.0"
           theme={theme}
           onBack={() => {
             haptic('light');
@@ -341,6 +342,24 @@ export default function SettingsScreen() {
                   onValueChange={(v) => {
                     haptic('light');
                     updateSettings({ autoTheme: v });
+                  }}
+                  theme={theme}
+                />
+              }
+            />
+            <GlassListRow
+              icon="partly-sunny"
+              iconBg="#FF9F0A"
+              title="Sunrise / Sunset Auto-Theme"
+              subtitle="Switch Light/Dark using local sun times"
+              showSeparator
+              theme={theme}
+              right={
+                <GlowSwitch
+                  value={Boolean(settings.autoSunTheme)}
+                  onValueChange={(v) => {
+                    haptic('light');
+                    updateSettings({ autoSunTheme: v });
                   }}
                   theme={theme}
                 />
@@ -404,7 +423,32 @@ export default function SettingsScreen() {
         </GlassStagger>
 
         <GlassStagger index={2}>
-          <ReliabilityWizard theme={theme} haptic={haptic} />
+          <GlassGroupedSection title="Reliability" theme={theme}>
+            <GlassListRow
+              icon="shield-checkmark-outline"
+              iconBg="#30D158"
+              title="OEM Battery & Ring Guide"
+              subtitle="Xiaomi, Samsung, OnePlus, Realme & Vivo"
+              value={reliabilityOpen ? 'Hide' : 'Open'}
+              showChevron={!reliabilityOpen}
+              theme={theme}
+              onPress={() => {
+                haptic('light');
+                setReliabilityOpen((prev) => !prev);
+              }}
+            />
+          </GlassGroupedSection>
+          {reliabilityOpen && (
+            <View style={{ marginTop: 10 }}>
+              <ReliabilityWizard
+                diag={diag}
+                theme={theme}
+                haptic={haptic}
+                onGrantPermissions={handleGrantPerms}
+                onTestAlarm={handleTestBackgroundAlarm}
+              />
+            </View>
+          )}
         </GlassStagger>
 
         <GlassStagger index={3}>
@@ -529,6 +573,42 @@ export default function SettingsScreen() {
               }
             />
             <GlassListRow
+              icon="contract-outline"
+              iconBg="#BF5AF2"
+              title="Smart Snooze Shrinking"
+              subtitle="Each snooze shortens automatically (10→5→3m)"
+              showSeparator
+              theme={theme}
+              right={
+                <GlowSwitch
+                  value={settings.smartSnoozeShrink !== false}
+                  onValueChange={(v) => {
+                    haptic('light');
+                    updateSettings({ smartSnoozeShrink: v });
+                  }}
+                  theme={theme}
+                />
+              }
+            />
+            <GlassListRow
+              icon="layers-outline"
+              iconBg="#FF375F"
+              title="Multi-Stage Alarm Audio"
+              subtitle="Soft Zen Bowl first 25s, then full ringtone"
+              showSeparator
+              theme={theme}
+              right={
+                <GlowSwitch
+                  value={Boolean(settings.multiStageAudio)}
+                  onValueChange={(v) => {
+                    haptic('light');
+                    updateSettings({ multiStageAudio: v });
+                  }}
+                  theme={theme}
+                />
+              }
+            />
+            <GlassListRow
               icon="shield-checkmark-outline"
               iconBg="#FF453A"
               title="Wake-Up Check"
@@ -630,6 +710,29 @@ export default function SettingsScreen() {
               showChevron
               showSeparator
               theme={theme}
+              right={
+                <View
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: withAlpha('#FF9F0A', isDark ? 0.22 : 0.16),
+                    borderWidth: 1,
+                    borderColor: withAlpha('#FF9F0A', 0.45),
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'Ubuntu_700Bold',
+                      fontSize: 9.5,
+                      letterSpacing: 0.6,
+                      color: '#FF9F0A',
+                    }}
+                  >
+                    EXPERIMENTAL
+                  </Text>
+                </View>
+              }
               onPress={() => {
                 haptic('light');
                 router.push('/widgets');
@@ -687,16 +790,6 @@ export default function SettingsScreen() {
                 haptic('light');
                 setHistoryModalOpen(true);
               }}
-            />
-            <GlassListRow
-              icon="sparkles"
-              iconBg="#FF9F0A"
-              title="View Onboarding"
-              showChevron
-              showSeparator
-              theme={theme}
-              testID="settings-view-onboarding-top-btn"
-              onPress={handleReplayOnboarding}
             />
             <GlassListRow
               icon="information-circle"

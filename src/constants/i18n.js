@@ -148,6 +148,7 @@ export const TRANSLATIONS = {
       duplicatedToast: 'Alarm duplicated',
     },
     sleep: {
+      title: 'Sleep',
       header: 'Sleep',
       scheduleHero: 'Sleep Schedule',
       bedtime: 'Bedtime',
@@ -492,6 +493,7 @@ export const TRANSLATIONS = {
       duplicatedToast: 'अलार्म की कॉपी बन गई',
     },
     sleep: {
+      title: 'नींद',
       header: 'नींद',
       scheduleHero: 'नींद का शेड्यूल',
       bedtime: 'सोने का समय',
@@ -836,6 +838,7 @@ export const TRANSLATIONS = {
       duplicatedToast: 'Alarma duplicada',
     },
     sleep: {
+      title: 'Sueño',
       header: 'Sueño',
       scheduleHero: 'Horario de sueño',
       bedtime: 'Hora de dormir',
@@ -1180,6 +1183,7 @@ export const TRANSLATIONS = {
       duplicatedToast: 'Alarme duplicado',
     },
     sleep: {
+      title: 'Sono',
       header: 'Sono',
       scheduleHero: 'Rotina de sono',
       bedtime: 'Hora de dormir',
@@ -1524,6 +1528,7 @@ export const TRANSLATIONS = {
       duplicatedToast: '알람이 복제되었습니다',
     },
     sleep: {
+      title: '수면',
       header: '수면',
       scheduleHero: '수면 스케줄',
       bedtime: '취침 시간',
@@ -1868,6 +1873,7 @@ export const TRANSLATIONS = {
       duplicatedToast: 'アラームを複製しました',
     },
     sleep: {
+      title: '睡眠',
       header: '睡眠',
       scheduleHero: '睡眠スケジュール',
       bedtime: '就寝時刻',
