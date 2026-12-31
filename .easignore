@@ -6,9 +6,12 @@ dist/
 web-build/
 coverage/
 *.log
+# env & os
 .env*
 !.env.example
 .DS_Store
+*.jks
+*.keystore
 
 # Not needed for Android APK / AAB builds (cuts upload from ~203 MB to ~13 MB!)
 website/
