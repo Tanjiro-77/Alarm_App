@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCompactMetrics } from '../../hooks/useResponsive';
 import { generateMathProblem } from '../../constants/challenges';
+import { isLightSurface, withAlpha } from '../LiquidGlass';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const KEYPAD_ROWS = [
@@ -21,8 +22,34 @@ const KEYPAD_ROWS = [
   ['C', '0', '⌫'],
 ];
 
-const MATH_ACCENT = '#5B8DEF';
-const MATH_GRAD = ['#5B8DEF', '#8B7EF8'];
+function resolvePalette(theme) {
+  const isLight =
+    typeof theme?.isDark === 'boolean'
+      ? !theme.isDark
+      : isLightSurface(theme?.card || theme?.bg);
+  const accent = theme?.accent || '#FF5A1F';
+  return {
+    isLight,
+    accent,
+    accentGradEnd: theme?.accentGradEnd || accent,
+    accentSoft: theme?.accentSoft || withAlpha(accent, isLight ? 0.1 : 0.15),
+    textOnAccent: theme?.textOnAccent || '#FFFFFF',
+    cardBg: theme?.card || (isLight ? '#FFFFFF' : '#1C1C1E'),
+    cardElevated: theme?.cardElevated || (isLight ? '#FAF9F6' : '#1A1A22'),
+    surfaceSunken: theme?.surfaceSunken || (isLight ? '#EBE7DF' : '#0A0A0E'),
+    border:
+      theme?.cardBorder ||
+      (isLight ? 'rgba(60, 60, 67, 0.10)' : 'rgba(255,255,255,0.10)'),
+    keyEdge: isLight ? 'rgba(60, 60, 67, 0.18)' : 'rgba(255,255,255,0.18)',
+    divider: isLight ? 'rgba(60, 60, 67, 0.08)' : 'rgba(255,255,255,0.08)',
+    text: theme?.text || (isLight ? '#000000' : '#F6F4EF'),
+    textSecondary: theme?.textSecondary || (isLight ? '#52525B' : '#A1A1AA'),
+    textMuted: theme?.textMuted || '#71717A',
+    success: theme?.success || '#10B981',
+    warning: theme?.warning || '#F59E0B',
+    danger: theme?.danger || '#EF4444',
+  };
+}
 
 export default function MathChallenge({
   difficulty = 'Medium',
@@ -31,6 +58,8 @@ export default function MathChallenge({
   onTick,
 }) {
   const ui = useCompactMetrics();
+  const palette = resolvePalette(theme);
+
   const [problems, setProblems] = useState(() => generateMathProblem(difficulty) || []);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [inputValue, setInputValue] = useState('');
@@ -65,13 +94,13 @@ export default function MathChallenge({
     const blink = Animated.loop(
       Animated.sequence([
         Animated.timing(cursorAnim, {
-          toValue: 0.15,
-          duration: 520,
+          toValue: 0.12,
+          duration: 500,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(cursorAnim, {
           toValue: 1,
-          duration: 520,
+          duration: 500,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ])
@@ -96,7 +125,7 @@ export default function MathChallenge({
   }, [shakeAnim]);
 
   const triggerPop = useCallback(() => {
-    cardPopAnim.setValue(0.95);
+    cardPopAnim.setValue(0.96);
     Animated.spring(cardPopAnim, {
       toValue: 1,
       friction: 6,
@@ -171,43 +200,43 @@ export default function MathChallenge({
   };
 
   const canSubmit = Boolean(inputValue) && !showSuccess;
-  const accentColor =
+  const activeColor =
     feedbackState === 'correct'
-      ? theme.success || '#10B981'
+      ? palette.success
       : feedbackState === 'wrong'
-      ? theme.danger || '#EF4444'
-      : MATH_ACCENT;
+      ? palette.danger
+      : palette.accent;
+  const topGradColors =
+    feedbackState === 'idle'
+      ? [palette.accent, palette.accentGradEnd]
+      : [activeColor, activeColor];
+  const keyHeight = Math.max(52, ui.keypadHeight || 58);
 
   return (
     <View style={styles.container}>
-      {/* Top Mission Header */}
+      {/* Top Progress Header */}
       <View style={styles.topBar}>
-        <View style={[styles.missionBadge, { backgroundColor: `${MATH_ACCENT}24`, borderColor: `${MATH_ACCENT}55` }]}>
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(255,255,255,0.20)', 'transparent']}
-            start={{ x: 0.1, y: 0 }}
-            end={{ x: 0.9, y: 1 }}
-            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', 'rgba(255,255,255,0.46)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.pillSpecularTop}
-          />
-          <Ionicons name="calculator" size={13} color={MATH_ACCENT} />
-          <Text style={[styles.missionBadgeText, { color: MATH_ACCENT }]}>
-            MATH · {String(difficulty).toUpperCase()}
+        <View
+          style={[
+            styles.modeChip,
+            {
+              backgroundColor: palette.accentSoft,
+              borderColor: withAlpha(palette.accent, 0.36),
+            },
+          ]}
+        >
+          <View style={[styles.ledDot, { backgroundColor: activeColor }]} />
+          <Ionicons name="calculator-outline" size={12} color={palette.accent} />
+          <Text style={[styles.modeChipText, { color: palette.accent }]}>
+            CALC · {String(difficulty).toUpperCase()}
           </Text>
         </View>
-        <Text style={[styles.progressText, { color: theme.textSecondary }]}>
+        <Text style={[styles.progressText, { color: palette.textSecondary }]}>
           Problem {Math.min(currentIndex + 1, totalCount)} of {totalCount}
         </Text>
       </View>
 
-      {/* Segmented Step Progress */}
+      {/* Crisp Segmented Progress Rail */}
       <View style={styles.stepRow}>
         {Array.from({ length: totalCount }).map((_, idx) => {
           const done = idx < currentIndex || showSuccess;
@@ -218,138 +247,131 @@ export default function MathChallenge({
               style={[
                 styles.stepSegment,
                 {
-                  backgroundColor: done
-                    ? theme.success || '#10B981'
-                    : active
-                    ? MATH_ACCENT
-                    : 'rgba(255,255,255,0.10)',
-                  borderColor: done || active ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.12)',
                   flex: active ? 1.6 : 1,
+                  backgroundColor: done
+                    ? palette.success
+                    : active
+                    ? activeColor
+                    : palette.surfaceSunken,
+                  borderColor:
+                    done || active ? 'transparent' : palette.border,
                 },
               ]}
-            >
-              {(done || active) && (
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['rgba(255,255,255,0.36)', 'transparent']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 0, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-              )}
-            </View>
+            />
           );
         })}
       </View>
 
-      {/* Hero Equation Card */}
+      {/* Equation Readout Panel */}
       <Animated.View
         style={[
-          styles.heroCard,
+          styles.readoutPanel,
           {
-            backgroundColor: 'rgba(18,24,40,0.72)',
-            borderColor: `${accentColor}62`,
+            backgroundColor: palette.cardBg,
+            borderColor:
+              feedbackState === 'idle'
+                ? palette.border
+                : withAlpha(activeColor, 0.65),
             transform: [{ translateX: shakeAnim }, { scale: cardPopAnim }],
           },
         ]}
       >
         <LinearGradient
           pointerEvents="none"
-          colors={['rgba(255,255,255,0.15)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']}
-          start={{ x: 0.08, y: 0 }}
-          end={{ x: 0.92, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={[`${accentColor}2E`, `${MATH_GRAD[1]}14`, 'transparent']}
-          start={{ x: 0.15, y: 0 }}
-          end={{ x: 0.85, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
-        />
-        <View pointerEvents="none" style={styles.cardInnerBevel} />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['transparent', 'rgba(255,255,255,0.58)', 'transparent']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.specularLine}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['transparent', `${accentColor}66`, 'transparent']}
-          start={{ x: 0.05, y: 0.5 }}
-          end={{ x: 0.95, y: 0.5 }}
-          style={styles.specularBottom}
+          colors={topGradColors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.topAccentBar}
         />
 
-        <View style={styles.cardHeaderRow}>
+        <View style={styles.readoutMetaRow}>
           <Text
             style={[
               styles.cardEyebrow,
               {
                 color:
                   feedbackState === 'wrong'
-                    ? theme.danger || '#EF4444'
+                    ? palette.danger
                     : feedbackState === 'correct'
-                    ? theme.success || '#10B981'
-                    : theme.textMuted,
+                    ? palette.success
+                    : palette.textMuted,
               },
             ]}
           >
             {feedbackState === 'wrong'
               ? 'WRONG — TRY THIS ONE'
               : feedbackState === 'correct'
-              ? 'NICE! KEEP GOING'
+              ? 'CORRECT · ADVANCING'
               : isLastProblem
               ? 'FINAL EQUATION'
               : 'SOLVE TO DISMISS'}
           </Text>
+          <Text style={[styles.indexReadout, { color: palette.textMuted }]}>
+            EQ-{String(Math.min(currentIndex + 1, totalCount)).padStart(2, '0')}
+          </Text>
         </View>
 
         <View style={styles.problemDisplay}>
-          <Text style={[styles.problemText, { color: theme.text }]}>
+          <Text style={[styles.problemText, { color: palette.text }]}>
             {currentProblem?.question || '—'}
           </Text>
-          <Text style={[styles.equalsText, { color: accentColor }]}>=</Text>
+          <Text style={[styles.equalsText, { color: activeColor }]}>=</Text>
         </View>
 
-        {/* Integrated Answer Slot */}
+        {/* Calibration Hairline Rule */}
+        <View style={styles.calibrationRow}>
+          <View style={[styles.calibrationLine, { backgroundColor: palette.divider }]} />
+          {[0, 1, 2, 3, 4].map((tick) => (
+            <View
+              key={tick}
+              style={[
+                styles.calibrationTick,
+                {
+                  backgroundColor: tick === 2 ? activeColor : palette.divider,
+                  height: tick === 2 ? 7 : 4,
+                },
+              ]}
+            />
+          ))}
+          <View style={[styles.calibrationLine, { backgroundColor: palette.divider }]} />
+        </View>
+
+        {/* Recessed Answer Display Well */}
         <View
           style={[
-            styles.answerSlot,
+            styles.answerWell,
             {
-              backgroundColor: 'rgba(6,10,20,0.46)',
-              borderColor: inputValue ? `${accentColor}82` : 'rgba(255,255,255,0.16)',
+              backgroundColor: palette.surfaceSunken,
+              borderColor: inputValue
+                ? withAlpha(activeColor, 0.7)
+                : palette.border,
             },
           ]}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(255,255,255,0.08)', 'transparent']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0, y: 1 }}
-            style={[StyleSheet.absoluteFill, { borderRadius: 16 }]}
-          />
-          <Text
-            style={[
-              styles.inputText,
-              { color: inputValue ? theme.text : theme.textMuted },
-            ]}
-            numberOfLines={1}
-          >
-            {inputValue || '?'}
+          <Text style={[styles.answerWellLabel, { color: palette.textMuted }]}>
+            ANS
           </Text>
-          <Animated.View
-            style={[
-              styles.cursor,
-              { backgroundColor: accentColor, opacity: cursorAnim },
-            ]}
-          />
+          <View style={styles.answerValueRow}>
+            <Text
+              style={[
+                styles.inputText,
+                { color: inputValue ? palette.text : palette.textMuted },
+              ]}
+              numberOfLines={1}
+            >
+              {inputValue || '?'}
+            </Text>
+            <Animated.View
+              style={[
+                styles.cursor,
+                { backgroundColor: activeColor, opacity: cursorAnim },
+              ]}
+            />
+          </View>
         </View>
       </Animated.View>
 
-      {/* Tactile 3x4 Number Pad */}
+      {/* Tactile Rectangular Hardware Keypad */}
       <View style={styles.keypad}>
         {KEYPAD_ROWS.map((row, rowIdx) => (
           <View key={rowIdx} style={styles.keypadRow}>
@@ -359,6 +381,22 @@ export default function MathChallenge({
               const isAction = isClear || isBack;
               const keyId = isClear ? 'clear' : isBack ? 'backspace' : key;
               const keyLabel = isClear ? 'Clear' : isBack ? 'Backspace' : key;
+
+              const keyBg = isClear
+                ? withAlpha(palette.warning, palette.isLight ? 0.14 : 0.16)
+                : isBack
+                ? withAlpha(palette.danger, palette.isLight ? 0.12 : 0.15)
+                : palette.cardElevated;
+              const keyBorder = isClear
+                ? withAlpha(palette.warning, 0.45)
+                : isBack
+                ? withAlpha(palette.danger, 0.45)
+                : palette.border;
+              const keyBottom = isClear
+                ? withAlpha(palette.warning, 0.65)
+                : isBack
+                ? withAlpha(palette.danger, 0.65)
+                : palette.keyEdge;
 
               return (
                 <Pressable
@@ -374,65 +412,29 @@ export default function MathChallenge({
                   style={({ pressed }) => [
                     styles.key,
                     {
-                      height: ui.keypadHeight,
-                      backgroundColor: isClear
-                        ? 'rgba(245,158,11,0.16)'
-                        : isBack
-                        ? 'rgba(239,68,68,0.15)'
-                        : 'rgba(255,255,255,0.08)',
-                      borderColor: isClear
-                        ? 'rgba(245,158,11,0.48)'
-                        : isBack
-                        ? 'rgba(239,68,68,0.45)'
-                        : pressed
-                        ? `${MATH_ACCENT}96`
-                        : 'rgba(255,255,255,0.18)',
-                      transform: [{ scale: pressed ? 0.92 : 1 }],
+                      height: keyHeight,
+                      backgroundColor: keyBg,
+                      borderColor: pressed ? palette.accent : keyBorder,
+                      borderBottomColor: pressed ? palette.accent : keyBottom,
+                      borderBottomWidth: pressed ? 1 : 2.5,
+                      transform: [{ scale: pressed ? 0.96 : 1 }],
                     },
                   ]}
-                  android_ripple={{ color: `${MATH_ACCENT}38` }}
+                  android_ripple={{ color: withAlpha(palette.accent, 0.22) }}
                 >
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={
-                      isClear
-                        ? ['rgba(251,191,36,0.20)', 'rgba(255,255,255,0.02)']
-                        : isBack
-                        ? ['rgba(248,113,113,0.18)', 'rgba(255,255,255,0.02)']
-                        : ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']
-                    }
-                    start={{ x: 0.1, y: 0 }}
-                    end={{ x: 0.9, y: 1 }}
-                    style={[StyleSheet.absoluteFill, { borderRadius: 18 }]}
-                  />
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={[
-                      'transparent',
-                      isClear
-                        ? 'rgba(253,230,138,0.48)'
-                        : isBack
-                        ? 'rgba(254,202,202,0.44)'
-                        : 'rgba(255,255,255,0.46)',
-                      'transparent',
-                    ]}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={styles.keySpecularTop}
-                  />
                   {isBack ? (
                     <Ionicons
-                      name="backspace"
-                      size={22}
-                      color="#F87171"
+                      name="backspace-outline"
+                      size={23}
+                      color={palette.danger}
                     />
                   ) : (
                     <Text
                       style={[
                         styles.keyText,
                         {
-                          color: isClear ? '#FBBF24' : theme.text,
-                          fontSize: isAction ? 20 : 25,
+                          color: isClear ? palette.warning : palette.text,
+                          fontSize: isAction ? 21 : 26,
                         },
                       ]}
                     >
@@ -446,7 +448,7 @@ export default function MathChallenge({
         ))}
       </View>
 
-      {/* Gradient Submit CTA */}
+      {/* Bold Gradient Submit Key */}
       <Pressable
         onPress={handleSubmit}
         disabled={!canSubmit}
@@ -457,66 +459,69 @@ export default function MathChallenge({
         style={({ pressed }) => [
           styles.submitBtnWrap,
           {
-            shadowColor: MATH_ACCENT,
-            shadowOpacity: canSubmit ? 0.52 : 0,
-            opacity: !canSubmit ? 0.38 : pressed ? 0.86 : 1,
+            borderColor: showSuccess
+              ? palette.success
+              : withAlpha(palette.accent, canSubmit ? 0.65 : 0.25),
+            opacity: !canSubmit ? 0.42 : 1,
             transform: [{ scale: pressed && canSubmit ? 0.97 : 1 }],
           },
         ]}
       >
         <LinearGradient
-          colors={showSuccess ? [theme.success || '#10B981', '#059669'] : MATH_GRAD}
+          colors={
+            showSuccess
+              ? [palette.success, palette.success]
+              : [palette.accent, palette.accentGradEnd]
+          }
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.submitGrad}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.03)', 'transparent']}
-            start={{ x: 0.15, y: 0 }}
-            end={{ x: 0.85, y: 0.85 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', 'rgba(255,255,255,0.68)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.btnSpecularTop}
-          />
-          <Text style={styles.submitBtnText}>
+          <Text style={[styles.submitBtnText, { color: palette.textOnAccent }]}>
             {isLastProblem ? 'Unlock & Dismiss' : 'Check Answer'}
           </Text>
           <Ionicons
-            name={isLastProblem ? 'checkmark-circle' : 'arrow-forward'}
-            size={19}
-            color="#FFFFFF"
+            name={isLastProblem ? 'checkmark-circle-outline' : 'arrow-forward'}
+            size={18}
+            color={palette.textOnAccent}
           />
         </LinearGradient>
       </Pressable>
 
-      {/* Celebratory Success Overlay */}
+      {/* Success Overlay */}
       {showSuccess && (
         <View
-          style={[styles.successOverlay, { backgroundColor: 'rgba(9,11,16,0.92)' }]}
+          style={[
+            styles.successOverlay,
+            {
+              backgroundColor: palette.isLight
+                ? 'rgba(243,240,234,0.96)'
+                : 'rgba(9,9,12,0.95)',
+              borderColor: withAlpha(palette.success, 0.5),
+            },
+          ]}
           accessibilityRole="alert"
         >
+          <View style={[styles.topAccentBar, { backgroundColor: palette.success }]} />
           <Animated.View
             style={[
-              styles.successBurst,
+              styles.successBadge,
               {
-                backgroundColor: `${theme.success || '#10B981'}26`,
-                borderColor: `${theme.success || '#10B981'}66`,
+                backgroundColor: withAlpha(palette.success, palette.isLight ? 0.14 : 0.18),
+                borderColor: palette.success,
                 transform: [{ scale: successScale }],
               },
             ]}
           >
-            <Ionicons name="checkmark-circle" size={78} color={theme.success || '#10B981'} />
+            <Ionicons name="checkmark-sharp" size={44} color={palette.success} />
           </Animated.View>
-          <Text style={[styles.successTitle, { color: '#FFFFFF' }]}>
+          <Text style={[styles.successEyebrow, { color: palette.success }]}>
+            MISSION COMPLETE
+          </Text>
+          <Text style={[styles.successTitle, { color: palette.text }]}>
             Brain Online!
           </Text>
-          <Text style={[styles.successSub, { color: 'rgba(255,255,255,0.68)' }]}>
+          <Text style={[styles.successSub, { color: palette.textSecondary }]}>
             All {totalCount} equations solved · Alarm dismissed
           </Text>
         </View>
@@ -529,183 +534,167 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     width: '100%',
-    paddingHorizontal: 4,
     justifyContent: 'center',
-    gap: 12,
+    gap: 11,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
-  missionBadge: {
+  modeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  pillSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 14,
-    right: 14,
-    height: 1,
+  ledDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
   },
-  missionBadgeText: {
+  modeChipText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.9,
+    fontSize: 10,
+    letterSpacing: 1.2,
   },
   progressText: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 12,
     fontVariant: ['tabular-nums'],
+    letterSpacing: -0.1,
   },
   stepRow: {
     flexDirection: 'row',
-    gap: 5,
-    marginBottom: 2,
+    gap: 4,
   },
   stepSegment: {
-    height: 6,
-    borderRadius: 3,
+    height: 5,
+    borderRadius: 2,
     borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
-  heroCard: {
+  readoutPanel: {
     borderRadius: 24,
-    borderWidth: 1.2,
-    paddingTop: 14,
-    paddingBottom: 16,
-    paddingHorizontal: 18,
-    alignItems: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingTop: 15,
+    paddingBottom: 14,
+    paddingHorizontal: 16,
+    gap: 10,
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#000',
-    shadowOpacity: 0.34,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
   },
-  cardInnerBevel: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 23,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.14)',
+  topAccentBar: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
   },
-  specularLine: {
-    position: 'absolute',
-    top: 0,
-    left: 24,
-    right: 24,
-    height: 1.2,
-  },
-  specularBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 28,
-    right: 28,
-    height: StyleSheet.hairlineWidth,
-  },
-  cardHeaderRow: {
-    marginBottom: 6,
+  readoutMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   cardEyebrow: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 10,
-    letterSpacing: 1.2,
+    letterSpacing: 1.4,
+  },
+  indexReadout: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    fontVariant: ['tabular-nums'],
   },
   problemDisplay: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    justifyContent: 'center',
     gap: 12,
-    marginBottom: 12,
+    paddingVertical: 2,
   },
   problemText: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 44,
-    letterSpacing: 0.8,
+    letterSpacing: -1.5,
     fontVariant: ['tabular-nums'],
   },
   equalsText: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 32,
   },
-  answerSlot: {
-    minWidth: 168,
-    paddingHorizontal: 22,
-    paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1,
+  calibrationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 5,
-    overflow: 'hidden',
-    position: 'relative',
+  },
+  calibrationLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  calibrationTick: {
+    width: 1.5,
+    borderRadius: 1,
+  },
+  answerWell: {
+    width: '100%',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  answerWellLabel: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.4,
+  },
+  answerValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 5,
   },
   inputText: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 32,
     fontVariant: ['tabular-nums'],
-    letterSpacing: 1,
+    letterSpacing: -0.6,
   },
   cursor: {
-    width: 3,
-    height: 28,
-    borderRadius: 1.5,
+    width: 2.5,
+    height: 26,
+    borderRadius: 1,
   },
   keypad: {
-    gap: 9,
-    marginTop: 2,
+    gap: 8,
   },
   keypadRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 9,
+    gap: 8,
   },
   key: {
     flex: 1,
-    height: 58,
     borderRadius: 18,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  keySpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 16,
-    right: 16,
-    height: 1,
-  },
-  btnSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 24,
-    right: 24,
-    height: 1.2,
   },
   keyText: {
     fontFamily: 'Ubuntu_700Bold',
     fontVariant: ['tabular-nums'],
   },
   submitBtnWrap: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    marginTop: 4,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    marginTop: 2,
   },
   submitGrad: {
     height: 54,
@@ -714,37 +703,45 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 20,
-    position: 'relative',
   },
   submitBtnText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 15.5,
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
+    fontSize: 14.5,
+    letterSpacing: 0.6,
   },
   successOverlay: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: 24,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
-    gap: 10,
+    gap: 8,
+    overflow: 'hidden',
+    paddingHorizontal: 24,
   },
-  successBurst: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    borderWidth: 2,
+  successBadge: {
+    width: 82,
+    height: 82,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 4,
+  },
+  successEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.6,
   },
   successTitle: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 22,
-    marginTop: 4,
+    fontSize: 24,
+    letterSpacing: -0.6,
   },
   successSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
+    textAlign: 'center',
   },
 });

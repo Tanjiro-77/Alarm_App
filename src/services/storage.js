@@ -53,8 +53,32 @@ export function generateId(prefix = 'alm') {
 
 export const DEFAULT_ALARMS = [];
 
+export const DEFAULT_MORNING_ROUTINE = [
+  { id: 'water', title: 'Drink Water', seconds: 120, icon: 'water-outline', color: '#32ADE6' },
+  { id: 'wash', title: 'Wash Face & Brush', seconds: 180, icon: 'sparkles-outline', color: '#64D2FF' },
+  { id: 'stretch', title: 'Light Stretch', seconds: 300, icon: 'body-outline', color: '#30D158' },
+  { id: 'plan', title: 'Plan Top 3 Tasks', seconds: 120, icon: 'checkbox-outline', color: '#FF9F0A' },
+];
+
 export const DEFAULT_SETTINGS = {
   themeId: 'obsidian',
+  autoTheme: false,
+  morningBriefingEnabled: true,
+  morningRoutineAutoStart: false,
+  morningRoutineSteps: DEFAULT_MORNING_ROUTINE,
+  volumeButtonAction: 'snooze',
+  flipToSnoozeGlobal: true,
+  wakeUpCheckGlobal: false,
+  wakeUpCheckDelayMins: 5,
+  bypassDnd: true,
+  autoDimBedside: true,
+  holidayDates: [],
+  mixerVolumes: {
+    sleep_rain: 0.55,
+    brown_noise: 0.3,
+    wind_chimes: 0,
+    fireplace: 0,
+  },
   language: 'en',
   use24Hour: false,
   defaultSnooze: 3,

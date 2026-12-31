@@ -1,8 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,16 +8,27 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore, useMinuteClock } from '../../context/AlarmContext';
-import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
+import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { useTranslation } from '../../hooks/useTranslation';
 import { showAlert } from '../../components/AppAlert';
 import WeatherCard from '../../components/WeatherCard';
 import { WORLD_CITIES } from '../../constants/worldCities';
 import { getCityTimeInfo } from '../../utils/time';
+import {
+  GlassButton,
+  GlassHeaderBar,
+  GlassIconButton,
+  GlassPress,
+  GlassSeparator,
+  GlassSheet,
+  GlassStagger,
+  LiquidBackdrop,
+  LiquidGlass,
+  withAlpha,
+} from '../../components/LiquidGlass';
 
 const SCRUB_STEPS = [-180, -60, -30, 30, 60, 180];
 
@@ -35,64 +43,16 @@ const formatOffsetLabel = (mins) => {
   return `${sign}${m}m`;
 };
 
-function getAtmosphere(hour24, isDark) {
-  // Subtle Apple-style atmospheric glass palette based on local solar hour
-  if (hour24 >= 5 && hour24 < 8) {
-    // Dawn
-    return {
-      icon: 'partly-sunny',
-      accent: '#F59E6C',
-      colors: isDark
-        ? ['rgba(245, 158, 108, 0.20)', 'rgba(186, 104, 152, 0.10)', 'transparent']
-        : ['rgba(255, 196, 148, 0.26)', 'rgba(244, 168, 196, 0.12)', 'transparent'],
-      badgeBg: 'rgba(245, 158, 108, 0.18)',
-      badgeBorder: 'rgba(245, 158, 108, 0.42)',
-      borderTint: 'rgba(245, 158, 108, 0.28)',
-    };
-  }
-  if (hour24 >= 8 && hour24 < 17) {
-    // Daylight
-    return {
-      icon: 'sunny',
-      accent: isDark ? '#5CC2FF' : '#2589D8',
-      colors: isDark
-        ? ['rgba(72, 168, 255, 0.18)', 'rgba(240, 190, 98, 0.08)', 'transparent']
-        : ['rgba(120, 196, 255, 0.22)', 'rgba(255, 224, 150, 0.12)', 'transparent'],
-      badgeBg: isDark ? 'rgba(92, 194, 255, 0.18)' : 'rgba(56, 152, 236, 0.14)',
-      badgeBorder: isDark ? 'rgba(92, 194, 255, 0.42)' : 'rgba(56, 152, 236, 0.34)',
-      borderTint: isDark ? 'rgba(92, 194, 255, 0.24)' : 'rgba(56, 152, 236, 0.20)',
-    };
-  }
-  if (hour24 >= 17 && hour24 < 20) {
-    // Sunset / Dusk
-    return {
-      icon: 'cloudy-night',
-      accent: '#F09458',
-      colors: isDark
-        ? ['rgba(240, 148, 88, 0.20)', 'rgba(130, 98, 220, 0.12)', 'transparent']
-        : ['rgba(252, 182, 128, 0.26)', 'rgba(168, 138, 240, 0.12)', 'transparent'],
-      badgeBg: 'rgba(240, 148, 88, 0.18)',
-      badgeBorder: 'rgba(240, 148, 88, 0.42)',
-      borderTint: 'rgba(240, 148, 88, 0.26)',
-    };
-  }
-  // Night
-  return {
-    icon: 'moon',
-    accent: isDark ? '#97A4FF' : '#5B6BE1',
-    colors: isDark
-      ? ['rgba(99, 102, 241, 0.22)', 'rgba(56, 72, 148, 0.10)', 'transparent']
-      : ['rgba(124, 134, 245, 0.18)', 'rgba(99, 102, 241, 0.06)', 'transparent'],
-    badgeBg: isDark ? 'rgba(129, 140, 248, 0.18)' : 'rgba(99, 102, 241, 0.12)',
-    badgeBorder: isDark ? 'rgba(129, 140, 248, 0.40)' : 'rgba(99, 102, 241, 0.28)',
-    borderTint: isDark ? 'rgba(129, 140, 248, 0.24)' : 'rgba(99, 102, 241, 0.18)',
-  };
-}
+const getSolarPhase = (hour24, theme) => {
+  if (hour24 >= 5 && hour24 < 8) return { label: 'Dawn', icon: 'partly-sunny-outline', color: theme.warning };
+  if (hour24 >= 8 && hour24 < 17) return { label: 'Day', icon: 'sunny-outline', color: theme.secondary };
+  if (hour24 >= 17 && hour24 < 20) return { label: 'Dusk', icon: 'cloudy-night-outline', color: theme.warning };
+  return { label: 'Night', icon: 'moon-outline', color: theme.info || theme.accent };
+};
 
 export default function WorldTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const ui = useCompactMetrics();
   const { contentPadding, maxContentWidth } = useResponsiveLayout();
   const now = useMinuteClock();
   const { settings, theme, worldCityIds, toggleWorldCity, haptic } = useAlarmStore();
@@ -111,28 +71,10 @@ export default function WorldTabScreen() {
   const [search, setSearch] = useState('');
 
   const isDark = theme.isDark !== false;
-  const specularPeak = isDark ? 'rgba(255,255,255,0.46)' : 'rgba(255,255,255,0.98)';
-  const specularSoft = isDark ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.92)';
-  const innerRefraction = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.88)';
-  const glassSheenTop = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.84)';
-  const glassPillBg = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.78)';
-  const glassBorder = theme.rim || theme.cardBorder;
-  const primaryGlowEnd = theme.accentGradEnd || theme.accent;
-
-  const localTz = useMemo(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    []
-  );
-
-  const previewDate = useMemo(
-    () => new Date(now.getTime() + offsetMinutes * 60 * 1000),
-    [now, offsetMinutes]
-  );
-
-  const selectedCities = useMemo(
-    () => WORLD_CITIES.filter((c) => worldCityIds.includes(c.id)),
-    [worldCityIds]
-  );
+  const pillSurface = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(118,118,128,0.10)';
+  const localTz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', []);
+  const previewDate = useMemo(() => new Date(now.getTime() + offsetMinutes * 60 * 1000), [now, offsetMinutes]);
+  const selectedCities = useMemo(() => WORLD_CITIES.filter((c) => worldCityIds.includes(c.id)), [worldCityIds]);
 
   const filteredModalCities = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -145,22 +87,9 @@ export default function WorldTabScreen() {
     );
   }, [search]);
 
-  const localInfo = useMemo(
-    () => getCityTimeInfo(localTz, previewDate, settings.use24Hour),
-    [localTz, previewDate, settings.use24Hour]
-  );
-
-  const localAtmo = useMemo(
-    () => getAtmosphere(localInfo.hour24, isDark),
-    [localInfo.hour24, isDark]
-  );
-
+  const localInfo = useMemo(() => getCityTimeInfo(localTz, previewDate, settings.use24Hour), [localTz, previewDate, settings.use24Hour]);
+  const utcInfo = useMemo(() => getCityTimeInfo('UTC', previewDate, true), [previewDate]);
   const isPreviewing = offsetMinutes !== 0;
-  const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
-
-  const headerSubText = isPreviewing
-    ? `Previewing ${formatOffsetLabel(offsetMinutes)} · ${localInfo.dateLabel}`
-    : localInfo.dateLabel;
 
   const handleConfirmRemove = (city) => {
     haptic('medium');
@@ -174,44 +103,17 @@ export default function WorldTabScreen() {
     ]);
   };
 
-  const closeCityModal = () => {
-    setCityModalOpen(false);
-    setSearch('');
-  };
-
-  const dockHeight = Math.max(insets.bottom, 10) + ui.dockHeight;
+  const floatingBottomPad = Math.max(insets.bottom, 12) + 104;
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Lightweight atmospheric glass wash */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[
-          `${theme.accent}${isDark ? '22' : '12'}`,
-          `${primaryGlowEnd}${isDark ? '0E' : '08'}`,
-          'transparent',
-        ]}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
-        style={styles.ambientTop}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.ambientOrb,
-          {
-            backgroundColor: localAtmo.accent,
-            opacity: isDark ? 0.08 : 0.05,
-          },
-        ]}
-      />
-
+    <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: theme.bg }]}>
+      <LiquidBackdrop theme={theme} />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: 28,
+            paddingTop: 4,
+            paddingBottom: floatingBottomPad,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -220,1165 +122,475 @@ export default function WorldTabScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                if (router.canGoBack()) router.back();
-                else router.replace('/(tabs)/alarms');
-              }}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.back')}
-              style={({ pressed }) => [
-                styles.iconGlassBtn,
-                {
-                  backgroundColor: glassPillBg,
-                  borderColor: glassBorder,
-                  opacity: pressed ? 0.6 : 1,
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={[glassSheenTop, 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <Ionicons name="chevron-back" size={19} color={theme.text} />
-            </Pressable>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>
-                {t('world.title')}
-              </Text>
-              <Text
-                style={[
-                  styles.pageSub,
-                  { color: isPreviewing ? theme.accent : theme.textMuted },
-                ]}
-                numberOfLines={1}
-              >
-                {headerSubText}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.headerActions}>
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                setScrubberOpen(true);
-              }}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Time scrubber"
-              style={({ pressed }) => [
-                styles.iconGlassBtn,
-                {
-                  backgroundColor: isPreviewing ? `${theme.accent}22` : glassPillBg,
-                  borderColor: isPreviewing ? `${theme.accent}66` : glassBorder,
-                  opacity: pressed ? 0.6 : 1,
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={[glassSheenTop, 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <Ionicons
-                name="time-outline"
+        <GlassHeaderBar
+          title={t('world.title')}
+          subtitle={isPreviewing ? `Previewing ${formatOffsetLabel(offsetMinutes)}` : localInfo.dateLabel}
+          theme={theme}
+          onBack={() => {
+            haptic('light');
+            if (router.canGoBack()) router.back();
+            else router.replace('/(tabs)/alarms');
+          }}
+          trailing={
+            <>
+              <GlassIconButton
+                icon="time-outline"
                 size={18}
-                color={isPreviewing ? theme.accent : theme.textSecondary}
+                diameter={40}
+                theme={theme}
+                active={isPreviewing}
+                color={theme.text}
+                onPress={() => {
+                  haptic('light');
+                  setScrubberOpen(true);
+                }}
+                accessibilityLabel="Time scrubber"
               />
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                setCityModalOpen(true);
-              }}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={t('world.addCity')}
-              style={({ pressed }) => [
-                styles.addBtn,
-                {
-                  backgroundColor: theme.accent,
-                  borderColor: 'rgba(255,255,255,0.3)',
-                  shadowColor: theme.accent,
-                  opacity: pressed ? 0.85 : 1,
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                },
-              ]}
-            >
-              <LinearGradient
-                colors={[theme.accent, primaryGlowEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
+              <GlassIconButton
+                icon="add"
+                size={22}
+                diameter={40}
+                theme={theme}
+                active
+                onPress={() => {
+                  haptic('light');
+                  setCityModalOpen(true);
+                }}
+                accessibilityLabel={t('world.addCity')}
               />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['rgba(255,255,255,0.38)', 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 0.55 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <Ionicons name="add" size={20} color="#FFFFFF" />
-            </Pressable>
-          </View>
-        </View>
+            </>
+          }
+        />
 
-        {/* Local Anchor Liquid Glass Hero Card */}
-        <View
-          style={[
-            styles.localCard,
-            {
-              backgroundColor: theme.card,
-              borderColor: isPreviewing ? `${theme.accent}68` : localAtmo.borderTint,
-              shadowColor: isPreviewing ? theme.accent : '#000000',
-              shadowOpacity: isDark ? (isPreviewing ? 0.24 : 0.3) : 0.08,
-              shadowRadius: 20,
-              shadowOffset: { width: 0, height: 10 },
-              elevation: 7,
-            },
-          ]}
-        >
-          <LinearGradient
-            pointerEvents="none"
-            colors={localAtmo.colors}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={[glassSheenTop, 'transparent']}
-            start={{ x: 0.3, y: 0 }}
-            end={{ x: 0.7, y: 0.65 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <View
-            pointerEvents="none"
-            style={[styles.innerFrame24, { borderColor: innerRefraction }]}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', specularPeak, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.topSpecular}
-          />
+        {/* Dual Local & UTC Glass Card */}
+        <GlassStagger index={0}>
+          <LiquidGlass
+            tint={isDark ? theme.card : '#FFFFFF'}
+            intensity="elevated"
+            radius={28}
+            accentColor={isPreviewing ? theme.accent : theme.success}
+            useBlur
+          >
+            <View style={styles.refInner}>
+              <View style={styles.refCol}>
+                <Text style={[styles.refLabel, { color: isPreviewing ? theme.accent : theme.success }]}>
+                  {isPreviewing ? `Preview ${formatOffsetLabel(offsetMinutes)}` : t('world.localTime')}
+                </Text>
+                <View style={styles.refClockRow}>
+                  <Text style={[styles.refClock, { color: theme.text }]} numberOfLines={1} adjustsFontSizeToFit>
+                    {localInfo.time}
+                  </Text>
+                  {!!localInfo.period && (
+                    <Text style={[styles.refPeriod, { color: theme.textMuted }]}>
+                      {localInfo.period}
+                    </Text>
+                  )}
+                </View>
+                <Text style={[styles.refSub, { color: theme.textMuted }]} numberOfLines={1}>
+                  {localInfo.dateLabel}
+                </Text>
+              </View>
 
-          <View style={styles.localCardLeft}>
-            <View style={styles.localBadgeRow}>
-              <View
-                style={[
-                  styles.statusGlassPill,
-                  {
-                    backgroundColor: isPreviewing
-                      ? `${theme.accent}22`
-                      : `${theme.success}${isDark ? '1E' : '16'}`,
-                    borderColor: isPreviewing ? `${theme.accent}52` : `${theme.success}46`,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.liveDot,
-                    { backgroundColor: isPreviewing ? theme.accent : theme.success },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.localLabel,
-                    { color: isPreviewing ? theme.accent : theme.success },
-                  ]}
-                >
-                  {isPreviewing
-                    ? `PREVIEW ${formatOffsetLabel(offsetMinutes)}`
-                    : t('world.localTime').toUpperCase()}
+              <View style={[styles.refDivider, { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(60,60,67,0.10)' }]} />
+
+              <View style={styles.refCol}>
+                <Text style={[styles.refLabel, { color: theme.info || theme.accent }]}>UTC</Text>
+                <Text style={[styles.refClock, { color: theme.text }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {utcInfo.time}
+                </Text>
+                <Text style={[styles.refSub, { color: theme.textMuted }]} numberOfLines={1}>
+                  {utcInfo.dateLabel}
                 </Text>
               </View>
             </View>
-            <Text style={[styles.localTz, { color: theme.text }]} numberOfLines={1}>
-              {localTz.replace(/_/g, ' ')}
-            </Text>
-            <Text style={[styles.localSubDate, { color: theme.textMuted }]} numberOfLines={1}>
-              {localInfo.dateLabel}
-            </Text>
-          </View>
 
-          <View style={styles.localCardRight}>
-            <View style={styles.cityRight}>
-              <Text style={[styles.localTime, { color: theme.text }]}>{localInfo.time}</Text>
-              {!!localInfo.period && (
-                <Text style={[styles.cityPeriod, { color: theme.textMuted }]}>
-                  {localInfo.period}
-                </Text>
-              )}
-            </View>
             {isPreviewing && (
-              <Pressable
-                onPress={() => {
-                  haptic('light');
-                  setOffsetMinutes(0);
-                }}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.resetPill,
-                  {
-                    backgroundColor: `${theme.accent}24`,
-                    borderColor: `${theme.accent}52`,
-                    opacity: pressed ? 0.65 : 1,
-                  },
-                ]}
-              >
-                <Text style={[styles.resetPillText, { color: theme.accent }]}>Reset</Text>
-              </Pressable>
+              <View style={styles.resetBar}>
+                <GlassButton
+                  label="Back to Live Time"
+                  icon="refresh"
+                  size="sm"
+                  variant="secondary"
+                  theme={theme}
+                  onPress={() => {
+                    haptic('light');
+                    setOffsetMinutes(0);
+                  }}
+                />
+              </View>
             )}
-          </View>
-        </View>
+          </LiquidGlass>
+        </GlassStagger>
 
-        {/* City List / Empty State */}
+        {/* City Cards or Empty State */}
         {selectedCities.length === 0 ? (
-          <View
-            style={[
-              styles.emptyState,
-              {
-                backgroundColor: theme.card,
-                borderColor: glassBorder,
-              },
-            ]}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={[glassSheenTop, 'transparent']}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 0.5 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <LinearGradient
-              pointerEvents="none"
-              colors={['transparent', specularSoft, 'transparent']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.topSpecular}
-            />
-            <View
-              style={[
-                styles.emptyIconWrap,
-                { backgroundColor: glassPillBg, borderColor: glassBorder },
-              ]}
-            >
-              <Ionicons name="globe-outline" size={28} color={theme.accent} />
-            </View>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>No cities added</Text>
-            <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
-              Track time zones and compare schedules across the globe
-            </Text>
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                setCityModalOpen(true);
-              }}
-              style={({ pressed }) => [
-                styles.emptyBtn,
-                {
-                  backgroundColor: theme.accent,
-                  borderColor: 'rgba(255,255,255,0.28)',
-                  shadowColor: theme.accent,
-                  opacity: pressed ? 0.86 : 1,
-                  transform: [{ scale: pressed ? 0.96 : 1 }],
-                },
-              ]}
-            >
-              <LinearGradient
-                colors={[theme.accent, primaryGlowEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['rgba(255,255,255,0.32)', 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 0.55 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <Ionicons name="add" size={17} color="#FFFFFF" />
-              <Text style={styles.emptyBtnText}>{t('world.addCity')}</Text>
-            </Pressable>
-          </View>
+          <GlassStagger index={1}>
+            <LiquidGlass tint={isDark ? theme.card : '#FFFFFF'} intensity="regular" radius={28}>
+              <View style={styles.emptyInner}>
+                <View style={[styles.emptyIcon, { backgroundColor: withAlpha(theme.accent, 0.16) }]}>
+                  <Ionicons name="globe-outline" size={28} color={theme.accent} />
+                </View>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>No cities added</Text>
+                <Text style={[styles.emptySub, { color: theme.textMuted }]}>
+                  Compare times and weather around the world
+                </Text>
+                <GlassButton
+                  label={t('world.addCity')}
+                  icon="add"
+                  theme={theme}
+                  onPress={() => setCityModalOpen(true)}
+                  style={{ marginTop: 16 }}
+                />
+              </View>
+            </LiquidGlass>
+          </GlassStagger>
         ) : (
-          <View style={styles.listSection}>
-            <View style={styles.listMetaRow}>
-              <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-                SAVED CITIES ({selectedCities.length})
-              </Text>
-              <Text style={[styles.hintText, { color: theme.textMuted }]}>
-                Hold a city to remove
-              </Text>
-            </View>
-
-            <View style={styles.cityCardsStack}>
-              {selectedCities.map((city) => {
-                const info = getCityTimeInfo(city.tz, previewDate, settings.use24Hour);
-                const atmo = getAtmosphere(info.hour24, isDark);
-                return (
-                  <Pressable
-                    key={city.id}
+          <View style={styles.cityStack}>
+            {selectedCities.map((city, idx) => {
+              const info = getCityTimeInfo(city.tz, previewDate, settings.use24Hour);
+              const phase = getSolarPhase(info.hour24, theme);
+              return (
+                <GlassStagger key={city.id} index={idx + 1}>
+                  <GlassPress
                     onLongPress={() => handleConfirmRemove(city)}
-                    style={({ pressed }) => [
-                      styles.cityCard,
-                      {
-                        backgroundColor: theme.card,
-                        borderColor: atmo.borderTint,
-                        shadowColor: '#000000',
-                        shadowOpacity: isDark ? 0.24 : 0.07,
-                        shadowRadius: 16,
-                        shadowOffset: { width: 0, height: 8 },
-                        elevation: 5,
-                        opacity: pressed ? 0.78 : 1,
-                        transform: [{ scale: pressed ? 0.985 : 1 }],
-                      },
-                    ]}
+                    activeScale={0.975}
+                    accessibilityLabel={`${city.city}, ${info.time} ${info.period || ''}`}
+                    accessibilityHint="Hold to remove city"
                   >
-                    {/* Atmospheric daytime / twilight / nighttime liquid glass gradient */}
-                    <LinearGradient
-                      pointerEvents="none"
-                      colors={atmo.colors}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <LinearGradient
-                      pointerEvents="none"
-                      colors={[glassSheenTop, 'transparent']}
-                      start={{ x: 0.2, y: 0 }}
-                      end={{ x: 0.8, y: 0.55 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <View
-                      pointerEvents="none"
-                      style={[styles.innerFrame24, { borderColor: innerRefraction }]}
-                    />
-                    <LinearGradient
-                      pointerEvents="none"
-                      colors={['transparent', specularSoft, 'transparent']}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={styles.cityTopSpecular}
-                    />
-
-                    <View style={styles.cityMainContent}>
-                      <View style={styles.cityLeft}>
-                        <View style={styles.cityNameRow}>
-                          <View
-                            style={[
-                              styles.atmoIconBadge,
-                              {
-                                backgroundColor: atmo.badgeBg,
-                                borderColor: atmo.badgeBorder,
-                              },
-                            ]}
-                          >
-                            <Ionicons name={atmo.icon} size={13.5} color={atmo.accent} />
-                          </View>
-                          <Text style={[styles.cityName, { color: theme.text }]} numberOfLines={1}>
-                            {city.city}
-                          </Text>
-                        </View>
-
-                        {/* Clean frosted day & timezone offset pills */}
-                        <View style={styles.pillsRow}>
-                          <View
-                            style={[
-                              styles.metaPill,
-                              {
-                                backgroundColor: glassPillBg,
-                                borderColor: glassBorder,
-                              },
-                            ]}
-                          >
-                            <Text style={[styles.metaPillText, { color: theme.textSecondary }]}>
-                              {translateDayLabel(info.dayLabel)}
-                            </Text>
-                          </View>
-                          {!!info.offsetLabel && (
-                            <View
-                              style={[
-                                styles.metaPill,
-                                {
-                                  backgroundColor: atmo.badgeBg,
-                                  borderColor: atmo.badgeBorder,
-                                },
-                              ]}
-                            >
-                              <Text style={[styles.offsetPillText, { color: atmo.accent }]}>
-                                {info.offsetLabel}
+                    <LiquidGlass
+                      tint={isDark ? theme.card : '#FFFFFF'}
+                      intensity="regular"
+                      radius={26}
+                      accentColor={phase.color}
+                    >
+                      <View style={styles.cityInner}>
+                        <View style={styles.cityTop}>
+                          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                            <View style={styles.cityMetaRow}>
+                              <Ionicons name={phase.icon} size={13} color={phase.color} />
+                              <Text style={[styles.cityMeta, { color: theme.textMuted }]} numberOfLines={1}>
+                                {translateDayLabel(info.dayLabel)} · {info.offsetLabel}
                               </Text>
                             </View>
-                          )}
+                            <Text style={[styles.cityName, { color: theme.text }]} numberOfLines={1}>
+                              {city.city}
+                            </Text>
+                            <Text style={[styles.cityCountry, { color: theme.textSecondary }]} numberOfLines={1}>
+                              {city.country}
+                            </Text>
+                          </View>
+
+                          <View style={styles.clockCol}>
+                            <Text style={[styles.cityClock, { color: theme.text }]}>
+                              {info.time}
+                            </Text>
+                            {!!info.period && (
+                              <Text style={[styles.cityPeriod, { color: theme.textMuted }]}>
+                                {info.period}
+                              </Text>
+                            )}
+                            <GlassIconButton
+                              icon="close"
+                              size={14}
+                              diameter={28}
+                              theme={theme}
+                              color={theme.textMuted}
+                              onPress={() => handleConfirmRemove(city)}
+                              accessibilityLabel={`Remove ${city.city}`}
+                              style={{ marginLeft: 8 }}
+                            />
+                          </View>
+                        </View>
+
+                        <GlassSeparator theme={theme} />
+                        <View style={styles.weatherWrap}>
+                          <WeatherCard location={{ city: city.city }} theme={theme} compact />
                         </View>
                       </View>
-
-                      <View style={styles.cityRight}>
-                        <Text style={[styles.cityTime, { color: theme.text }]}>{info.time}</Text>
-                        {!!info.period && (
-                          <Text style={[styles.cityPeriod, { color: theme.textMuted }]}>
-                            {info.period}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-
-                    <View style={styles.weatherRow}>
-                      <WeatherCard
-                        location={{ city: city.city }}
-                        theme={theme}
-                        compact={true}
-                      />
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
+                    </LiquidGlass>
+                  </GlassPress>
+                </GlassStagger>
+              );
+            })}
           </View>
         )}
       </ScrollView>
 
-      {/* Time Converter Sheet */}
-      {scrubberOpen && (
-        <Modal
-          visible
-          animationType="slide"
-          transparent
-          onRequestClose={() => setScrubberOpen(false)}
-        >
-          <Pressable style={styles.backdrop} onPress={() => setScrubberOpen(false)}>
-            <Pressable
-              onPress={() => {}}
-              style={[
-                styles.scrubberSheet,
-                {
-                  backgroundColor: theme.bgSecondary,
-                  borderColor: glassBorder,
-                  paddingBottom: sheetBottomPad,
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={[glassSheenTop, 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 0.45 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', specularPeak, 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.sheetTopSpecular}
-              />
-              <View style={[styles.dragHandle, { backgroundColor: glassBorder }]} />
-
-              <View style={styles.rowBetween}>
-                <View>
-                  <Text style={[styles.modalTitle, { color: theme.text }]}>Time Scrubber</Text>
-                  <Text style={[styles.modalHint, { color: theme.textMuted }]}>
-                    {formatOffsetLabel(offsetMinutes)} · {localInfo.dateLabel}
-                  </Text>
-                </View>
-                {isPreviewing && (
-                  <Pressable
-                    onPress={() => {
-                      haptic('light');
-                      setOffsetMinutes(0);
-                    }}
-                    hitSlop={10}
-                    style={({ pressed }) => [
-                      styles.resetPill,
-                      {
-                        backgroundColor: `${theme.accent}22`,
-                        borderColor: `${theme.accent}4E`,
-                        opacity: pressed ? 0.6 : 1,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.resetText, { color: theme.accent }]}>Reset</Text>
-                  </Pressable>
-                )}
-              </View>
-
-              <Text style={[styles.localReadout, { color: theme.text }]}>
-                {localInfo.time}
-                {!!localInfo.period && (
-                  <Text style={[styles.localPeriod, { color: theme.textMuted }]}>
-                    {' '}
-                    {localInfo.period}
-                  </Text>
-                )}
-              </Text>
-
-              <View style={styles.stepControls}>
-                {SCRUB_STEPS.map((delta) => (
-                  <Pressable
-                    key={delta}
-                    onPress={() => {
-                      haptic('light');
-                      setOffsetMinutes((v) => Math.max(-720, Math.min(720, v + delta)));
-                    }}
-                    style={({ pressed }) => [
-                      styles.stepChip,
-                      {
-                        backgroundColor: glassPillBg,
-                        borderColor: glassBorder,
-                        opacity: pressed ? 0.6 : 1,
-                        transform: [{ scale: pressed ? 0.94 : 1 }],
-                      },
-                    ]}
-                  >
-                    <LinearGradient
-                      pointerEvents="none"
-                      colors={[glassSheenTop, 'transparent']}
-                      start={{ x: 0.5, y: 0 }}
-                      end={{ x: 0.5, y: 0.7 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <Text style={[styles.stepChipText, { color: theme.text }]}>
-                      {delta > 0
-                        ? `+${delta >= 60 ? `${delta / 60}h` : `${delta}m`}`
-                        : `${delta <= -60 ? `${delta / 60}h` : `${delta}m`}`}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      )}
-
-      {/* City Picker Modal */}
-      {cityModalOpen && (
-        <Modal
-          visible
-          animationType="slide"
-          transparent
-          onRequestClose={closeCityModal}
-        >
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
-            <Pressable style={styles.backdrop} onPress={closeCityModal}>
-              <Pressable
-                onPress={() => {}}
-                style={[
-                  styles.modalSheet,
-                  { backgroundColor: theme.bgSecondary, borderColor: glassBorder },
-                ]}
+      {/* Time Scrubber Sheet */}
+      <GlassSheet
+        visible={scrubberOpen}
+        onClose={() => setScrubberOpen(false)}
+        title="Time Preview"
+        subtitle={`Currently: ${formatOffsetLabel(offsetMinutes)}`}
+        theme={theme}
+        bottomInset={insets.bottom}
+      >
+        <View style={styles.sheetBody}>
+          <View style={styles.scrubGrid}>
+            {SCRUB_STEPS.map((step) => (
+              <GlassPress
+                key={step}
+                activeScale={0.92}
+                onPress={() => {
+                  haptic('light');
+                  setOffsetMinutes((prev) => prev + step);
+                }}
+                style={[styles.scrubPill, { backgroundColor: pillSurface }]}
               >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={[glassSheenTop, 'transparent']}
-                  start={{ x: 0.5, y: 0 }}
-                  end={{ x: 0.5, y: 0.25 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['transparent', specularPeak, 'transparent']}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.sheetTopSpecular}
-                />
-                <View style={[styles.dragHandle, { backgroundColor: glassBorder }]} />
+                <Text style={[styles.scrubText, { color: theme.text }]}>
+                  {formatOffsetLabel(step)}
+                </Text>
+              </GlassPress>
+            ))}
+          </View>
+          <GlassButton
+            label="Reset to Live Time"
+            variant="secondary"
+            theme={theme}
+            fullWidth
+            onPress={() => {
+              haptic('light');
+              setOffsetMinutes(0);
+              setScrubberOpen(false);
+            }}
+            style={{ marginTop: 14 }}
+          />
+        </View>
+      </GlassSheet>
 
-                <View style={styles.modalHeader}>
-                  <Text style={[styles.modalTitle, { color: theme.text }]}>Cities</Text>
-                  <Pressable
-                    onPress={closeCityModal}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('common.close')}
-                    style={({ pressed }) => [
-                      styles.closeGlassBtn,
-                      {
-                        backgroundColor: glassPillBg,
-                        borderColor: glassBorder,
-                        opacity: pressed ? 0.55 : 0.9,
-                      },
-                    ]}
-                  >
-                    <Ionicons name="close" size={18} color={theme.textSecondary} />
-                  </Pressable>
-                </View>
+      {/* Add City Sheet */}
+      <GlassSheet
+        visible={cityModalOpen}
+        onClose={() => {
+          setCityModalOpen(false);
+          setSearch('');
+        }}
+        title={t('world.addCity')}
+        subtitle="Select cities to track"
+        theme={theme}
+        bottomInset={insets.bottom}
+        keyboardAware
+      >
+        <View style={styles.sheetBody}>
+          <View style={[styles.searchBar, { backgroundColor: pillSurface }]}>
+            <Ionicons name="search" size={16} color={theme.textMuted} />
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search city or country..."
+              placeholderTextColor={theme.textMuted}
+              style={[styles.searchInput, { color: theme.text }]}
+            />
+          </View>
 
-                <View
-                  style={[
-                    styles.searchWrap,
-                    {
-                      backgroundColor: glassPillBg,
-                      borderColor: glassBorder,
-                    },
-                  ]}
-                >
-                  <Ionicons name="search-outline" size={16} color={theme.textMuted} />
-                  <TextInput
-                    value={search}
-                    onChangeText={setSearch}
-                    placeholder={t('world.searchCity')}
-                    placeholderTextColor={theme.textMuted}
-                    returnKeyType="search"
-                    style={[styles.searchInput, { color: theme.text }]}
-                  />
-                  {search.length > 0 && (
-                    <Pressable onPress={() => setSearch('')} hitSlop={8}>
-                      <Ionicons name="close-circle" size={17} color={theme.textMuted} />
+          <ScrollView style={{ maxHeight: 380, marginTop: 12 }} showsVerticalScrollIndicator={false}>
+            <LiquidGlass tint={isDark ? theme.card : '#FFFFFF'} intensity="subtle" radius={22}>
+              {filteredModalCities.map((city, idx) => {
+                const added = worldCityIds.includes(city.id);
+                return (
+                  <View key={city.id}>
+                    <Pressable
+                      onPress={() => {
+                        haptic('light');
+                        toggleWorldCity(city.id);
+                      }}
+                      style={({ pressed }) => [styles.modalCityRow, { opacity: pressed ? 0.65 : 1 }]}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.modalCityName, { color: theme.text }]}>
+                          {city.city}
+                        </Text>
+                        <Text style={[styles.modalCitySub, { color: theme.textMuted }]}>
+                          {city.country} · {city.region}
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name={added ? 'checkmark-circle' : 'add-circle-outline'}
+                        size={24}
+                        color={added ? theme.accent : theme.textMuted}
+                      />
                     </Pressable>
-                  )}
-                </View>
-
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerStyle={[
-                    styles.modalList,
-                    { paddingBottom: sheetBottomPad },
-                  ]}
-                >
-                  {filteredModalCities.length === 0 ? (
-                    <View style={styles.noResults}>
-                      <Text style={[styles.noResultsText, { color: theme.textMuted }]}>
-                        No cities matching "{search.trim()}"
-                      </Text>
-                    </View>
-                  ) : (
-                    filteredModalCities.map((c) => {
-                      const selected = worldCityIds.includes(c.id);
-                      const info = getCityTimeInfo(c.tz, now, settings.use24Hour);
-                      return (
-                        <Pressable
-                          key={c.id}
-                          onPress={() => {
-                            haptic('light');
-                            toggleWorldCity(c.id);
-                          }}
-                          style={({ pressed }) => [
-                            styles.modalRow,
-                            {
-                              backgroundColor: selected ? `${theme.accent}${isDark ? '18' : '10'}` : 'transparent',
-                              borderColor: selected ? `${theme.accent}42` : 'transparent',
-                              opacity: pressed ? 0.65 : 1,
-                            },
-                          ]}
-                        >
-                          <View style={{ flex: 1, paddingRight: 10 }}>
-                            <Text
-                              style={[
-                                styles.modalCity,
-                                { color: selected ? theme.text : theme.textSecondary },
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {c.city}, {c.country}
-                            </Text>
-                            <Text style={[styles.modalSub, { color: theme.textMuted }]}>
-                              {info.time}
-                              {info.period ? ` ${info.period}` : ''} • {info.offsetLabel}
-                            </Text>
-                          </View>
-                          <Ionicons
-                            name={selected ? 'checkmark-circle' : 'add-circle-outline'}
-                            size={21}
-                            color={selected ? theme.accent : theme.textMuted}
-                          />
-                        </Pressable>
-                      );
-                    })
-                  )}
-                </ScrollView>
-              </Pressable>
-            </Pressable>
-          </KeyboardAvoidingView>
-        </Modal>
-      )}
-    </View>
+                    {idx < filteredModalCities.length - 1 && (
+                      <GlassSeparator insetLeft={16} theme={theme} />
+                    )}
+                  </View>
+                );
+              })}
+            </LiquidGlass>
+          </ScrollView>
+        </View>
+      </GlassSheet>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  ambientTop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 260,
-  },
-  ambientOrb: {
-    position: 'absolute',
-    top: -60,
-    right: -40,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-  },
-  content: { paddingHorizontal: 18, gap: 16 },
-  headerRow: {
+  content: { gap: 14 },
+  refInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 2,
-  },
-  headerLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingRight: 12,
-  },
-  pageTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 32,
-    letterSpacing: -0.8,
-  },
-  pageSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 2,
-    opacity: 0.85,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconGlassBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  addBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    shadowOpacity: 0.44,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  topSpecular: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
-  },
-  cityTopSpecular: {
-    position: 'absolute',
-    top: 0,
-    left: 18,
-    right: 18,
-    height: 1,
-  },
-  sheetTopSpecular: {
-    position: 'absolute',
-    top: 0,
-    left: 28,
-    right: 28,
-    height: 1.2,
-  },
-  innerFrame24: {
-    position: 'absolute',
-    top: 1,
-    left: 1,
-    right: 1,
-    bottom: 1,
-    borderRadius: 23,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  localCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 24,
-    borderWidth: 1,
+    paddingVertical: 18,
     paddingHorizontal: 18,
-    paddingVertical: 16,
-    gap: 12,
-    overflow: 'hidden',
-    position: 'relative',
   },
-  localCardLeft: {
+  refCol: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
-  localBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  refDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 54,
+    marginHorizontal: 16,
   },
-  statusGlassPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+  refLabel: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12,
   },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  localLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 9.5,
-    letterSpacing: 0.8,
-  },
-  localTz: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14.5,
-    marginTop: 2,
-  },
-  localSubDate: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11.5,
-    opacity: 0.78,
-  },
-  localCardRight: {
-    alignItems: 'flex-end',
-    gap: 5,
-  },
-  localTime: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 30,
-    letterSpacing: -0.9,
-    fontVariant: ['tabular-nums'],
-  },
-  resetPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 3.5,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  resetPillText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-  },
-  listSection: {
-    gap: 10,
-  },
-  listMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  sectionLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-    letterSpacing: 0.9,
-    opacity: 0.72,
-  },
-  hintText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    opacity: 0.65,
-  },
-  cityCardsStack: {
-    gap: 12,
-  },
-  cityCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    gap: 10,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  cityMainContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  cityLeft: {
-    flex: 1,
-    gap: 7,
-    paddingRight: 8,
-  },
-  cityNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  atmoIconBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cityName: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
-    letterSpacing: -0.3,
-    flexShrink: 1,
-  },
-  pillsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  metaPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  metaPillText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-  },
-  offsetPillText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
-  },
-  cityRight: {
+  refClockRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 4,
   },
-  cityTime: {
-    fontFamily: 'Ubuntu_500Medium',
+  refClock: {
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 28,
-    letterSpacing: -0.8,
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
+  },
+  refPeriod: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
+  refSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+  },
+  resetBar: {
+    paddingBottom: 14,
+    paddingHorizontal: 18,
+    alignItems: 'flex-start',
+  },
+  emptyInner: {
+    paddingVertical: 32,
+    paddingHorizontal: 22,
+    alignItems: 'center',
+  },
+  emptyIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  emptyTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 18,
+  },
+  emptySub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13.5,
+    marginTop: 5,
+    textAlign: 'center',
+  },
+  cityStack: { gap: 12 },
+  cityInner: {
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 10,
+    gap: 10,
+  },
+  cityTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  cityMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  cityMeta: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 12,
+  },
+  cityName: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 22,
+    letterSpacing: -0.45,
+  },
+  cityCountry: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+  },
+  clockCol: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+  },
+  cityClock: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 38,
+    letterSpacing: -1.6,
     fontVariant: ['tabular-nums'],
   },
   cityPeriod: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11.5,
-  },
-  weatherRow: {
-    alignSelf: 'flex-start',
-  },
-  emptyState: {
-    marginTop: 28,
-    paddingHorizontal: 24,
-    paddingVertical: 34,
-    borderRadius: 28,
-    borderWidth: 1,
-    alignItems: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  emptyIconWrap: {
-    width: 62,
-    height: 62,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  emptyTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
-    letterSpacing: -0.2,
-  },
-  emptyDesc: {
-    fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    textAlign: 'center',
-    marginTop: 5,
-    marginBottom: 22,
-    lineHeight: 19,
   },
-  emptyBtn: {
+  weatherWrap: {
+    marginTop: -2,
+  },
+  sheetBody: {
+    paddingHorizontal: 20,
+    paddingTop: 6,
+  },
+  scrubGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  scrubPill: {
+    width: '30%',
+    flexGrow: 1,
     borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
-    shadowOpacity: 0.44,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 6,
+    paddingVertical: 14,
+    alignItems: 'center',
   },
-  emptyBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
+  scrubText: {
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 14,
-    color: '#FFFFFF',
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.48)',
-    justifyContent: 'flex-end',
-  },
-  dragHandle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 14,
-    opacity: 0.7,
-  },
-  scrubberSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    overflow: 'hidden',
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  modalHint: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 2,
-    opacity: 0.78,
-  },
-  resetText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-  },
-  localReadout: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 36,
-    letterSpacing: -1.1,
-    marginVertical: 18,
     fontVariant: ['tabular-nums'],
   },
-  localPeriod: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 16,
-  },
-  stepControls: {
-    flexDirection: 'row',
-    gap: 7,
-  },
-  stepChip: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  stepChipText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  modalSheet: {
-    height: '78%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    overflow: 'hidden',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  closeGlassBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
-    letterSpacing: -0.3,
-  },
-  searchWrap: {
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    marginBottom: 12,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 11,
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15,
+    paddingVertical: 0,
   },
-  modalList: {
-    gap: 4,
-  },
-  noResults: {
-    paddingVertical: 28,
-    alignItems: 'center',
-  },
-  noResultsText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    opacity: 0.75,
-  },
-  modalRow: {
+  modalCityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 11,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    gap: 10,
   },
-  modalCity: {
+  modalCityName: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 15.5,
   },
-  modalSub: {
+  modalCitySub: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11.5,
-    marginTop: 2,
-    opacity: 0.78,
-    fontVariant: ['tabular-nums'],
+    fontSize: 12.5,
+    marginTop: 1,
   },
 });

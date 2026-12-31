@@ -11,53 +11,96 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, {
+  Circle as SvgCircle,
+  Line as SvgLine,
+} from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { audioEngine } from '../services/audioEngine';
 import { isLightSurface, withAlpha } from './LiquidGlass';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const DIAL_SIZE = 276;
+const DIAL_CENTER = DIAL_SIZE / 2;
+const DIAL_OUTER_R = 130;
+
+const DIAL_TICKS = Array.from({ length: 60 }, (_, idx) => {
+  const angleRad = ((idx * 6 - 90) * Math.PI) / 180;
+  const isMajor = idx % 5 === 0;
+  const isCardinal = idx % 15 === 0;
+  const outer = DIAL_OUTER_R;
+  const inner = isCardinal ? DIAL_OUTER_R - 14 : isMajor ? DIAL_OUTER_R - 9 : DIAL_OUTER_R - 5;
+  return {
+    idx,
+    isMajor,
+    isCardinal,
+    x1: DIAL_CENTER + inner * Math.cos(angleRad),
+    y1: DIAL_CENTER + inner * Math.sin(angleRad),
+    x2: DIAL_CENTER + outer * Math.cos(angleRad),
+    y2: DIAL_CENTER + outer * Math.sin(angleRad),
+  };
+});
 
 const BREATH_PATTERNS = [
   {
     id: '478',
+    code: '01',
     name: '4-7-8 Sleep',
     subtitle: 'Slow your heart rate & drift off',
     icon: 'moon-outline',
-    color: '#8B7EF8',
-    gradEnd: '#5B8DEF',
+    toneKey: 'accent',
     phases: [
-      { key: 'inhale', label: 'Inhale', seconds: 4, scale: 1.24 },
-      { key: 'hold1', label: 'Hold', seconds: 7, scale: 1.24 },
-      { key: 'exhale', label: 'Exhale', seconds: 8, scale: 0.72 },
+      { key: 'inhale', label: 'Inhale', seconds: 4, scale: 1.18 },
+      { key: 'hold1', label: 'Hold', seconds: 7, scale: 1.18 },
+      { key: 'exhale', label: 'Exhale', seconds: 8, scale: 0.78 },
     ],
   },
   {
     id: 'box',
+    code: '02',
     name: 'Box Calm',
     subtitle: 'Sharp focus & steady nervous system',
     icon: 'square-outline',
-    color: '#4CC39B',
-    gradEnd: '#38BDF8',
+    toneKey: 'success',
     phases: [
-      { key: 'inhale', label: 'Inhale', seconds: 4, scale: 1.22 },
-      { key: 'hold1', label: 'Hold', seconds: 4, scale: 1.22 },
-      { key: 'exhale', label: 'Exhale', seconds: 4, scale: 0.72 },
-      { key: 'hold2', label: 'Rest', seconds: 4, scale: 0.72 },
+      { key: 'inhale', label: 'Inhale', seconds: 4, scale: 1.16 },
+      { key: 'hold1', label: 'Hold', seconds: 4, scale: 1.16 },
+      { key: 'exhale', label: 'Exhale', seconds: 4, scale: 0.78 },
+      { key: 'hold2', label: 'Rest', seconds: 4, scale: 0.78 },
     ],
   },
   {
     id: 'coherent',
+    code: '03',
     name: 'Energize',
     subtitle: 'Balanced morning wake-up breath',
     icon: 'sunny-outline',
-    color: '#F0B262',
-    gradEnd: '#F27D52',
+    toneKey: 'warning',
     phases: [
-      { key: 'inhale', label: 'Inhale', seconds: 5, scale: 1.24 },
-      { key: 'exhale', label: 'Exhale', seconds: 5, scale: 0.74 },
+      { key: 'inhale', label: 'Inhale', seconds: 5, scale: 1.18 },
+      { key: 'exhale', label: 'Exhale', seconds: 5, scale: 0.78 },
     ],
   },
 ];
+
+const getPatternColors = (patternItem, theme) => {
+  if (patternItem.toneKey === 'success') {
+    return {
+      accent: theme.success,
+      accentEnd: theme.info || theme.success,
+    };
+  }
+  if (patternItem.toneKey === 'warning') {
+    return {
+      accent: theme.warning,
+      accentEnd: theme.secondary || theme.warning,
+    };
+  }
+  return {
+    accent: theme.accent,
+    accentEnd: theme.accentGradEnd || theme.accent,
+  };
+};
 
 export default function BreathingModal({ visible, onClose, theme, haptic }) {
   const insets = useSafeAreaInsets();
@@ -69,7 +112,7 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
   const [hapticCues, setHapticCues] = useState(true);
 
   const orbScale = useRef(new Animated.Value(0.84)).current;
-  const haloPulse = useRef(new Animated.Value(0.35)).current;
+  const haloPulse = useRef(new Animated.Value(0.32)).current;
   const animRef = useRef(null);
   const phaseEndRef = useRef(0);
   const phaseIdxRef = useRef(0);
@@ -99,7 +142,7 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(haloPulse, {
-          toValue: phase.key === 'exhale' || phase.key === 'hold2' ? 0.22 : 0.78,
+          toValue: phase.key === 'exhale' || phase.key === 'hold2' ? 0.25 : 0.85,
           duration: durationMs,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: USE_NATIVE_DRIVER,
@@ -125,8 +168,8 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
         useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
       Animated.timing(haloPulse, {
-        toValue: 0.35,
-        duration: 300,
+        toValue: 0.32,
+        duration: 280,
         useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
     },
@@ -193,13 +236,16 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
     }
   };
 
-  const accent = pattern.color || theme.accent;
-  const accentEnd = pattern.gradEnd || theme.accentGradEnd || accent;
+  const { accent, accentEnd } = getPatternColors(pattern, theme);
   const isLight =
     typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.bg || theme?.card);
-  const glassSurface = isLight ? 'rgba(255,255,255,0.74)' : 'rgba(255,255,255,0.08)';
-  const glassBorder = isLight ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.16)';
-  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(255,255,255,0.44)';
+  const surfaceBg = theme.bg;
+  const panelBg = theme.card;
+  const sunkenBg =
+    theme.surfaceSunken || (isLight ? 'rgba(60, 60, 67, 0.045)' : 'rgba(0,0,0,0.34)');
+  const borderCol = theme.cardBorder;
+  const primaryFg = isLightSurface(accent) ? '#000000' : '#FFFFFF';
+  const readoutNumber = String(running ? secondsLeft : pattern.phases[0].seconds).padStart(2, '0');
 
   return (
     <Modal
@@ -212,26 +258,38 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
         style={[
           styles.root,
           {
-            backgroundColor: isLight ? theme.bg : '#070A12',
+            backgroundColor: surfaceBg,
             paddingTop: Math.max(insets.top, 20) + 12,
-            paddingBottom: Math.max(insets.bottom, 20) + 20,
+            paddingBottom: Math.max(insets.bottom, 20) + 18,
           },
         ]}
       >
+        {/* Top Accent Rail */}
         <LinearGradient
           pointerEvents="none"
-          colors={[withAlpha(accent, isLight ? 0.14 : 0.2), 'transparent', withAlpha(accentEnd, isLight ? 0.12 : 0.16)]}
-          start={{ x: 0.2, y: 0 }}
-          end={{ x: 0.8, y: 1 }}
-          style={StyleSheet.absoluteFill}
+          colors={[accent, accentEnd]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.topAccentRail}
         />
 
-        {/* Top Bar */}
-        <View style={styles.topBar}>
+        {/* Top Instrument Bar */}
+        <View style={[styles.topBar, { borderBottomColor: borderCol }]}>
           <View>
-            <Text style={[styles.eyebrow, { color: accent }]}>BREATHING STUDIO</Text>
+            <View style={styles.eyebrowRow}>
+              <View
+                style={[
+                  styles.statusLed,
+                  { backgroundColor: running ? accent : theme.textMuted },
+                ]}
+              />
+              <Text style={[styles.eyebrow, { color: accent }]}>
+                PRECISION BREATH PACER
+              </Text>
+            </View>
             <Text style={[styles.title, { color: theme.text }]}>{pattern.name}</Text>
           </View>
+
           <View style={styles.topRight}>
             <Pressable
               onPress={() => {
@@ -241,22 +299,18 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Toggle haptic breathing cues"
+              accessibilityState={{ selected: hapticCues }}
               style={({ pressed }) => [
-                styles.topIconBtn,
+                styles.topKeyBtn,
                 {
-                  backgroundColor: hapticCues ? withAlpha(accent, isLight ? 0.16 : 0.22) : glassSurface,
-                  borderColor: hapticCues ? withAlpha(accent, 0.42) : glassBorder,
-                  opacity: pressed ? 0.65 : 1,
+                  backgroundColor: hapticCues
+                    ? withAlpha(accent, isLight ? 0.12 : 0.18)
+                    : panelBg,
+                  borderColor: hapticCues ? withAlpha(accent, 0.52) : borderCol,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
                 },
               ]}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', specularPeak, 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.iconSpecularTop}
-              />
               <Ionicons
                 name={hapticCues ? 'pulse' : 'pulse-outline'}
                 size={18}
@@ -269,74 +323,172 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
               accessibilityRole="button"
               accessibilityLabel="Close breathing studio"
               style={({ pressed }) => [
-                styles.topIconBtn,
+                styles.topKeyBtn,
                 {
-                  backgroundColor: glassSurface,
-                  borderColor: glassBorder,
-                  opacity: pressed ? 0.65 : 1,
+                  backgroundColor: panelBg,
+                  borderColor: borderCol,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
                 },
               ]}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', specularPeak, 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.iconSpecularTop}
-              />
-              <Ionicons name="close" size={20} color={theme.text} />
+              <Ionicons name="close" size={19} color={theme.text} />
             </Pressable>
           </View>
         </View>
 
-        {/* Pattern Selector Pills */}
+        {/* Tactile Pattern Selector Keys */}
         <View style={styles.patternRow}>
           {BREATH_PATTERNS.map((item) => {
             const active = item.id === pattern.id;
+            const itemColors = getPatternColors(item, theme);
             return (
               <Pressable
                 key={item.id}
                 onPress={() => handlePatternChange(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`Select ${item.name} pattern`}
+                accessibilityState={{ selected: active }}
                 style={({ pressed }) => [
-                  styles.patternPill,
+                  styles.patternKey,
                   {
-                    backgroundColor: active ? withAlpha(item.color, isLight ? 0.14 : 0.2) : glassSurface,
-                    borderColor: active ? withAlpha(item.color, 0.46) : glassBorder,
-                    opacity: pressed ? 0.72 : 1,
+                    backgroundColor: active
+                      ? withAlpha(itemColors.accent, isLight ? 0.1 : 0.16)
+                      : sunkenBg,
+                    borderColor: active ? withAlpha(itemColors.accent, 0.58) : borderCol,
+                    borderTopColor: active ? itemColors.accent : borderCol,
+                    borderTopWidth: active ? 2 : 1,
+                    transform: [{ scale: pressed ? 0.96 : 1 }],
                   },
                 ]}
               >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['transparent', active ? 'rgba(255,255,255,0.58)' : specularPeak, 'transparent']}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.pillSpecularTop}
-                />
-                <Ionicons
-                  name={item.icon}
-                  size={14}
-                  color={active ? item.color : theme.textMuted}
-                />
-                <Text
-                  style={[
-                    styles.patternText,
-                    { color: active ? theme.text : theme.textSecondary },
-                  ]}
-                >
-                  {item.name}
-                </Text>
+                <View style={styles.patternKeyTop}>
+                  <Text style={[styles.patternCode, { color: theme.textMuted }]}>
+                    {item.code}
+                  </Text>
+                  <View
+                    style={[
+                      styles.patternLed,
+                      {
+                        backgroundColor: active
+                          ? itemColors.accent
+                          : withAlpha(theme.textMuted, 0.28),
+                      },
+                    ]}
+                  />
+                </View>
+                <View style={styles.patternLabelLine}>
+                  <Ionicons
+                    name={item.icon}
+                    size={13}
+                    color={active ? itemColors.accent : theme.textMuted}
+                  />
+                  <Text
+                    style={[
+                      styles.patternText,
+                      { color: active ? theme.text : theme.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {item.name}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
         </View>
 
-        {/* Center Luminous Breathing Orb */}
-        <View style={styles.orbStage}>
+        {/* Precision Geometric Pacer Dial */}
+        <View style={styles.dialStage}>
+          {/* Stationary SVG Bezel & 60 Hairline Tick Marks */}
+          <View pointerEvents="none" style={styles.bezelWrap}>
+            <Svg width={DIAL_SIZE} height={DIAL_SIZE} viewBox={`0 0 ${DIAL_SIZE} ${DIAL_SIZE}`}>
+              {/* Outer hairline bezel */}
+              <SvgCircle
+                cx={DIAL_CENTER}
+                cy={DIAL_CENTER}
+                r={DIAL_OUTER_R}
+                stroke={borderCol}
+                strokeWidth={1}
+                fill="none"
+              />
+              {/* Inner dashed calibration ring */}
+              <SvgCircle
+                cx={DIAL_CENTER}
+                cy={DIAL_CENTER}
+                r={DIAL_OUTER_R - 26}
+                stroke={theme.textMuted}
+                strokeOpacity={0.28}
+                strokeWidth={1}
+                strokeDasharray="2 5"
+                fill="none"
+              />
+              {/* Cardinal crosshair lines */}
+              <SvgLine
+                x1={DIAL_CENTER}
+                y1={2}
+                x2={DIAL_CENTER}
+                y2={30}
+                stroke={accent}
+                strokeWidth={1.5}
+              />
+              <SvgLine
+                x1={DIAL_CENTER}
+                y1={DIAL_SIZE - 30}
+                x2={DIAL_CENTER}
+                y2={DIAL_SIZE - 2}
+                stroke={theme.textMuted}
+                strokeOpacity={0.45}
+                strokeWidth={1}
+              />
+              <SvgLine
+                x1={2}
+                y1={DIAL_CENTER}
+                x2={30}
+                y2={DIAL_CENTER}
+                stroke={theme.textMuted}
+                strokeOpacity={0.45}
+                strokeWidth={1}
+              />
+              <SvgLine
+                x1={DIAL_SIZE - 30}
+                y1={DIAL_CENTER}
+                x2={DIAL_SIZE - 2}
+                y2={DIAL_CENTER}
+                stroke={theme.textMuted}
+                strokeOpacity={0.45}
+                strokeWidth={1}
+              />
+              {/* 60 radial precision ticks */}
+              {DIAL_TICKS.map((tick) => (
+                <SvgLine
+                  key={tick.idx}
+                  x1={tick.x1}
+                  y1={tick.y1}
+                  x2={tick.x2}
+                  y2={tick.y2}
+                  stroke={
+                    tick.idx === 0
+                      ? accent
+                      : tick.isCardinal
+                      ? theme.text
+                      : tick.isMajor
+                      ? theme.textSecondary
+                      : theme.textMuted
+                  }
+                  strokeOpacity={
+                    tick.idx === 0 ? 1 : tick.isCardinal ? 0.72 : tick.isMajor ? 0.5 : 0.25
+                  }
+                  strokeWidth={tick.isCardinal ? 1.5 : tick.isMajor ? 1.2 : 0.8}
+                />
+              ))}
+            </Svg>
+          </View>
+
+          {/* Animated Sharp Geometric Indicator Ring */}
           <Animated.View
             pointerEvents="none"
             style={[
-              styles.outerHalo,
+              styles.pacerOuterRing,
               {
                 borderColor: accent,
                 opacity: haloPulse,
@@ -347,54 +499,97 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
           <Animated.View
             pointerEvents="none"
             style={[
-              styles.midGlow,
+              styles.pacerFillDisc,
               {
-                backgroundColor: accent,
-                opacity: Animated.multiply(haloPulse, 0.22),
+                backgroundColor: withAlpha(accent, isLight ? 0.14 : 0.18),
+                borderColor: withAlpha(accent, 0.7),
                 transform: [{ scale: orbScale }],
               },
             ]}
           />
           <Animated.View
+            pointerEvents="none"
             style={[
-              styles.orbCore,
+              styles.pacerInnerRing,
               {
-                shadowColor: accent,
+                borderColor: withAlpha(accentEnd, 0.5),
+                opacity: haloPulse,
                 transform: [{ scale: orbScale }],
               },
             ]}
-          >
-            <LinearGradient
-              colors={[accent, accentEnd]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <LinearGradient
-              pointerEvents="none"
-              colors={['rgba(255,255,255,0.42)', 'rgba(255,255,255,0.06)', 'transparent']}
-              start={{ x: 0.25, y: 0 }}
-              end={{ x: 0.75, y: 0.75 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={styles.orbInnerGlass} />
-          </Animated.View>
+          />
 
-          <View pointerEvents="none" style={styles.orbLabelWrap}>
-            <Text style={styles.phaseCount}>
-              {running ? secondsLeft : '●'}
+          {/* Crisp Stationary Matte Readout Core */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.readoutCore,
+              {
+                backgroundColor: panelBg,
+                borderColor: running ? withAlpha(accent, 0.6) : borderCol,
+              },
+            ]}
+          >
+            <View style={styles.corePhaseLine}>
+              <View
+                style={[
+                  styles.coreLed,
+                  { backgroundColor: running ? accent : theme.textMuted },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.phaseText,
+                  { color: running ? accent : theme.textMuted },
+                ]}
+              >
+                {running ? activePhase.label.toUpperCase() : 'READY'}
+              </Text>
+            </View>
+            <Text style={[styles.phaseCount, { color: theme.text }]}>
+              {readoutNumber}
             </Text>
-            <Text style={styles.phaseText}>
-              {running ? activePhase.label.toUpperCase() : 'READY'}
+            <Text style={[styles.coreUnit, { color: theme.textMuted }]}>
+              {running ? 'SEC' : `CYC ${String(cycles).padStart(2, '0')}`}
             </Text>
           </View>
         </View>
 
-        {/* Cycle / Pattern Telemetry */}
+        {/* Session Progress Strip & Telemetry Rack */}
         <View style={styles.metaBlock}>
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
             {pattern.subtitle}
           </Text>
+
+          {/* Proportional Phase Progress Strip */}
+          <View
+            style={[
+              styles.progressStrip,
+              { backgroundColor: sunkenBg, borderColor: borderCol },
+            ]}
+          >
+            {pattern.phases.map((p, idx) => {
+              const isCurrent = running && idx === phaseIdx;
+              const isDone = running && idx < phaseIdx;
+              return (
+                <View
+                  key={`seg_${p.key}`}
+                  style={[
+                    styles.progressSeg,
+                    {
+                      flex: p.seconds,
+                      backgroundColor: isCurrent
+                        ? accent
+                        : isDone
+                        ? withAlpha(accent, 0.45)
+                        : withAlpha(theme.textMuted, 0.16),
+                    },
+                  ]}
+                />
+              );
+            })}
+          </View>
+
           <View style={styles.tempoRow}>
             {pattern.phases.map((p, idx) => {
               const isCurrent = running && idx === phaseIdx;
@@ -404,8 +599,10 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
                   style={[
                     styles.tempoChip,
                     {
-                      backgroundColor: isCurrent ? withAlpha(accent, isLight ? 0.16 : 0.22) : glassSurface,
-                      borderColor: isCurrent ? withAlpha(accent, 0.48) : glassBorder,
+                      backgroundColor: isCurrent
+                        ? withAlpha(accent, isLight ? 0.14 : 0.2)
+                        : sunkenBg,
+                      borderColor: isCurrent ? withAlpha(accent, 0.6) : borderCol,
                     },
                   ]}
                 >
@@ -415,20 +612,42 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
                       { color: isCurrent ? accent : theme.textMuted },
                     ]}
                   >
-                    {p.label} {p.seconds}s
+                    {p.label.toUpperCase()} {p.seconds}S
                   </Text>
                 </View>
               );
             })}
           </View>
-          <Text style={[styles.cycleText, { color: theme.textMuted }]}>
-            {cycles === 0
-              ? 'Complete 3–5 cycles for best effect'
-              : `${cycles} ${cycles === 1 ? 'cycle' : 'cycles'} completed`}
-          </Text>
+
+          <View
+            style={[
+              styles.sessionStrip,
+              { backgroundColor: sunkenBg, borderColor: borderCol },
+            ]}
+          >
+            <Text style={[styles.cycleText, { color: theme.textMuted }]}>
+              {cycles === 0
+                ? 'Complete 3–5 cycles for best effect'
+                : `${cycles} ${cycles === 1 ? 'cycle' : 'cycles'} completed`}
+            </Text>
+            <View style={styles.cycleDots}>
+              {[1, 2, 3, 4, 5].map((dot) => (
+                <View
+                  key={dot}
+                  style={[
+                    styles.cycleDot,
+                    {
+                      backgroundColor:
+                        dot <= cycles ? accent : withAlpha(theme.textMuted, 0.26),
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+          </View>
         </View>
 
-        {/* Bottom Controls */}
+        {/* Tactile Hardware Bottom Controls */}
         <View style={styles.controls}>
           <Pressable
             onPress={() => {
@@ -438,21 +657,14 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
             accessibilityRole="button"
             accessibilityLabel="Reset breathing session"
             style={({ pressed }) => [
-              styles.secondaryBtn,
+              styles.resetKey,
               {
-                backgroundColor: glassSurface,
-                borderColor: glassBorder,
-                opacity: pressed ? 0.65 : 1,
+                backgroundColor: panelBg,
+                borderColor: borderCol,
+                transform: [{ scale: pressed ? 0.95 : 1 }],
               },
             ]}
           >
-            <LinearGradient
-              pointerEvents="none"
-              colors={['transparent', specularPeak, 'transparent']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.iconSpecularTop}
-            />
             <Ionicons name="refresh" size={19} color={theme.textSecondary} />
           </Pressable>
 
@@ -461,11 +673,8 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
             accessibilityRole="button"
             accessibilityLabel={running ? 'Pause breathing' : 'Start breathing'}
             style={({ pressed }) => [
-              styles.primaryBtn,
-              {
-                shadowColor: accent,
-                transform: [{ scale: pressed ? 0.96 : 1 }],
-              },
+              styles.primaryKey,
+              { transform: [{ scale: pressed ? 0.97 : 1 }] },
             ]}
           >
             <LinearGradient
@@ -474,19 +683,12 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
               end={{ x: 1, y: 0 }}
               style={styles.primaryGrad}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.btnSpecularTop}
-              />
               <Ionicons
                 name={running ? 'pause' : 'play'}
-                size={19}
-                color="#FFFFFF"
+                size={18}
+                color={primaryFg}
               />
-              <Text style={styles.primaryText}>
+              <Text style={[styles.primaryText, { color: primaryFg }]}>
                 {running ? 'Pause' : cycles > 0 ? 'Continue' : 'Begin Session'}
               </Text>
             </LinearGradient>
@@ -500,192 +702,249 @@ export default function BreathingModal({ visible, onClose, theme, haptic }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     justifyContent: 'space-between',
+  },
+  topAccentRail: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 3,
+  },
+  statusLed: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
   },
   eyebrow: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 1.4,
-    marginBottom: 2,
+    fontSize: 10,
+    letterSpacing: 1.6,
   },
   title: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 26,
-    letterSpacing: -0.6,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 25,
+    letterSpacing: -0.9,
   },
   topRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  topIconBtn: {
+  topKeyBtn: {
     width: 38,
     height: 38,
-    borderRadius: 13,
-    borderWidth: 1,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  iconSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: 1.2,
   },
   patternRow: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 10,
+    marginTop: 14,
   },
-  patternPill: {
+  patternKey: {
     flex: 1,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    gap: 5,
+  },
+  patternKeyTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
+    justifyContent: 'space-between',
   },
-  pillSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 12,
-    right: 12,
-    height: 1.2,
+  patternCode: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9,
+    letterSpacing: 0.7,
+    fontVariant: ['tabular-nums'],
+  },
+  patternLed: {
+    width: 5,
+    height: 5,
+    borderRadius: 999,
+  },
+  patternLabelLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   patternText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11.5,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    flexShrink: 1,
   },
-  orbStage: {
+  dialStage: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
-    minHeight: 260,
+    minHeight: DIAL_SIZE + 12,
   },
-  outerHalo: {
+  bezelWrap: {
     position: 'absolute',
-    width: 214,
-    height: 214,
-    borderRadius: 107,
-    borderWidth: 1.5,
-  },
-  midGlow: {
-    position: 'absolute',
-    width: 196,
-    height: 196,
-    borderRadius: 98,
-  },
-  orbCore: {
-    width: 158,
-    height: 158,
-    borderRadius: 79,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.34)',
-    shadowOpacity: 0.72,
-    shadowRadius: 34,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 16,
+    width: DIAL_SIZE,
+    height: DIAL_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  orbInnerGlass: {
+  pacerOuterRing: {
+    position: 'absolute',
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  pacerFillDisc: {
+    position: 'absolute',
+    width: 168,
+    height: 168,
+    borderRadius: 84,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  pacerInnerRing: {
+    position: 'absolute',
+    width: 142,
+    height: 142,
+    borderRadius: 71,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  readoutCore: {
     width: 118,
     height: 118,
     borderRadius: 59,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  orbLabelWrap: {
-    position: 'absolute',
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 1,
   },
-  phaseCount: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 44,
-    color: '#FFFFFF',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -1,
+  corePhaseLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  coreLed: {
+    width: 5,
+    height: 5,
+    borderRadius: 999,
   },
   phaseText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 11.5,
-    color: 'rgba(255,255,255,0.9)',
-    letterSpacing: 1.8,
-    marginTop: 2,
+    fontSize: 10,
+    letterSpacing: 1.6,
+  },
+  phaseCount: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 42,
+    lineHeight: 46,
+    letterSpacing: -2.0,
+    fontVariant: ['tabular-nums'],
+  },
+  coreUnit: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9,
+    letterSpacing: 1.3,
+    fontVariant: ['tabular-nums'],
   },
   metaBlock: {
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 18,
+    gap: 11,
+    marginBottom: 16,
   },
   subtitle: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13.5,
+    fontSize: 13,
     textAlign: 'center',
+  },
+  progressStrip: {
+    width: '100%',
+    height: 8,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 1.5,
+    flexDirection: 'row',
+    gap: 3,
+  },
+  progressSeg: {
+    height: '100%',
+    borderRadius: 2,
   },
   tempoRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 8,
+    gap: 7,
   },
   tempoChip: {
-    paddingHorizontal: 11,
+    paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   tempoChipText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11.5,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 0.7,
     fontVariant: ['tabular-nums'],
   },
+  sessionStrip: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   cycleText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
+  },
+  cycleDots: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  cycleDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 2,
   },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
-  secondaryBtn: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 1,
+  resetKey: {
+    width: 52,
+    height: 52,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-    position: 'relative',
   },
-  primaryBtn: {
+  primaryKey: {
     flex: 1,
-    height: 54,
-    borderRadius: 27,
+    height: 52,
+    borderRadius: 20,
     overflow: 'hidden',
-    shadowOpacity: 0.48,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
   },
   primaryGrad: {
     flex: 1,
@@ -693,19 +952,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    position: 'relative',
-  },
-  btnSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 26,
-    right: 26,
-    height: 1.2,
   },
   primaryText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 16,
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 15,
+    letterSpacing: 0.3,
   },
 });

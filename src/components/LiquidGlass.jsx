@@ -1,103 +1,88 @@
-import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  KeyboardAvoidingView,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 const INTENSITY_CONFIG = {
   subtle: {
-    defaultRadius: 18,
-    fillTopOpacity: 0.55,
-    fillBottomOpacity: 0.35,
-    sheenTop: 0.09,
-    sheenMid: 0.02,
-    sheenBottom: 0.0,
-    lightSheenTop: 0.55,
-    lightSheenMid: 0.16,
-    lightSheenBottom: 0.02,
-    rimTop: 0.22,
-    rimBottom: 0.09,
-    lightRimTop: 0.85,
-    lightRimBottom: 0.45,
-    innerBorderOpacity: 0.07,
-    lightInnerBorderOpacity: 0.55,
+    defaultRadius: 20,
+    blurIntensity: 34,
+    darkFill: 'rgba(30, 30, 34, 0.44)',
+    lightFill: 'rgba(255, 255, 255, 0.62)',
+    sheenTop: 0.11,
+    sheenBottom: 0.02,
+    lightSheenTop: 0.72,
+    rimTop: 0.24,
+    lightRimTop: 0.96,
     shadowOpacityDark: 0.18,
     shadowOpacityLight: 0.05,
-    shadowRadius: 8,
-    shadowHeight: 3,
+    shadowRadius: 12,
+    shadowHeight: 4,
     elevation: 2,
-    causticOpacity: 0.07,
-    refractionOpacity: 0.08,
   },
   regular: {
-    defaultRadius: 24,
-    fillTopOpacity: 0.72,
-    fillBottomOpacity: 0.52,
-    sheenTop: 0.15,
-    sheenMid: 0.04,
-    sheenBottom: 0.01,
-    lightSheenTop: 0.78,
-    lightSheenMid: 0.24,
-    lightSheenBottom: 0.04,
+    defaultRadius: 26,
+    blurIntensity: 52,
+    darkFill: 'rgba(28, 28, 32, 0.54)',
+    lightFill: 'rgba(255, 255, 255, 0.74)',
+    sheenTop: 0.16,
+    sheenBottom: 0.03,
+    lightSheenTop: 0.86,
     rimTop: 0.34,
-    rimBottom: 0.13,
-    lightRimTop: 0.96,
-    lightRimBottom: 0.58,
-    innerBorderOpacity: 0.1,
-    lightInnerBorderOpacity: 0.72,
+    lightRimTop: 1.0,
     shadowOpacityDark: 0.28,
     shadowOpacityLight: 0.08,
-    shadowRadius: 14,
-    shadowHeight: 6,
-    elevation: 4,
-    causticOpacity: 0.11,
-    refractionOpacity: 0.13,
+    shadowRadius: 18,
+    shadowHeight: 8,
+    elevation: 5,
   },
   elevated: {
-    defaultRadius: 26,
-    fillTopOpacity: 0.82,
-    fillBottomOpacity: 0.62,
-    sheenTop: 0.2,
-    sheenMid: 0.06,
-    sheenBottom: 0.015,
-    lightSheenTop: 0.88,
-    lightSheenMid: 0.32,
-    lightSheenBottom: 0.06,
-    rimTop: 0.46,
-    rimBottom: 0.18,
-    lightRimTop: 1,
-    lightRimBottom: 0.68,
-    innerBorderOpacity: 0.14,
-    lightInnerBorderOpacity: 0.82,
-    shadowOpacityDark: 0.4,
-    shadowOpacityLight: 0.14,
-    shadowRadius: 20,
-    shadowHeight: 10,
-    elevation: 8,
-    causticOpacity: 0.15,
-    refractionOpacity: 0.18,
+    defaultRadius: 30,
+    blurIntensity: 68,
+    darkFill: 'rgba(32, 32, 38, 0.66)',
+    lightFill: 'rgba(255, 255, 255, 0.84)',
+    sheenTop: 0.22,
+    sheenBottom: 0.05,
+    lightSheenTop: 0.95,
+    rimTop: 0.44,
+    lightRimTop: 1.0,
+    shadowOpacityDark: 0.40,
+    shadowOpacityLight: 0.13,
+    shadowRadius: 26,
+    shadowHeight: 12,
+    elevation: 9,
   },
   pill: {
     defaultRadius: 999,
-    fillTopOpacity: 0.7,
-    fillBottomOpacity: 0.48,
-    sheenTop: 0.19,
-    sheenMid: 0.045,
-    sheenBottom: 0.01,
-    lightSheenTop: 0.86,
-    lightSheenMid: 0.28,
-    lightSheenBottom: 0.05,
+    blurIntensity: 56,
+    darkFill: 'rgba(30, 30, 34, 0.58)',
+    lightFill: 'rgba(255, 255, 255, 0.80)',
+    sheenTop: 0.20,
+    sheenBottom: 0.04,
+    lightSheenTop: 0.92,
     rimTop: 0.42,
-    rimBottom: 0.16,
-    lightRimTop: 0.98,
-    lightRimBottom: 0.62,
-    innerBorderOpacity: 0.12,
-    lightInnerBorderOpacity: 0.78,
-    shadowOpacityDark: 0.3,
+    lightRimTop: 1.0,
+    shadowOpacityDark: 0.28,
     shadowOpacityLight: 0.09,
-    shadowRadius: 12,
-    shadowHeight: 4,
-    elevation: 4,
-    causticOpacity: 0.12,
-    refractionOpacity: 0.15,
+    shadowRadius: 16,
+    shadowHeight: 6,
+    elevation: 6,
   },
 };
 
@@ -155,14 +140,14 @@ function resolveTint(tint, config) {
     return {
       mode: 'oled',
       isLight: false,
-      baseBg: 'rgba(6,8,12,0.52)',
-      gradStart: 'rgba(255,255,255,0.055)',
-      gradMid: 'rgba(255,255,255,0.018)',
-      gradEnd: 'rgba(0,0,0,0.40)',
-      defaultBorder: 'rgba(255,255,255,0.13)',
-      rimTopPeak: `rgba(255,255,255,${(config.rimTop * 0.72).toFixed(3)})`,
-      rimBottomPeak: `rgba(255,255,255,${(config.rimBottom * 0.7).toFixed(3)})`,
-      innerBorder: `rgba(255,255,255,${(config.innerBorderOpacity * 0.85).toFixed(3)})`,
+      baseBg: 'rgba(18, 18, 22, 0.56)',
+      solidFallback: 'rgba(20, 20, 24, 0.78)',
+      gradStart: 'rgba(255,255,255,0.09)',
+      gradMid: 'rgba(255,255,255,0.02)',
+      gradEnd: 'rgba(0,0,0,0.22)',
+      defaultBorder: 'rgba(255,255,255,0.10)',
+      rimTopPeak: 'rgba(255,255,255,0.26)',
+      rimBottomPeak: 'rgba(255,255,255,0.08)',
     };
   }
 
@@ -170,14 +155,14 @@ function resolveTint(tint, config) {
     return {
       mode: 'light',
       isLight: true,
-      baseBg: 'rgba(255,255,255,0.74)',
+      baseBg: config.lightFill,
+      solidFallback: 'rgba(255, 255, 255, 0.84)',
       gradStart: `rgba(255,255,255,${config.lightSheenTop})`,
-      gradMid: `rgba(244,248,255,${config.lightSheenMid})`,
-      gradEnd: `rgba(218,228,252,${config.lightSheenBottom})`,
+      gradMid: 'rgba(255,255,255,0.46)',
+      gradEnd: 'rgba(242,242,247,0.24)',
       defaultBorder: 'rgba(255,255,255,0.72)',
       rimTopPeak: `rgba(255,255,255,${config.lightRimTop})`,
-      rimBottomPeak: `rgba(255,255,255,${config.lightRimBottom})`,
-      innerBorder: `rgba(255,255,255,${config.lightInnerBorderOpacity})`,
+      rimBottomPeak: 'rgba(255,255,255,0.64)',
     };
   }
 
@@ -185,53 +170,179 @@ function resolveTint(tint, config) {
     return {
       mode: 'dark',
       isLight: false,
-      baseBg: `rgba(18,24,40,${config.fillTopOpacity})`,
-      gradStart: `rgba(218,232,255,${config.sheenTop})`,
-      gradMid: `rgba(156,184,240,${config.sheenMid})`,
-      gradEnd: `rgba(8,12,24,${config.sheenBottom})`,
-      defaultBorder: 'rgba(182,204,255,0.17)',
-      rimTopPeak: `rgba(232,242,255,${config.rimTop})`,
-      rimBottomPeak: `rgba(196,216,255,${config.rimBottom})`,
-      innerBorder: `rgba(220,234,255,${config.innerBorderOpacity})`,
+      baseBg: config.darkFill,
+      solidFallback: 'rgba(34, 34, 40, 0.68)',
+      gradStart: `rgba(255,255,255,${config.sheenTop})`,
+      gradMid: 'rgba(255,255,255,0.03)',
+      gradEnd: `rgba(0,0,0,${config.sheenBottom})`,
+      defaultBorder: 'rgba(255,255,255,0.11)',
+      rimTopPeak: `rgba(255,255,255,${config.rimTop})`,
+      rimBottomPeak: 'rgba(255,255,255,0.10)',
     };
   }
 
-  // Custom color string (hex or rgb/rgba)
   const light = isLightSurface(tint);
   if (light) {
     return {
       mode: 'custom-light',
       isLight: true,
-      baseBg: tint,
+      baseBg: withAlpha(tint, 0.72, config.lightFill),
+      solidFallback: withAlpha(tint, 0.84, 'rgba(255,255,255,0.84)'),
       gradStart: `rgba(255,255,255,${config.lightSheenTop})`,
-      gradMid: `rgba(255,255,255,${config.lightSheenMid})`,
-      gradEnd: `rgba(210,224,252,${config.lightSheenBottom})`,
-      defaultBorder: 'rgba(15,23,42,0.09)',
+      gradMid: 'rgba(255,255,255,0.42)',
+      gradEnd: 'rgba(242,242,247,0.20)',
+      defaultBorder: 'rgba(0,0,0,0.06)',
       rimTopPeak: `rgba(255,255,255,${config.lightRimTop})`,
-      rimBottomPeak: `rgba(255,255,255,${config.lightRimBottom})`,
-      innerBorder: `rgba(255,255,255,${config.lightInnerBorderOpacity})`,
+      rimBottomPeak: 'rgba(255,255,255,0.66)',
     };
   }
 
   return {
     mode: 'custom-dark',
     isLight: false,
-    baseBg: tint,
-    gradStart: `rgba(224,236,255,${config.sheenTop})`,
-    gradMid: `rgba(164,190,242,${config.sheenMid})`,
-    gradEnd: `rgba(6,10,20,${config.sheenBottom})`,
-    defaultBorder: 'rgba(180,204,255,0.18)',
-    rimTopPeak: `rgba(232,242,255,${config.rimTop})`,
-    rimBottomPeak: `rgba(196,216,255,${config.rimBottom})`,
-    innerBorder: `rgba(224,236,255,${config.innerBorderOpacity})`,
+    baseBg: withAlpha(tint, 0.56, config.darkFill),
+    solidFallback: withAlpha(tint, 0.68, 'rgba(34,34,40,0.68)'),
+    gradStart: `rgba(255,255,255,${config.sheenTop})`,
+    gradMid: 'rgba(255,255,255,0.03)',
+    gradEnd: `rgba(0,0,0,${config.sheenBottom})`,
+    defaultBorder: 'rgba(255,255,255,0.11)',
+    rimTopPeak: `rgba(255,255,255,${config.rimTop})`,
+    rimBottomPeak: 'rgba(255,255,255,0.10)',
   };
 }
 
 /**
- * Reusable Apple Liquid Glass surface.
- * Zero stacked BlurViews: renders identically across iOS, Android, and Web
- * using lightweight layered expo-linear-gradient caustics, inner bevel rims,
- * specular top/bottom hairline highlights, and calibrated depth shadows.
+ * Atmospheric breathing aurora backdrop for Apple iOS 26 Liquid Glass depth.
+ * Makes translucent glass surfaces genuinely refract luminous light on iOS, Android, and Web.
+ */
+export const LiquidBackdrop = React.memo(function LiquidBackdrop({
+  theme,
+  secondaryColor,
+  intensity = 1,
+}) {
+  const isDark = theme ? theme.isDark !== false : true;
+  const accent = theme?.accent || '#0A84FF';
+  const accentEnd = theme?.accentGradEnd || '#64D2FF';
+  const warm = secondaryColor || theme?.secondary || '#5E5CE6';
+
+  const drift1 = useRef(new Animated.Value(0)).current;
+  const drift2 = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop1 = Animated.loop(
+      Animated.sequence([
+        Animated.timing(drift1, {
+          toValue: 1,
+          duration: 9000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(drift1, {
+          toValue: 0,
+          duration: 9000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ])
+    );
+    const loop2 = Animated.loop(
+      Animated.sequence([
+        Animated.timing(drift2, {
+          toValue: 1,
+          duration: 12000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(drift2, {
+          toValue: 0,
+          duration: 12000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ])
+    );
+    loop1.start();
+    loop2.start();
+    return () => {
+      loop1.stop();
+      loop2.stop();
+    };
+  }, [drift1, drift2]);
+
+  const orb1X = drift1.interpolate({ inputRange: [0, 1], outputRange: [-18, 22] });
+  const orb1Y = drift1.interpolate({ inputRange: [0, 1], outputRange: [-10, 26] });
+  const orb1Scale = drift1.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
+
+  const orb2X = drift2.interpolate({ inputRange: [0, 1], outputRange: [20, -24] });
+  const orb2Y = drift2.interpolate({ inputRange: [0, 1], outputRange: [12, -22] });
+  const orb2Scale = drift2.interpolate({ inputRange: [0, 1], outputRange: [1.06, 0.94] });
+
+  const alphaPrimary = (isDark ? 0.32 : 0.16) * intensity;
+  const alphaSecondary = (isDark ? 0.24 : 0.12) * intensity;
+  const alphaThird = (isDark ? 0.18 : 0.10) * intensity;
+
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdropClip]}>
+      <Animated.View
+        style={[
+          styles.orbTopRight,
+          { transform: [{ translateX: orb1X }, { translateY: orb1Y }, { scale: orb1Scale }] },
+        ]}
+      >
+        <Svg width="100%" height="100%" viewBox="0 0 200 200">
+          <Defs>
+            <RadialGradient id="lgOrb1" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={accent} stopOpacity={alphaPrimary} />
+              <Stop offset="55%" stopColor={accentEnd} stopOpacity={alphaPrimary * 0.38} />
+              <Stop offset="100%" stopColor={accent} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="200" height="200" fill="url(#lgOrb1)" />
+        </Svg>
+      </Animated.View>
+
+      <Animated.View
+        style={[
+          styles.orbMidLeft,
+          { transform: [{ translateX: orb2X }, { translateY: orb2Y }, { scale: orb2Scale }] },
+        ]}
+      >
+        <Svg width="100%" height="100%" viewBox="0 0 200 200">
+          <Defs>
+            <RadialGradient id="lgOrb2" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={accentEnd} stopOpacity={alphaSecondary} />
+              <Stop offset="60%" stopColor={accent} stopOpacity={alphaSecondary * 0.28} />
+              <Stop offset="100%" stopColor={accentEnd} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="200" height="200" fill="url(#lgOrb2)" />
+        </Svg>
+      </Animated.View>
+
+      <Animated.View
+        style={[
+          styles.orbBottom,
+          { transform: [{ translateX: orb1X }, { scale: orb2Scale }] },
+        ]}
+      >
+        <Svg width="100%" height="100%" viewBox="0 0 200 200">
+          <Defs>
+            <RadialGradient id="lgOrb3" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={warm} stopOpacity={alphaThird} />
+              <Stop offset="100%" stopColor={warm} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="200" height="200" fill="url(#lgOrb3)" />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+});
+
+/**
+ * Authentic Apple iOS 26 Liquid Glass surface.
+ * Continuous squircle curvature, translucent frosted fill, delicate refractive sheen,
+ * optical specular top & bottom lips, chromatic caustic wash, and optional native hardware blur.
  */
 export function LiquidGlass({
   children,
@@ -243,6 +354,9 @@ export function LiquidGlass({
   accentColor,
   borderColor,
   specular = true,
+  useBlur = false,
+  blurTarget,
+  blurIntensity,
   testID,
   ...props
 }) {
@@ -250,42 +364,18 @@ export function LiquidGlass({
   const resolvedRadius = typeof radius === 'number' ? radius : config.defaultRadius;
   const surface = resolveTint(tint, config);
   const resolvedBorderColor = borderColor || surface.defaultBorder;
+  const enableNativeBlur =
+    (useBlur || Boolean(blurTarget)) &&
+    (Platform.OS === 'ios' || Boolean(blurTarget));
 
-  // Keep hairline specular glints safely inside curved corners (especially pills)
   const specularInset =
     resolvedRadius >= 100
-      ? 18
-      : Math.min(22, Math.max(10, Math.round(resolvedRadius * 0.55)));
-
-  const hasAccent = Boolean(accentColor);
-  const causticColors = hasAccent
-    ? [
-        withAlpha(accentColor, surface.isLight ? config.causticOpacity * 0.65 : config.causticOpacity),
-        'rgba(255,255,255,0.00)',
-        surface.isLight
-          ? 'rgba(255,255,255,0.12)'
-          : `rgba(205,224,255,${(config.refractionOpacity * 0.35).toFixed(3)})`,
-      ]
-    : surface.isLight
-      ? ['rgba(255,255,255,0.22)', 'rgba(255,255,255,0.00)', 'rgba(130,165,245,0.05)']
-      : [
-          `rgba(200,224,255,${(config.refractionOpacity * 0.55).toFixed(3)})`,
-          'rgba(255,255,255,0.00)',
-          `rgba(164,190,255,${(config.refractionOpacity * 0.32).toFixed(3)})`,
-        ];
-
-  const bottomRimPeak = hasAccent
-    ? withAlpha(accentColor, surface.isLight ? 0.22 : config.rimBottom * 1.45, surface.rimBottomPeak)
-    : surface.rimBottomPeak;
-
-  const shadowColor =
-    intensity === 'elevated' && hasAccent && surface.mode !== 'oled'
-      ? accentColor
-      : '#000000';
+      ? 20
+      : Math.min(26, Math.max(14, Math.round(resolvedRadius * 0.65)));
 
   const shadowOpacity =
     surface.mode === 'oled'
-      ? 0.0
+      ? 0.20
       : surface.isLight
         ? config.shadowOpacityLight
         : config.shadowOpacityDark;
@@ -293,20 +383,16 @@ export function LiquidGlass({
   const containerShadowStyle =
     Platform.OS === 'web'
       ? {
-          boxShadow:
-            surface.mode === 'oled'
-              ? 'none'
-              : `0px ${config.shadowHeight}px ${config.shadowRadius}px ${withAlpha(
-                  shadowColor,
-                  shadowOpacity
-                )}`,
+          backdropFilter: 'blur(28px) saturate(190%)',
+          WebkitBackdropFilter: 'blur(28px) saturate(190%)',
+          boxShadow: `0px ${config.shadowHeight}px ${config.shadowRadius}px rgba(0,0,0,${shadowOpacity}), inset 0px 1px 0px rgba(255,255,255,${surface.isLight ? 0.9 : 0.22})`,
         }
       : {
-          shadowColor,
+          shadowColor: '#000000',
           shadowOpacity,
           shadowRadius: config.shadowRadius,
           shadowOffset: { width: 0, height: config.shadowHeight },
-          elevation: surface.mode === 'oled' ? 0 : config.elevation,
+          elevation: config.elevation,
         };
 
   return (
@@ -318,45 +404,69 @@ export function LiquidGlass({
         {
           borderRadius: resolvedRadius,
           borderColor: resolvedBorderColor,
-          backgroundColor: surface.baseBg,
+          borderTopColor: surface.isLight
+            ? 'rgba(255,255,255,1)'
+            : surface.rimTopPeak,
+          backgroundColor: enableNativeBlur ? 'transparent' : surface.solidFallback,
         },
         style,
       ]}
       {...props}
     >
-      {/* Layer 1: Primary translucent body sheen */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[surface.gradStart, surface.gradMid, surface.gradEnd]}
-        start={{ x: 0.08, y: 0 }}
-        end={{ x: 0.92, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: resolvedRadius }]}
-      />
-
-      {/* Layer 2: Angled rim refraction & chromatic caustic sweep */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={causticColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0.95 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: resolvedRadius }]}
-      />
-
-      {/* Layer 3: Optical inner bevel rim */}
-      {specular && (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.innerBevel,
-            {
-              borderRadius: Math.max(0, resolvedRadius - 1),
-              borderColor: surface.innerBorder,
-            },
-          ]}
+      {enableNativeBlur && (
+        <BlurView
+          tint={surface.isLight ? 'systemMaterialLight' : 'systemMaterialDark'}
+          intensity={typeof blurIntensity === 'number' ? blurIntensity : config.blurIntensity}
+          blurReductionFactor={4.5}
+          blurTarget={blurTarget}
+          blurMethod={blurTarget ? 'dimezisBlurViewSdk31Plus' : undefined}
+          style={[StyleSheet.absoluteFill, { borderRadius: resolvedRadius }]}
         />
       )}
 
-      {/* Layer 4: Specular top hairline highlight */}
+      {/* Multi-stop refractive frosted glass body sheen */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[
+          surface.gradStart,
+          enableNativeBlur ? surface.baseBg : surface.gradMid,
+          surface.gradEnd,
+        ]}
+        locations={[0, 0.45, 1]}
+        start={{ x: 0.06, y: 0 }}
+        end={{ x: 0.94, y: 1 }}
+        style={[StyleSheet.absoluteFill, { borderRadius: resolvedRadius }]}
+      />
+
+      {/* Subtle top optical gloss reflection */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={
+          surface.isLight
+            ? ['rgba(255,255,255,0.62)', 'rgba(255,255,255,0.0)']
+            : ['rgba(255,255,255,0.09)', 'rgba(255,255,255,0.0)']
+        }
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={[styles.topGlossBand, { borderRadius: resolvedRadius }]}
+      />
+
+      {/* Subtle chromatic caustic accent wash */}
+      {Boolean(accentColor) && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            withAlpha(accentColor, surface.isLight ? 0.07 : 0.13),
+            'transparent',
+            withAlpha(accentColor, surface.isLight ? 0.02 : 0.04),
+          ]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: resolvedRadius }]}
+        />
+      )}
+
+      {/* Specular top-lip reflection */}
       {specular && (
         <LinearGradient
           pointerEvents="none"
@@ -370,11 +480,17 @@ export function LiquidGlass({
         />
       )}
 
-      {/* Layer 5: Specular bottom bounce hairline */}
+      {/* Specular bottom bounce lip */}
       {specular && (
         <LinearGradient
           pointerEvents="none"
-          colors={['transparent', bottomRimPeak, 'transparent']}
+          colors={[
+            'transparent',
+            accentColor
+              ? withAlpha(accentColor, surface.isLight ? 0.20 : 0.24)
+              : surface.rimBottomPeak,
+            'transparent',
+          ]}
           start={{ x: 0.05, y: 0.5 }}
           end={{ x: 0.95, y: 0.5 }}
           style={[
@@ -389,25 +505,1944 @@ export function LiquidGlass({
   );
 }
 
+/**
+ * Tactile Apple-style spring press wrapper (native driver, 60 FPS).
+ */
+export function GlassPress({
+  children,
+  onPress,
+  onLongPress,
+  delayLongPress,
+  disabled = false,
+  activeScale = 0.94,
+  containerStyle,
+  style,
+  hitSlop,
+  accessibilityRole = 'button',
+  accessibilityLabel,
+  accessibilityHint,
+  accessibilityState,
+  testID,
+}) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  const animateTo = (toScale, toOpacity) => {
+    Animated.parallel([
+      Animated.spring(scale, {
+        toValue: toScale,
+        stiffness: 340,
+        damping: 18,
+        mass: 0.72,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(opacity, {
+        toValue: toOpacity,
+        duration: 110,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start();
+  };
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
+      disabled={disabled}
+      hitSlop={hitSlop}
+      testID={testID}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={accessibilityState}
+      onPressIn={() => animateTo(activeScale, 0.9)}
+      onPressOut={() => animateTo(1, 1)}
+      style={[containerStyle, { opacity: disabled ? 0.45 : 1 }]}
+    >
+      <Animated.View style={[style, { transform: [{ scale }], opacity }]}>
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/**
+ * Authentic iOS 26 circular Liquid Glass button with spring press bounce.
+ */
+export function GlassIconButton({
+  icon,
+  onPress,
+  accessibilityLabel,
+  theme,
+  color,
+  size = 19,
+  active = false,
+  danger = false,
+  disabled = false,
+  diameter = 40,
+  blurTarget,
+  testID,
+  style,
+}) {
+  const isDark = theme ? theme.isDark !== false : true;
+  const accent = theme?.accent || '#0A84FF';
+  const dangerColor = theme?.danger || '#FF453A';
+  const useBlur = Platform.OS === 'ios' || Boolean(blurTarget);
+
+  const bg = danger
+    ? dangerColor
+    : active
+      ? accent
+      : isDark
+        ? useBlur
+          ? 'rgba(42, 42, 48, 0.56)'
+          : 'rgba(48, 48, 54, 0.74)'
+        : useBlur
+          ? 'rgba(255, 255, 255, 0.68)'
+          : 'rgba(255, 255, 255, 0.88)';
+
+  const iconColor =
+    danger || active ? (theme?.textOnAccent || '#FFFFFF') : color ?? accent;
+
+  return (
+    <GlassPress
+      onPress={onPress}
+      disabled={disabled}
+      testID={testID}
+      accessibilityLabel={accessibilityLabel}
+      activeScale={0.88}
+      style={[
+        styles.iconBtn,
+        Platform.OS === 'web'
+          ? {
+              backdropFilter: 'blur(20px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+            }
+          : null,
+        {
+          width: diameter,
+          height: diameter,
+          borderRadius: diameter / 2,
+          borderColor:
+            danger || active
+              ? 'rgba(255, 255, 255, 0.30)'
+              : isDark
+                ? 'rgba(255, 255, 255, 0.14)'
+                : 'rgba(255, 255, 255, 0.85)',
+          borderTopColor:
+            danger || active
+              ? 'rgba(255, 255, 255, 0.48)'
+              : isDark
+                ? 'rgba(255, 255, 255, 0.34)'
+                : 'rgba(255, 255, 255, 1)',
+        },
+        style,
+      ]}
+    >
+      {useBlur && !danger && !active && (
+        <BlurView
+          tint={isDark ? 'systemMaterialDark' : 'systemMaterialLight'}
+          intensity={54}
+          blurReductionFactor={4.5}
+          blurTarget={blurTarget}
+          blurMethod={blurTarget ? 'dimezisBlurViewSdk31Plus' : undefined}
+          style={[StyleSheet.absoluteFill, { borderRadius: diameter / 2 }]}
+        />
+      )}
+      <View
+        style={[
+          styles.iconBtnInner,
+          {
+            backgroundColor: bg,
+            borderRadius: diameter / 2,
+          },
+        ]}
+      >
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.8)',
+            'transparent',
+          ]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 0.65 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: diameter / 2 }]}
+        />
+        <Ionicons name={icon} size={size} color={iconColor} />
+      </View>
+    </GlassPress>
+  );
+}
+
+/**
+ * Primary / Secondary / Destructive Apple iOS 26 Capsule Liquid Glass Button.
+ */
+export function GlassButton({
+  label,
+  icon,
+  trailingIcon,
+  onPress,
+  theme,
+  variant = 'primary',
+  size = 'md',
+  disabled = false,
+  fullWidth = false,
+  style,
+  testID,
+  accessibilityLabel,
+}) {
+  const isDark = theme ? theme.isDark !== false : true;
+  const accent = theme?.accent || '#0A84FF';
+  const accentEnd = theme?.accentGradEnd || accent;
+  const danger = theme?.danger || '#FF453A';
+  const onAccent = theme?.textOnAccent || '#FFFFFF';
+  const textColor = theme?.text || (isDark ? '#FFFFFF' : '#000000');
+
+  const height = size === 'sm' ? 36 : size === 'lg' ? 54 : 46;
+  const fontSize = size === 'sm' ? 13 : size === 'lg' ? 16 : 14.5;
+  const iconSize = size === 'sm' ? 15 : size === 'lg' ? 20 : 17;
+
+  const isPrimary = variant === 'primary';
+  const isDanger = variant === 'danger';
+  const isGhost = variant === 'ghost';
+
+  const fgColor = isPrimary
+    ? onAccent
+    : isDanger
+      ? danger
+      : isGhost
+        ? accent
+        : textColor;
+
+  const bgFallback = isDanger
+    ? withAlpha(danger, isDark ? 0.18 : 0.12)
+    : isGhost
+      ? 'transparent'
+      : isDark
+        ? 'rgba(255, 255, 255, 0.10)'
+        : 'rgba(255, 255, 255, 0.82)';
+
+  return (
+    <GlassPress
+      onPress={onPress}
+      disabled={disabled}
+      activeScale={0.95}
+      testID={testID}
+      accessibilityLabel={accessibilityLabel || label}
+      containerStyle={fullWidth ? { width: '100%' } : undefined}
+      style={[
+        styles.glassBtn,
+        {
+          height,
+          borderRadius: 999,
+          paddingHorizontal: size === 'sm' ? 14 : size === 'lg' ? 26 : 20,
+          backgroundColor: isPrimary ? accent : bgFallback,
+          borderColor: isGhost
+            ? 'transparent'
+            : isPrimary
+              ? 'rgba(255,255,255,0.28)'
+              : isDanger
+                ? withAlpha(danger, 0.30)
+                : isDark
+                  ? 'rgba(255,255,255,0.14)'
+                  : 'rgba(0,0,0,0.06)',
+          borderTopColor: isGhost
+            ? 'transparent'
+            : isPrimary
+              ? 'rgba(255,255,255,0.48)'
+              : isDark
+                ? 'rgba(255,255,255,0.28)'
+                : 'rgba(255,255,255,1)',
+        },
+        isPrimary && Platform.OS !== 'web'
+          ? {
+              shadowColor: accent,
+              shadowOpacity: 0.38,
+              shadowRadius: 14,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 7,
+            }
+          : null,
+        style,
+      ]}
+    >
+      {isPrimary && (
+        <>
+          <LinearGradient
+            pointerEvents="none"
+            colors={[accent, accentEnd]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.36)', 'transparent']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 0.6 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+          />
+        </>
+      )}
+      <View style={styles.glassBtnRow}>
+        {icon ? <Ionicons name={icon} size={iconSize} color={fgColor} /> : null}
+        {label ? (
+          <Text
+            style={[styles.glassBtnLabel, { color: fgColor, fontSize }]}
+            numberOfLines={1}
+          >
+            {label}
+          </Text>
+        ) : null}
+        {trailingIcon ? <Ionicons name={trailingIcon} size={iconSize} color={fgColor} /> : null}
+      </View>
+    </GlassPress>
+  );
+}
+
+/**
+ * Signature iOS 26 animated sliding & scrubbable Liquid Glass Segmented Control.
+ * Mirrors the floating Apple Liquid Glass Tab Bar physics:
+ * - Real-time finger drag / scrub (`PanResponder`) across options
+ * - Mercury droplet stretch-squish (`scaleX` / `scaleY`) + track press cushion
+ * - Optical refractive glint sweep + glowing top specular lip
+ * - Rubber-band edge resistance + hover scale pop on active/scrubbed label
+ */
+export function GlassSegmentedControl({
+  options = [],
+  value,
+  onChange,
+  theme,
+  style,
+  height = 42,
+  accentTint = false,
+  testIDPrefix,
+}) {
+  const isDark = theme ? theme.isDark !== false : true;
+  const accent = theme?.accent || '#0A84FF';
+  const textColor = accentTint
+    ? '#FFFFFF'
+    : theme?.text || (isDark ? '#FFFFFF' : '#000000');
+  const mutedColor =
+    theme?.textMuted || (isDark ? 'rgba(235,235,245,0.62)' : 'rgba(60,60,67,0.64)');
+  const trackBg =
+    theme?.glassTrack ||
+    (isDark ? 'rgba(118, 118, 128, 0.24)' : 'rgba(118, 118, 128, 0.13)');
+
+  const trackRef = useRef(null);
+  const trackLeftRef = useRef(0);
+  const [trackW, setTrackW] = useState(0);
+  const [scrubIdx, setScrubIdx] = useState(null);
+  const [pressing, setPressing] = useState(false);
+
+  const activeIndex = Math.max(
+    0,
+    options.findIndex((o) => (o.key ?? o.id ?? o.value) === value)
+  );
+  const count = Math.max(1, options.length);
+  const segW = trackW > 6 ? (trackW - 6) / count : 0;
+
+  const translateX = useRef(new Animated.Value(0)).current;
+  const thumbScaleX = useRef(new Animated.Value(1)).current;
+  const thumbScaleY = useRef(new Animated.Value(1)).current;
+  const trackScale = useRef(new Animated.Value(1)).current;
+  const lensGlow = useRef(new Animated.Value(0)).current;
+  const glintX = useRef(new Animated.Value(-80)).current;
+  const glintOpacity = useRef(new Animated.Value(0)).current;
+  const prevIdxRef = useRef(-1);
+
+  const segWRef = useRef(segW);
+  const countRef = useRef(count);
+  const optionsRef = useRef(options);
+  const activeIdxRef = useRef(activeIndex);
+  const onChangeRef = useRef(onChange);
+  segWRef.current = segW;
+  countRef.current = count;
+  optionsRef.current = options;
+  activeIdxRef.current = activeIndex;
+  onChangeRef.current = onChange;
+
+  const labelScales = useRef(options.map((_, i) => new Animated.Value(i === activeIndex ? 1.04 : 1)));
+  if (labelScales.current.length !== options.length) {
+    labelScales.current = options.map((_, i) => new Animated.Value(i === activeIndex ? 1.04 : 1));
+  }
+
+  const triggerGlint = useCallback(
+    (w) => {
+      const width = w || segWRef.current || 64;
+      glintX.setValue(-width * 0.85);
+      glintOpacity.setValue(0.88);
+      Animated.parallel([
+        Animated.timing(glintX, {
+          toValue: width * 1.2,
+          duration: 380,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.sequence([
+          Animated.delay(110),
+          Animated.timing(glintOpacity, {
+            toValue: 0,
+            duration: 240,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+      ]).start();
+    },
+    [glintX, glintOpacity]
+  );
+
+  const animateCushion = useCallback(
+    (active) => {
+      Animated.spring(trackScale, {
+        toValue: active ? 1.02 : 1,
+        stiffness: 360,
+        damping: 20,
+        mass: 0.68,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }).start();
+      Animated.timing(lensGlow, {
+        toValue: active ? 1 : 0,
+        duration: active ? 100 : 220,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }).start();
+    },
+    [trackScale, lensGlow]
+  );
+
+  const animateThumbTo = useCallback(
+    (targetIdx, dist, fromScrub) => {
+      const sw = segWRef.current;
+      if (sw <= 0) return;
+      const stretch = Math.min(1.26, 1.09 + Math.max(0, dist - 1) * 0.055);
+      Animated.parallel([
+        Animated.spring(translateX, {
+          toValue: targetIdx * sw,
+          stiffness: fromScrub ? 360 : 300,
+          damping: fromScrub ? 24 : 21,
+          mass: 0.78,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.sequence([
+          Animated.timing(thumbScaleX, {
+            toValue: fromScrub ? 1.15 : stretch,
+            duration: 85,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.spring(thumbScaleX, {
+            toValue: 1,
+            stiffness: 255,
+            damping: 13,
+            mass: 0.72,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.timing(thumbScaleY, {
+            toValue: fromScrub ? 1.12 : 1.09,
+            duration: 85,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.spring(thumbScaleY, {
+            toValue: 1,
+            stiffness: 265,
+            damping: 14,
+            mass: 0.72,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ]),
+      ]).start();
+      triggerGlint(sw);
+    },
+    [translateX, thumbScaleX, thumbScaleY, triggerGlint]
+  );
+
+  useEffect(() => {
+    if (segW <= 0) return;
+    const prev = prevIdxRef.current;
+    prevIdxRef.current = activeIndex;
+    const dist = prev === -1 ? 0 : Math.abs(activeIndex - prev);
+    if (prev === -1) {
+      translateX.setValue(activeIndex * segW);
+    } else {
+      animateThumbTo(activeIndex, Math.max(1, dist), false);
+    }
+    labelScales.current.forEach((anim, i) => {
+      if (i === activeIndex) {
+        if (prev !== -1) anim.setValue(0.86);
+        Animated.spring(anim, {
+          toValue: 1.04,
+          stiffness: 380,
+          damping: 13,
+          mass: 0.65,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }).start();
+      } else {
+        Animated.spring(anim, {
+          toValue: 1,
+          stiffness: 300,
+          damping: 22,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }).start();
+      }
+    });
+  }, [activeIndex, segW, translateX, animateThumbTo]);
+
+  useEffect(() => {
+    if (scrubIdx === null) return;
+    labelScales.current.forEach((anim, i) => {
+      Animated.spring(anim, {
+        toValue: i === scrubIdx ? 1.12 : 0.94,
+        stiffness: 420,
+        damping: 18,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }).start();
+    });
+  }, [scrubIdx]);
+
+  const measureTrackLeft = useCallback(() => {
+    const node = trackRef.current?.getNode ? trackRef.current.getNode() : trackRef.current;
+    node?.measureInWindow?.((x) => {
+      if (Number.isFinite(x)) trackLeftRef.current = x;
+    });
+  }, []);
+
+  const indexFromPageX = useCallback((pageX) => {
+    const sw = segWRef.current;
+    const cnt = countRef.current;
+    if (sw <= 0) return { x: 0, idx: activeIdxRef.current };
+    const localX = pageX - trackLeftRef.current - 3;
+    const maxOffset = Math.max(0, (cnt - 1) * sw);
+    let x = localX - sw / 2;
+    if (x < 0) x *= 0.24;
+    else if (x > maxOffset) x = maxOffset + (x - maxOffset) * 0.24;
+    const idx = Math.max(0, Math.min(cnt - 1, Math.floor(localX / sw)));
+    return { x, idx };
+  }, []);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) =>
+          Math.abs(gs.dx) > 5 && Math.abs(gs.dx) > Math.abs(gs.dy),
+        onPanResponderGrant: (e) => {
+          measureTrackLeft();
+          setPressing(true);
+          animateCushion(true);
+          Animated.parallel([
+            Animated.spring(thumbScaleX, {
+              toValue: 1.13,
+              stiffness: 380,
+              damping: 18,
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+            Animated.spring(thumbScaleY, {
+              toValue: 1.15,
+              stiffness: 380,
+              damping: 18,
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+          ]).start();
+          const { x, idx } = indexFromPageX(e.nativeEvent.pageX);
+          translateX.setValue(x);
+          setScrubIdx(idx);
+        },
+        onPanResponderMove: (e) => {
+          const { x, idx } = indexFromPageX(e.nativeEvent.pageX);
+          translateX.setValue(x);
+          setScrubIdx(idx);
+        },
+        onPanResponderRelease: (e) => {
+          const { idx } = indexFromPageX(e.nativeEvent.pageX);
+          setPressing(false);
+          setScrubIdx(null);
+          animateCushion(false);
+          const prev = activeIdxRef.current;
+          animateThumbTo(idx, Math.max(1, Math.abs(idx - prev)), true);
+          const opt = optionsRef.current[idx];
+          if (opt && idx !== prev) {
+            const key = opt.key ?? opt.id ?? opt.value;
+            onChangeRef.current?.(key);
+          }
+        },
+        onPanResponderTerminate: () => {
+          setPressing(false);
+          setScrubIdx(null);
+          animateCushion(false);
+          animateThumbTo(activeIdxRef.current, 1, true);
+        },
+      }),
+    [animateCushion, animateThumbTo, indexFromPageX, measureTrackLeft, thumbScaleX, thumbScaleY, translateX]
+  );
+
+  const onLayout = (e) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0 && Math.abs(w - trackW) > 1) {
+      setTrackW(w);
+      const nextSegW = (w - 6) / count;
+      translateX.setValue(activeIndex * nextSegW);
+    }
+    measureTrackLeft();
+  };
+
+  const displayedIdx = scrubIdx !== null ? scrubIdx : activeIndex;
+
+  return (
+    <Animated.View
+      ref={trackRef}
+      onLayout={onLayout}
+      accessibilityRole="tablist"
+      {...panResponder.panHandlers}
+      style={[
+        styles.segTrack,
+        {
+          height,
+          borderRadius: 999,
+          backgroundColor: trackBg,
+          borderColor: pressing
+            ? isDark
+              ? 'rgba(255,255,255,0.22)'
+              : withAlpha(accent, 0.25)
+            : isDark
+              ? 'rgba(255,255,255,0.10)'
+              : 'rgba(0,0,0,0.04)',
+          borderTopColor: isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.88)',
+          transform: [{ scale: trackScale }],
+        },
+        style,
+      ]}
+    >
+      {segW > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.segThumb,
+            {
+              width: segW,
+              borderRadius: 999,
+              backgroundColor: accentTint
+                ? accent
+                : isDark
+                  ? 'rgba(255, 255, 255, 0.16)'
+                  : '#FFFFFF',
+              borderColor: accentTint
+                ? 'rgba(255,255,255,0.32)'
+                : isDark
+                  ? 'rgba(255, 255, 255, 0.24)'
+                  : 'rgba(0, 0, 0, 0.05)',
+              borderTopColor: accentTint
+                ? 'rgba(255,255,255,0.52)'
+                : isDark
+                  ? 'rgba(255, 255, 255, 0.46)'
+                  : 'rgba(255, 255, 255, 1)',
+              transform: [
+                { translateX },
+                { scaleX: thumbScaleX },
+                { scaleY: thumbScaleY },
+              ],
+            },
+          ]}
+        >
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(255,255,255,0.18)'
+                  : 'rgba(255,255,255,0.72)',
+                opacity: lensGlow.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, 0.35],
+                }),
+              },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.segGlint,
+              {
+                opacity: glintOpacity,
+                transform: [{ translateX: glintX }, { rotate: '18deg' }],
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.segThumbLip,
+              {
+                backgroundColor: isDark || accentTint
+                  ? 'rgba(255,255,255,0.36)'
+                  : 'rgba(255,255,255,0.98)',
+              },
+            ]}
+          />
+        </Animated.View>
+      )}
+      {options.map((opt, i) => {
+        const key = opt.key ?? opt.id ?? opt.value;
+        const active = i === displayedIdx;
+        const lScale = labelScales.current[i] || new Animated.Value(1);
+        return (
+          <TouchableOpacity
+            key={String(key)}
+            activeOpacity={0.78}
+            testID={testIDPrefix ? `${testIDPrefix}-${key}` : undefined}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: i === activeIndex }}
+            onPressIn={() => {
+              setPressing(true);
+              animateCushion(true);
+            }}
+            onPressOut={() => {
+              if (scrubIdx === null) {
+                setPressing(false);
+                animateCushion(false);
+              }
+            }}
+            onPress={() => {
+              if (i === activeIndex) triggerGlint(segW);
+              onChange?.(key);
+            }}
+            style={styles.segOption}
+          >
+            <Animated.View style={[styles.segOptionInner, { transform: [{ scale: lScale }] }]}>
+              {opt.icon ? (
+                <Ionicons
+                  name={opt.icon}
+                  size={13.5}
+                  color={active ? textColor : mutedColor}
+                />
+              ) : null}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                style={[
+                  styles.segLabel,
+                  {
+                    color: active ? textColor : mutedColor,
+                    fontFamily: active ? 'Ubuntu_700Bold' : 'Ubuntu_500Medium',
+                  },
+                ]}
+              >
+                {opt.label}
+              </Text>
+            </Animated.View>
+          </TouchableOpacity>
+        );
+      })}
+    </Animated.View>
+  );
+}
+
+/**
+ * Scrollable Horizontal Liquid Glass Tab Strip for variable-width pills
+ * (Presets, Categories, Sound pickers, Profile filters) with a single sliding
+ * mercury-droplet pill lens + spring pop + glint sweep.
+ */
+export function GlassScrollTabStrip({
+  options = [],
+  value,
+  onChange,
+  theme,
+  style,
+  contentContainerStyle,
+  accentColor,
+}) {
+  const isDark = theme ? theme.isDark !== false : true;
+  const accent = accentColor || theme?.accent || '#0A84FF';
+  const textColor = theme?.text || (isDark ? '#FFFFFF' : '#000000');
+  const mutedColor =
+    theme?.textSecondary || (isDark ? 'rgba(235,235,245,0.68)' : '#4A4A52');
+
+  const [layouts, setLayouts] = useState({});
+  const lensX = useRef(new Animated.Value(0)).current;
+  const lensW = useRef(new Animated.Value(0)).current;
+  const lensScaleY = useRef(new Animated.Value(1)).current;
+  const readyRef = useRef(false);
+
+  const activeLayout = layouts[String(value)];
+
+  useEffect(() => {
+    if (!activeLayout) return;
+    if (!readyRef.current) {
+      readyRef.current = true;
+      lensX.setValue(activeLayout.x);
+      lensW.setValue(activeLayout.width);
+      return;
+    }
+    Animated.parallel([
+      Animated.spring(lensX, {
+        toValue: activeLayout.x,
+        stiffness: 300,
+        damping: 22,
+        mass: 0.8,
+        useNativeDriver: false,
+      }),
+      Animated.spring(lensW, {
+        toValue: activeLayout.width,
+        stiffness: 300,
+        damping: 22,
+        mass: 0.8,
+        useNativeDriver: false,
+      }),
+      Animated.sequence([
+        Animated.timing(lensScaleY, {
+          toValue: 1.1,
+          duration: 85,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: false,
+        }),
+        Animated.spring(lensScaleY, {
+          toValue: 1,
+          stiffness: 260,
+          damping: 14,
+          useNativeDriver: false,
+        }),
+      ]),
+    ]).start();
+  }, [activeLayout, lensX, lensW, lensScaleY]);
+
+  const handleItemLayout = (key, e) => {
+    const { x, width } = e.nativeEvent.layout;
+    setLayouts((prev) => {
+      const existing = prev[key];
+      if (existing && Math.abs(existing.x - x) < 1 && Math.abs(existing.width - width) < 1) {
+        return prev;
+      }
+      return { ...prev, [key]: { x, width } };
+    });
+  };
+
+  return (
+    <View style={[styles.stripWrap, style]}>
+      <View style={[styles.stripInner, contentContainerStyle]}>
+        {Boolean(activeLayout) && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.stripLens,
+              {
+                left: lensX,
+                width: lensW,
+                backgroundColor: accent,
+                borderColor: 'rgba(255,255,255,0.34)',
+                borderTopColor: 'rgba(255,255,255,0.56)',
+                transform: [{ scaleY: lensScaleY }],
+                shadowColor: accent,
+              },
+            ]}
+          >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255,255,255,0.32)', 'transparent']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 0.7 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+            />
+          </Animated.View>
+        )}
+
+        {options.map((opt) => {
+          const key = String(opt.key ?? opt.id ?? opt.value);
+          const selected = key === String(value);
+          return (
+            <Pressable
+              key={key}
+              onLayout={(e) => handleItemLayout(key, e)}
+              onPress={() => onChange?.(opt.key ?? opt.id ?? opt.value)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              style={({ pressed }) => [
+                styles.stripPill,
+                !selected && {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.06)'
+                    : 'rgba(118,118,128,0.10)',
+                },
+                pressed && { opacity: 0.78 },
+              ]}
+            >
+              {opt.icon ? (
+                <Ionicons
+                  name={opt.icon}
+                  size={14}
+                  color={selected ? '#FFFFFF' : opt.color || mutedColor}
+                />
+              ) : null}
+              <Text
+                style={[
+                  styles.stripLabel,
+                  {
+                    color: selected ? '#FFFFFF' : textColor,
+                    fontFamily: selected ? 'Ubuntu_700Bold' : 'Ubuntu_500Medium',
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {opt.label}
+              </Text>
+              {opt.meta ? (
+                <Text
+                  style={[
+                    styles.stripMeta,
+                    { color: selected ? 'rgba(255,255,255,0.84)' : mutedColor },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {opt.meta}
+                </Text>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Authentic Apple iOS 26 Interactive Spring Bottom Sheet with drag-to-dismiss.
+ */
+export function GlassSheet({
+  visible,
+  onClose,
+  title,
+  subtitle,
+  children,
+  theme,
+  bottomInset = 20,
+  keyboardAware = false,
+  maxHeight = '88%',
+  headerRight,
+  closeTestID,
+}) {
+  const isDark = theme ? theme.isDark !== false : true;
+  const sheetBg = isDark ? 'rgba(28, 28, 32, 0.94)' : 'rgba(246, 246, 250, 0.96)';
+  const borderColor = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)';
+  const textColor = theme?.text || (isDark ? '#FFFFFF' : '#000000');
+  const mutedColor = theme?.textMuted || (isDark ? 'rgba(235,235,245,0.58)' : '#63636A');
+
+  const [mounted, setMounted] = useState(Boolean(visible));
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(480)).current;
+  const sheetScale = useRef(new Animated.Value(0.95)).current;
+  const sheetGlintX = useRef(new Animated.Value(-160)).current;
+  const sheetGlintOpacity = useRef(new Animated.Value(0)).current;
+  const dragY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      dragY.setValue(0);
+      translateY.setValue(460);
+      sheetScale.setValue(0.94);
+      sheetGlintX.setValue(-160);
+      sheetGlintOpacity.setValue(0);
+      backdropOpacity.setValue(0);
+      Animated.parallel([
+        Animated.timing(backdropOpacity, {
+          toValue: 1,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(translateY, {
+          toValue: 0,
+          stiffness: 270,
+          damping: 24,
+          mass: 0.86,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(sheetScale, {
+          toValue: 1,
+          stiffness: 300,
+          damping: 20,
+          mass: 0.78,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.sequence([
+          Animated.delay(140),
+          Animated.parallel([
+            Animated.timing(sheetGlintX, {
+              toValue: 460,
+              duration: 560,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+            Animated.sequence([
+              Animated.timing(sheetGlintOpacity, {
+                toValue: 0.72,
+                duration: 140,
+                easing: Easing.out(Easing.quad),
+                useNativeDriver: USE_NATIVE_DRIVER,
+              }),
+              Animated.timing(sheetGlintOpacity, {
+                toValue: 0,
+                duration: 420,
+                easing: Easing.in(Easing.quad),
+                useNativeDriver: USE_NATIVE_DRIVER,
+              }),
+            ]),
+          ]),
+        ]),
+      ]).start();
+    } else if (mounted) {
+      Animated.parallel([
+        Animated.timing(backdropOpacity, {
+          toValue: 0,
+          duration: 180,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(sheetScale, {
+          toValue: 0.96,
+          duration: 190,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(translateY, {
+          toValue: 500,
+          duration: 210,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ]).start(() => setMounted(false));
+    }
+  }, [visible, mounted, backdropOpacity, translateY, sheetScale, sheetGlintX, sheetGlintOpacity, dragY]);
+
+  const dismiss = useCallback(() => {
+    onClose?.();
+  }, [onClose]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) => gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx),
+        onPanResponderMove: (_, gs) => {
+          dragY.setValue(gs.dy > 0 ? gs.dy : gs.dy * 0.2);
+        },
+        onPanResponderRelease: (_, gs) => {
+          if (gs.dy > 110 || gs.vy > 0.7) {
+            dismiss();
+          } else {
+            Animated.spring(dragY, {
+              toValue: 0,
+              stiffness: 320,
+              damping: 24,
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(dragY, {
+            toValue: 0,
+            stiffness: 320,
+            damping: 24,
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }).start();
+        },
+      }),
+    [dismiss, dragY]
+  );
+
+  if (!mounted) return null;
+
+  const content = (
+    <View style={styles.sheetOverlay}>
+      <Animated.View style={[styles.sheetBackdrop, { opacity: backdropOpacity }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} />
+      </Animated.View>
+
+      <Animated.View
+        style={[
+          styles.sheetCard,
+          {
+            maxHeight,
+            backgroundColor: Platform.OS === 'ios' ? 'transparent' : sheetBg,
+            borderColor,
+            borderTopColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,1)',
+            paddingBottom: Math.max(bottomInset, 16) + 10,
+            overflow: 'hidden',
+            transform: [{ translateY: Animated.add(translateY, dragY) }, { scale: sheetScale }],
+          },
+        ]}
+      >
+        {Platform.OS === 'ios' && (
+          <BlurView
+            tint={isDark ? 'systemMaterialDark' : 'systemMaterialLight'}
+            intensity={80}
+            style={[StyleSheet.absoluteFill, styles.sheetBlur]}
+          />
+        )}
+        {Platform.OS === 'ios' && (
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              styles.sheetBlur,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(24,24,28,0.72)'
+                  : 'rgba(246,246,250,0.82)',
+              },
+            ]}
+          />
+        )}
+        {/* Liquid Glass diagonal optical glint sweep on sheet open */}
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: -40,
+            bottom: -40,
+            width: 96,
+            opacity: sheetGlintOpacity,
+            transform: [{ translateX: sheetGlintX }, { rotate: '18deg' }],
+            zIndex: 0,
+          }}
+        >
+          <LinearGradient
+            colors={[
+              'transparent',
+              isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.75)',
+              'transparent',
+            ]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+
+        <View {...panResponder.panHandlers} style={styles.sheetDragArea}>
+          <GlassGrabber theme={theme} />
+          {(title || headerRight) && (
+            <View style={styles.sheetHeaderRow}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                {title ? (
+                  <Text style={[styles.sheetTitle, { color: textColor }]} numberOfLines={1}>
+                    {title}
+                  </Text>
+                ) : null}
+                {subtitle ? (
+                  <Text style={[styles.sheetSubtitle, { color: mutedColor }]} numberOfLines={2}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+              {headerRight || (
+                <GlassIconButton
+                  icon="close"
+                  size={17}
+                  diameter={34}
+                  theme={theme}
+                  color={theme?.textSecondary}
+                  onPress={dismiss}
+                  testID={closeTestID}
+                  accessibilityLabel="Close"
+                />
+              )}
+            </View>
+          )}
+        </View>
+
+        {children}
+      </Animated.View>
+    </View>
+  );
+
+  return (
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={dismiss}>
+      {keyboardAware ? (
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          {content}
+        </KeyboardAvoidingView>
+      ) : (
+        content
+      )}
+    </Modal>
+  );
+}
+
+/**
+ * Authentic Apple iOS 26 Inset Grouped Liquid Glass container.
+ */
+export function GlassGroupedSection({ title, footer, children, theme, style }) {
+  const isDark = theme ? theme.isDark !== false : true;
+  const mutedColor = theme?.textMuted || (isDark ? 'rgba(235,235,245,0.56)' : '#63636A');
+
+  return (
+    <View style={[styles.groupedWrap, style]}>
+      {title ? (
+        <Text style={[styles.groupedTitle, { color: mutedColor }]}>{title}</Text>
+      ) : null}
+      <LiquidGlass
+        tint={isDark ? theme?.card || '#1C1C1E' : '#FFFFFF'}
+        intensity="regular"
+        radius={24}
+        specular
+        borderColor={isDark ? 'rgba(255,255,255,0.09)' : 'rgba(60,60,67,0.07)'}
+      >
+        {children}
+      </LiquidGlass>
+      {footer ? (
+        <Text style={[styles.groupedFooter, { color: mutedColor }]}>{footer}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Apple iOS 26 Inset Grouped List Row with optional colorful squircle icon tile.
+ */
+export function GlassListRow({
+  icon,
+  iconBg,
+  iconColor = '#FFFFFF',
+  title,
+  subtitle,
+  value,
+  right,
+  showChevron = false,
+  onPress,
+  danger = false,
+  theme,
+  showSeparator = false,
+  separatorInset = 58,
+  testID,
+  accessibilityLabel,
+}) {
+  const isDark = theme ? theme.isDark !== false : true;
+  const textColor = danger
+    ? theme?.danger || '#FF453A'
+    : theme?.text || (isDark ? '#FFFFFF' : '#000000');
+  const mutedColor = theme?.textMuted || (isDark ? 'rgba(235,235,245,0.56)' : '#63636A');
+
+  const body = (
+    <View style={styles.listRow}>
+      {icon ? (
+        <IosIconTile
+          icon={icon}
+          bg={iconBg || (danger ? theme?.danger || '#FF453A' : theme?.accent || '#0A84FF')}
+          size={32}
+          iconSize={17}
+          iconColor={iconColor}
+        />
+      ) : null}
+      <View style={styles.listRowText}>
+        <Text style={[styles.listRowTitle, { color: textColor }]} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={[styles.listRowSub, { color: mutedColor }]} numberOfLines={2}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {value ? (
+        <Text style={[styles.listRowValue, { color: mutedColor }]} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
+      {right}
+      {showChevron ? (
+        <Ionicons
+          name="chevron-forward"
+          size={17}
+          color={isDark ? 'rgba(235,235,245,0.34)' : 'rgba(60,60,67,0.34)'}
+        />
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View>
+      {onPress ? (
+        <Pressable
+          onPress={onPress}
+          testID={testID}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel || title}
+          style={({ pressed }) => ({
+            backgroundColor: pressed
+              ? isDark
+                ? 'rgba(255,255,255,0.06)'
+                : 'rgba(0,0,0,0.04)'
+              : 'transparent',
+          })}
+        >
+          {body}
+        </Pressable>
+      ) : (
+        body
+      )}
+      {showSeparator ? (
+        <GlassSeparator insetLeft={icon ? separatorInset : 16} theme={theme} />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Sleek Apple iOS 26 navigation bar for secondary / modal pages.
+ */
+export function GlassHeaderBar({
+  title,
+  subtitle,
+  onBack,
+  backIcon = 'chevron-back',
+  trailing,
+  theme,
+  style,
+}) {
+  const isDark = theme ? theme.isDark !== false : true;
+  const textColor = theme?.text || (isDark ? '#FFFFFF' : '#000000');
+  const mutedColor = theme?.textMuted || (isDark ? 'rgba(235,235,245,0.58)' : '#63636A');
+
+  return (
+    <View style={[styles.headerBar, style]}>
+      <View style={styles.headerBarLeft}>
+        {onBack ? (
+          <GlassIconButton
+            icon={backIcon}
+            size={21}
+            diameter={40}
+            theme={theme}
+            color={textColor}
+            onPress={onBack}
+            accessibilityLabel="Back"
+          />
+        ) : (
+          <View style={{ width: 40 }} />
+        )}
+      </View>
+
+      <View style={styles.headerBarCenter}>
+        <Text style={[styles.headerBarTitle, { color: textColor }]} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={[styles.headerBarSub, { color: mutedColor }]} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={styles.headerBarRight}>
+        {trailing || <View style={{ width: 40 }} />}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Smooth spring entrance reveal for tab panels / sections.
+ */
+export function GlassScreenEnter({ triggerKey, children, style }) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(12)).current;
+
+  useEffect(() => {
+    opacity.setValue(0.2);
+    translateY.setValue(12);
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.spring(translateY, {
+        toValue: 0,
+        stiffness: 250,
+        damping: 24,
+        mass: 0.85,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start();
+  }, [triggerKey, opacity, translateY]);
+
+  return (
+    <Animated.View style={[{ opacity, transform: [{ translateY }] }, style]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * Staggered cascading Apple spring entrance for cards and rows.
+ */
+export function GlassStagger({ index = 0, children, style }) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(14)).current;
+  const scale = useRef(new Animated.Value(0.97)).current;
+
+  useEffect(() => {
+    const delay = Math.min(index, 8) * 38;
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 260,
+        delay,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.spring(translateY, {
+        toValue: 0,
+        delay,
+        stiffness: 260,
+        damping: 24,
+        mass: 0.82,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.spring(scale, {
+        toValue: 1,
+        delay,
+        stiffness: 260,
+        damping: 24,
+        mass: 0.82,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start();
+  }, [index, opacity, translateY, scale]);
+
+  return (
+    <Animated.View
+      style={[{ opacity, transform: [{ translateY }, { scale }] }, style]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * Smooth animated reveal for expanding sections (search bars, filters, details).
+ */
+export function GlassReveal({ visible, children, style }) {
+  const [rendered, setRendered] = useState(Boolean(visible));
+  const anim = useRef(new Animated.Value(visible ? 1 : 0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      setRendered(true);
+      Animated.spring(anim, {
+        toValue: 1,
+        stiffness: 300,
+        damping: 24,
+        mass: 0.8,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }).start();
+    } else if (rendered) {
+      Animated.timing(anim, {
+        toValue: 0,
+        duration: 160,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }).start(() => setRendered(false));
+    }
+  }, [visible, rendered, anim]);
+
+  if (!rendered) return null;
+
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: anim,
+          transform: [
+            {
+              translateY: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-8, 0],
+              }),
+            },
+            {
+              scale: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.96, 1],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * Authentic Apple iOS 26 Settings / Inset Grouped squircle icon badge.
+ */
+export const IosIconTile = React.memo(function IosIconTile({
+  icon,
+  bg,
+  size = 30,
+  iconSize = 16,
+  iconColor = '#FFFFFF',
+}) {
+  return (
+    <View
+      style={[
+        styles.iosTile,
+        {
+          width: size,
+          height: size,
+          borderRadius: Math.round(size * 0.30),
+          backgroundColor: bg,
+        },
+      ]}
+    >
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(255,255,255,0.28)', 'transparent']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 0.7 }}
+        style={[StyleSheet.absoluteFill, { borderRadius: Math.round(size * 0.30) }]}
+      />
+      <Ionicons name={icon} size={iconSize} color={iconColor} />
+    </View>
+  );
+});
+
+export const GlassGrabber = React.memo(function GlassGrabber({ theme }) {
+  const isDark = theme ? theme.isDark !== false : true;
+  return (
+    <View
+      style={[
+        styles.grabber,
+        {
+          backgroundColor: isDark
+            ? 'rgba(235, 235, 245, 0.34)'
+            : 'rgba(60, 60, 67, 0.24)',
+        },
+      ]}
+    />
+  );
+});
+
+export const GlassSeparator = React.memo(function GlassSeparator({
+  insetLeft = 0,
+  theme,
+}) {
+  const isDark = theme ? theme.isDark !== false : true;
+  return (
+    <View
+      style={{
+        height: StyleSheet.hairlineWidth,
+        marginLeft: insetLeft,
+        backgroundColor:
+          theme?.separator ||
+          (isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(60, 60, 67, 0.12)'),
+      }}
+    />
+  );
+});
+
+export function AppleLargeHeader({
+  title,
+  subtitle,
+  leading,
+  trailing,
+  theme,
+  style,
+}) {
+  const textColor = theme?.text || '#FFFFFF';
+  const mutedColor = theme?.textMuted || 'rgba(235,235,245,0.62)';
+  return (
+    <View style={[styles.largeHeader, style]}>
+      <View style={styles.largeHeaderLeft}>
+        {leading}
+        <View style={styles.largeHeaderText}>
+          <Text
+            style={[styles.largeTitle, { color: textColor }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text
+              style={[styles.largeSubtitle, { color: mutedColor }]}
+              numberOfLines={1}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      {trailing ? <View style={styles.largeHeaderRight}>{trailing}</View> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  backdropClip: {
+    overflow: 'hidden',
+  },
+  orbTopRight: {
+    position: 'absolute',
+    top: -110,
+    right: -90,
+    width: 340,
+    height: 340,
+  },
+  orbMidLeft: {
+    position: 'absolute',
+    top: '28%',
+    left: -130,
+    width: 320,
+    height: 320,
+  },
+  orbBottom: {
+    position: 'absolute',
+    bottom: -100,
+    right: -60,
+    width: 300,
+    height: 300,
+  },
   outer: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     position: 'relative',
   },
-  innerBevel: {
-    ...StyleSheet.absoluteFillObject,
-    borderWidth: StyleSheet.hairlineWidth,
+  topGlossBand: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 44,
   },
   specularTop: {
     position: 'absolute',
     top: 0,
     height: 1.2,
+    zIndex: 2,
   },
   specularBottom: {
     position: 'absolute',
     bottom: 0,
     height: StyleSheet.hairlineWidth,
+    zIndex: 2,
+  },
+  iconBtn: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+    flexShrink: 0,
+  },
+  iconBtnInner: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  glassBtn: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  glassBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  glassBtnLabel: {
+    fontFamily: 'Ubuntu_700Bold',
+    letterSpacing: -0.2,
+  },
+  segTrack: {
+    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 3,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+  },
+  segThumb: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    left: 3,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  segGlint: {
+    position: 'absolute',
+    top: -10,
+    bottom: -10,
+    width: 18,
+    backgroundColor: 'rgba(255,255,255,0.34)',
+  },
+  segThumbLip: {
+    position: 'absolute',
+    top: 1,
+    left: 12,
+    right: 12,
+    height: 1.2,
+    borderRadius: 1,
+  },
+  segOption: {
+    flex: 1,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    zIndex: 1,
+  },
+  segOptionInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  segLabel: {
+    fontSize: 12.5,
+  },
+  stripWrap: {
+    position: 'relative',
+  },
+  stripInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    position: 'relative',
+  },
+  stripLens: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+    overflow: 'hidden',
+    shadowOpacity: 0.34,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  stripPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderRadius: 999,
+    zIndex: 1,
+  },
+  stripLabel: {
+    fontSize: 13.5,
+  },
+  stripMeta: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  sheetOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  sheetBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.52)',
+  },
+  sheetCard: {
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+    borderBottomWidth: 0,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.45,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: -8 },
+    elevation: 18,
+  },
+  sheetBlur: {
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+  },
+  sheetDragArea: {
+    paddingHorizontal: 20,
+    paddingTop: 2,
+    paddingBottom: 6,
+  },
+  sheetHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingTop: 10,
+    paddingBottom: 10,
+  },
+  sheetTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 22,
+    letterSpacing: -0.5,
+  },
+  sheetSubtitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+    marginTop: 2,
+  },
+  groupedWrap: {
+    marginBottom: 20,
+  },
+  groupedTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12,
+    letterSpacing: 0.3,
+    marginBottom: 8,
+    marginLeft: 14,
+  },
+  groupedFooter: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 7,
+    marginHorizontal: 14,
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    paddingHorizontal: 16,
+    paddingVertical: 12.5,
+    minHeight: 52,
+  },
+  listRowText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  listRowTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15.5,
+    letterSpacing: -0.15,
+  },
+  listRowSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12.5,
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  listRowValue: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 14,
+    maxWidth: 130,
+  },
+  headerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    minHeight: 52,
+    gap: 8,
+  },
+  headerBarLeft: {
+    minWidth: 42,
+    alignItems: 'flex-start',
+  },
+  headerBarCenter: {
+    flex: 1,
+    alignItems: 'center',
+    minWidth: 0,
+  },
+  headerBarTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 18,
+    letterSpacing: -0.35,
+  },
+  headerBarSub: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
+    marginTop: 1,
+  },
+  headerBarRight: {
+    minWidth: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 8,
+  },
+  iosTile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderCurve: 'continuous',
+    flexShrink: 0,
+    overflow: 'hidden',
+  },
+  grabber: {
+    width: 38,
+    height: 5,
+    borderRadius: 999,
+    alignSelf: 'center',
+    marginTop: 9,
+    marginBottom: 4,
+  },
+  largeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 6,
+    paddingBottom: 12,
+  },
+  largeHeaderLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  largeHeaderText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  largeTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 33,
+    letterSpacing: -0.95,
+    lineHeight: 38,
+  },
+  largeSubtitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+    marginTop: 2,
+    letterSpacing: -0.1,
+  },
+  largeHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
   },
 });
 

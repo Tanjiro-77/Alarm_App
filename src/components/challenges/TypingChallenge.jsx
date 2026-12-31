@@ -12,9 +12,36 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { generateTypingPrompt } from '../../constants/challenges';
+import { isLightSurface, withAlpha } from '../LiquidGlass';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const TYPING_ACCENT = '#EC4899';
+
+function resolvePalette(theme) {
+  const isLight =
+    typeof theme?.isDark === 'boolean'
+      ? !theme.isDark
+      : isLightSurface(theme?.card || theme?.bg);
+  const accent = theme?.accent || '#FF5A1F';
+  return {
+    isLight,
+    accent,
+    accentGradEnd: theme?.accentGradEnd || accent,
+    accentSoft: theme?.accentSoft || withAlpha(accent, isLight ? 0.1 : 0.15),
+    cardBg: theme?.card || (isLight ? '#FFFFFF' : '#1C1C1E'),
+    cardElevated: theme?.cardElevated || (isLight ? '#FAF9F6' : '#1A1A22'),
+    surfaceSunken: theme?.surfaceSunken || (isLight ? '#EBE7DF' : '#0A0A0E'),
+    border:
+      theme?.cardBorder ||
+      (isLight ? 'rgba(60, 60, 67, 0.10)' : 'rgba(255,255,255,0.10)'),
+    divider: isLight ? 'rgba(60, 60, 67, 0.08)' : 'rgba(255,255,255,0.08)',
+    text: theme?.text || (isLight ? '#000000' : '#F6F4EF'),
+    textSecondary: theme?.textSecondary || (isLight ? '#52525B' : '#A1A1AA'),
+    textMuted: theme?.textMuted || '#71717A',
+    success: theme?.success || '#10B981',
+    warning: theme?.warning || '#F59E0B',
+    danger: theme?.danger || '#EF4444',
+  };
+}
 
 export default function TypingChallenge({
   difficulty = 'Medium',
@@ -22,6 +49,8 @@ export default function TypingChallenge({
   theme,
   onTick,
 }) {
+  const palette = resolvePalette(theme);
+
   const [target, setTarget] = useState(() => generateTypingPrompt(difficulty));
   const [typed, setTyped] = useState('');
   const [completed, setCompleted] = useState(false);
@@ -96,130 +125,184 @@ export default function TypingChallenge({
     inputRef.current?.focus?.();
   };
 
-  const accent = TYPING_ACCENT;
+  const progressPct = Math.round(stats.progress * 100);
+  const railColor = completed || stats.exactMatch ? palette.success : palette.accent;
+  const accuracyColor =
+    stats.accuracy === 100
+      ? palette.success
+      : stats.accuracy >= 70
+      ? palette.warning
+      : palette.danger;
 
   return (
     <Animated.View
       style={[
-        styles.card,
+        styles.consoleCard,
         {
-          backgroundColor: 'rgba(18,24,40,0.72)',
-          borderColor: completed ? `${theme?.success || '#4CC39B'}88` : `${accent}56`,
+          backgroundColor: palette.cardBg,
+          borderColor: completed ? withAlpha(palette.success, 0.72) : palette.border,
           transform: [{ translateX: shakeAnim }],
         },
       ]}
     >
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']}
-        start={{ x: 0.08, y: 0 }}
-        end={{ x: 0.92, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
-      />
-      <LinearGradient
-        pointerEvents="none"
-        colors={[`${accent}24`, 'transparent', 'rgba(139,126,248,0.16)']}
+        colors={
+          completed
+            ? [palette.success, palette.success]
+            : [palette.accent, palette.accentGradEnd]
+        }
         start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
-      />
-      <View pointerEvents="none" style={styles.cardInnerBevel} />
-      <LinearGradient
-        pointerEvents="none"
-        colors={['transparent', 'rgba(255,255,255,0.54)', 'transparent']}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.cardSpecularTop}
-      />
-      <LinearGradient
-        pointerEvents="none"
-        colors={['transparent', `${accent}44`, 'transparent']}
-        start={{ x: 0.05, y: 0.5 }}
-        end={{ x: 0.95, y: 0.5 }}
-        style={styles.cardSpecularBottom}
+        end={{ x: 1, y: 0 }}
+        style={styles.topAccentBar}
       />
 
+      {/* Console Header */}
       <View style={styles.topRow}>
         <View style={styles.titleRow}>
-          <View style={[styles.iconBadge, { backgroundColor: `${accent}26`, borderColor: `${accent}55` }]}>
-            <LinearGradient
-              pointerEvents="none"
-              colors={['rgba(255,255,255,0.22)', 'transparent']}
-              start={{ x: 0.1, y: 0 }}
-              end={{ x: 0.9, y: 1 }}
-              style={[StyleSheet.absoluteFill, { borderRadius: 10 }]}
-            />
-            <Ionicons name="keypad-outline" size={16} color={accent} />
+          <View
+            style={[
+              styles.iconTile,
+              {
+                backgroundColor: palette.accentSoft,
+                borderColor: withAlpha(palette.accent, 0.36),
+              },
+            ]}
+          >
+            <Ionicons name="terminal-outline" size={16} color={palette.accent} />
           </View>
-          <Text style={[styles.title, { color: theme?.text || '#FFFFFF' }]}>
-            Type to Wake Up
+          <View style={styles.titleTextCol}>
+            <Text style={[styles.microEyebrow, { color: palette.textMuted }]}>
+              TRANSCRIPTION
+            </Text>
+            <Text style={[styles.title, { color: palette.text }]}>
+              Type to Wake Up
+            </Text>
+          </View>
+        </View>
+
+        <View
+          style={[
+            styles.difficultyChip,
+            {
+              backgroundColor: palette.accentSoft,
+              borderColor: withAlpha(palette.accent, 0.36),
+            },
+          ]}
+        >
+          <Text style={[styles.difficultyChipText, { color: palette.accent }]}>
+            {difficulty}
           </Text>
         </View>
-        <View style={[styles.badge, { backgroundColor: `${accent}22`, borderColor: `${accent}48` }]}>
+      </View>
+
+      {/* Progress Meter Bar */}
+      <View style={styles.meterSection}>
+        <View style={styles.meterHeader}>
+          <Text style={[styles.microEyebrow, { color: palette.textMuted }]}>
+            PROGRESS
+          </Text>
+          <Text style={[styles.meterValue, { color: railColor }]}>
+            {progressPct}%
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.progressTrack,
+            {
+              backgroundColor: palette.surfaceSunken,
+              borderColor: palette.border,
+            },
+          ]}
+        >
           <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', 'rgba(255,255,255,0.40)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.pillSpecularTop}
+            colors={
+              completed
+                ? [palette.success, palette.success]
+                : [palette.accent, palette.accentGradEnd]
+            }
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[
+              styles.progressFill,
+              { width: `${Math.max(progressPct > 0 ? 4 : 0, progressPct)}%` },
+            ]}
           />
-          <Text style={[styles.badgeText, { color: accent }]}>{difficulty}</Text>
+          <View pointerEvents="none" style={styles.tickOverlay}>
+            {[25, 50, 75].map((pos) => (
+              <View
+                key={pos}
+                style={[
+                  styles.trackTick,
+                  {
+                    left: `${pos}%`,
+                    backgroundColor: palette.isLight
+                      ? 'rgba(60, 60, 67, 0.14)'
+                      : 'rgba(255,255,255,0.16)',
+                  },
+                ]}
+              />
+            ))}
+          </View>
         </View>
       </View>
 
-      {/* Progress Bar */}
-      <View style={[styles.progressTrack, { backgroundColor: 'rgba(255,255,255,0.10)' }]}>
-        <LinearGradient
-          colors={completed ? [theme?.success || '#4CC39B', '#38BDF8'] : [accent, '#8B7EF8']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={[styles.progressFill, { width: `${Math.max(4, Math.round(stats.progress * 100))}%` }]}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['rgba(255,255,255,0.22)', 'transparent']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
-
-      {/* Target Phrase with Live Character Coloring */}
+      {/* Recessed Prompt Display Panel */}
       <Pressable
         onPress={() => inputRef.current?.focus?.()}
         style={[
-          styles.promptBox,
+          styles.promptPanel,
           {
-            backgroundColor: 'rgba(6,10,20,0.42)',
-            borderColor: 'rgba(255,255,255,0.16)',
+            backgroundColor: palette.surfaceSunken,
+            borderColor: palette.border,
           },
         ]}
       >
-        <LinearGradient
-          pointerEvents="none"
-          colors={['rgba(255,255,255,0.07)', 'transparent']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 14 }]}
-        />
+        <View style={[styles.promptRail, { backgroundColor: railColor }]} />
+
+        <View
+          style={[
+            styles.promptMetaBar,
+            { borderBottomColor: palette.divider },
+          ]}
+        >
+          <View style={styles.promptMetaLeft}>
+            <View style={[styles.ledDot, { backgroundColor: railColor }]} />
+            <Text style={[styles.promptMetaLabel, { color: palette.textMuted }]}>
+              TARGET STRING
+            </Text>
+          </View>
+          <Text style={[styles.promptMetaCount, { color: palette.textMuted }]}>
+            {target.length} CHAR
+          </Text>
+        </View>
+
         <Text style={styles.promptText}>
           {target.split('').map((ch, idx) => {
-            let color = 'rgba(255,255,255,0.42)';
+            let color = palette.textMuted;
+            let bgColor = 'transparent';
+            let underline = 'none';
+
             if (idx < typed.length) {
-              color =
-                typed[idx] === ch
-                  ? theme?.success || '#4CC39B'
-                  : theme?.danger || '#F06A7E';
+              if (typed[idx] === ch) {
+                color = palette.success;
+              } else {
+                color = palette.danger;
+                underline = 'underline';
+                bgColor = withAlpha(palette.danger, 0.14);
+              }
             } else if (idx === typed.length) {
-              color = '#FFFFFF';
+              color = palette.text;
+              bgColor = withAlpha(palette.accent, palette.isLight ? 0.18 : 0.24);
             }
+
             return (
               <Text
                 key={idx}
                 style={{
                   color,
-                  textDecorationLine:
-                    idx < typed.length && typed[idx] !== ch ? 'underline' : 'none',
+                  backgroundColor: bgColor,
+                  textDecorationLine: underline,
                 }}
               >
                 {ch}
@@ -229,6 +312,7 @@ export default function TypingChallenge({
         </Text>
       </Pressable>
 
+      {/* Monospace-Style Input Well */}
       <TextInput
         ref={inputRef}
         value={typed}
@@ -239,52 +323,70 @@ export default function TypingChallenge({
         spellCheck={false}
         autoFocus
         placeholder="Type the exact phrase above..."
-        placeholderTextColor="rgba(255,255,255,0.34)"
+        placeholderTextColor={palette.textMuted}
         testID="typing-challenge-input"
         style={[
           styles.input,
           {
-            color: theme?.text || '#FFFFFF',
-            backgroundColor: 'rgba(255,255,255,0.08)',
+            color: palette.text,
+            backgroundColor: palette.cardElevated,
             borderColor: stats.exactMatch
-              ? theme?.success || '#4CC39B'
-              : `${accent}52`,
+              ? palette.success
+              : withAlpha(palette.accent, 0.52),
           },
         ]}
       />
 
-      <View style={styles.footerRow}>
-        <Text style={[styles.metaText, { color: theme?.textSecondary || '#9FB0CC' }]}>
-          {stats.correct}/{target.length} chars · {stats.accuracy}% accuracy
-        </Text>
+      {/* Footer Telemetry Row */}
+      <View
+        style={[
+          styles.footerRow,
+          { borderTopColor: palette.divider },
+        ]}
+      >
+        <View style={styles.footerLeft}>
+          <View style={[styles.ledDot, { backgroundColor: accuracyColor }]} />
+          <Text style={[styles.metaText, { color: palette.textSecondary }]}>
+            {stats.correct}/{target.length} chars · {stats.accuracy}% accuracy
+          </Text>
+        </View>
+
         <Pressable
           onPress={handleNewPhrase}
           hitSlop={8}
-          style={({ pressed }) => ({ opacity: pressed ? 0.55 : 0.9 })}
+          accessibilityRole="button"
+          accessibilityLabel="New phrase"
+          style={({ pressed }) => [
+            styles.swapBtn,
+            {
+              backgroundColor: palette.cardElevated,
+              borderColor: palette.border,
+              transform: [{ scale: pressed ? 0.96 : 1 }],
+            },
+          ]}
         >
-          <Text style={[styles.swapText, { color: accent }]}>New phrase</Text>
+          <Ionicons name="refresh-outline" size={12} color={palette.accent} />
+          <Text style={[styles.swapText, { color: palette.accent }]}>
+            New phrase
+          </Text>
         </Pressable>
       </View>
 
       {completed && (
         <View
           style={[
-            styles.successPill,
+            styles.successBanner,
             {
-              backgroundColor: `${theme?.success || '#4CC39B'}24`,
-              borderColor: `${theme?.success || '#4CC39B'}52`,
+              backgroundColor: withAlpha(
+                palette.success,
+                palette.isLight ? 0.12 : 0.15
+              ),
+              borderColor: withAlpha(palette.success, 0.5),
             },
           ]}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', 'rgba(255,255,255,0.38)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.pillSpecularTop}
-          />
-          <Ionicons name="checkmark-circle" size={16} color={theme?.success || '#4CC39B'} />
-          <Text style={[styles.successText, { color: theme?.success || '#4CC39B' }]}>
+          <Ionicons name="checkmark-circle-outline" size={16} color={palette.success} />
+          <Text style={[styles.successText, { color: palette.success }]}>
             Perfect! Turning off alarm…
           </Text>
         </View>
@@ -294,144 +396,207 @@ export default function TypingChallenge({
 }
 
 const styles = StyleSheet.create({
-  card: {
+  consoleCard: {
     width: '100%',
     borderRadius: 24,
-    borderWidth: 1,
-    padding: 18,
-    gap: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 15,
+    gap: 13,
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#000',
-    shadowOpacity: 0.34,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
   },
-  cardInnerBevel: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 23,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.14)',
-  },
-  cardSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
-  },
-  cardSpecularBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 24,
-    right: 24,
-    height: StyleSheet.hairlineWidth,
-  },
-  pillSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: 1,
+  topAccentBar: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
   },
-  iconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    borderWidth: 1,
+  iconTile: {
+    width: 34,
+    height: 34,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-    position: 'relative',
+  },
+  titleTextCol: {
+    gap: 1,
+    flexShrink: 1,
+  },
+  microEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.4,
   },
   title: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 16,
+    letterSpacing: -0.3,
   },
-  badge: {
-    paddingHorizontal: 11,
+  difficultyChip: {
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  badgeText: {
-    fontFamily: 'Ubuntu_500Medium',
+  difficultyChipText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.3,
+  },
+  meterSection: {
+    gap: 6,
+  },
+  meterHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  meterValue: {
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   progressTrack: {
-    height: 6,
+    height: 7,
     borderRadius: 3,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.14)',
     overflow: 'hidden',
     position: 'relative',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 2,
   },
-  promptBox: {
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+  tickOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  trackTick: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 1,
+  },
+  promptPanel: {
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingLeft: 15,
+    paddingRight: 13,
+    paddingTop: 9,
+    paddingBottom: 13,
+    gap: 10,
     overflow: 'hidden',
     position: 'relative',
   },
+  promptRail: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 3,
+  },
+  promptMetaBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 7,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  promptMetaLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  ledDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+  },
+  promptMetaLabel: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.3,
+  },
+  promptMetaCount: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1,
+    fontVariant: ['tabular-nums'],
+  },
   promptText: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
-    lineHeight: 25,
-    letterSpacing: 0.3,
+    fontSize: 16.5,
+    lineHeight: 26,
+    letterSpacing: 0.35,
   },
   input: {
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 999,
+    borderWidth: 1.2,
     paddingHorizontal: 14,
     paddingVertical: 13,
-    fontFamily: 'Ubuntu_400Regular',
+    fontFamily: 'Ubuntu_500Medium',
     fontSize: 15,
+    letterSpacing: 0.4,
+    fontVariant: ['tabular-nums'],
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  footerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flexShrink: 1,
   },
   metaText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
-  swapText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
+  swapBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  successPill: {
+  swapText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11,
+  },
+  successBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
+    gap: 7,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   successText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 13,
   },
 });

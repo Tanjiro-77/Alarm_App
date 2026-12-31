@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -8,8 +7,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import Svg, {
+  Circle,
   Defs,
-  G,
   Line,
   LinearGradient as SvgLinearGradient,
   Rect,
@@ -18,22 +17,25 @@ import Svg, {
 } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
-import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
+import { useResponsiveLayout } from '../../hooks/useResponsive';
 import { useTranslation } from '../../hooks/useTranslation';
 import EmptyState from '../../components/EmptyState';
-import GlassCard from '../../components/GlassCard';
 import StreakShareModal from '../../components/StreakShareModal';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
+import {
+  AppleLargeHeader,
+  GlassIconButton,
+  GlassScreenEnter,
+  GlassSegmentedControl,
+  GlassSeparator,
+  GlassStagger,
+  LiquidBackdrop,
+  LiquidGlass,
+  withAlpha,
+} from '../../components/LiquidGlass';
 import { getAnalyticsSummary } from '../../utils/wakeAnalytics';
-
-const TONE_COLORS = {
-  success: (theme) => theme.success,
-  warning: (theme) => theme.warning || theme.secondary,
-  accent: (theme) => theme.accent,
-  info: (theme) => theme.secondary,
-};
 
 const RANGE_OPTIONS = [
   { key: 'week', label: 'Week', subtitle: 'Last 7 days' },
@@ -41,715 +43,839 @@ const RANGE_OPTIONS = [
   { key: 'year', label: 'Year', subtitle: 'Last 12 months' },
 ];
 
-const HEATMAP_HOURS = Array.from({ length: 24 }, (_, i) => i);
-const HEATMAP_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const getWakeGrade = (score, palette) => {
+  if (score >= 92) return { grade: 'A+', label: 'Elite', color: palette.success };
+  if (score >= 82) return { grade: 'A', label: 'Strong', color: palette.success };
+  if (score >= 70) return { grade: 'B', label: 'Steady', color: palette.accent };
+  if (score >= 55) return { grade: 'C', label: 'Building', color: palette.warning };
+  return { grade: 'D', label: 'Needs focus', color: palette.danger };
+};
+
+function formatLogTimestamp(rawTs) {
+  const ts = Number(rawTs);
+  if (!Number.isFinite(ts) || ts <= 0) return null;
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return null;
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return { time: `${hh}:${mm}`, date: `${day} ${monthNames[d.getMonth()] || ''}` };
+}
+
+function ScoreRing({ size = 112, strokeWidth = 11, progress = 0, color, endColor, trackColor, children }) {
+  const clamped = Math.max(0, Math.min(1, Number(progress) || 0));
+  const r = (size - strokeWidth) / 2;
+  const c = 2 * Math.PI * r;
+  const dashOffset = c * (1 - clamped);
+  const cx = size / 2;
+
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size}>
+        <Defs>
+          <SvgLinearGradient id="appleScoreRingGrad" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0%" stopColor={color} stopOpacity="1" />
+            <Stop offset="100%" stopColor={endColor} stopOpacity="1" />
+          </SvgLinearGradient>
+        </Defs>
+        <Circle
+          cx={cx}
+          cy={cx}
+          r={r}
+          stroke={trackColor}
+          strokeWidth={strokeWidth}
+          fill="none"
+        />
+        {clamped > 0 && (
+          <Circle
+            cx={cx}
+            cy={cx}
+            r={r}
+            stroke="url(#appleScoreRingGrad)"
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={`${c} ${c}`}
+            strokeDashoffset={dashOffset}
+            fill="none"
+            transform={`rotate(-90 ${cx} ${cx})`}
+          />
+        )}
+      </Svg>
+      <View style={StyleSheet.absoluteFill}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          {children}
+        </View>
+      </View>
+    </View>
+  );
+}
 
 function StatsTabContent() {
   const insets = useSafeAreaInsets();
-  const ui = useCompactMetrics();
   const { width: windowWidth } = useWindowDimensions();
-  const { contentPadding, maxContentWidth, columns } = useResponsiveLayout();
-  const { history, alarms, theme, haptic } = useAlarmStore();
+  const { contentPadding, maxContentWidth } = useResponsiveLayout();
+  const { history, alarms, settings, theme = {}, haptic } = useAlarmStore();
   const { t, lang } = useTranslation();
   const [timeRange, setTimeRange] = useState('week');
   const [shareModalVisible, setShareModalVisible] = useState(false);
+
+  const isDark = theme.isDark !== false;
+  const accent = theme.accent || '#0A84FF';
+  const accentEnd = theme.accentGradEnd || '#64D2FF';
+  const success = theme.success || '#30D158';
+  const warning = theme.warning || theme.secondary || '#FF9F0A';
+  const danger = theme.danger || '#FF453A';
+  const info = theme.info || '#64D2FF';
+  const textColor = theme.text || (isDark ? '#FFFFFF' : '#000000');
+  const textSecondary = theme.textSecondary || (isDark ? 'rgba(235,235,245,0.82)' : '#2C2C30');
+  const textMuted = theme.textMuted || (isDark ? 'rgba(235,235,245,0.56)' : '#63636A');
+  const pillSurface = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(118,118,128,0.10)';
+  const guideColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(60,60,67,0.08)';
+
+  const toneColor = (tone) => {
+    if (tone === 'success') return success;
+    if (tone === 'warning') return warning;
+    if (tone === 'danger') return danger;
+    if (tone === 'info') return info;
+    return accent;
+  };
+
+  const snoozeColor = (key) => {
+    if (key === '0') return success;
+    if (key === '1') return accent;
+    if (key === '2') return warning;
+    return danger;
+  };
 
   const safeHistory = useMemo(() => (Array.isArray(history) ? history : []), [history]);
   const safeAlarms = useMemo(() => (Array.isArray(alarms) ? alarms : []), [alarms]);
 
   const analytics = useMemo(
-    () =>
-      getAnalyticsSummary(safeHistory, {
-        range: timeRange,
-        alarms: safeAlarms,
-        now: Date.now(),
-      }),
+    () => getAnalyticsSummary(safeHistory, { range: timeRange, alarms: safeAlarms, now: Date.now() }),
     [safeHistory, safeAlarms, timeRange]
   );
 
-  const filteredHistory = analytics.filteredHistory;
+  const filteredHistory = useMemo(
+    () => (Array.isArray(analytics.filteredHistory) ? analytics.filteredHistory : []),
+    [analytics.filteredHistory]
+  );
 
   const stats = useMemo(() => {
-    const s = analytics.stats;
-    const onTimeRateNum = Number(s.onTimeRate) || 0;
-    const consistencyNum = s.wakeConsistency == null ? 0 : Number(s.wakeConsistency) || 0;
-    const avgSnoozesNum = Number(s.avgSnoozes) || 0;
-
+    const s = analytics.stats || {};
     return {
-      total: s.total,
-      onTime: s.onTime,
-      snoozed: s.snoozed,
-      totalSnoozes: s.totalSnoozes,
-      onTimeRate: onTimeRateNum,
-      avgSnoozesNum,
-      avgSnoozes: avgSnoozesNum.toFixed(1),
-      wakeConsistency: consistencyNum,
-      streak: s.currentStreak,
-      bestStreak: s.bestStreak,
-      avgWakeTime: s.avgWakeTime,
-      mostCommonWakeHour: s.mostCommonWakeHour,
-      trend: analytics.trend,
-      snoozeBreakdown: analytics.snoozeBreakdown,
+      total: Number(s.total) || 0,
+      onTime: Number(s.onTime) || 0,
+      snoozed: Number(s.snoozed) || 0,
+      onTimeRate: Number(s.onTimeRate) || 0,
+      avgSnoozes: (Number(s.avgSnoozes) || 0).toFixed(1),
+      wakeConsistency: s.wakeConsistency == null ? 0 : Number(s.wakeConsistency) || 0,
+      streak: Number(s.currentStreak) || 0,
+      bestStreak: Number(s.bestStreak) || 0,
+      avgWakeTime: s.avgWakeTime || '--:--',
+      trend: analytics.trend || { previousCount: 0, direction: 'flat', delta: 0 },
+      snoozeBreakdown: Array.isArray(analytics.snoozeBreakdown) ? analytics.snoozeBreakdown : [],
     };
   }, [analytics]);
 
-  const dailyData = analytics.dailySeries;
-
+  const dailyData = useMemo(
+    () => (Array.isArray(analytics.dailySeries) ? analytics.dailySeries : []),
+    [analytics.dailySeries]
+  );
+  const weekdayBreakdown = useMemo(
+    () => (Array.isArray(analytics.weekdayBreakdown) ? analytics.weekdayBreakdown : []),
+    [analytics.weekdayBreakdown]
+  );
   const alarmStats = useMemo(
-    () =>
-      (Array.isArray(analytics.alarmEffectiveness) ? analytics.alarmEffectiveness : []).map((alarm) => ({
-        ...alarm,
-        rateNum: Number(alarm.rate) || 0,
-        rate: String(Number(alarm.rate) || 0),
-        avgSnoozes: (Number(alarm.avgSnoozes) || 0).toFixed(1),
-      })),
+    () => (Array.isArray(analytics.alarmEffectiveness) ? analytics.alarmEffectiveness : []),
     [analytics.alarmEffectiveness]
   );
-
   const insights = useMemo(
-    () =>
-      analytics.insights.map((insight) => ({
-        icon: insight.icon,
-        color: TONE_COLORS[insight.tone] || ((t) => t.accent),
-        title: insight.title,
-        desc: insight.description,
-      })),
+    () => (Array.isArray(analytics.insights) ? analytics.insights : []),
     [analytics.insights]
   );
 
-  const activeRangeMeta =
-    RANGE_OPTIONS.find((r) => r.key === timeRange) || RANGE_OPTIONS[0];
+  const recentLog = useMemo(() => {
+    const valid = [];
+    for (let i = 0; i < filteredHistory.length; i += 1) {
+      const entry = filteredHistory[i];
+      if (!entry || typeof entry !== 'object') continue;
+      const ts = Number(entry.dismissedAt);
+      const formatted = formatLogTimestamp(ts);
+      if (!formatted) continue;
+      valid.push({
+        id: String(entry.id ?? `${ts}-${i}`),
+        ts,
+        time: formatted.time,
+        date: formatted.date,
+        label: typeof entry.label === 'string' && entry.label.trim() ? entry.label.trim() : 'Alarm',
+        snoozeCount: Math.max(0, Math.round(Number(entry.snoozeCount) || 0)),
+        onTime: Boolean(entry.onTime),
+      });
+    }
+    valid.sort((a, b) => b.ts - a.ts);
+    return valid.slice(0, 8);
+  }, [filteredHistory]);
 
-  const chartWidth = Math.min(
-    Math.max(240, windowWidth - contentPadding * 2 - 68),
-    typeof maxContentWidth === 'number' ? maxContentWidth - 68 : 640
-  );
-  const statMinWidth = columns >= 3 ? '30%' : '46%';
-
-  const isDark = theme.isDark !== false;
-  const dockHeight = Math.max(insets.bottom, 10) + ui.dockHeight;
   const wakeScore = Math.max(
     0,
-    Math.min(
-      100,
-      Math.round(((Number(stats.onTimeRate) || 0) + (Number(stats.wakeConsistency) || 0)) / 2)
-    )
+    Math.min(100, Math.round((stats.onTimeRate + stats.wakeConsistency) / 2))
   );
-  const rimColors = isDark
-    ? ['transparent', 'rgba(255,255,255,0.34)', 'rgba(255,255,255,0.12)', 'transparent']
-    : ['transparent', 'rgba(255,255,255,0.96)', 'rgba(255,255,255,0.58)', 'transparent'];
-  const pillTrackBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)';
-  const pillTrackBorder = isDark ? 'rgba(210,226,255,0.16)' : 'rgba(255,255,255,0.88)';
+  const gradeMeta = getWakeGrade(wakeScore, { success, accent, warning, danger });
+  const activeRangeMeta = RANGE_OPTIONS.find((r) => r.key === timeRange) || RANGE_OPTIONS[0];
+
+  const chartWidth = Math.min(
+    Math.max(220, windowWidth - contentPadding * 2 - 40),
+    typeof maxContentWidth === 'number' ? maxContentWidth - 40 : 600
+  );
+  const hasChartData = dailyData.some((d) => (Number(d?.total) || 0) > 0);
+  const hasWeekdayData = weekdayBreakdown.some((d) => (Number(d?.total) || 0) > 0);
+  const maxBar = Math.max(1, ...dailyData.map((d) => Number(d?.total) || 0));
+
+  const rangeOptions = RANGE_OPTIONS.map((r) => ({
+    key: r.key,
+    label: t(`stats.${r.key}`, r.label),
+  }));
+  const floatingBottomPad = Math.max(insets.bottom, 12) + 104;
+
+  const isDenseSeries = dailyData.length > 10;
+  const labelStride = isDenseSeries ? Math.ceil(dailyData.length / 6) : 1;
+
+  const kpiTopRow = [
+    {
+      id: 'on-time',
+      label: 'On Time',
+      value: `${Math.round(stats.onTimeRate)}%`,
+      sub: `${stats.onTime} of ${stats.total}`,
+      icon: 'checkmark-circle',
+      color: success,
+    },
+    {
+      id: 'streak',
+      label: 'Streak',
+      value: `${stats.streak}d`,
+      sub: `Best ${stats.bestStreak}d`,
+      icon: 'flame',
+      color: warning,
+    },
+  ];
+  const sleepTargetInfo = useMemo(() => {
+    const bedH = settings?.bedtimeHour ?? 23;
+    const bedM = settings?.bedtimeMinute ?? 0;
+    const wakeH = settings?.wakeTargetHour ?? 7;
+    const wakeM = settings?.wakeTargetMinute ?? 0;
+    const targetMins = ((wakeH * 60 + wakeM) - (bedH * 60 + bedM) + 1440) % 1440 || 480;
+    const targetHours = (targetMins / 60).toFixed(targetMins % 60 === 0 ? 0 : 1);
+    const pad = (n) => String(n).padStart(2, '0');
+    const goalWakeLabel = `${pad(wakeH)}:${pad(wakeM)}`;
+    const avgMatch = /^(\d{1,2}):(\d{2})/.exec(stats.avgWakeTime || '');
+    let driftMins = null;
+    if (avgMatch) {
+      const avgTotal = Number(avgMatch[1]) * 60 + Number(avgMatch[2]);
+      const targetTotal = wakeH * 60 + wakeM;
+      let d = avgTotal - targetTotal;
+      if (d > 720) d -= 1440;
+      if (d < -720) d += 1440;
+      driftMins = d;
+    }
+    const weeklyTargetHours = ((targetMins * 7) / 60).toFixed(0);
+    return { targetHours, goalWakeLabel, driftMins, weeklyTargetHours };
+  }, [settings?.bedtimeHour, settings?.bedtimeMinute, settings?.wakeTargetHour, settings?.wakeTargetMinute, stats.avgWakeTime]);
+
+  const kpiBottomRow = [
+    {
+      id: 'consistency',
+      label: 'Consistency',
+      value: `${Math.round(stats.wakeConsistency)}%`,
+      sub: stats.wakeConsistency >= 80 ? 'Very steady' : 'Room to grow',
+      icon: 'pulse',
+      color: accent,
+    },
+    {
+      id: 'avg snoozes',
+      label: 'Avg Snoozes',
+      value: stats.avgSnoozes,
+      sub: `${stats.snoozed} snoozed`,
+      icon: 'bed',
+      color: danger,
+    },
+  ];
+
+  const renderKpiTile = (metric) => (
+    <LiquidGlass
+      key={metric.id}
+      testID={`stat-card-${metric.id}`}
+      tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+      intensity="regular"
+      radius={24}
+      accentColor={metric.color}
+      style={styles.kpiTileWrap}
+    >
+      <View style={styles.kpiInner}>
+        <View style={styles.kpiHeader}>
+          <View
+            style={[
+              styles.kpiIconCircle,
+              { backgroundColor: withAlpha(metric.color, isDark ? 0.2 : 0.14) },
+            ]}
+          >
+            <Ionicons name={metric.icon} size={15} color={metric.color} />
+          </View>
+          <Text style={[styles.kpiLabel, { color: textMuted }]} numberOfLines={1}>
+            {metric.label}
+          </Text>
+        </View>
+        <Text style={[styles.kpiVal, { color: textColor }]} numberOfLines={1}>
+          {metric.value}
+        </Text>
+        <Text style={[styles.kpiSub, { color: textMuted }]} numberOfLines={1}>
+          {metric.sub}
+        </Text>
+      </View>
+    </LiquidGlass>
+  );
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Ambient liquid refraction backdrop (no BlurView overhead) */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[`${theme.success}1C`, `${theme.accent}12`, 'transparent']}
-        start={{ x: 0.12, y: 0 }}
-        end={{ x: 0.88, y: 0.9 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 300 }}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.ambientOrb,
-          {
-            top: -70,
-            right: -60,
-            width: 240,
-            height: 240,
-            borderRadius: 120,
-            backgroundColor: theme.accentGradEnd || theme.accent,
-            opacity: isDark ? 0.11 : 0.08,
-          },
-        ]}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.ambientOrb,
-          {
-            top: 190,
-            left: -95,
-            width: 220,
-            height: 220,
-            borderRadius: 110,
-            backgroundColor: theme.success,
-            opacity: isDark ? 0.07 : 0.05,
-          },
-        ]}
-      />
+    <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: theme.bg || '#000000' }]}>
+      <LiquidBackdrop theme={theme} />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: 28,
+            paddingTop: 4,
+            paddingBottom: floatingBottomPad,
             paddingHorizontal: contentPadding,
+            maxWidth: maxContentWidth,
             width: '100%',
-            maxWidth: typeof maxContentWidth === 'number' ? maxContentWidth : undefined,
             alignSelf: 'center',
           },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Flagship Header */}
-        <View style={styles.headerBlock}>
-          <View style={styles.headerTopRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>
-                {t('stats.title', 'Stats')}
-              </Text>
-              <Text style={[styles.headerSub, { color: theme.textMuted }]}>
-                {activeRangeMeta.subtitle} · {stats.total}{' '}
-                {stats.total === 1 ? 'wake-up' : 'wake-ups'}
-              </Text>
-            </View>
-
-            <Pressable
+        <AppleLargeHeader
+          title={t('stats.title', 'Stats')}
+          subtitle={`${activeRangeMeta.subtitle} · ${stats.total} ${stats.total === 1 ? 'log' : 'logs'}`}
+          theme={theme}
+          trailing={
+            <GlassIconButton
+              icon="share-outline"
+              size={19}
+              diameter={40}
+              theme={theme}
+              color={accent}
               onPress={() => {
-                haptic('light');
+                haptic?.('light');
                 setShareModalVisible(true);
               }}
-              accessibilityRole="button"
               accessibilityLabel={t('stats.shareStreak', 'Share Streak')}
-              style={({ pressed }) => [
-                styles.shareBtn,
-                {
-                  borderColor: `${theme.accent}52`,
-                  backgroundColor: isDark ? `${theme.accent}1C` : `${theme.accent}14`,
-                  shadowColor: theme.accent,
-                  shadowOpacity: isDark ? 0.28 : 0.14,
-                  shadowRadius: 12,
-                  shadowOffset: { width: 0, height: 4 },
-                  opacity: pressed ? 0.72 : 1,
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={
-                  isDark
-                    ? ['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.02)', 'transparent']
-                    : ['rgba(255,255,255,0.82)', 'rgba(255,255,255,0.15)', 'transparent']
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={rimColors}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.pillTopRim}
-              />
-              <Ionicons name="share-social-outline" size={14} color={theme.accent} />
-              <Text style={[styles.shareBtnText, { color: theme.accent }]}>
-                {t('stats.shareStreak', 'Share Streak')}
-              </Text>
-            </Pressable>
-          </View>
-
-          <View
-            style={[
-              styles.rangeSelector,
-              {
-                backgroundColor: pillTrackBg,
-                borderColor: pillTrackBorder,
-              },
-            ]}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={rimColors}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.trackTopRim}
             />
-            {RANGE_OPTIONS.map((range) => {
-              const active = timeRange === range.key;
-              const rangeLabel = t(`stats.${range.key}`, range.label);
-              return (
-                <Pressable
-                  key={range.key}
-                  onPress={() => {
-                    haptic('light');
-                    setTimeRange(range.key);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Show ${rangeLabel} statistics`}
-                  style={({ pressed }) => [
-                    styles.rangeBtn,
-                    active && {
-                      borderWidth: 1,
-                      borderColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.5)',
-                      shadowColor: theme.accent,
-                      shadowOpacity: isDark ? 0.42 : 0.24,
-                      shadowRadius: 10,
-                      shadowOffset: { width: 0, height: 3 },
-                      elevation: 3,
-                    },
-                    { opacity: pressed ? 0.72 : 1 },
-                  ]}
-                >
-                  {active && (
-                    <>
-                      <LinearGradient
-                        colors={[theme.accent, theme.accentGradEnd || theme.accent]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={StyleSheet.absoluteFill}
-                      />
-                      <LinearGradient
-                        pointerEvents="none"
-                        colors={['transparent', 'rgba(255,255,255,0.45)', 'transparent']}
-                        start={{ x: 0, y: 0.5 }}
-                        end={{ x: 1, y: 0.5 }}
-                        style={styles.pillTopRim}
-                      />
-                    </>
-                  )}
-                  <Text
-                    style={[
-                      styles.rangeBtnText,
-                      { color: active ? '#FFFFFF' : theme.textSecondary },
-                    ]}
-                  >
-                    {rangeLabel}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
+          }
+        />
+
+        <GlassStagger index={0}>
+          <GlassSegmentedControl
+            options={rangeOptions}
+            value={timeRange}
+            onChange={(key) => {
+              haptic?.('light');
+              setTimeRange(key);
+            }}
+            theme={theme}
+            height={42}
+          />
+        </GlassStagger>
 
         {safeHistory.length === 0 ? (
-          <EmptyState
-            icon="analytics-outline"
-            title={t('stats.emptyTitle', 'No wake data yet')}
-            description={t('stats.emptyDesc', 'Dismiss a few alarms to unlock your streak and wake insights.')}
-            theme={theme}
-            testID="stats-empty-state"
-          />
+          <GlassStagger index={1}>
+            <EmptyState
+              icon="analytics-outline"
+              title={t('stats.emptyTitle', 'No wake data yet')}
+              description={t('stats.emptyDesc', 'Dismiss a few alarms to unlock your streak and wake insights.')}
+              theme={theme}
+              testID="stats-empty-state"
+            />
+          </GlassStagger>
         ) : (
-          <>
-            {/* Flagship Wake Score Hero Card */}
-            <View
-              style={[
-                styles.heroCard,
-                {
-                  borderColor: isDark ? `${theme.accent}52` : `${theme.accent}38`,
-                  backgroundColor: theme.card,
-                  shadowColor: theme.accent,
-                  shadowOpacity: isDark ? 0.28 : 0.14,
-                  shadowRadius: 22,
-                  shadowOffset: { width: 0, height: 10 },
-                  elevation: 6,
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={
-                  isDark
-                    ? [`${theme.accent}32`, `${theme.accentGradEnd || theme.secondary}1A`, 'rgba(255,255,255,0.02)']
-                    : [`${theme.accent}1A`, `${theme.accentGradEnd || theme.secondary}0F`, 'rgba(255,255,255,0.65)']
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={
-                  isDark
-                    ? ['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)', 'transparent']
-                    : ['rgba(255,255,255,0.85)', 'rgba(255,255,255,0.2)', 'transparent']
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0.7, y: 0.85 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={rimColors}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.heroTopRim}
-              />
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  top: -58,
-                  right: -42,
-                  width: 158,
-                  height: 158,
-                  borderRadius: 79,
-                  backgroundColor: theme.accentGradEnd || theme.accent,
-                  opacity: isDark ? 0.18 : 0.1,
-                }}
-              />
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  bottom: -64,
-                  left: -46,
-                  width: 136,
-                  height: 136,
-                  borderRadius: 68,
-                  backgroundColor: theme.secondary,
-                  opacity: isDark ? 0.1 : 0.06,
-                }}
-              />
-              <View style={{ flex: 1 }}>
-                <View style={styles.heroEyebrowRow}>
-                  <View style={[styles.heroEyebrowDot, { backgroundColor: theme.accent }]} />
-                  <Text
-                    style={{
-                      fontFamily: 'Ubuntu_700Bold',
-                      fontSize: 10,
-                      letterSpacing: 1.4,
-                      color: theme.accent,
-                    }}
-                  >
-                    {lang === 'en' ? 'WAKE-UP SCORE' : t('stats.wakeUpScore', 'Wake-Up Score').toUpperCase()}
-                  </Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 4 }}>
-                  <Text
-                    style={{
-                      fontFamily: 'Ubuntu_500Medium',
-                      fontSize: ui.scoreSize,
-                      lineHeight: ui.scoreSize + 4,
-                      letterSpacing: -2,
-                      color: theme.text,
-                      fontVariant: ['tabular-nums'],
-                    }}
-                  >
-                    {wakeScore}
-                  </Text>
-                  <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 16, color: theme.textMuted }}>
-                    / 100
-                  </Text>
-                </View>
-                <View style={[styles.heroProgressTrack, { backgroundColor: pillTrackBg }]}>
-                  <LinearGradient
-                    colors={[theme.accent, theme.accentGradEnd || theme.secondary]}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={[
-                      styles.heroProgressFill,
-                      { width: `${Math.max(4, wakeScore)}%` },
-                    ]}
-                  />
-                </View>
-                <Text style={{ fontFamily: 'Ubuntu_400Regular', fontSize: 12.5, color: theme.textSecondary, marginTop: 8 }}>
-                  {stats.streak > 0
-                    ? `${stats.streak}-day streak active · Best ${stats.bestStreak}d`
-                    : `Dismiss on time to start a streak`}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.heroEmblem,
-                  {
-                    backgroundColor: isDark ? `${theme.secondary}26` : `${theme.secondary}1E`,
-                    borderColor: isDark ? `${theme.secondary}5C` : `${theme.secondary}44`,
-                    shadowColor: theme.secondary,
-                    shadowOpacity: isDark ? 0.34 : 0.16,
-                    shadowRadius: 14,
-                    shadowOffset: { width: 0, height: 6 },
-                  },
-                ]}
+          <GlassScreenEnter triggerKey={timeRange} style={{ gap: 14 }}>
+            {/* Hero Apple Health Wake-Up Score Card */}
+            <GlassStagger index={1}>
+              <LiquidGlass
+                tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+                intensity="elevated"
+                radius={30}
+                accentColor={gradeMeta.color}
+                useBlur
+                testID="wake-summary-card"
               >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0.02)', 'transparent']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <Ionicons name="flame" size={28} color={theme.secondary} />
-              </View>
-            </View>
+                <View style={styles.heroInner}>
+                  <ScoreRing
+                    size={112}
+                    strokeWidth={11}
+                    progress={wakeScore / 100}
+                    color={gradeMeta.color}
+                    endColor={accentEnd}
+                    trackColor={pillSurface}
+                  >
+                    <Text style={[styles.scoreValue, { color: textColor }]}>{wakeScore}</Text>
+                    <Text style={[styles.scoreGrade, { color: gradeMeta.color }]}>
+                      {gradeMeta.grade}
+                    </Text>
+                  </ScoreRing>
 
-            {/* Key Metrics Grid */}
-            <View style={styles.metricsGrid}>
-              <StatCard
-                title={t('stats.onTimeRate', 'On-Time Rate')}
-                value={`${stats.onTimeRate}%`}
-                subtitle={
-                  stats.trend.previousCount > 0 && stats.trend.direction !== 'flat'
-                    ? `${stats.onTime} of ${stats.total} · ${stats.trend.delta > 0 ? '+' : ''}${stats.trend.delta}% vs prev`
-                    : `${stats.onTime} of ${stats.total}`
-                }
-                icon="checkmark-circle-outline"
-                color={theme.success}
-                trend={stats.onTimeRate >= 80 ? 'up' : stats.onTimeRate >= 50 ? 'neutral' : 'down'}
-                theme={theme}
-                minWidth={statMinWidth}
-                testID="stat-card-on-time"
-              />
-              <StatCard
-                title={t('stats.currentStreak', 'Current Streak')}
-                value={`${stats.streak}d`}
-                subtitle={`${t('streakModal.best', 'Best')} ${stats.bestStreak}d`}
-                icon="flame-outline"
-                color={theme.secondary}
-                trend={stats.streak >= 7 ? 'up' : 'neutral'}
-                theme={theme}
-                minWidth={statMinWidth}
-                testID="stat-card-streak"
-              />
-              <StatCard
-                title={t('stats.consistency', 'Consistency')}
-                value={`${stats.wakeConsistency}%`}
-                subtitle={
-                  stats.wakeConsistency >= 80
-                    ? 'Consistent'
-                    : stats.wakeConsistency >= 50
-                    ? 'Moderate'
-                    : 'Irregular'
-                }
-                icon="analytics-outline"
-                color={theme.accent}
-                trend={
-                  stats.wakeConsistency >= 80
-                    ? 'up'
-                    : stats.wakeConsistency >= 50
-                    ? 'neutral'
-                    : 'down'
-                }
-                theme={theme}
-                minWidth={statMinWidth}
-                testID="stat-card-consistency"
-              />
-              <StatCard
-                title={t('stats.avgSnoozes', 'Avg Snoozes')}
-                value={stats.avgSnoozes}
-                subtitle={`${stats.snoozed} snoozed`}
-                icon="bed-outline"
-                color={theme.secondary}
-                trend={
-                  stats.avgSnoozesNum <= 1
-                    ? 'up'
-                    : stats.avgSnoozesNum <= 2
-                    ? 'neutral'
-                    : 'down'
-                }
-                theme={theme}
-                minWidth={statMinWidth}
-                testID="stat-card-avg snoozes"
-              />
-            </View>
+                  <View style={styles.heroMeta}>
+                    <View style={styles.heroTopRow}>
+                      <Text style={[styles.scoreEyebrow, { color: gradeMeta.color }]}>
+                        {lang === 'en' || !lang
+                          ? 'WAKE-UP SCORE'
+                          : t('stats.wakeUpScore', 'Wake-Up Score').toUpperCase()}
+                      </Text>
+                      {stats.trend.previousCount > 0 && stats.trend.direction !== 'flat' && (
+                        <View
+                          style={[
+                            styles.trendPill,
+                            {
+                              backgroundColor: withAlpha(
+                                stats.trend.direction === 'up' ? success : danger,
+                                isDark ? 0.2 : 0.14
+                              ),
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name={stats.trend.direction === 'up' ? 'arrow-up' : 'arrow-down'}
+                            size={11}
+                            color={stats.trend.direction === 'up' ? success : danger}
+                          />
+                          <Text
+                            style={[
+                              styles.trendText,
+                              { color: stats.trend.direction === 'up' ? success : danger },
+                            ]}
+                          >
+                            {Math.abs(stats.trend.delta)}%
+                          </Text>
+                        </View>
+                      )}
+                    </View>
 
-            {/* Wake Time Summary */}
-            {stats.total > 0 && (
-              <GlassCard theme={theme} padding={16} radius={22} testID="wake-summary-card">
-                <View style={styles.summaryRow}>
-                  <View style={styles.summaryBlock}>
-                    <Ionicons name="time-outline" size={14} color={theme.accent} style={{ opacity: 0.9 }} />
-                    <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>
-                      AVERAGE WAKE
+                    <Text style={[styles.heroHeadline, { color: textColor }]} numberOfLines={1}>
+                      {gradeMeta.label} · {stats.avgWakeTime}
                     </Text>
-                    <Text style={[styles.summaryValue, { color: theme.text }]}>
-                      {stats.avgWakeTime}
-                    </Text>
-                  </View>
-                  <View style={[styles.summaryDivider, { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.1)' }]} />
-                  <View style={styles.summaryBlock}>
-                    <Ionicons name="sunny-outline" size={14} color={theme.secondary} style={{ opacity: 0.9 }} />
-                    <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>
-                      PEAK HOUR
-                    </Text>
-                    <Text style={[styles.summaryValue, { color: theme.text }]}>
-                      {stats.mostCommonWakeHour == null
-                        ? '--'
-                        : `${String(stats.mostCommonWakeHour).padStart(2, '0')}:00`}
-                    </Text>
-                  </View>
-                  <View style={[styles.summaryDivider, { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.1)' }]} />
-                  <View style={styles.summaryBlock}>
-                    <Ionicons name="bed-outline" size={14} color={theme.success} style={{ opacity: 0.9 }} />
-                    <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>
-                      SNOOZES
-                    </Text>
-                    <Text style={[styles.summaryValue, { color: theme.text }]}>
-                      {stats.totalSnoozes}
+                    <Text style={[styles.heroDesc, { color: textMuted }]}>
+                      Average wake time · {stats.onTime} on time, {stats.snoozed} snoozed
                     </Text>
                   </View>
                 </View>
-              </GlassCard>
-            )}
+              </LiquidGlass>
+            </GlassStagger>
 
-            {/* Daily Activity Chart */}
-            {dailyData.some((d) => d.total > 0) && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-                  {t('stats.dailyActivity', 'Daily Activity').toUpperCase()}
-                </Text>
-                <GlassCard theme={theme} padding={18} radius={22} accent={false}>
-                  <DailyChart
-                    data={dailyData}
-                    theme={theme}
-                    width={chartWidth}
-                    onTimeLabel={t('streakModal.onTime', 'On Time')}
-                  />
-                </GlassCard>
-              </View>
-            )}
+            {/* Symmetric 2x2 Apple Health KPI Grid */}
+            <GlassStagger index={2} style={styles.kpiSection}>
+              <View style={styles.kpiRow}>{kpiTopRow.map(renderKpiTile)}</View>
+              <View style={styles.kpiRow}>{kpiBottomRow.map(renderKpiTile)}</View>
+            </GlassStagger>
 
-            {/* Snooze Pattern */}
-            {stats.total > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-                  {t('stats.snoozePattern', 'Snooze Pattern').toUpperCase()}
-                </Text>
-                <GlassCard theme={theme} padding={18} radius={22} accent={false}>
-                  <SnoozeBreakdown buckets={stats.snoozeBreakdown} theme={theme} />
-                </GlassCard>
-              </View>
-            )}
-
-            {/* Alarm Effectiveness */}
-            {alarmStats.length > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-                  {t('stats.alarmEffectiveness', 'Alarm Effectiveness').toUpperCase()}
-                </Text>
-                <GlassCard theme={theme} padding={0} radius={22} accent={false} contentStyle={{ paddingHorizontal: 16 }}>
-                  {alarmStats.slice(0, 5).map((alarm, idx, arr) => {
-                    const rateColor =
-                      alarm.rateNum >= 80
-                        ? theme.success
-                        : alarm.rateNum >= 50
-                        ? theme.accent
-                        : theme.danger;
-                    return (
-                      <View
-                        key={alarm.id}
-                        style={[
-                          styles.alarmStatRow,
-                          idx < arr.length - 1 && {
-                            borderBottomWidth: StyleSheet.hairlineWidth,
-                            borderBottomColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.08)',
-                          },
-                        ]}
+            {/* Sleep Target & Wake Drift Card */}
+            <GlassStagger index={2}>
+              <LiquidGlass
+                tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+                intensity="regular"
+                radius={26}
+                accentColor={info}
+              >
+                <View style={styles.cardBody}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={[styles.cardTitle, { color: textColor }]}>Sleep Target</Text>
+                    <Text style={[styles.itemVal, { color: info }]}>
+                      {sleepTargetInfo.targetHours}h / night
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                    <View style={{ flex: 1, backgroundColor: pillSurface, borderRadius: 16, padding: 12, gap: 2 }}>
+                      <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 11.5, color: textMuted }}>Goal Wake</Text>
+                      <Text style={{ fontFamily: 'Ubuntu_700Bold', fontSize: 20, color: textColor, fontVariant: ['tabular-nums'] }}>
+                        {sleepTargetInfo.goalWakeLabel}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, backgroundColor: pillSurface, borderRadius: 16, padding: 12, gap: 2 }}>
+                      <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 11.5, color: textMuted }}>Wake Drift</Text>
+                      <Text
+                        style={{
+                          fontFamily: 'Ubuntu_700Bold',
+                          fontSize: 20,
+                          color:
+                            sleepTargetInfo.driftMins == null
+                              ? textMuted
+                              : Math.abs(sleepTargetInfo.driftMins) <= 15
+                                ? success
+                                : warning,
+                          fontVariant: ['tabular-nums'],
+                        }}
                       >
-                        <View style={styles.alarmStatMain}>
-                          <View style={styles.alarmStatTop}>
-                            <View style={styles.alarmStatInfo}>
-                              <View style={[styles.alarmColorDot, { backgroundColor: rateColor, shadowColor: rateColor, shadowOpacity: 0.65, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }]} />
-                              <Text
-                                style={[styles.alarmStatLabel, { color: theme.text }]}
-                                numberOfLines={1}
-                              >
-                                {alarm.label}
-                              </Text>
-                            </View>
-                            <View style={styles.alarmStatMetrics}>
-                              <View
-                                style={[
-                                  styles.ratePill,
-                                  {
-                                    backgroundColor: `${rateColor}1C`,
-                                    borderColor: `${rateColor}45`,
-                                  },
-                                ]}
-                              >
-                                <Text style={[styles.alarmStatRate, { color: rateColor }]}>
-                                  {alarm.rate}%
-                                </Text>
-                              </View>
-                              <Text style={[styles.alarmStatDetail, { color: theme.textMuted }]}>
-                                {alarm.total} rings • {alarm.avgSnoozes} avg
-                              </Text>
-                            </View>
-                          </View>
-                          <View style={[styles.alarmBarTrack, { backgroundColor: pillTrackBg }]}>
-                            <View
-                              style={[
-                                styles.alarmBarFill,
-                                {
-                                  width: `${Math.max(4, Math.min(100, alarm.rateNum))}%`,
-                                  backgroundColor: rateColor,
-                                },
-                              ]}
-                            />
-                          </View>
+                        {sleepTargetInfo.driftMins == null
+                          ? '--'
+                          : sleepTargetInfo.driftMins === 0
+                            ? 'Exact'
+                            : `${sleepTargetInfo.driftMins > 0 ? '+' : ''}${sleepTargetInfo.driftMins}m`}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, backgroundColor: pillSurface, borderRadius: 16, padding: 12, gap: 2 }}>
+                      <Text style={{ fontFamily: 'Ubuntu_500Medium', fontSize: 11.5, color: textMuted }}>Weekly Goal</Text>
+                      <Text style={{ fontFamily: 'Ubuntu_700Bold', fontSize: 20, color: textColor, fontVariant: ['tabular-nums'] }}>
+                        {sleepTargetInfo.weeklyTargetHours}h
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </LiquidGlass>
+            </GlassStagger>
+
+            {/* Wake Activity Stacked Capsule Bar Chart */}
+            {hasChartData && (
+              <GlassStagger index={3}>
+                <LiquidGlass
+                  tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+                  intensity="regular"
+                  radius={26}
+                >
+                  <View style={styles.cardBody}>
+                    <View style={styles.cardHeaderRow}>
+                      <Text style={[styles.cardTitle, { color: textColor }]}>Wake Activity</Text>
+                      <View style={styles.legendRow}>
+                        <View style={styles.legendItem}>
+                          <View style={[styles.legendDot, { backgroundColor: success }]} />
+                          <Text style={[styles.legendText, { color: textMuted }]}>On time</Text>
+                        </View>
+                        <View style={styles.legendItem}>
+                          <View style={[styles.legendDot, { backgroundColor: warning }]} />
+                          <Text style={[styles.legendText, { color: textMuted }]}>Snoozed</Text>
                         </View>
                       </View>
-                    );
-                  })}
-                </GlassCard>
-              </View>
+                    </View>
+
+                    <Svg width={chartWidth} height={148} style={{ marginTop: 14 }}>
+                      <Defs>
+                        <SvgLinearGradient id="onTimeBarGrad" x1="0" y1="0" x2="0" y2="1">
+                          <Stop offset="0%" stopColor={success} stopOpacity="1" />
+                          <Stop offset="100%" stopColor={accent} stopOpacity="0.85" />
+                        </SvgLinearGradient>
+                      </Defs>
+
+                      {/* Clean subtle baseline & mid guide */}
+                      <Line x1="0" y1="16" x2={chartWidth} y2="16" stroke={guideColor} strokeWidth="1" strokeDasharray="3 4" />
+                      <Line x1="0" y1="66" x2={chartWidth} y2="66" stroke={guideColor} strokeWidth="1" strokeDasharray="3 4" />
+                      <Line x1="0" y1="116" x2={chartWidth} y2="116" stroke={guideColor} strokeWidth="1" />
+
+                      {dailyData.map((d, i) => {
+                        const slot = chartWidth / Math.max(1, dailyData.length);
+                        const barW = Math.min(26, Math.max(5, slot * (isDenseSeries ? 0.62 : 0.48)));
+                        const total = Number(d?.total) || 0;
+                        const onTime = Number(d?.onTime) || 0;
+                        const snoozed = Number(d?.snoozed) || 0;
+                        const maxH = 98;
+                        const totalH = total > 0 ? Math.max(10, (total / maxBar) * maxH) : 5;
+                        const onTimeH = total > 0 ? (onTime / total) * totalH : 0;
+                        const snoozedH = total > 0 ? (snoozed / total) * totalH : 0;
+                        const x = i * slot + (slot - barW) / 2;
+                        const yBase = 116;
+
+                        const showLabel =
+                          !isDenseSeries || i === 0 || i === dailyData.length - 1 || i % labelStride === 0;
+                        const xLabel = isDenseSeries
+                          ? String(d?.dateKey || '').slice(8)
+                          : String(d?.shortDate || '').slice(0, 3);
+
+                        return (
+                          <React.Fragment key={d?.dateKey || i}>
+                            {total === 0 ? (
+                              <Rect
+                                x={x}
+                                y={yBase - 4}
+                                width={barW}
+                                height={4}
+                                rx={2}
+                                fill={pillSurface}
+                              />
+                            ) : (
+                              <>
+                                {snoozedH > 0 && (
+                                  <Rect
+                                    x={x}
+                                    y={yBase - onTimeH - snoozedH}
+                                    width={barW}
+                                    height={Math.max(4, snoozedH)}
+                                    rx={barW / 2}
+                                    fill={warning}
+                                    fillOpacity="0.88"
+                                  />
+                                )}
+                                {onTimeH > 0 && (
+                                  <Rect
+                                    x={x}
+                                    y={yBase - onTimeH}
+                                    width={barW}
+                                    height={Math.max(4, onTimeH)}
+                                    rx={barW / 2}
+                                    fill="url(#onTimeBarGrad)"
+                                  />
+                                )}
+                              </>
+                            )}
+
+                            {showLabel && (
+                              <SvgText
+                                x={i * slot + slot / 2}
+                                y={136}
+                                fill={textMuted}
+                                fontSize="10.5"
+                                fontWeight="500"
+                                textAnchor="middle"
+                              >
+                                {xLabel}
+                              </SvgText>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </Svg>
+                  </View>
+                </LiquidGlass>
+              </GlassStagger>
             )}
 
-            {/* Wake Time Pattern Heatmap */}
-            {filteredHistory.length > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-                  WAKE TIME PATTERN
-                </Text>
-                <GlassCard theme={theme} padding={18} radius={22} accent={false}>
-                  <WakeTimeHeatmap history={filteredHistory} theme={theme} />
-                </GlassCard>
-              </View>
+            {/* Weekday Consistency Pills */}
+            {hasWeekdayData && (
+              <GlassStagger index={3}>
+                <LiquidGlass
+                  tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+                  intensity="regular"
+                  radius={26}
+                >
+                  <View style={styles.cardBody}>
+                    <Text style={[styles.cardTitle, { color: textColor, marginBottom: 14 }]}>
+                      By Weekday
+                    </Text>
+                    <View style={styles.weekdayRow}>
+                      {weekdayBreakdown.map((day) => {
+                        const rate = Number(day.rate) || 0;
+                        const hasData = (Number(day.total) || 0) > 0;
+                        const barColor = !hasData
+                          ? pillSurface
+                          : rate >= 80
+                            ? success
+                            : rate >= 55
+                              ? accent
+                              : warning;
+                        return (
+                          <View key={day.dayIndex} style={styles.weekdayCol}>
+                            <Text
+                              style={[
+                                styles.weekdayPct,
+                                { color: hasData ? textSecondary : textMuted },
+                              ]}
+                            >
+                              {hasData ? `${rate}%` : '–'}
+                            </Text>
+                            <View style={[styles.weekdayTrack, { backgroundColor: pillSurface }]}>
+                              {hasData && (
+                                <View
+                                  style={[
+                                    styles.weekdayFill,
+                                    {
+                                      height: `${Math.max(10, rate)}%`,
+                                      backgroundColor: barColor,
+                                    },
+                                  ]}
+                                />
+                              )}
+                            </View>
+                            <Text style={[styles.weekdayLabel, { color: textMuted }]}>
+                              {String(day.dayLabel || '').slice(0, 3)}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </LiquidGlass>
+              </GlassStagger>
+            )}
+
+            {/* Snooze Breakdown (fixed: uses item.percentage!) */}
+            {stats.snoozeBreakdown.length > 0 && (
+              <GlassStagger index={4}>
+                <LiquidGlass
+                  tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+                  intensity="regular"
+                  radius={26}
+                  testID="snooze-breakdown"
+                >
+                  <View style={styles.cardBody}>
+                    <Text style={[styles.cardTitle, { color: textColor, marginBottom: 14 }]}>
+                      Snooze Breakdown
+                    </Text>
+                    <View style={{ gap: 12 }}>
+                      {stats.snoozeBreakdown.map((item) => {
+                        const pct = Math.max(0, Math.min(100, Number(item.percentage) || 0));
+                        const color = snoozeColor(item.key);
+                        return (
+                          <View key={item.key} style={{ gap: 5 }}>
+                            <View style={styles.rowBetween}>
+                              <Text style={[styles.itemLabel, { color: textSecondary }]}>
+                                {item.label}
+                              </Text>
+                              <Text style={[styles.itemVal, { color: textColor }]}>
+                                {item.count}
+                                <Text style={{ color: textMuted, fontFamily: 'Ubuntu_500Medium' }}>
+                                  {`  ·  ${pct}%`}
+                                </Text>
+                              </Text>
+                            </View>
+                            <View style={[styles.barTrack, { backgroundColor: pillSurface }]}>
+                              {pct > 0 && (
+                                <LinearGradient
+                                  colors={[color, withAlpha(color, 0.7)]}
+                                  start={{ x: 0, y: 0.5 }}
+                                  end={{ x: 1, y: 0.5 }}
+                                  style={[styles.barFill, { width: `${Math.max(4, pct)}%` }]}
+                                />
+                              )}
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </LiquidGlass>
+              </GlassStagger>
             )}
 
             {/* Insights */}
             {insights.length > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-                  {t('stats.insights', 'Insights').toUpperCase()}
-                </Text>
-                <GlassCard theme={theme} padding={0} radius={22} accent={false} contentStyle={{ paddingHorizontal: 16 }}>
-                  {insights.map((insight, idx) => {
-                    const resolvedColor =
-                      typeof insight.color === 'function' ? insight.color(theme) : insight.color;
+              <GlassStagger index={4}>
+                <LiquidGlass
+                  tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+                  intensity="regular"
+                  radius={26}
+                >
+                  <Text style={[styles.sectionCardHeader, { color: textColor }]}>Insights</Text>
+                  {insights.slice(0, 4).map((ins, idx) => {
+                    const color = toneColor(ins.tone);
                     return (
-                      <View
-                        key={idx}
-                        style={[
-                          styles.insightItem,
-                          idx < insights.length - 1 && {
-                            borderBottomWidth: StyleSheet.hairlineWidth,
-                            borderBottomColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.08)',
-                          },
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.insightIconBadge,
-                            {
-                              backgroundColor: `${resolvedColor}1E`,
-                              borderColor: `${resolvedColor}48`,
-                            },
-                          ]}
-                        >
-                          <Ionicons name={insight.icon} size={16} color={resolvedColor} />
+                      <View key={idx}>
+                        <View style={styles.insightRow}>
+                          <View
+                            style={[
+                              styles.insightIcon,
+                              { backgroundColor: withAlpha(color, isDark ? 0.2 : 0.14) },
+                            ]}
+                          >
+                            <Ionicons name={ins.icon || 'sparkles-outline'} size={18} color={color} />
+                          </View>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text style={[styles.insightTitle, { color: textColor }]}>{ins.title}</Text>
+                            <Text style={[styles.insightDesc, { color: textMuted }]}>{ins.description}</Text>
+                          </View>
                         </View>
-                        <View style={styles.insightContent}>
-                          <Text style={[styles.insightTitle, { color: theme.text }]}>
-                            {insight.title}
-                          </Text>
-                          <Text style={[styles.insightDesc, { color: theme.textMuted }]}>
-                            {insight.desc}
-                          </Text>
-                        </View>
+                        {idx < Math.min(3, insights.length - 1) && (
+                          <GlassSeparator insetLeft={64} theme={theme} />
+                        )}
                       </View>
                     );
                   })}
-                </GlassCard>
-              </View>
+                </LiquidGlass>
+              </GlassStagger>
             )}
-          </>
+
+            {/* Alarm Effectiveness (fixed: uses alarm.total!) */}
+            {alarmStats.length > 0 && (
+              <GlassStagger index={5}>
+                <LiquidGlass
+                  tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+                  intensity="regular"
+                  radius={26}
+                >
+                  <Text style={[styles.sectionCardHeader, { color: textColor }]}>
+                    Alarm Performance
+                  </Text>
+                  {alarmStats.slice(0, 5).map((alarm, idx) => {
+                    const total = Number(alarm.total) || 0;
+                    const rate = Math.max(0, Math.min(100, Math.round(Number(alarm.rate) || 0)));
+                    const color = rate >= 80 ? success : rate >= 55 ? accent : warning;
+                    return (
+                      <View key={alarm.id || idx}>
+                        <View style={styles.alarmPerfRow}>
+                          <View style={{ flex: 1, gap: 5 }}>
+                            <View style={styles.rowBetween}>
+                              <Text style={[styles.logTitle, { color: textColor }]} numberOfLines={1}>
+                                {alarm.label}
+                              </Text>
+                              <Text style={[styles.logRate, { color }]}>{rate}%</Text>
+                            </View>
+                            <View style={[styles.barTrackThin, { backgroundColor: pillSurface }]}>
+                              {rate > 0 && (
+                                <View
+                                  style={[
+                                    styles.barFill,
+                                    { width: `${Math.max(4, rate)}%`, backgroundColor: color },
+                                  ]}
+                                />
+                              )}
+                            </View>
+                            <Text style={[styles.logSub, { color: textMuted }]}>
+                              {alarm.onTime}/{total} on time · {(Number(alarm.avgSnoozes) || 0).toFixed(1)} avg snoozes
+                            </Text>
+                          </View>
+                        </View>
+                        {idx < Math.min(4, alarmStats.length - 1) && (
+                          <GlassSeparator insetLeft={18} theme={theme} />
+                        )}
+                      </View>
+                    );
+                  })}
+                </LiquidGlass>
+              </GlassStagger>
+            )}
+
+            {/* Recent Wake Log */}
+            {recentLog.length > 0 && (
+              <GlassStagger index={5}>
+                <LiquidGlass
+                  tint={isDark ? theme.card || '#1C1C1E' : '#FFFFFF'}
+                  intensity="regular"
+                  radius={26}
+                >
+                  <Text style={[styles.sectionCardHeader, { color: textColor }]}>
+                    Recent Wake Log
+                  </Text>
+                  {recentLog.map((entry, idx) => {
+                    const color = entry.onTime ? success : warning;
+                    return (
+                      <View key={entry.id}>
+                        <View style={styles.logRow}>
+                          <View style={[styles.statusDot, { backgroundColor: color }]} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={[styles.logTitle, { color: textColor }]} numberOfLines={1}>
+                              {entry.label}
+                            </Text>
+                            <Text style={[styles.logSub, { color: textMuted }]}>
+                              {entry.date} · {entry.snoozeCount > 0 ? `${entry.snoozeCount}× snooze` : 'On time'}
+                            </Text>
+                          </View>
+                          <View style={[styles.timePill, { backgroundColor: pillSurface }]}>
+                            <Text style={[styles.logTime, { color: textColor }]}>{entry.time}</Text>
+                          </View>
+                        </View>
+                        {idx < recentLog.length - 1 && (
+                          <GlassSeparator insetLeft={38} theme={theme} />
+                        )}
+                      </View>
+                    );
+                  })}
+                </LiquidGlass>
+              </GlassStagger>
+            )}
+          </GlassScreenEnter>
         )}
       </ScrollView>
 
@@ -759,709 +885,288 @@ function StatsTabContent() {
         theme={theme}
         streak={stats.streak}
         bestStreak={stats.bestStreak}
-        onTimeRate={stats.onTimeRate}
+        onTimeRate={Math.round(stats.onTimeRate)}
         total={stats.total}
         dailyData={dailyData}
         haptic={haptic}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
 export default function StatsTabScreen() {
-  const { theme } = useAlarmStore();
   return (
-    <ErrorBoundary theme={theme}>
+    <ErrorBoundary>
       <StatsTabContent />
     </ErrorBoundary>
   );
 }
 
-const StatCard = React.memo(function StatCard({ title, value, subtitle, icon, color, trend, theme, minWidth, testID }) {
-  const trendColor =
-    trend === 'up' ? theme.success : trend === 'down' ? theme.danger : theme.textMuted;
-  const badgeColor = trend === 'neutral' ? color : trendColor;
-
-  return (
-    <GlassCard
-      theme={theme}
-      padding={15}
-      radius={20}
-      glowColor={color}
-      style={[styles.statCard, minWidth ? { minWidth } : null]}
-      testID={testID || `stat-card-${title.toLowerCase()}`}
-    >
-      <View style={styles.statHeader}>
-        <Text style={[styles.statTitle, { color: theme.textMuted }]}>{title}</Text>
-        <View
-          style={[
-            styles.statIconBadge,
-            {
-              backgroundColor: `${badgeColor}1F`,
-              borderColor: `${badgeColor}42`,
-            },
-          ]}
-        >
-          <Ionicons
-            name={trend === 'up' ? 'trending-up' : trend === 'down' ? 'trending-down' : icon}
-            size={13}
-            color={badgeColor}
-          />
-        </View>
-      </View>
-      <Text style={[styles.statValue, { color: theme.text }]}>{value}</Text>
-      <Text style={[styles.statSubtitle, { color: theme.textMuted }]} numberOfLines={2}>
-        {subtitle}
-      </Text>
-    </GlassCard>
-  );
-});
-
-const SnoozeBreakdown = React.memo(function SnoozeBreakdown({ buckets, theme }) {
-  const maxCount = Math.max(1, ...buckets.map((bucket) => bucket.count));
-  const trackBg = theme.isDark === false ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)';
-  return (
-    <View style={styles.snoozeBreakdown} testID="snooze-breakdown">
-      {buckets.map((bucket) => (
-        <View key={bucket.key} style={styles.snoozeRow}>
-          <Text style={[styles.snoozeLabel, { color: theme.textSecondary }]}>{bucket.label}</Text>
-          <View style={[styles.snoozeTrack, { backgroundColor: trackBg }]}>
-            <LinearGradient
-              colors={
-                bucket.key === '0'
-                  ? [theme.success, `${theme.success}AA`]
-                  : [theme.accent, theme.accentGradEnd || theme.accent]
-              }
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={[
-                styles.snoozeFill,
-                {
-                  width: `${Math.round((bucket.count / maxCount) * 100)}%`,
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.snoozeCount, { color: theme.textMuted }]}>
-            {bucket.count} · {bucket.percentage}%
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-});
-
-const DailyChart = React.memo(function DailyChart({ data, theme, width = 320, onTimeLabel = 'On Time' }) {
-  if (!data || data.length === 0) return null;
-
-  const height = 136;
-  const padding = 18;
-  const plotWidth = width - padding * 2;
-  const chartHeight = height - padding * 2;
-  const slotWidth = plotWidth / data.length;
-  const barWidth = Math.max(4, Math.min(18, slotWidth * 0.55));
-  const maxVal = Math.max(1, ...data.map((d) => d.total));
-
-  return (
-    <View style={styles.chartContainer}>
-      <Svg width={width} height={height}>
-        <Defs>
-          <SvgLinearGradient id="statBarOnTime" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={theme.success} stopOpacity="1" />
-            <Stop offset="100%" stopColor={theme.success} stopOpacity="0.45" />
-          </SvgLinearGradient>
-          <SvgLinearGradient id="statBarSnoozed" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={theme.accent} stopOpacity="1" />
-            <Stop offset="100%" stopColor={theme.danger} stopOpacity="0.55" />
-          </SvgLinearGradient>
-        </Defs>
-        {/* Grid lines */}
-        {[0, 0.5, 1].map((ratio) => (
-          <Line
-            key={ratio}
-            x1={padding}
-            y1={padding + chartHeight * (1 - ratio)}
-            x2={width - padding}
-            y2={padding + chartHeight * (1 - ratio)}
-            stroke={theme.cardBorder}
-            strokeWidth={StyleSheet.hairlineWidth}
-            strokeDasharray="3,3"
-          />
-        ))}
-
-        {/* Stacked Bars: On-Time (bottom) + Snoozed (top) */}
-        <G>
-          {data.map((d, i) => {
-            const totalHeight = (d.total / maxVal) * chartHeight;
-            const onTimeCount = Math.max(0, d.onTime || 0);
-            const snoozedCount = Math.max(0, d.total - onTimeCount);
-            const onTimeHeight = (onTimeCount / maxVal) * chartHeight;
-            const snoozedHeight = (snoozedCount / maxVal) * chartHeight;
-
-            const x = padding + i * slotWidth + (slotWidth - barWidth) / 2;
-            const baseY = padding + chartHeight;
-            const topY = baseY - totalHeight;
-
-            return (
-              <G key={i}>
-                {onTimeHeight > 0 && (
-                  <Rect
-                    x={x}
-                    y={baseY - onTimeHeight}
-                    width={barWidth}
-                    height={onTimeHeight}
-                    fill="url(#statBarOnTime)"
-                    rx={4}
-                    ry={4}
-                  />
-                )}
-                {snoozedHeight > 0 && (
-                  <Rect
-                    x={x}
-                    y={topY}
-                    width={barWidth}
-                    height={Math.max(3, snoozedHeight - (onTimeHeight > 0 ? 2 : 0))}
-                    fill="url(#statBarSnoozed)"
-                    rx={4}
-                    ry={4}
-                  />
-                )}
-                {d.total > 0 && data.length <= 14 && (
-                  <SvgText
-                    x={x + barWidth / 2}
-                    y={topY - 5}
-                    textAnchor="middle"
-                    fontFamily="Ubuntu_400Regular"
-                    fontSize={9}
-                    fill={theme.textMuted}
-                  >
-                    {d.total}
-                  </SvgText>
-                )}
-              </G>
-            );
-          })}
-        </G>
-
-        {/* X-axis labels */}
-        {data.length <= 14 && (
-          <G>
-            {data.map((d, i) => (
-              <SvgText
-                key={i}
-                x={padding + i * slotWidth + slotWidth / 2}
-                y={height - padding + 14}
-                textAnchor="middle"
-                fontFamily="Ubuntu_400Regular"
-                fontSize={9}
-                fill={theme.textMuted}
-              >
-                {d.shortDate}
-              </SvgText>
-            ))}
-          </G>
-        )}
-      </Svg>
-
-      {/* Legend */}
-      <View style={styles.chartLegend}>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: theme.success, opacity: 0.85 }]} />
-          <Text style={[styles.legendText, { color: theme.textMuted }]}>{onTimeLabel}</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: theme.danger, opacity: 0.85 }]} />
-          <Text style={[styles.legendText, { color: theme.textMuted }]}>Snoozed</Text>
-        </View>
-      </View>
-    </View>
-  );
-});
-
-const WakeTimeHeatmap = React.memo(function WakeTimeHeatmap({ history, theme }) {
-  const { frequency, maxFreq } = useMemo(() => {
-    const freq = {};
-    history.forEach((h) => {
-      const date = new Date(h.dismissedAt);
-      const key = `${date.getDay()}-${date.getHours()}`;
-      freq[key] = (freq[key] || 0) + 1;
-    });
-    return {
-      frequency: freq,
-      maxFreq: Math.max(1, ...Object.values(freq)),
-    };
-  }, [history]);
-
-  const hex = /^#[0-9A-Fa-f]{6}$/.test(theme.accent || '') ? theme.accent : '#5B8DEF';
-  const accentR = parseInt(hex.slice(1, 3), 16);
-  const accentG = parseInt(hex.slice(3, 5), 16);
-  const accentB = parseInt(hex.slice(5, 7), 16);
-
-  const getColor = (day, hour) => {
-    const freq = frequency[`${day}-${hour}`] || 0;
-    if (freq === 0) return theme.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
-    const intensity = freq / maxFreq;
-    return `rgba(${accentR}, ${accentG}, ${accentB}, ${(0.24 + intensity * 0.76).toFixed(2)})`;
-  };
-
-  return (
-    <View style={styles.heatmapContainer}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={{ gap: 6 }}>
-          <View style={styles.heatmapHeader}>
-            {HEATMAP_HOURS.map((h) => (
-              <Text key={h} style={[styles.heatmapHourLabel, { color: theme.textMuted }]}>
-                {h % 3 === 0 ? String(h).padStart(2, '0') : ''}
-              </Text>
-            ))}
-          </View>
-          <View style={styles.heatmapGrid}>
-            {HEATMAP_DAYS.map((day, dayIdx) => (
-              <View key={day} style={styles.heatmapRow}>
-                <Text style={[styles.heatmapDayLabel, { color: theme.textMuted }]}>{day}</Text>
-                <View style={styles.heatmapCells}>
-                  {HEATMAP_HOURS.map((hour) => (
-                    <View
-                      key={hour}
-                      style={[
-                        styles.heatmapCell,
-                        { backgroundColor: getColor(dayIdx, hour) },
-                      ]}
-                    />
-                  ))}
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-      </ScrollView>
-
-      <View style={styles.heatmapLegend}>
-        <Text style={[styles.legendText, { color: theme.textMuted }]}>Less</Text>
-        <View style={styles.legendGradient}>
-          {[0, 0.25, 0.5, 0.75, 1].map((v) => (
-            <View
-              key={v}
-              style={[
-                styles.legendColor,
-                {
-                  backgroundColor:
-                    v === 0
-                      ? theme.isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(15,23,42,0.06)'
-                      : `rgba(${accentR}, ${accentG}, ${accentB}, ${(0.24 + v * 0.76).toFixed(2)})`,
-                },
-              ]}
-            />
-          ))}
-        </View>
-        <Text style={[styles.legendText, { color: theme.textMuted }]}>More</Text>
-      </View>
-    </View>
-  );
-});
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  ambientOrb: {
-    position: 'absolute',
-  },
-  content: { paddingHorizontal: 18, gap: 18 },
-  headerBlock: {
-    gap: 12,
-  },
-  headerTopRow: {
+  content: { gap: 14 },
+  heroInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    gap: 18,
+    padding: 20,
   },
-  pageTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 32,
-    letterSpacing: -0.8,
-  },
-  headerSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12.5,
-    marginTop: 2,
-    opacity: 0.78,
-  },
-  shareBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  shareBtnText: {
+  scoreValue: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 12,
-    letterSpacing: 0.2,
-  },
-  rangeSelector: {
-    flexDirection: 'row',
-    borderRadius: 999,
-    padding: 4,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-    gap: 4,
-  },
-  rangeBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: 999,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  rangeBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12.5,
-    letterSpacing: 0.1,
-  },
-  pillTopRim: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: 1,
-  },
-  trackTopRim: {
-    position: 'absolute',
-    top: 0,
-    left: 18,
-    right: 18,
-    height: 1,
-  },
-  heroCard: {
-    borderRadius: 26,
-    borderWidth: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    overflow: 'hidden',
-    position: 'relative',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-  },
-  heroTopRim: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
-  },
-  heroEyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  heroEyebrowDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  heroProgressTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginTop: 8,
-    maxWidth: 190,
-  },
-  heroProgressFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  heroEmblem: {
-    width: 62,
-    height: 62,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  statCard: {
-    flex: 1,
-    minWidth: '46%',
-  },
-  statHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  statIconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statValue: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 28,
-    letterSpacing: -0.8,
+    fontSize: 30,
+    lineHeight: 33,
     fontVariant: ['tabular-nums'],
   },
-  statTitle: {
-    fontFamily: 'Ubuntu_500Medium',
+  scoreGrade: {
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 12,
-    letterSpacing: 0.2,
+    marginTop: 1,
   },
-  statSubtitle: {
-    fontFamily: 'Ubuntu_400Regular',
+  heroMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 5,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  scoreEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11.5,
+    letterSpacing: 0.6,
+  },
+  trendPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+  },
+  trendText: {
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 11,
-    marginTop: 2,
-    opacity: 0.74,
+    fontVariant: ['tabular-nums'],
   },
-  section: {
+  heroHeadline: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 21,
+    letterSpacing: -0.45,
+  },
+  heroDesc: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  kpiSection: {
+    gap: 12,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  kpiTileWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  kpiInner: {
+    padding: 16,
+    gap: 6,
+  },
+  kpiHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
-  sectionLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-    letterSpacing: 0.9,
-    marginLeft: 6,
-    opacity: 0.72,
-  },
-  chartContainer: {
-    width: '100%',
+  kpiIconCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 10,
     alignItems: 'center',
-  },
-  chartLegend: {
-    flexDirection: 'row',
     justifyContent: 'center',
-    gap: 18,
-    marginTop: 6,
+  },
+  kpiLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 13,
+    flexShrink: 1,
+  },
+  kpiVal: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 29,
+    letterSpacing: -0.9,
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
+  },
+  kpiSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+  },
+  cardBody: {
+    padding: 18,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  cardTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 18,
+    letterSpacing: -0.35,
+  },
+  sectionCardHeader: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 18,
+    letterSpacing: -0.35,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 8,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   legendDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   legendText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    opacity: 0.75,
-  },
-  alarmStatRow: {
-    paddingVertical: 14,
-  },
-  alarmStatMain: {
-    gap: 9,
-  },
-  alarmStatTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  alarmStatInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-    paddingRight: 10,
-  },
-  alarmColorDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  alarmStatLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-    flexShrink: 1,
+    fontSize: 11.5,
   },
-  alarmStatMetrics: {
+  weekdayRow: {
+    flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 3,
+    justifyContent: 'space-between',
+    gap: 6,
   },
-  ratePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  alarmStatRate: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 12.5,
-    fontVariant: ['tabular-nums'],
-  },
-  alarmStatDetail: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    opacity: 0.75,
-  },
-  alarmBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  alarmBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  heatmapContainer: {
-    gap: 10,
-  },
-  heatmapHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 36,
-    gap: 3,
-  },
-  heatmapHourLabel: {
-    width: 14,
-    textAlign: 'center',
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 8,
-    opacity: 0.7,
-  },
-  heatmapGrid: {
-    gap: 3,
-  },
-  heatmapRow: {
-    flexDirection: 'row',
+  weekdayCol: {
+    flex: 1,
     alignItems: 'center',
     gap: 6,
   },
-  heatmapDayLabel: {
-    width: 30,
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 10,
-    opacity: 0.75,
+  weekdayPct: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    fontVariant: ['tabular-nums'],
   },
-  heatmapCells: {
-    flexDirection: 'row',
-    gap: 3,
-  },
-  heatmapCell: {
+  weekdayTrack: {
     width: 14,
-    height: 14,
-    borderRadius: 4,
-  },
-  heatmapLegend: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    height: 68,
+    borderRadius: 999,
+    overflow: 'hidden',
     justifyContent: 'flex-end',
-    gap: 8,
-    marginTop: 2,
   },
-  legendGradient: {
+  weekdayFill: {
+    width: '100%',
+    borderRadius: 999,
+  },
+  weekdayLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11,
+  },
+  rowBetween: {
     flexDirection: 'row',
-    gap: 3,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
   },
-  legendColor: {
-    width: 12,
-    height: 10,
-    borderRadius: 3,
+  itemLabel: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 14,
   },
-  insightItem: {
+  itemVal: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13.5,
+    fontVariant: ['tabular-nums'],
+  },
+  barTrack: {
+    height: 8,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  barTrackThin: {
+    height: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  insightRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    paddingVertical: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
   },
-  insightIconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    borderWidth: 1,
+  insightIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
-  },
-  insightContent: {
-    flex: 1,
   },
   insightTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 15,
   },
   insightDesc: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 2,
+    fontSize: 13,
     lineHeight: 18,
-    opacity: 0.8,
   },
-  summaryRow: {
+  alarmPerfRow: {
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+  },
+  logRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
   },
-  summaryBlock: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-  },
-  summaryLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 9,
-    letterSpacing: 0.7,
-    textAlign: 'center',
-    opacity: 0.75,
-  },
-  summaryValue: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 19,
-    letterSpacing: -0.4,
-    fontVariant: ['tabular-nums'],
-  },
-  summaryDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 38,
-  },
-  snoozeBreakdown: {
-    gap: 11,
-  },
-  snoozeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  snoozeLabel: {
-    width: 76,
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-  },
-  snoozeTrack: {
-    flex: 1,
+  statusDot: {
+    width: 9,
     height: 9,
     borderRadius: 4.5,
-    overflow: 'hidden',
   },
-  snoozeFill: {
-    height: '100%',
-    borderRadius: 4.5,
+  logTitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15,
+    flexShrink: 1,
   },
-  snoozeCount: {
-    width: 76,
-    textAlign: 'right',
+  logSub: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
+    fontSize: 12.5,
+    marginTop: 1,
+  },
+  timePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  logTime: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13.5,
+    fontVariant: ['tabular-nums'],
+  },
+  logRate: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 16,
     fontVariant: ['tabular-nums'],
   },
 });

@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,13 +10,30 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../../context/AlarmContext';
 import { useCompactMetrics, useResponsiveLayout } from '../../hooks/useResponsive';
 import { useTranslation } from '../../hooks/useTranslation';
 import { formatTimeParts, formatTimerRemaining } from '../../utils/time';
 import { audioEngine } from '../../services/audioEngine';
+import {
+  clearOngoingTimerNotification,
+  showOngoingTimerNotification,
+} from '../../services/ongoingTimerNotification';
 import PrecisionRing from '../../components/PrecisionRing';
+import {
+  AppleLargeHeader,
+  GlassButton,
+  GlassIconButton,
+  GlassPress,
+  GlassSegmentedControl,
+  GlassSeparator,
+  GlassSheet,
+  GlassStagger,
+  LiquidBackdrop,
+  LiquidGlass,
+  withAlpha,
+} from '../../components/LiquidGlass';
 
 const PRESETS = [
   { label: '1m', secs: 60 },
@@ -29,6 +45,8 @@ const PRESETS = [
   { label: '45m', secs: 2700 },
   { label: '60m', secs: 3600 },
 ];
+
+const QUICK_CUSTOM_MINS = [5, 10, 15, 30, 45, 60];
 
 export default function TimerTabScreen() {
   const router = useRouter();
@@ -55,47 +73,40 @@ export default function TimerTabScreen() {
   const [completedTimer, setCompletedTimer] = useState(null);
 
   const isDark = theme.isDark !== false;
-  const specularPeak = isDark ? 'rgba(255,255,255,0.46)' : 'rgba(255,255,255,0.98)';
-  const specularSoft = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.90)';
-  const innerRefraction = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.88)';
-  const glassSheenTop = isDark ? 'rgba(255,255,255,0.085)' : 'rgba(255,255,255,0.85)';
-  const glassSheenMid = isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.28)';
-  const glassPillBg = isDark ? 'rgba(255,255,255,0.065)' : 'rgba(255,255,255,0.78)';
-  const glassBorder = theme.rim || theme.cardBorder;
-  const primaryGlowEnd = theme.accentGradEnd || theme.accent;
+  const accentEnd = theme.accentGradEnd || theme.accent;
+  const onAccent = theme.textOnAccent || '#FFFFFF';
+  const pillSurface = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(118,118,128,0.10)';
+  const ringTrack = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(60, 60, 67, 0.08)';
 
-  const activeTimer = timers.find((t) => t.id === selectedId) || timers[0] || null;
+  const activeTimer = timers.find((item) => item.id === selectedId) || timers[0] || null;
   const isCompleted = Boolean(activeTimer?.completed);
   const isRunning = Boolean(activeTimer?.running);
-  const stateColor = isCompleted ? theme.success : isRunning ? theme.accent : theme.textMuted;
-
   const size = ui.ringSize;
   const stroke = ui.ringStroke;
   const progress =
     activeTimer && activeTimer.totalSeconds > 0
       ? Math.max(0, Math.min(1, activeTimer.remainingSeconds / activeTimer.totalSeconds))
       : 0;
+
   const endsAtLabel = (() => {
     if (!activeTimer?.running || !activeTimer?.endAt) return null;
     const d = new Date(activeTimer.endAt);
     const p = formatTimeParts(d.getHours(), d.getMinutes(), settings.use24Hour);
-    return `Ends ${p.time}${p.period ? ` ${p.period}` : ''}`;
+    return `Ends at ${p.time}${p.period ? ` ${p.period}` : ''}`;
   })();
-  const dockHeight = Math.max(insets.bottom, 10) + ui.dockHeight;
 
-  // Watch for timer completion in the timers array (set by AlarmContext)
   useEffect(() => {
     const justCompleted = timers.find(
-      (t) => t.completed && t.id === activeTimer?.id
+      (item) => item.completed && item.id === activeTimer?.id
     );
     if (justCompleted && !completedTimer) {
       setCompletedTimer(justCompleted);
     }
   }, [timers, activeTimer?.id, completedTimer]);
 
-  // Play sound when completedTimer is set (foreground only - background handled by AlarmContext)
   useEffect(() => {
     if (completedTimer) {
+      clearOngoingTimerNotification('timer');
       audioEngine.startAlarmSound({
         soundId: settings.defaultSound || 'morning_clock',
         volume: 0.85,
@@ -106,16 +117,33 @@ export default function TimerTabScreen() {
       });
     }
     return () => {
-      if (completedTimer) {
-        audioEngine.stopAlarmSound();
-      }
+      if (completedTimer) audioEngine.stopAlarmSound();
     };
   }, [completedTimer, settings.defaultSound]);
+
+  useEffect(() => {
+    if (activeTimer?.running && activeTimer?.endAt) {
+      showOngoingTimerNotification({
+        tag: 'timer',
+        title: activeTimer.label || 'Timer Running',
+        endAt: activeTimer.endAt,
+      });
+    } else {
+      clearOngoingTimerNotification('timer');
+    }
+  }, [activeTimer?.running, activeTimer?.endAt, activeTimer?.label]);
 
   const dismissCompletedTimer = async () => {
     await audioEngine.stopAlarmSound();
     await resetTimer(completedTimer.id);
     setCompletedTimer(null);
+  };
+
+  const adjustCustomMins = (delta) => {
+    haptic('light');
+    const current = parseInt(customMins, 10) || 1;
+    const next = Math.max(1, Math.min(360, current + delta));
+    setCustomMins(String(next));
   };
 
   const createCustom = async () => {
@@ -129,41 +157,28 @@ export default function TimerTabScreen() {
     ? isCompleted
       ? t('timer.finished')
       : isRunning
-      ? endsAtLabel || 'Running'
-      : 'Paused'
-    : t('timer.presets');
+        ? endsAtLabel || 'Running'
+        : 'Paused'
+    : 'Pick a duration below';
+
+  const parsedCustomMins = Math.max(1, Math.min(360, parseInt(customMins, 10) || 5));
+  const modeOptions = [
+    { key: 'timer', label: 'Timer', icon: 'hourglass-outline' },
+    { key: 'stopwatch', label: 'Stopwatch', icon: 'stopwatch-outline' },
+    { key: 'world', label: 'World', icon: 'globe-outline' },
+  ];
+
+  const floatingBottomPad = Math.max(insets.bottom, 12) + 104;
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* Lightweight atmospheric glass wash */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[
-          `${isCompleted ? theme.success : theme.accent}${isDark ? '24' : '14'}`,
-          `${primaryGlowEnd}${isDark ? '0E' : '08'}`,
-          'transparent',
-        ]}
-        start={{ x: 0.15, y: 0 }}
-        end={{ x: 0.85, y: 1 }}
-        style={styles.ambientTop}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.ambientOrb,
-          {
-            backgroundColor: isCompleted ? theme.success : theme.accent,
-            opacity: isDark ? 0.09 : 0.06,
-          },
-        ]}
-      />
-
+    <SafeAreaView edges={['top']} style={[styles.root, { backgroundColor: theme.bg }]}>
+      <LiquidBackdrop theme={theme} />
       <ScrollView
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 12) + 14,
-            paddingBottom: 28,
+            paddingTop: 4,
+            paddingBottom: floatingBottomPad,
             paddingHorizontal: contentPadding,
             maxWidth: maxContentWidth,
             width: '100%',
@@ -172,1269 +187,729 @@ export default function TimerTabScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Liquid Glass Header */}
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={[styles.pageTitle, { color: theme.text, fontSize: ui.pageTitle }]}>
-              {t('timer.title')}
-            </Text>
-            <Text style={[styles.headerSub, { color: isRunning ? theme.accent : theme.textMuted }]}>
-              {timers.length > 0
-                ? `${timers.filter((t) => t.running).length} active · ${timers.length} saved`
-                : 'Precision countdown'}
-            </Text>
-          </View>
-          <View style={styles.headerBtns}>
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                router.push('/(tabs)/stopwatch');
-              }}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Open stopwatch"
-              style={({ pressed }) => [
-                styles.iconGlassBtn,
-                {
-                  backgroundColor: glassPillBg,
-                  borderColor: glassBorder,
-                  opacity: pressed ? 0.6 : 1,
-                  transform: [{ scale: pressed ? 0.95 : 1 }],
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={[glassSheenTop, 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={StyleSheet.absoluteFill}
+        <AppleLargeHeader
+          title={t('timer.title')}
+          subtitle={
+            timers.length > 0
+              ? `${timers.filter((item) => item.running).length} running · ${timers.length} total`
+              : 'Quick countdowns'
+          }
+          theme={theme}
+          trailing={
+            <>
+              <GlassIconButton
+                icon="volume-mute-outline"
+                size={18}
+                diameter={40}
+                theme={theme}
+                color={theme.text}
+                onPress={() => {
+                  haptic('light');
+                  audioEngine.stopAlarmSound();
+                }}
+                accessibilityLabel="Mute sound"
               />
-              <Ionicons name="stopwatch-outline" size={18} color={theme.textSecondary} />
-            </Pressable>
-
-            <Pressable
-              onPress={() => audioEngine.stopAlarmSound()}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.iconGlassBtn,
-                {
-                  backgroundColor: glassPillBg,
-                  borderColor: glassBorder,
-                  opacity: pressed ? 0.6 : 1,
-                  transform: [{ scale: pressed ? 0.95 : 1 }],
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={[glassSheenTop, 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={StyleSheet.absoluteFill}
+              <GlassIconButton
+                icon="add"
+                size={22}
+                diameter={40}
+                theme={theme}
+                active
+                onPress={() => {
+                  haptic('light');
+                  setCustomModalOpen(true);
+                }}
+                accessibilityLabel="New timer"
               />
-              <Ionicons name="volume-mute-outline" size={18} color={theme.textSecondary} />
-            </Pressable>
+            </>
+          }
+        />
 
-            <Pressable
-              onPress={() => {
-                haptic('light');
-                setCustomModalOpen(true);
-              }}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.addBtn,
-                {
-                  backgroundColor: theme.accent,
-                  borderColor: 'rgba(255,255,255,0.3)',
-                  shadowColor: theme.accent,
-                  opacity: pressed ? 0.84 : 1,
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                },
-              ]}
-            >
-              <LinearGradient
-                colors={[theme.accent, primaryGlowEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['rgba(255,255,255,0.38)', 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 0.55 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <Ionicons name="add" size={20} color="#FFFFFF" />
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Hero Liquid Glass Countdown Card */}
-        <View
-          style={[
-            styles.heroCard,
-            {
-              backgroundColor: theme.card,
-              borderColor: isCompleted
-                ? `${theme.success}58`
-                : isRunning
-                ? `${theme.accent}56`
-                : glassBorder,
-              shadowColor: isCompleted ? theme.success : isRunning ? theme.accent : '#000000',
-              shadowOpacity: isDark ? (isRunning || isCompleted ? 0.24 : 0.32) : 0.09,
-              shadowRadius: isRunning || isCompleted ? 24 : 18,
-              shadowOffset: { width: 0, height: 12 },
-              elevation: 8,
-            },
-          ]}
-        >
-          {/* Multi-layer liquid sheen */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={[
-              `${isCompleted ? theme.success : theme.accent}${isDark ? '26' : '12'}`,
-              `${primaryGlowEnd}${isDark ? '0E' : '06'}`,
-              'transparent',
-            ]}
-            start={{ x: 0.15, y: 0 }}
-            end={{ x: 0.85, y: 0.95 }}
-            style={StyleSheet.absoluteFill}
+        <GlassStagger index={0} style={{ gap: 6 }}>
+          <GlassSegmentedControl
+            options={modeOptions}
+            value="timer"
+            theme={theme}
+            height={42}
+            onChange={(key) => {
+              haptic('light');
+              if (key === 'stopwatch') router.push('/(tabs)/stopwatch');
+              if (key === 'world') router.push('/(tabs)/world');
+            }}
           />
-          <LinearGradient
-            pointerEvents="none"
-            colors={[glassSheenTop, glassSheenMid, 'transparent']}
-            start={{ x: 0.2, y: 0 }}
-            end={{ x: 0.8, y: 0.65 }}
-            style={StyleSheet.absoluteFill}
-          />
-          {/* Inner refraction hairline */}
-          <View
-            pointerEvents="none"
-            style={[styles.innerFrame28, { borderColor: innerRefraction }]}
-          />
-          {/* Specular top-rim glass highlight */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', specularPeak, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.topSpecular}
-          />
-
-          {/* Soft ambient glow corner */}
-          <View
-            pointerEvents="none"
-            style={[
-              styles.heroGlowOrb,
-              {
-                backgroundColor: isCompleted ? theme.success : theme.accent,
-                opacity: isDark ? (isRunning ? 0.18 : 0.11) : 0.08,
-              },
-            ]}
-          />
-
-          {/* Frosted active timer label pill */}
-          {activeTimer && (
-            <View
-              style={[
-                styles.labelPill,
-                {
-                  backgroundColor: glassPillBg,
-                  borderColor: isRunning ? `${theme.accent}42` : glassBorder,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.statusDot,
-                  { backgroundColor: stateColor },
-                ]}
-              />
-              <Text
-                style={[styles.activeLabel, { color: theme.textSecondary }]}
-                numberOfLines={1}
-              >
-                {activeTimer.label}
-              </Text>
-            </View>
-          )}
-
-          {/* Ring wrapped in subtle frosted glass bezel */}
-          <View style={styles.ringWrap}>
-            <PrecisionRing
-              size={size}
-              strokeWidth={stroke}
-              progress={progress}
-              color={isCompleted ? theme.success : theme.accent}
-              secondaryColor={isCompleted ? theme.success : primaryGlowEnd}
-              trackColor={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.07)'}
-              tickColor={theme.textMuted}
-              majorTickColor={theme.textSecondary}
-              active={isRunning}
-              gradientId="timerRingGrad"
-            >
-              <View style={styles.ringCenter}>
-                <Text
-                  style={[
-                    styles.ringDigits,
-                    { color: activeTimer ? theme.text : theme.textMuted, fontSize: ui.ringDigits },
-                  ]}
-                >
-                  {activeTimer ? formatTimerRemaining(activeTimer.remainingSeconds) : '00:00'}
-                </Text>
-
-                {/* Frosted status capsule */}
-                <View
-                  style={[
-                    styles.statusPill,
-                    {
-                      backgroundColor: isCompleted
-                        ? `${theme.success}1F`
-                        : isRunning
-                        ? `${theme.accent}1E`
-                        : glassPillBg,
-                      borderColor: isCompleted
-                        ? `${theme.success}48`
-                        : isRunning
-                        ? `${theme.accent}46`
-                        : glassBorder,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.ringStatus,
-                      {
-                        color: isCompleted
-                          ? theme.success
-                          : activeTimer
-                          ? isRunning
-                            ? theme.accent
-                            : theme.textSecondary
-                          : theme.textMuted,
-                      },
-                    ]}
-                  >
-                    {statusLabel}
-                  </Text>
-                </View>
-
-                {activeTimer && activeTimer.totalSeconds > 0 && (
-                  <Text style={[styles.pctText, { color: theme.textMuted }]}>
-                    {Math.round(progress * 100)}% left
-                  </Text>
-                )}
-              </View>
-            </PrecisionRing>
-          </View>
-
-          {/* Liquid Glass Controls */}
-          {activeTimer && (
-            <View style={styles.ringActions}>
-              <Pressable
-                onPress={() => resetTimer(activeTimer.id)}
-                testID="timer-reset-button"
-                accessibilityRole="button"
-                accessibilityLabel={t('timer.reset')}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.glassControlBtn,
-                  {
-                    backgroundColor: glassPillBg,
-                    borderColor: glassBorder,
-                    opacity: pressed ? 0.62 : 1,
-                    transform: [{ scale: pressed ? 0.94 : 1 }],
-                  },
-                ]}
-              >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={[glassSheenTop, 'transparent']}
-                  start={{ x: 0.5, y: 0 }}
-                  end={{ x: 0.5, y: 0.6 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <Ionicons name="refresh" size={18} color={theme.textSecondary} />
-              </Pressable>
-
-              <Pressable
-                onPress={() => toggleTimer(activeTimer.id)}
-                testID="timer-toggle-button"
-                accessibilityRole="button"
-                accessibilityLabel={activeTimer.running ? t('timer.pause') : t('timer.start')}
-                style={({ pressed }) => [
-                  styles.mainPlayBtn,
-                  {
-                    backgroundColor: isRunning ? theme.danger : theme.accent,
-                    borderColor: 'rgba(255,255,255,0.28)',
-                    shadowColor: isRunning ? theme.danger : theme.accent,
-                    transform: [{ scale: pressed ? 0.96 : 1 }],
-                    opacity: pressed ? 0.92 : 1,
-                  },
-                ]}
-              >
-                <LinearGradient
-                  colors={
-                    isRunning
-                      ? [theme.danger, '#D94F64']
-                      : [theme.accent, primaryGlowEnd]
-                  }
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['rgba(255,255,255,0.34)', 'transparent']}
-                  start={{ x: 0.5, y: 0 }}
-                  end={{ x: 0.5, y: 0.55 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['transparent', 'rgba(255,255,255,0.6)', 'transparent']}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.pillTopSpecular}
-                />
-                <Ionicons
-                  name={isRunning ? 'pause' : 'play'}
-                  size={18}
-                  color="#FFFFFF"
-                />
-                <Text style={styles.mainPlayText}>
-                  {isRunning ? t('timer.pause') : t('timer.start')}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => addMinuteToTimer(activeTimer.id)}
-                accessibilityRole="button"
-                accessibilityLabel={t('timer.addMin')}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.glassControlBtn,
-                  styles.plusOnePillBtn,
-                  {
-                    backgroundColor: glassPillBg,
-                    borderColor: glassBorder,
-                    opacity: pressed ? 0.62 : 1,
-                    transform: [{ scale: pressed ? 0.94 : 1 }],
-                  },
-                ]}
-              >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={[glassSheenTop, 'transparent']}
-                  start={{ x: 0.5, y: 0 }}
-                  end={{ x: 0.5, y: 0.6 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <Text
-                  style={[styles.plusOneText, { color: theme.text }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  {t('timer.addMin')}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => addMinuteToTimer(activeTimer.id, 5)}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.glassControlBtn,
-                  {
-                    backgroundColor: `${theme.accent}${isDark ? '20' : '14'}`,
-                    borderColor: `${theme.accent}52`,
-                    opacity: pressed ? 0.62 : 1,
-                    transform: [{ scale: pressed ? 0.94 : 1 }],
-                  },
-                ]}
-              >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['rgba(255,255,255,0.18)', 'transparent']}
-                  start={{ x: 0.5, y: 0 }}
-                  end={{ x: 0.5, y: 0.6 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <Text style={[styles.plusOneText, { color: theme.accent }]}>+5m</Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
-
-        {/* Quick Preset Frosted Glass Chips */}
-        <View style={styles.sectionBlock}>
-          <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-            {t('timer.presets').toUpperCase()}
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.presetRow}
+          <Text
+            style={{
+              fontFamily: 'Ubuntu_500Medium',
+              fontSize: 11.5,
+              color: theme.textMuted,
+              textAlign: 'center',
+            }}
           >
-            {PRESETS.map((p) => {
-              const matchesActive = activeTimer && activeTimer.totalSeconds === p.secs;
-              return (
-                <Pressable
-                  key={p.label}
-                  onPress={() => addTimer(`${p.label} Timer`, p.secs)}
-                  testID={`timer-preset-${p.label}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Start ${p.label} timer`}
-                  style={({ pressed }) => [
-                    styles.presetChip,
-                    {
-                      backgroundColor: matchesActive ? `${theme.accent}22` : theme.card,
-                      borderColor: matchesActive ? `${theme.accent}58` : glassBorder,
-                      opacity: pressed ? 0.65 : 1,
-                      transform: [{ scale: pressed ? 0.95 : 1 }],
-                    },
-                  ]}
-                >
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={[glassSheenTop, 'transparent']}
-                    start={{ x: 0.5, y: 0 }}
-                    end={{ x: 0.5, y: 0.7 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={['transparent', specularSoft, 'transparent']}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={styles.chipTopSpecular}
-                  />
-                  <Text
-                    style={[
-                      styles.presetText,
-                      { color: matchesActive ? theme.accent : theme.textSecondary },
-                    ]}
-                  >
-                    + {p.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
+            Hold the Timer tab below to switch modes
+          </Text>
+        </GlassStagger>
 
-        {/* Saved Timers Liquid Glass Card */}
-        {timers.length > 0 && (
-          <View style={styles.sectionBlock}>
-            <Text style={[styles.sectionEyebrow, { color: theme.textMuted }]}>
-              {`${t('timer.savedTimers').toUpperCase()} (${timers.length})`}
-            </Text>
-            <View
-              style={[
-                styles.listCard,
-                {
-                  backgroundColor: theme.card,
-                  borderColor: glassBorder,
-                  shadowColor: '#000000',
-                  shadowOpacity: isDark ? 0.25 : 0.06,
-                  shadowRadius: 16,
-                  shadowOffset: { width: 0, height: 8 },
-                  elevation: 5,
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={[glassSheenTop, 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 0.3 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', specularSoft, 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.cardTopSpecular}
-              />
-              {timers.map((t, idx) => {
-                const isSelected = activeTimer?.id === t.id;
-                const isLast = idx === timers.length - 1;
-                const rowProgress =
-                  t.totalSeconds > 0
-                    ? Math.max(0, Math.min(1, t.remainingSeconds / t.totalSeconds))
-                    : 0;
-                return (
-                  <Pressable
-                    key={t.id}
-                    onPress={() => {
-                      haptic('light');
-                      setSelectedId(t.id);
-                    }}
-                    style={({ pressed }) => [
-                      styles.timerRow,
-                      isSelected && {
-                        backgroundColor: `${theme.accent}${isDark ? '18' : '0E'}`,
+        {/* Hero Liquid Glass Timer Ring Stage */}
+        <GlassStagger index={1}>
+          <LiquidGlass
+            tint={isDark ? theme.card : '#FFFFFF'}
+            intensity="elevated"
+            radius={32}
+            accentColor={isCompleted ? theme.success : theme.accent}
+            useBlur
+          >
+            <View style={styles.stageInner}>
+              {activeTimer ? (
+                <Text
+                  style={[styles.activeLabel, { color: theme.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {activeTimer.label}
+                </Text>
+              ) : null}
+
+              <View style={styles.ringWrap}>
+                <PrecisionRing
+                  size={size}
+                  strokeWidth={stroke}
+                  progress={progress}
+                  color={isCompleted ? theme.success : theme.accent}
+                  secondaryColor={isCompleted ? theme.success : accentEnd}
+                  trackColor={ringTrack}
+                  tickColor={theme.textMuted}
+                  majorTickColor={theme.textSecondary}
+                  active={isRunning}
+                  gradientId="timerRingGrad"
+                >
+                  <View style={styles.ringCenter}>
+                    <Text
+                      style={[
+                        styles.ringDigits,
+                        {
+                          color: activeTimer ? theme.text : theme.textMuted,
+                          fontSize: ui.ringDigits,
+                        },
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
+                      {activeTimer ? formatTimerRemaining(activeTimer.remainingSeconds) : '00:00'}
+                    </Text>
+
+                    <Text
+                      style={[
+                        styles.ringStatus,
+                        {
+                          color: isCompleted
+                            ? theme.success
+                            : isRunning
+                              ? theme.accent
+                              : theme.textMuted,
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {statusLabel}
+                    </Text>
+                  </View>
+                </PrecisionRing>
+              </View>
+
+              {activeTimer ? (
+                <View style={styles.controlsRow}>
+                  <GlassIconButton
+                    icon="refresh"
+                    size={21}
+                    diameter={56}
+                    theme={theme}
+                    color={theme.text}
+                    testID="timer-reset-button"
+                    accessibilityLabel={t('timer.reset')}
+                    onPress={() => resetTimer(activeTimer.id)}
+                  />
+
+                  <GlassPress
+                    onPress={() => toggleTimer(activeTimer.id)}
+                    testID="timer-toggle-button"
+                    accessibilityLabel={activeTimer.running ? t('timer.pause') : t('timer.start')}
+                    activeScale={0.92}
+                    style={[
+                      styles.playCircle,
+                      {
+                        shadowColor: isRunning ? theme.danger : theme.accent,
                       },
-                      !isLast && {
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                        borderBottomColor: theme.cardBorder,
-                      },
-                      { opacity: pressed ? 0.72 : 1 },
                     ]}
                   >
-                    {isSelected && (
-                      <LinearGradient
-                        colors={[theme.accent, primaryGlowEnd]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 0, y: 1 }}
-                        style={styles.activeRail}
-                      />
-                    )}
-                    <View style={styles.timerRowBody}>
-                      <View style={styles.timerRowTop}>
+                    <LinearGradient
+                      colors={
+                        isRunning
+                          ? [theme.danger, '#FF6961']
+                          : [theme.accent, accentEnd]
+                      }
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={['rgba(255,255,255,0.34)', 'transparent']}
+                      start={{ x: 0.5, y: 0 }}
+                      end={{ x: 0.5, y: 0.6 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <Ionicons
+                      name={isRunning ? 'pause' : 'play'}
+                      size={28}
+                      color={isRunning ? '#FFFFFF' : onAccent}
+                      style={!isRunning ? { marginLeft: 3 } : undefined}
+                    />
+                  </GlassPress>
+
+                  <GlassPress
+                    onPress={() => addMinuteToTimer(activeTimer.id)}
+                    accessibilityLabel={t('timer.addMin')}
+                    activeScale={0.92}
+                    style={[
+                      styles.plusPillCircle,
+                      {
+                        backgroundColor: pillSurface,
+                        borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.plusPillText, { color: theme.text }]}>+1m</Text>
+                  </GlassPress>
+                </View>
+              ) : (
+                <GlassButton
+                  label="Custom Timer"
+                  icon="add"
+                  theme={theme}
+                  size="lg"
+                  onPress={() => {
+                    haptic('light');
+                    setCustomModalOpen(true);
+                  }}
+                />
+              )}
+            </View>
+          </LiquidGlass>
+        </GlassStagger>
+
+        {/* Smooth Capsule Preset Grid */}
+        <GlassStagger index={2}>
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              {t('timer.presets')}
+            </Text>
+            <View style={styles.presetGrid}>
+              {PRESETS.map((p) => {
+                const matchesActive = activeTimer && activeTimer.totalSeconds === p.secs;
+                return (
+                  <GlassPress
+                    key={p.label}
+                    onPress={() => addTimer(`${p.label} Timer`, p.secs)}
+                    testID={`timer-preset-${p.label}`}
+                    accessibilityLabel={`Start ${p.label} timer`}
+                    activeScale={0.92}
+                    containerStyle={styles.presetItem}
+                  >
+                    <LiquidGlass
+                      tint={
+                        matchesActive
+                          ? theme.accent
+                          : isDark
+                            ? theme.card
+                            : '#FFFFFF'
+                      }
+                      intensity="pill"
+                      radius={999}
+                      borderColor={
+                        matchesActive
+                          ? 'rgba(255,255,255,0.28)'
+                          : isDark
+                            ? 'rgba(255,255,255,0.09)'
+                            : 'rgba(60,60,67,0.06)'
+                      }
+                    >
+                      <View style={styles.presetInner}>
                         <Text
                           style={[
-                            styles.timerName,
-                            { color: isSelected ? theme.accent : theme.textSecondary },
+                            styles.presetText,
+                            { color: matchesActive ? '#FFFFFF' : theme.text },
                           ]}
-                          numberOfLines={1}
                         >
-                          {t.label}
+                          {p.label}
                         </Text>
-                        {t.running && (
-                          <View
-                            style={[
-                              styles.liveMiniPill,
-                              {
-                                backgroundColor: `${theme.accent}20`,
-                                borderColor: `${theme.accent}42`,
-                              },
-                            ]}
-                          >
-                            <View style={[styles.liveMiniDot, { backgroundColor: theme.accent }]} />
-                            <Text style={[styles.liveMiniText, { color: theme.accent }]}>Live</Text>
-                          </View>
-                        )}
                       </View>
-                      <Text style={[styles.timerRemain, { color: theme.text }]}>
-                        {formatTimerRemaining(t.remainingSeconds)}
-                      </Text>
-                      <View
-                        style={[
-                          styles.rowProgressTrack,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(255,255,255,0.08)'
-                              : 'rgba(15,23,42,0.07)',
-                          },
-                        ]}
-                      >
-                        <LinearGradient
-                          colors={
-                            t.completed
-                              ? [theme.success, theme.success]
-                              : [theme.accent, primaryGlowEnd]
-                          }
-                          start={{ x: 0, y: 0.5 }}
-                          end={{ x: 1, y: 0.5 }}
-                          style={[
-                            styles.rowProgressFill,
-                            { width: `${Math.round(rowProgress * 100)}%` },
-                          ]}
-                        />
-                      </View>
-                    </View>
-
-                    <View style={styles.timerRowBtns}>
-                      <Pressable
-                        onPress={() => toggleTimer(t.id)}
-                        hitSlop={8}
-                        style={({ pressed }) => [
-                          styles.smallGlassBtn,
-                          {
-                            backgroundColor: t.running ? `${theme.accent}1E` : glassPillBg,
-                            borderColor: t.running ? `${theme.accent}48` : glassBorder,
-                            opacity: pressed ? 0.55 : 1,
-                          },
-                        ]}
-                      >
-                        <Ionicons
-                          name={t.running ? 'pause' : 'play'}
-                          size={15}
-                          color={t.running ? theme.accent : theme.textSecondary}
-                        />
-                      </Pressable>
-                      <Pressable
-                        onPress={() => deleteTimer(t.id)}
-                        hitSlop={8}
-                        style={({ pressed }) => [
-                          styles.smallGlassBtn,
-                          {
-                            backgroundColor: `${theme.danger}14`,
-                            borderColor: `${theme.danger}32`,
-                            opacity: pressed ? 0.55 : 0.85,
-                          },
-                        ]}
-                      >
-                        <Ionicons name="trash-outline" size={15} color={theme.danger} />
-                      </Pressable>
-                    </View>
-                  </Pressable>
+                    </LiquidGlass>
+                  </GlassPress>
                 );
               })}
             </View>
           </View>
+        </GlassStagger>
+
+        {/* Inset Grouped Active / Saved Timers */}
+        {timers.length > 0 && (
+          <GlassStagger index={3}>
+            <View style={styles.sectionBlock}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {t('timer.savedTimers')}
+                <Text style={[styles.sectionCount, { color: theme.textMuted }]}>
+                  {`  ${timers.length}`}
+                </Text>
+              </Text>
+
+              <LiquidGlass
+                tint={isDark ? theme.card : '#FFFFFF'}
+                intensity="regular"
+                radius={26}
+                borderColor={isDark ? 'rgba(255,255,255,0.09)' : 'rgba(60,60,67,0.07)'}
+              >
+                {timers.map((item, idx) => {
+                  const isSelected = activeTimer?.id === item.id;
+                  const rowProgress =
+                    item.totalSeconds > 0
+                      ? Math.max(0, Math.min(1, item.remainingSeconds / item.totalSeconds))
+                      : 0;
+                  const rowColor = item.completed
+                    ? theme.success
+                    : item.running
+                      ? theme.accent
+                      : theme.textMuted;
+
+                  return (
+                    <View key={item.id}>
+                      <Pressable
+                        onPress={() => {
+                          haptic('light');
+                          setSelectedId(item.id);
+                        }}
+                        style={({ pressed }) => [
+                          styles.timerRow,
+                          {
+                            backgroundColor: pressed
+                              ? isDark
+                                ? 'rgba(255,255,255,0.05)'
+                                : 'rgba(0,0,0,0.03)'
+                              : isSelected
+                                ? withAlpha(theme.accent, isDark ? 0.10 : 0.06)
+                                : 'transparent',
+                          },
+                        ]}
+                      >
+                        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                          <View style={styles.rowTop}>
+                            <Text
+                              style={[styles.rowLabel, { color: theme.textSecondary }]}
+                              numberOfLines={1}
+                            >
+                              {item.label}
+                            </Text>
+                            <View style={[styles.rowStateDot, { backgroundColor: rowColor }]} />
+                          </View>
+                          <Text style={[styles.rowTime, { color: theme.text }]}>
+                            {formatTimerRemaining(item.remainingSeconds)}
+                          </Text>
+                          <View style={[styles.progressTrack, { backgroundColor: pillSurface }]}>
+                            <LinearGradient
+                              colors={
+                                item.completed
+                                  ? [theme.success, theme.success]
+                                  : [theme.accent, accentEnd]
+                              }
+                              start={{ x: 0, y: 0.5 }}
+                              end={{ x: 1, y: 0.5 }}
+                              style={[
+                                styles.progressFill,
+                                { width: `${Math.round(rowProgress * 100)}%` },
+                              ]}
+                            />
+                          </View>
+                        </View>
+
+                        <View style={styles.rowActions}>
+                          <GlassIconButton
+                            icon={item.running ? 'pause' : 'play'}
+                            size={16}
+                            diameter={38}
+                            theme={theme}
+                            active={item.running}
+                            color={theme.accent}
+                            onPress={() => toggleTimer(item.id)}
+                            accessibilityLabel={item.running ? `Pause ${item.label}` : `Start ${item.label}`}
+                          />
+                          <GlassIconButton
+                            icon="trash-outline"
+                            size={16}
+                            diameter={38}
+                            theme={theme}
+                            color={theme.danger}
+                            onPress={() => deleteTimer(item.id)}
+                            accessibilityLabel={`Delete ${item.label}`}
+                          />
+                        </View>
+                      </Pressable>
+                      {idx < timers.length - 1 && (
+                        <GlassSeparator insetLeft={18} theme={theme} />
+                      )}
+                    </View>
+                  );
+                })}
+              </LiquidGlass>
+            </View>
+          </GlassStagger>
         )}
       </ScrollView>
 
-      {/* Timer Completed Liquid Glass Modal */}
-      {!!completedTimer && (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          onRequestClose={dismissCompletedTimer}
-        >
-          <Pressable style={styles.backdrop} onPress={dismissCompletedTimer}>
-            <Pressable
-              onPress={() => {}}
-              style={[
-                styles.completeSheet,
-                {
-                  backgroundColor: theme.bgSecondary,
-                  borderColor: glassBorder,
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={[`${theme.success}22`, 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 0.7 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', specularPeak, 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.sheetTopSpecular}
-              />
-              <View style={[styles.dragHandle, { backgroundColor: glassBorder }]} />
-              <View style={styles.completeHeader}>
-                <View
-                  style={[
-                    styles.completeIconOrb,
-                    {
-                      backgroundColor: `${theme.success}1F`,
-                      borderColor: `${theme.success}4A`,
-                    },
-                  ]}
-                >
-                  <Ionicons name="checkmark-circle" size={32} color={theme.success} />
-                </View>
-                <Text style={[styles.completeTitle, { color: theme.text }]}>
-                  {t('timer.finished')}
-                </Text>
-                <Text style={[styles.completeSubtitle, { color: theme.textMuted }]}>
-                  {completedTimer?.label || 'Timer'} completed
-                </Text>
-              </View>
-              <Pressable
-                onPress={dismissCompletedTimer}
-                style={({ pressed }) => [
-                  styles.dismissBtn,
-                  {
-                    backgroundColor: theme.accent,
-                    borderColor: 'rgba(255,255,255,0.28)',
-                    shadowColor: theme.accent,
-                    opacity: pressed ? 0.86 : 1,
-                    transform: [{ scale: pressed ? 0.98 : 1 }],
-                  },
-                ]}
-              >
-                <LinearGradient
-                  colors={[theme.accent, primaryGlowEnd]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['rgba(255,255,255,0.3)', 'transparent']}
-                  start={{ x: 0.5, y: 0 }}
-                  end={{ x: 0.5, y: 0.55 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <Text style={styles.dismissBtnText}>{t('common.close')}</Text>
-              </Pressable>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      )}
+      {/* Timer Completed Animated Glass Sheet */}
+      <GlassSheet
+        visible={Boolean(completedTimer)}
+        onClose={dismissCompletedTimer}
+        theme={theme}
+        bottomInset={insets.bottom}
+      >
+        <View style={styles.completeBody}>
+          <View
+            style={[
+              styles.completeCircle,
+              { backgroundColor: withAlpha(theme.success, isDark ? 0.22 : 0.14) },
+            ]}
+          >
+            <Ionicons name="checkmark" size={34} color={theme.success} />
+          </View>
+          <Text style={[styles.completeTitle, { color: theme.text }]}>
+            {t('timer.finished')}
+          </Text>
+          <Text style={[styles.completeSub, { color: theme.textMuted }]}>
+            {completedTimer?.label || 'Timer'} is complete
+          </Text>
+          <GlassButton
+            label={t('common.close')}
+            theme={theme}
+            size="lg"
+            fullWidth
+            onPress={dismissCompletedTimer}
+            style={{ marginTop: 22 }}
+          />
+        </View>
+      </GlassSheet>
 
-      {/* Custom Timer Liquid Glass Modal Sheet */}
-      {customModalOpen && (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          onRequestClose={() => setCustomModalOpen(false)}
-        >
-          <Pressable style={styles.backdrop} onPress={() => setCustomModalOpen(false)}>
-            <Pressable
-              onPress={() => {}}
+      {/* Custom Timer Animated Glass Sheet */}
+      <GlassSheet
+        visible={customModalOpen}
+        onClose={() => setCustomModalOpen(false)}
+        title="New Timer"
+        subtitle="Set a custom duration and label"
+        theme={theme}
+        bottomInset={insets.bottom}
+        keyboardAware
+      >
+        <View style={styles.sheetBody}>
+          <View style={styles.stepperRow}>
+            <GlassIconButton
+              icon="remove"
+              size={22}
+              diameter={48}
+              theme={theme}
+              color={theme.text}
+              onPress={() => adjustCustomMins(-1)}
+              accessibilityLabel="Subtract 1 minute"
+            />
+
+            <View
               style={[
-                styles.sheet,
+                styles.minsWell,
                 {
-                  backgroundColor: theme.bgSecondary,
-                  borderColor: glassBorder,
+                  backgroundColor: pillSurface,
+                  borderColor: withAlpha(theme.accent, 0.34),
                 },
               ]}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={[glassSheenTop, 'transparent']}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 0.4 }}
-                style={StyleSheet.absoluteFill}
+              <TextInput
+                value={customMins}
+                onChangeText={setCustomMins}
+                keyboardType="number-pad"
+                placeholder="15"
+                placeholderTextColor={theme.textMuted}
+                maxLength={3}
+                style={[styles.minsInput, { color: theme.text }]}
               />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', specularPeak, 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.sheetTopSpecular}
-              />
-              <View style={[styles.dragHandle, { backgroundColor: glassBorder }]} />
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>New Timer</Text>
-              <View style={styles.customInputs}>
-                <TextInput
-                  value={customLabel}
-                  onChangeText={setCustomLabel}
-                  placeholder={t('timer.labelPlaceholder')}
-                  placeholderTextColor={theme.textMuted}
-                  style={[
-                    styles.labelInput,
-                    {
-                      backgroundColor: glassPillBg,
-                      color: theme.text,
-                      borderColor: glassBorder,
-                    },
-                  ]}
-                />
-                <TextInput
-                  value={customMins}
-                  onChangeText={setCustomMins}
-                  keyboardType="number-pad"
-                  placeholder="Min"
-                  placeholderTextColor={theme.textMuted}
-                  style={[
-                    styles.minInput,
-                    {
-                      backgroundColor: glassPillBg,
-                      color: theme.text,
-                      borderColor: glassBorder,
-                    },
-                  ]}
-                />
-              </View>
-              <Pressable
-                onPress={createCustom}
-                style={({ pressed }) => [
-                  styles.createBtn,
-                  {
-                    backgroundColor: theme.accent,
-                    borderColor: 'rgba(255,255,255,0.28)',
-                    shadowColor: theme.accent,
-                    opacity: pressed ? 0.86 : 1,
-                    transform: [{ scale: pressed ? 0.98 : 1 }],
-                  },
-                ]}
-              >
-                <LinearGradient
-                  colors={[theme.accent, primaryGlowEnd]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['rgba(255,255,255,0.3)', 'transparent']}
-                  start={{ x: 0.5, y: 0 }}
-                  end={{ x: 0.5, y: 0.55 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <Text style={styles.createBtnText}>{t('common.save')}</Text>
-              </Pressable>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      )}
-    </View>
+              <Text style={[styles.minsSuffix, { color: theme.textMuted }]}>min</Text>
+            </View>
+
+            <GlassIconButton
+              icon="add"
+              size={22}
+              diameter={48}
+              theme={theme}
+              color={theme.text}
+              onPress={() => adjustCustomMins(1)}
+              accessibilityLabel="Add 1 minute"
+            />
+          </View>
+
+          <GlassSegmentedControl
+            options={QUICK_CUSTOM_MINS.map((m) => ({ key: m, label: `${m}m` }))}
+            value={parsedCustomMins}
+            onChange={(m) => {
+              haptic('light');
+              setCustomMins(String(m));
+            }}
+            theme={theme}
+            height={38}
+            accentTint
+            style={{ marginBottom: 16 }}
+          />
+
+          <TextInput
+            value={customLabel}
+            onChangeText={setCustomLabel}
+            placeholder="Label (optional)"
+            placeholderTextColor={theme.textMuted}
+            style={[
+              styles.labelInput,
+              {
+                backgroundColor: pillSurface,
+                color: theme.text,
+              },
+            ]}
+          />
+
+          <GlassButton
+            label={`Start ${parsedCustomMins}m Timer`}
+            icon="play"
+            theme={theme}
+            size="lg"
+            fullWidth
+            onPress={createCustom}
+            style={{ marginTop: 16 }}
+          />
+        </View>
+      </GlassSheet>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  ambientTop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 260,
-  },
-  ambientOrb: {
-    position: 'absolute',
-    top: -60,
-    right: -50,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-  },
-  content: { paddingHorizontal: 18, gap: 18 },
-  headerRow: {
-    flexDirection: 'row',
+  content: { gap: 16 },
+  stageInner: {
+    paddingVertical: 24,
+    paddingHorizontal: 18,
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  pageTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 32,
-    letterSpacing: -0.8,
-  },
-  headerSub: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 2,
-    opacity: 0.85,
-  },
-  headerBtns: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconGlassBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  addBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    shadowOpacity: 0.44,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  heroCard: {
-    borderWidth: 1,
-    borderRadius: 28,
-    paddingVertical: 26,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  innerFrame28: {
-    position: 'absolute',
-    top: 1,
-    left: 1,
-    right: 1,
-    bottom: 1,
-    borderRadius: 27,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  topSpecular: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
-  },
-  cardTopSpecular: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1,
-    zIndex: 2,
-  },
-  chipTopSpecular: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: 1,
-  },
-  pillTopSpecular: {
-    position: 'absolute',
-    top: 0,
-    left: 18,
-    right: 18,
-    height: 1,
-  },
-  sheetTopSpecular: {
-    position: 'absolute',
-    top: 0,
-    left: 28,
-    right: 28,
-    height: 1.2,
-  },
-  heroGlowOrb: {
-    position: 'absolute',
-    top: -58,
-    left: -48,
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-  },
-  labelPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    marginBottom: 16,
-    maxWidth: '82%',
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    gap: 18,
   },
   activeLabel: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12,
-    letterSpacing: 0.25,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 15,
+    letterSpacing: -0.2,
   },
   ringWrap: {
-    position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
   },
   ringCenter: {
-    position: 'absolute',
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
     gap: 6,
   },
   ringDigits: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 48,
-    letterSpacing: -1.6,
+    fontFamily: 'Ubuntu_700Bold',
     fontVariant: ['tabular-nums'],
-  },
-  statusPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 3.5,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    letterSpacing: -2,
   },
   ringStatus: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11.5,
-    letterSpacing: 0.3,
-    fontVariant: ['tabular-nums'],
+    fontSize: 13,
   },
-  pctText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 10.5,
-    opacity: 0.72,
-    fontVariant: ['tabular-nums'],
-  },
-  ringActions: {
+  controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    marginTop: 24,
+    justifyContent: 'center',
+    gap: 24,
+    paddingTop: 4,
   },
-  glassControlBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
+  playCircle: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.34)',
+    shadowOpacity: 0.42,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 9,
   },
-  plusOnePillBtn: {
-    width: undefined,
-    minWidth: 46,
-    paddingHorizontal: 10,
+  plusPillCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  plusOneText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12.5,
+  plusPillText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 15,
     fontVariant: ['tabular-nums'],
   },
-  mainPlayBtn: {
+  sectionBlock: { gap: 10 },
+  sectionTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 20,
+    letterSpacing: -0.4,
+    marginLeft: 4,
+  },
+  sectionCount: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 16,
+  },
+  presetGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  presetItem: {
+    width: '22.8%',
+    flexGrow: 1,
+  },
+  presetInner: {
+    paddingVertical: 14,
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 28,
-    height: 48,
-    borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
-    shadowOpacity: 0.48,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 7 },
-    elevation: 8,
-  },
-  mainPlayText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
-    color: '#FFFFFF',
-    letterSpacing: 0.1,
-  },
-  sectionBlock: {
-    gap: 9,
-  },
-  sectionEyebrow: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-    letterSpacing: 0.9,
-    opacity: 0.72,
-    paddingHorizontal: 4,
-  },
-  presetRow: {
-    gap: 8,
-    paddingVertical: 1,
-  },
-  presetChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
+    justifyContent: 'center',
   },
   presetText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 16,
     fontVariant: ['tabular-nums'],
-  },
-  listCard: {
-    borderRadius: 24,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
   },
   timerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    position: 'relative',
-    gap: 12,
+    gap: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 15,
   },
-  activeRail: {
-    position: 'absolute',
-    left: 0,
-    top: 12,
-    bottom: 12,
-    width: 3.5,
-    borderTopRightRadius: 3,
-    borderBottomRightRadius: 3,
-  },
-  timerRowBody: {
-    flex: 1,
-    gap: 3,
-  },
-  timerRowTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  timerName: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12.5,
-    flexShrink: 1,
-  },
-  liveMiniPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  liveMiniDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  liveMiniText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 10,
-    letterSpacing: 0.2,
-  },
-  timerRemain: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 22,
-    letterSpacing: -0.6,
-    fontVariant: ['tabular-nums'],
-  },
-  rowProgressTrack: {
-    height: 3,
-    borderRadius: 2,
-    overflow: 'hidden',
-    marginTop: 4,
-    maxWidth: 180,
-  },
-  rowProgressFill: {
-    height: '100%',
-    borderRadius: 2,
-  },
-  timerRowBtns: {
+  rowTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
   },
-  smallGlassBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.48)',
-    justifyContent: 'flex-end',
-  },
-  dragHandle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 14,
-    opacity: 0.7,
-  },
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 34,
-    gap: 14,
-    overflow: 'hidden',
-  },
-  sheetTitle: {
+  rowLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 18,
-    letterSpacing: -0.3,
+    fontSize: 13.5,
+    flexShrink: 1,
   },
-  customInputs: {
-    flexDirection: 'row',
-    gap: 10,
+  rowStateDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
-  labelInput: {
-    flex: 1,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
-  },
-  minInput: {
-    width: 82,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    textAlign: 'center',
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+  rowTime: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 26,
+    letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
   },
-  createBtn: {
+  progressTrack: {
+    height: 4,
     borderRadius: 999,
-    borderWidth: 1,
-    paddingVertical: 14,
-    alignItems: 'center',
+    overflow: 'hidden',
     marginTop: 2,
-    overflow: 'hidden',
-    shadowOpacity: 0.44,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 6,
   },
-  createBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14.5,
-    color: '#FFFFFF',
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
   },
-  completeSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderTopWidth: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
+  rowActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  completeBody: {
+    alignItems: 'center',
+    paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: 34,
-    alignItems: 'center',
-    overflow: 'hidden',
+    paddingBottom: 10,
   },
-  completeHeader: {
-    alignItems: 'center',
-    marginBottom: 22,
-  },
-  completeIconOrb: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    borderWidth: 1,
+  completeCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 16,
   },
   completeTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 24,
+    letterSpacing: -0.5,
+  },
+  completeSub: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 19,
-    marginTop: 12,
-    letterSpacing: -0.3,
+    fontSize: 14.5,
+    marginTop: 6,
   },
-  completeSubtitle: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    marginTop: 4,
+  sheetBody: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
   },
-  dismissBtn: {
-    width: '100%',
-    paddingVertical: 14,
-    borderRadius: 999,
-    borderWidth: 1,
+  stepperRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    overflow: 'hidden',
-    shadowOpacity: 0.44,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 6,
+    justifyContent: 'center',
+    gap: 16,
+    marginBottom: 18,
   },
-  dismissBtnText: {
+  minsWell: {
+    minWidth: 136,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+  },
+  minsInput: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 38,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    minWidth: 56,
+    paddingVertical: 0,
+  },
+  minsSuffix: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
-    color: '#FFFFFF',
+    fontSize: 16,
+  },
+  quickCustomRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 16,
+  },
+  quickCustomPill: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  quickCustomText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13.5,
+    fontVariant: ['tabular-nums'],
+  },
+  labelInput: {
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15.5,
   },
 });

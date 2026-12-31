@@ -9,10 +9,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { isLightSurface, withAlpha } from './LiquidGlass';
 
@@ -26,19 +27,22 @@ const alertQueue = [];
 
 const DEFAULT_THEME = {
   isDark: true,
-  bg: '#0B0E17',
-  bgSecondary: '#101522',
-  card: '#141A29',
-  cardElevated: '#1B2336',
-  cardBorder: 'rgba(148,174,232,0.12)',
-  text: '#F1F5FC',
-  textSecondary: '#9FB0CC',
-  textMuted: '#64748E',
-  accent: '#5B8DEF',
-  accentGradEnd: '#8B7EF8',
-  secondary: '#F0B262',
-  success: '#4CC39B',
-  danger: '#F06A7E',
+  bg: '#000000',
+  bgSecondary: '#0C0C0E',
+  card: '#1C1C1E',
+  cardElevated: '#2C2C2E',
+  cardBorder: 'rgba(255,255,255,0.14)',
+  surfaceSunken: 'rgba(118,118,128,0.22)',
+  text: '#FFFFFF',
+  textSecondary: 'rgba(235,235,245,0.82)',
+  textMuted: 'rgba(235,235,245,0.56)',
+  textOnAccent: '#FFFFFF',
+  accent: '#0A84FF',
+  accentGradEnd: '#64D2FF',
+  secondary: '#FF9F0A',
+  success: '#30D158',
+  warning: '#FF9F0A',
+  danger: '#FF453A',
 };
 
 function triggerHaptic(kind) {
@@ -54,11 +58,11 @@ function triggerHaptic(kind) {
       Haptics.impactAsync?.(Haptics.ImpactFeedbackStyle.Medium)?.catch?.(() => {});
     }
   } catch {
-    // ignore haptic failures on unsupported devices
+    // ignore haptic failures
   }
 }
 
-function resolveVisuals(entry, theme) {
+function resolveVisuals(entry, theme, isLight) {
   const title = String(entry.title || '').toLowerCase();
   const message = String(entry.message || '').toLowerCase();
   const combined = `${title} ${message}`;
@@ -68,18 +72,12 @@ function resolveVisuals(entry, theme) {
   if (!tone) {
     if (
       hasDestructive ||
-      /\b(delete|remove|reset|clear|fail|failed|error|cannot|large|denied|invalid|unable)\b/.test(
-        combined
-      )
+      /\b(delete|remove|reset|clear|fail|failed|error|cannot|large|denied|invalid|unable)\b/.test(combined)
     ) {
       tone = 'danger';
-    } else if (
-      /\b(complete|success|armed|saved|exported|restored|found|ready)\b/.test(combined)
-    ) {
+    } else if (/\b(complete|success|armed|saved|exported|restored|found|ready)\b/.test(combined)) {
       tone = 'success';
-    } else if (
-      /\b(permission|already|warning|need|disabled|unavailable|required|mismatch)\b/.test(combined)
-    ) {
+    } else if (/\b(permission|already|warning|need|disabled|unavailable|required|mismatch)\b/.test(combined)) {
       tone = 'warning';
     } else {
       tone = 'accent';
@@ -87,49 +85,51 @@ function resolveVisuals(entry, theme) {
   }
 
   if (tone === 'danger') {
-    const color = theme.danger || '#EF4444';
+    const color = theme.danger || '#FF453A';
     return {
-      tone,
       color,
-      gradient: ['#FB7185', '#DC2626'],
-      tag: hasDestructive ? 'CONFIRM ACTION' : 'ATTENTION',
-      icon: entry.icon || (hasDestructive ? 'trash-outline' : 'alert-circle-outline'),
-      useLogo: false,
+      haloBg: withAlpha(color, isLight ? 0.12 : 0.20),
+      borderTint: withAlpha(color, isLight ? 0.28 : 0.36),
+      badgeBg: withAlpha(color, isLight ? 0.10 : 0.18),
+      tag: hasDestructive ? 'Confirm Action' : 'Attention',
+      icon: entry.icon || (hasDestructive ? 'trash' : 'warning'),
+      textOnFill: '#FFFFFF',
     };
   }
-
   if (tone === 'success') {
-    const color = theme.success || '#10B981';
+    const color = theme.success || '#30D158';
     return {
-      tone,
       color,
-      gradient: ['#34D399', '#059669'],
-      tag: 'ALL SET',
-      icon: entry.icon || 'checkmark-circle-outline',
-      useLogo: false,
+      haloBg: withAlpha(color, isLight ? 0.12 : 0.20),
+      borderTint: withAlpha(color, isLight ? 0.28 : 0.36),
+      badgeBg: withAlpha(color, isLight ? 0.10 : 0.18),
+      tag: 'Success',
+      icon: entry.icon || 'checkmark',
+      textOnFill: '#FFFFFF',
     };
   }
-
   if (tone === 'warning') {
-    const color = theme.secondary || '#F59E0B';
+    const color = theme.warning || theme.secondary || '#FF9F0A';
     return {
-      tone,
       color,
-      gradient: ['#FBBF24', '#D97706'],
-      tag: 'HEADS UP',
-      icon: entry.icon || 'shield-outline',
-      useLogo: false,
+      haloBg: withAlpha(color, isLight ? 0.12 : 0.20),
+      borderTint: withAlpha(color, isLight ? 0.28 : 0.36),
+      badgeBg: withAlpha(color, isLight ? 0.12 : 0.18),
+      tag: 'Heads Up',
+      icon: entry.icon || 'warning',
+      textOnFill: '#FFFFFF',
     };
   }
 
-  const accent = theme.accent || '#5B8DEF';
+  const accent = theme.accent || '#0A84FF';
   return {
-    tone: 'accent',
     color: accent,
-    gradient: [accent, theme.accentGradEnd || theme.secondary || accent],
-    tag: 'MORNIX',
-    icon: entry.icon || null,
-    useLogo: !entry.icon,
+    haloBg: withAlpha(accent, isLight ? 0.12 : 0.20),
+    borderTint: withAlpha(accent, isLight ? 0.26 : 0.34),
+    badgeBg: withAlpha(accent, isLight ? 0.10 : 0.18),
+    tag: 'Mornix',
+    icon: entry.icon || 'information',
+    textOnFill: theme.textOnAccent || '#FFFFFF',
   };
 }
 
@@ -140,10 +140,6 @@ function flushQueue() {
   globalAlertHost.present(next);
 }
 
-/**
- * Original Mornix modal alert system.
- * Drop-in replacement for React Native's Alert.alert(title, message, buttons, options).
- */
 export function showAlert(title, message, buttons, options = {}) {
   const normalizedButtons =
     Array.isArray(buttons) && buttons.length > 0
@@ -166,8 +162,8 @@ export function showAlert(title, message, buttons, options = {}) {
     options?.tone === 'danger' || hasDestructive
       ? 'error'
       : options?.tone === 'success'
-      ? 'success'
-      : 'medium'
+        ? 'success'
+        : 'medium'
   );
 
   alertQueue.push(entry);
@@ -175,22 +171,24 @@ export function showAlert(title, message, buttons, options = {}) {
   return entry.id;
 }
 
+/**
+ * Authentic Apple iOS 26 Liquid Glass Medallion Alert Modal
+ * (modeled directly on powergrid_line_record's GridAlert).
+ */
 export function AlertContainer({ theme }) {
   const t = { ...DEFAULT_THEME, ...(theme || {}) };
   const [current, setCurrent] = useState(null);
 
   const backdropOp = useRef(new Animated.Value(0)).current;
   const cardScale = useRef(new Animated.Value(0.88)).current;
-  const cardY = useRef(new Animated.Value(16)).current;
-  const cardOp = useRef(new Animated.Value(0)).current;
+  const cardY = useRef(new Animated.Value(12)).current;
   const closingRef = useRef(false);
 
   const animateIn = useCallback(() => {
     closingRef.current = false;
     backdropOp.setValue(0);
     cardScale.setValue(0.88);
-    cardY.setValue(16);
-    cardOp.setValue(0);
+    cardY.setValue(12);
 
     Animated.parallel([
       Animated.timing(backdropOp, {
@@ -199,26 +197,20 @@ export function AlertContainer({ theme }) {
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
-      Animated.timing(cardOp, {
+      Animated.spring(cardScale, {
         toValue: 1,
-        duration: 180,
-        easing: Easing.out(Easing.cubic),
+        tension: 95,
+        friction: 8,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(cardY, {
         toValue: 0,
-        duration: 210,
+        duration: 200,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
-      Animated.spring(cardScale, {
-        toValue: 1,
-        friction: 8,
-        tension: 105,
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
     ]).start();
-  }, [backdropOp, cardOp, cardScale, cardY]);
+  }, [backdropOp, cardScale, cardY]);
 
   const dismiss = useCallback(
     (onAfter) => {
@@ -229,23 +221,18 @@ export function AlertContainer({ theme }) {
       Animated.parallel([
         Animated.timing(backdropOp, {
           toValue: 0,
-          duration: 150,
-          easing: Easing.in(Easing.cubic),
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
-        Animated.timing(cardOp, {
-          toValue: 0,
           duration: 140,
+          easing: Easing.in(Easing.cubic),
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(cardScale, {
           toValue: 0.92,
-          duration: 140,
+          duration: 130,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(cardY, {
-          toValue: 10,
-          duration: 140,
+          toValue: 8,
+          duration: 130,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]).start(() => {
@@ -259,7 +246,7 @@ export function AlertContainer({ theme }) {
         }
       });
     },
-    [backdropOp, cardOp, cardScale, cardY]
+    [backdropOp, cardScale, cardY]
   );
 
   useEffect(() => {
@@ -279,22 +266,22 @@ export function AlertContainer({ theme }) {
 
   if (!current) return null;
 
-  const visuals = resolveVisuals(current, t);
+  const isLight = typeof t.isDark === 'boolean' ? !t.isDark : isLightSurface(t.card);
+  const visuals = resolveVisuals(current, t, isLight);
   const buttons = current.buttons;
   const isRowLayout = buttons.length === 2;
   const isMenuLayout = buttons.length > 3;
 
-  // Put Cancel on the left when two buttons sit side by side
   const orderedButtons =
     isRowLayout && buttons[1]?.style === 'cancel' && buttons[0]?.style !== 'cancel'
       ? [buttons[1], buttons[0]]
       : buttons;
 
-  const isLight = typeof t.isDark === 'boolean' ? !t.isDark : isLightSurface(t.card);
-  const surfaceBg = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(18,24,38,0.90)';
-  const cancelBg = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.08)';
-  const cancelBorder = isLight ? 'rgba(15,23,42,0.11)' : 'rgba(255,255,255,0.15)';
-  const rimColor = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.46)';
+  const cardBg = isLight
+    ? 'rgba(255, 255, 255, 0.92)'
+    : 'rgba(28, 28, 30, 0.92)';
+  const cancelBg = isLight ? 'rgba(118,118,128,0.12)' : 'rgba(118,118,128,0.26)';
+  const cancelBorder = isLight ? 'rgba(60,60,67,0.12)' : 'rgba(255,255,255,0.14)';
 
   const handleBackdropPress = () => {
     if (!current.cancelable) return;
@@ -312,95 +299,71 @@ export function AlertContainer({ theme }) {
 
     if (isCancel) {
       return (
-        <Pressable
+        <TouchableOpacity
           key={`${idx}-${label}`}
+          activeOpacity={0.78}
           onPress={() => dismiss(() => btn?.onPress?.())}
           accessibilityRole="button"
           accessibilityLabel={label}
-          style={({ pressed }) => [
-            styles.btnPill,
+          style={[
+            styles.btnBase,
+            { backgroundColor: cancelBg, borderColor: cancelBorder, borderWidth: 1 },
             isRowLayout && styles.btnFlex,
-            isMenuLayout && styles.menuCancelGap,
-            {
-              backgroundColor: cancelBg,
-              borderColor: cancelBorder,
-              opacity: pressed ? 0.7 : 1,
-              transform: [{ scale: pressed ? 0.97 : 1 }],
-            },
+            isMenuLayout && { marginTop: 6 },
           ]}
         >
-          <Text style={[styles.btnCancelText, { color: t.textSecondary }]} numberOfLines={1}>
+          <Text style={[styles.btnLabelMedium, { color: t.text }]} numberOfLines={1}>
             {label}
           </Text>
-        </Pressable>
+        </TouchableOpacity>
       );
     }
 
     if (isMenuLayout) {
-      const optionColor = isDestructive ? t.danger || '#EF4444' : visuals.color;
+      const optColor = isDestructive ? t.danger || '#FF453A' : visuals.color;
       return (
-        <Pressable
+        <TouchableOpacity
           key={`${idx}-${label}`}
+          activeOpacity={0.8}
           onPress={() => dismiss(() => btn?.onPress?.())}
           accessibilityRole="button"
           accessibilityLabel={label}
-          style={({ pressed }) => [
-            styles.btnPill,
+          style={[
+            styles.btnBase,
             {
-              backgroundColor: `${optionColor}1A`,
-              borderColor: `${optionColor}44`,
-              opacity: pressed ? 0.75 : 1,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
+              backgroundColor: withAlpha(optColor, isLight ? 0.10 : 0.16),
+              borderColor: withAlpha(optColor, isLight ? 0.24 : 0.34),
+              borderWidth: 1,
             },
           ]}
         >
-          <Text
-            style={[styles.btnPrimaryText, { color: isDestructive ? optionColor : t.text }]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.btnLabelMedium, { color: isDestructive ? optColor : t.text }]} numberOfLines={1}>
             {label}
           </Text>
-        </Pressable>
+        </TouchableOpacity>
       );
     }
 
-    const gradColors = isDestructive ? ['#FB7185', '#DC2626'] : visuals.gradient;
-    const shadowCol = isDestructive ? '#EF4444' : visuals.color;
-
+    const bg = isDestructive ? t.danger || '#FF453A' : visuals.color;
+    const fg = isDestructive ? '#FFFFFF' : visuals.textOnFill;
     return (
-      <Pressable
+      <TouchableOpacity
         key={`${idx}-${label}`}
+        activeOpacity={0.84}
         onPress={() => dismiss(() => btn?.onPress?.())}
         accessibilityRole="button"
         accessibilityLabel={label}
-        style={({ pressed }) => [
-          styles.btnGradientOuter,
+        style={[
+          styles.btnBase,
+          styles.btnPrimary,
+          { backgroundColor: bg, shadowColor: bg },
           isRowLayout && styles.btnFlex,
-          {
-            shadowColor: shadowCol,
-            opacity: pressed ? 0.88 : 1,
-            transform: [{ scale: pressed ? 0.97 : 1 }],
-          },
         ]}
       >
-        <LinearGradient
-          colors={gradColors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.btnGradientFill}
-        >
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.btnSpecularTop}
-          />
-          <Text style={[styles.btnPrimaryText, { color: '#FFFFFF' }]} numberOfLines={1}>
-            {label}
-          </Text>
-        </LinearGradient>
-      </Pressable>
+        <Text style={[styles.btnLabelBold, { color: fg }]} numberOfLines={1}>
+          {label}
+        </Text>
+      </TouchableOpacity>
     );
   };
 
@@ -412,134 +375,89 @@ export function AlertContainer({ theme }) {
       statusBarTranslucent
       onRequestClose={handleBackdropPress}
     >
-      <View style={styles.overlay}>
-        <Animated.View style={[styles.backdrop, { opacity: backdropOp }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={handleBackdropPress} />
-        </Animated.View>
+      <Animated.View
+        style={[
+          styles.backdrop,
+          {
+            backgroundColor: isLight ? 'rgba(0,0,0,0.34)' : 'rgba(0,0,0,0.58)',
+            opacity: backdropOp,
+          },
+        ]}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={handleBackdropPress} />
 
         <Animated.View
           accessibilityRole="alert"
           style={[
             styles.card,
             {
-              backgroundColor: surfaceBg,
-              borderColor: isLight
-                ? 'rgba(255,255,255,0.88)'
-                : withAlpha(visuals.color, 0.34, 'rgba(182,204,255,0.24)'),
-              opacity: cardOp,
+              backgroundColor: Platform.OS === 'ios' ? 'transparent' : cardBg,
+              borderColor: visuals.borderTint,
+              borderTopColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.34)',
+              opacity: backdropOp,
               transform: [{ scale: cardScale }, { translateY: cardY }],
             },
           ]}
         >
-          {/* Liquid Glass primary body sheen */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={
-              isLight
-                ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.28)', 'rgba(218,228,252,0.06)']
-                : ['rgba(224,236,255,0.16)', 'rgba(156,184,240,0.04)', 'rgba(8,12,24,0.04)']
-            }
-            start={{ x: 0.08, y: 0 }}
-            end={{ x: 0.92, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          {/* Ambient radial-like top glow */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={[
-              withAlpha(visuals.color, isLight ? 0.12 : 0.2),
-              withAlpha(visuals.color, isLight ? 0.03 : 0.05),
-              'transparent',
-            ]}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 0.78 }}
-            style={StyleSheet.absoluteFill}
-          />
+          {Platform.OS === 'ios' && (
+            <BlurView
+              tint={isLight ? 'systemMaterialLight' : 'systemMaterialDark'}
+              intensity={72}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          {Platform.OS === 'ios' && (
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { backgroundColor: cardBg }]}
+            />
+          )}
 
-          {/* Optical inner bevel */}
-          <View
-            pointerEvents="none"
-            style={[
-              styles.innerBevel,
-              {
-                borderColor: isLight ? 'rgba(255,255,255,0.72)' : 'rgba(220,234,255,0.12)',
-              },
-            ]}
-          />
+          {/* Subtle top accent lip */}
+          <View style={[styles.topStrip, { backgroundColor: visuals.color }]} />
 
-          {/* Glowing top accent bar */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={visuals.gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.topStrip}
-          />
-
-          {/* Dual-ring halo medallion (App logo or contextual icon) */}
-          <View
-            style={[
-              styles.medallionHalo,
-              {
-                backgroundColor: `${visuals.color}1C`,
-                borderColor: `${visuals.color}42`,
-              },
-            ]}
-          >
+          {/* App Logo Medallion + Corner Tone Badge */}
+          <View style={styles.medallionWrap}>
             <View
               style={[
-                styles.medallionCore,
+                styles.medallionHalo,
                 {
-                  backgroundColor: visuals.useLogo
-                    ? t.isDark
-                      ? '#0C0F18'
-                      : '#FFFFFF'
-                    : `${visuals.color}2B`,
-                  borderColor: `${visuals.color}55`,
-                  shadowColor: visuals.color,
+                  backgroundColor: visuals.haloBg,
+                  borderColor: visuals.borderTint,
                 },
               ]}
             >
-              {visuals.useLogo ? (
+              <View style={[styles.medallionCore, { borderColor: visuals.borderTint }]}>
                 <Image source={APP_ICON} style={styles.medallionLogo} resizeMode="cover" />
-              ) : (
-                <Ionicons name={visuals.icon} size={26} color={visuals.color} />
-              )}
+              </View>
+              <View
+                style={[
+                  styles.cornerBadge,
+                  {
+                    backgroundColor: visuals.color,
+                    borderColor: isLight ? '#FFFFFF' : '#1C1C1E',
+                  },
+                ]}
+              >
+                <Ionicons name={visuals.icon} size={11} color="#FFFFFF" />
+              </View>
             </View>
           </View>
 
-          {/* Micro eyebrow tag pill */}
-          <View
-            style={[
-              styles.tagPill,
-              {
-                backgroundColor: `${visuals.color}1C`,
-                borderColor: `${visuals.color}3D`,
-              },
-            ]}
-          >
-            <Text style={[styles.tagText, { color: visuals.color }]}>{visuals.tag}</Text>
+          <View style={[styles.tagPill, { backgroundColor: visuals.badgeBg }]}>
+            <Text style={[styles.tagText, { color: visuals.color }]}>
+              {visuals.tag}
+            </Text>
           </View>
 
-          {/* Inner specular rim */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', rimColor, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.innerRim}
-          />
-
-          {/* Title */}
           {!!current.title && (
             <Text style={[styles.title, { color: t.text }]}>{current.title}</Text>
           )}
 
-          {/* Scrollable message for long copy */}
           {!!current.message && (
             <ScrollView
               style={styles.messageScroll}
-              contentContainerStyle={styles.messageContent}
+              contentContainerStyle={{ paddingHorizontal: 4 }}
               showsVerticalScrollIndicator={false}
               bounces={false}
             >
@@ -549,53 +467,55 @@ export function AlertContainer({ theme }) {
             </ScrollView>
           )}
 
-          {/* Action buttons */}
           {isMenuLayout ? (
             <ScrollView
-              style={styles.menuScroll}
-              contentContainerStyle={styles.btnStack}
+              style={styles.actionsScroll}
+              contentContainerStyle={styles.actionsStack}
               showsVerticalScrollIndicator={false}
               bounces={false}
             >
               {orderedButtons.map(renderButton)}
             </ScrollView>
           ) : (
-            <View style={[styles.actionsWrap, isRowLayout ? styles.btnRow : styles.btnStack]}>
+            <View
+              style={[
+                styles.actionsWrap,
+                isRowLayout ? styles.actionsRow : styles.actionsStack,
+              ]}
+            >
               {orderedButtons.map(renderButton)}
             </View>
           )}
         </Animated.View>
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 22,
-  },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(4, 6, 12, 0.74)',
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 22,
   },
   card: {
     width: '100%',
-    maxWidth: 348,
+    maxWidth: 344,
+    maxHeight: '86%',
     borderRadius: 30,
-    borderWidth: 1.25,
-    paddingHorizontal: 20,
+    borderCurve: Platform.OS === 'ios' ? 'continuous' : undefined,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+    overflow: 'hidden',
+    alignItems: 'center',
     paddingTop: 24,
     paddingBottom: 20,
-    alignItems: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOpacity: 0.55,
+    paddingHorizontal: 20,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 18 },
+    shadowOpacity: 0.30,
     shadowRadius: 30,
-    shadowOffset: { width: 0, height: 16 },
     elevation: 22,
   },
   topStrip: {
@@ -605,138 +525,113 @@ const styles = StyleSheet.create({
     right: 0,
     height: 3.5,
   },
-  innerBevel: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 29,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  innerRim: {
-    position: 'absolute',
-    top: 3.5,
-    left: 28,
-    right: 28,
-    height: 1.2,
+  medallionWrap: {
+    marginBottom: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   medallionHalo: {
     width: 74,
     height: 74,
     borderRadius: 24,
+    borderCurve: Platform.OS === 'ios' ? 'continuous' : undefined,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
   },
   medallionCore: {
     width: 56,
     height: 56,
-    borderRadius: 18,
+    borderRadius: 17,
+    borderCurve: Platform.OS === 'ios' ? 'continuous' : undefined,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     overflow: 'hidden',
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    backgroundColor: '#000000',
   },
   medallionLogo: {
     width: '100%',
     height: '100%',
   },
+  cornerBadge: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tagPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 3.5,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1,
-    marginBottom: 9,
+    marginBottom: 8,
   },
   tagText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 1.2,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
   title: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 19,
     textAlign: 'center',
-    letterSpacing: -0.3,
     marginBottom: 6,
+    letterSpacing: -0.3,
   },
   messageScroll: {
+    maxHeight: 190,
     width: '100%',
-    maxHeight: 160,
-  },
-  messageContent: {
-    paddingHorizontal: 4,
   },
   message: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 21,
     textAlign: 'center',
   },
   actionsWrap: {
     width: '100%',
-    marginTop: 22,
-  },
-  menuScroll: {
-    width: '100%',
-    maxHeight: 260,
-    marginTop: 18,
-  },
-  btnRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    marginTop: 20,
     gap: 10,
   },
-  btnStack: {
+  actionsScroll: {
+    width: '100%',
+    maxHeight: 280,
+    marginTop: 18,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  actionsStack: {
     flexDirection: 'column',
     gap: 10,
   },
   btnFlex: {
     flex: 1,
   },
-  menuCancelGap: {
-    marginTop: 4,
-  },
-  btnPill: {
+  btnBase: {
     height: 48,
     borderRadius: 999,
-    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
     paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  btnCancelText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-  },
-  btnGradientOuter: {
-    height: 48,
-    borderRadius: 999,
-    overflow: 'hidden',
-    shadowOpacity: 0.36,
-    shadowRadius: 12,
+  btnPrimary: {
     shadowOffset: { width: 0, height: 5 },
-    elevation: 6,
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 5,
   },
-  btnGradientFill: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    position: 'relative',
-  },
-  btnSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 18,
-    right: 18,
-    height: 1.2,
-  },
-  btnPrimaryText: {
+  btnLabelMedium: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 14,
-    letterSpacing: 0.15,
+    fontSize: 14.5,
+  },
+  btnLabelBold: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 14.5,
   },
 });

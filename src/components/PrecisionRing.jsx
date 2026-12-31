@@ -10,36 +10,40 @@ import Svg, {
 } from 'react-native-svg';
 
 const TICK_COUNT = 60;
+const CARDINAL_ANGLES = [0, 90, 180, 270];
 
 /**
- * High-craft SVG chronograph progress ring (memoized + precomputed ticks) with:
- * - Soft recessed Liquid Glass radial dial aura & subtle crystal dome gloss
- * - Specular dual-bezel hairlines (inner & outer)
- * - 60 precision radial chronograph ticks (major every 5th)
- * - Delicate glass track sheen & recessed groove bevel
- * - Dual-stop luminous gradient progress arc with wide ambient glow halo & specular filament
- * - Crisp glowing jewel arc cap with radial optical halo
+ * Swiss Chronograph Precision Ring (MORNIX v2 "Nocturne Instrument").
+ * Lightweight SVG dial (memoized + precomputed geometry) featuring:
+ * - Concentric machined hairline bezels (outer, chapter ring, inner dial face)
+ * - 60 precision radial chronograph ticks with bold cardinal indices
+ * - 4 subtle inner reticle crosshair notches at 12 / 3 / 6 / 9 o'clock
+ * - Crisp gradient progress arc with restrained halo & glowing head dot indicator
+ * - Adaptive contrast for both dark instrument themes and Swiss Paper daylight
  */
 function PrecisionRingBase({
   size = 248,
   strokeWidth = 10,
   progress = 0,
-  color = '#5B8DEF',
-  secondaryColor = '#8B7EF8',
-  trackColor = 'rgba(255,255,255,0.08)',
-  tickColor = 'rgba(255,255,255,0.22)',
-  majorTickColor = 'rgba(255,255,255,0.48)',
+  color = '#0A84FF',
+  secondaryColor = '#64D2FF',
+  trackColor = 'rgba(255,255,255,0.09)',
+  tickColor = 'rgba(255,255,255,0.18)',
+  majorTickColor = 'rgba(255,255,255,0.44)',
   showTicks = true,
   active = false,
+  isDark = true,
   gradientId = 'precisionRingGrad',
   children,
 }) {
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   const cx = size / 2;
   const cy = size / 2;
-  const tickOuterR = size / 2 - 4;
-  const radius = tickOuterR - (showTicks ? 18 : 8) - strokeWidth / 2;
-  const innerFaceR = Math.max(10, radius - strokeWidth * 1.15);
+  const outerBezelR = Math.max(18, size / 2 - 2);
+  const tickOuterR = Math.max(16, outerBezelR - 4);
+  const radius = Math.max(14, tickOuterR - (showTicks ? 17 : 8) - strokeWidth / 2);
+  const chapterR = radius + strokeWidth / 2 + 5;
+  const innerFaceR = Math.max(12, radius - strokeWidth / 2 - 8);
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - clamped);
   const endColor = secondaryColor || color;
@@ -47,30 +51,51 @@ function PrecisionRingBase({
   const ticks = useMemo(() => {
     if (!showTicks) return [];
     return Array.from({ length: TICK_COUNT }, (_, i) => {
+      const isCardinal = i % 15 === 0;
       const isMajor = i % 5 === 0;
       const angle = (i * 6 - 90) * (Math.PI / 180);
-      const innerR = tickOuterR - (isMajor ? 10 : 5);
-      const outerR = tickOuterR - 2;
+      const tickLen = isCardinal ? 10 : isMajor ? 7.5 : 4;
+      const innerR = Math.max(4, tickOuterR - tickLen);
       return {
         i,
         ratio: i / TICK_COUNT,
+        isCardinal,
         isMajor,
         x1: cx + innerR * Math.cos(angle),
         y1: cy + innerR * Math.sin(angle),
-        x2: cx + outerR * Math.cos(angle),
-        y2: cy + outerR * Math.sin(angle),
+        x2: cx + tickOuterR * Math.cos(angle),
+        y2: cy + tickOuterR * Math.sin(angle),
       };
     });
   }, [cx, cy, showTicks, tickOuterR]);
 
+  const reticles = useMemo(() => {
+    if (innerFaceR < 24) return [];
+    return CARDINAL_ANGLES.map((deg) => {
+      const angle = (deg - 90) * (Math.PI / 180);
+      const r1 = innerFaceR - 5;
+      const r2 = innerFaceR - 1;
+      return {
+        deg,
+        x1: cx + r1 * Math.cos(angle),
+        y1: cy + r1 * Math.sin(angle),
+        x2: cx + r2 * Math.cos(angle),
+        y2: cy + r2 * Math.sin(angle),
+      };
+    });
+  }, [cx, cy, innerFaceR]);
+
   const tipAngle = (clamped * 360 - 90) * (Math.PI / 180);
   const tipX = cx + radius * Math.cos(tipAngle);
   const tipY = cy + radius * Math.sin(tipAngle);
-  const radialId = `${gradientId}-radial`;
-  const bezelId = `${gradientId}-bezel`;
-  const trackSheenId = `${gradientId}-trackSheen`;
+
+  const dialGlowId = `${gradientId}-dialGlow`;
+  const bezelGradId = `${gradientId}-bezelGrad`;
   const tipHaloId = `${gradientId}-tipHalo`;
-  const faceSheenId = `${gradientId}-faceSheen`;
+
+  const bezelNeutral = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60, 60, 67, 0.11)';
+  const bezelStrong = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(60, 60, 67, 0.18)';
+  const centerSlotWidth = Math.max(48, innerFaceR * 1.9);
 
   return (
     <View style={[styles.wrap, { width: size, height: size }]}>
@@ -81,85 +106,105 @@ function PrecisionRingBase({
             <Stop offset="100%" stopColor={endColor} />
           </SvgLinearGradient>
 
-          <SvgRadialGradient id={radialId} cx="50%" cy="44%" r="56%">
-            <Stop offset="0%" stopColor={color} stopOpacity={active ? 0.18 : 0.09} />
-            <Stop offset="62%" stopColor={endColor} stopOpacity={active ? 0.07 : 0.025} />
+          <SvgRadialGradient id={dialGlowId} cx="50%" cy="50%" r="52%">
+            <Stop
+              offset="0%"
+              stopColor={color}
+              stopOpacity={active ? (isDark ? 0.14 : 0.08) : isDark ? 0.05 : 0.03}
+            />
+            <Stop
+              offset="68%"
+              stopColor={endColor}
+              stopOpacity={active ? (isDark ? 0.05 : 0.03) : 0}
+            />
             <Stop offset="100%" stopColor={color} stopOpacity={0} />
           </SvgRadialGradient>
 
-          <SvgLinearGradient id={faceSheenId} x1="15%" y1="0%" x2="72%" y2="78%">
-            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={active ? 0.08 : 0.055} />
-            <Stop offset="48%" stopColor="#FFFFFF" stopOpacity={0.015} />
-            <Stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
-          </SvgLinearGradient>
-
-          <SvgLinearGradient id={bezelId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={active ? 0.42 : 0.28} />
-            <Stop offset="45%" stopColor={color} stopOpacity={active ? 0.24 : 0.1} />
-            <Stop offset="100%" stopColor="#FFFFFF" stopOpacity={active ? 0.2 : 0.12} />
-          </SvgLinearGradient>
-
-          <SvgLinearGradient id={trackSheenId} x1="8%" y1="0%" x2="92%" y2="100%">
-            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.28} />
-            <Stop offset="34%" stopColor="#FFFFFF" stopOpacity={0.05} />
-            <Stop offset="68%" stopColor="#FFFFFF" stopOpacity={0.02} />
-            <Stop offset="100%" stopColor="#FFFFFF" stopOpacity={0.18} />
+          <SvgLinearGradient id={bezelGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <Stop
+              offset="0%"
+              stopColor={isDark ? '#FFFFFF' : '#000000'}
+              stopOpacity={active ? 0.24 : 0.16}
+            />
+            <Stop offset="50%" stopColor={color} stopOpacity={active ? 0.34 : 0.12} />
+            <Stop
+              offset="100%"
+              stopColor={isDark ? '#FFFFFF' : '#000000'}
+              stopOpacity={active ? 0.14 : 0.08}
+            />
           </SvgLinearGradient>
 
           <SvgRadialGradient id={tipHaloId} cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.95} />
-            <Stop offset="28%" stopColor={endColor} stopOpacity={active ? 0.85 : 0.65} />
-            <Stop offset="62%" stopColor={color} stopOpacity={active ? 0.36 : 0.22} />
+            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={isDark ? 0.95 : 0.85} />
+            <Stop offset="34%" stopColor={endColor} stopOpacity={active ? 0.78 : 0.56} />
+            <Stop offset="68%" stopColor={color} stopOpacity={active ? 0.28 : 0.16} />
             <Stop offset="100%" stopColor={endColor} stopOpacity={0} />
           </SvgRadialGradient>
         </Defs>
 
-        {/* Soft recessed inner glow face */}
-        <Circle cx={cx} cy={cy} r={innerFaceR} fill={`url(#${radialId})`} />
+        {/* Subtle matte dial recess tint */}
+        <Circle cx={cx} cy={cy} r={innerFaceR} fill={`url(#${dialGlowId})`} />
 
-        {/* Subtle crystal dome gloss inside inner face */}
-        <Circle cx={cx} cy={cy} r={innerFaceR} fill={`url(#${faceSheenId})`} />
-
-        {/* Subtle inner glass bezel ring */}
+        {/* Outer machined concentric hairline bezel */}
         <Circle
           cx={cx}
           cy={cy}
-          r={innerFaceR}
-          stroke={active ? `${color}28` : trackColor}
-          strokeOpacity={active ? 0.8 : 0.55}
+          r={outerBezelR}
+          stroke={bezelNeutral}
           strokeWidth={1}
           fill="none"
         />
         <Circle
           cx={cx}
           cy={cy}
-          r={innerFaceR}
-          stroke={`url(#${bezelId})`}
-          strokeWidth={0.8}
+          r={outerBezelR}
+          stroke={`url(#${bezelGradId})`}
+          strokeWidth={0.9}
           fill="none"
         />
 
-        {/* Subtle outer glass bezel ring */}
+        {/* Chapter divider hairline ring (separates ticks & arc track) */}
+        {showTicks && (
+          <Circle
+            cx={cx}
+            cy={cy}
+            r={chapterR}
+            stroke={bezelNeutral}
+            strokeWidth={0.75}
+            fill="none"
+          />
+        )}
+
+        {/* Inner dial face hairline bezel */}
         <Circle
           cx={cx}
           cy={cy}
-          r={tickOuterR}
-          stroke={active ? `${color}3D` : trackColor}
-          strokeWidth={1}
+          r={innerFaceR}
+          stroke={active ? color : bezelStrong}
+          strokeOpacity={active ? 0.38 : 0.75}
+          strokeWidth={0.85}
           fill="none"
         />
-        <Circle
-          cx={cx}
-          cy={cy}
-          r={tickOuterR}
-          stroke={`url(#${bezelId})`}
-          strokeWidth={0.8}
-          fill="none"
-        />
+
+        {/* 4 Swiss reticle crosshair notches at 12 / 3 / 6 / 9 */}
+        {reticles.map((r) => (
+          <Line
+            key={r.deg}
+            x1={r.x1}
+            y1={r.y1}
+            x2={r.x2}
+            y2={r.y2}
+            stroke={active ? color : majorTickColor}
+            strokeOpacity={active ? 0.72 : 0.55}
+            strokeWidth={r.deg === 0 ? 1.8 : 1.1}
+            strokeLinecap="butt"
+          />
+        ))}
 
         {/* 60 radial precision chronograph ticks */}
         {ticks.map((t) => {
           const lit = clamped > 0 && t.ratio <= clamped;
+          const litColor = t.ratio > 0.65 ? endColor : color;
           return (
             <Line
               key={t.i}
@@ -167,25 +212,27 @@ function PrecisionRingBase({
               y1={t.y1}
               x2={t.x2}
               y2={t.y2}
-              stroke={lit ? color : t.isMajor ? majorTickColor : tickColor}
-              strokeOpacity={lit ? (t.isMajor ? 1 : 0.78) : t.isMajor ? 0.62 : 0.3}
-              strokeWidth={t.isMajor ? 2 : 1}
-              strokeLinecap="round"
+              stroke={lit ? litColor : t.isMajor ? majorTickColor : tickColor}
+              strokeOpacity={
+                lit
+                  ? t.isCardinal
+                    ? 1
+                    : t.isMajor
+                    ? 0.92
+                    : 0.72
+                  : t.isCardinal
+                  ? 0.82
+                  : t.isMajor
+                  ? 0.58
+                  : 0.32
+              }
+              strokeWidth={t.isCardinal ? 2.1 : t.isMajor ? 1.45 : 0.9}
+              strokeLinecap="butt"
             />
           );
         })}
 
-        {/* Recessed glass track outer bevel hairline */}
-        <Circle
-          cx={cx}
-          cy={cy}
-          r={radius + strokeWidth / 2}
-          stroke={`url(#${trackSheenId})`}
-          strokeWidth={0.9}
-          fill="none"
-        />
-
-        {/* Recessed track ring */}
+        {/* Recessed track channel */}
         <Circle
           cx={cx}
           cy={cy}
@@ -195,36 +242,25 @@ function PrecisionRingBase({
           fill="none"
         />
 
-        {/* Delicate glass sheen hugging the track */}
+        {/* Track outer edge hairline */}
         <Circle
           cx={cx}
           cy={cy}
-          r={radius}
-          stroke={`url(#${trackSheenId})`}
-          strokeWidth={Math.max(1.2, strokeWidth * 0.28)}
+          r={radius + strokeWidth / 2}
+          stroke={bezelNeutral}
+          strokeWidth={0.65}
           fill="none"
         />
 
-        {/* Recessed glass track inner bevel hairline */}
-        <Circle
-          cx={cx}
-          cy={cy}
-          r={Math.max(1, radius - strokeWidth / 2)}
-          stroke="#FFFFFF"
-          strokeOpacity={0.08}
-          strokeWidth={0.75}
-          fill="none"
-        />
-
-        {/* Wide outer ambient glow under progress arc */}
+        {/* Restrained luminous halo beneath active arc */}
         {clamped > 0 && (
           <Circle
             cx={cx}
             cy={cy}
             r={radius}
             stroke={`url(#${gradientId})`}
-            strokeOpacity={active ? 0.28 : 0.14}
-            strokeWidth={strokeWidth + 14}
+            strokeOpacity={active ? (isDark ? 0.24 : 0.16) : isDark ? 0.12 : 0.08}
+            strokeWidth={strokeWidth + 6}
             fill="none"
             strokeDasharray={`${circumference} ${circumference}`}
             strokeDashoffset={dashOffset}
@@ -233,24 +269,7 @@ function PrecisionRingBase({
           />
         )}
 
-        {/* Tighter luminous core halo */}
-        {clamped > 0 && (
-          <Circle
-            cx={cx}
-            cy={cy}
-            r={radius}
-            stroke={`url(#${gradientId})`}
-            strokeOpacity={active ? 0.32 : 0.18}
-            strokeWidth={strokeWidth + 5}
-            fill="none"
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={dashOffset}
-            strokeLinecap="round"
-            transform={`rotate(-90 ${cx} ${cy})`}
-          />
-        )}
-
-        {/* Primary gradient progress arc */}
+        {/* Sharp primary gradient progress arc */}
         {clamped > 0 && (
           <Circle
             cx={cx}
@@ -266,15 +285,15 @@ function PrecisionRingBase({
           />
         )}
 
-        {/* Specular liquid glass filament along arc spine */}
+        {/* Precision center spine hairline along arc */}
         {clamped > 0 && (
           <Circle
             cx={cx}
             cy={cy}
             r={radius}
             stroke="#FFFFFF"
-            strokeOpacity={active ? 0.36 : 0.26}
-            strokeWidth={Math.max(1.2, strokeWidth * 0.22)}
+            strokeOpacity={active ? (isDark ? 0.28 : 0.34) : 0.18}
+            strokeWidth={Math.max(1, strokeWidth * 0.15)}
             fill="none"
             strokeDasharray={`${circumference} ${circumference}`}
             strokeDashoffset={dashOffset}
@@ -283,36 +302,35 @@ function PrecisionRingBase({
           />
         )}
 
-        {/* Crisp glowing jewel arc cap */}
+        {/* Glowing instrument head dot indicator */}
         {clamped > 0 && (
           <>
             <Circle
               cx={tipX}
               cy={tipY}
-              r={strokeWidth * 1.48}
+              r={strokeWidth * 1.45}
               fill={`url(#${tipHaloId})`}
             />
             <Circle
               cx={tipX}
               cy={tipY}
-              r={strokeWidth * 0.62}
+              r={strokeWidth * 0.56}
               fill={endColor}
-              fillOpacity={0.78}
-              stroke="#FFFFFF"
-              strokeOpacity={0.62}
-              strokeWidth={Math.max(0.75, strokeWidth * 0.09)}
+              stroke={isDark ? '#FFFFFF' : '#000000'}
+              strokeOpacity={isDark ? 0.72 : 0.18}
+              strokeWidth={Math.max(0.85, strokeWidth * 0.1)}
             />
             <Circle
               cx={tipX}
               cy={tipY}
-              r={strokeWidth * 0.36}
+              r={strokeWidth * 0.28}
               fill="#FFFFFF"
             />
           </>
         )}
       </Svg>
 
-      <View style={styles.center}>{children}</View>
+      <View style={[styles.center, { width: centerSlotWidth }]}>{children}</View>
     </View>
   );
 }

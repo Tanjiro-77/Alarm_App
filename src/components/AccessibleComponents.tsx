@@ -11,8 +11,11 @@ import {
 import { useAlarmStore } from '../context/AlarmContext';
 import { A11Y_CONFIGS, useScreenReader } from '../hooks/useAccessibility';
 
+const TICK_POSITIONS = [0, 0.25, 0.5, 0.75, 1];
+const THUMB_WIDTH = 14;
+
 /**
- * Accessible Button Component
+ * Accessible Button Component — tactile hardware key
  */
 export function AccessibleButton({
   children,
@@ -47,23 +50,24 @@ export function AccessibleButton({
 }) {
   const { theme, haptic } = useAlarmStore();
   const isDisabled = disabled || loading;
+  const onAccent = theme.textOnAccent || '#FFFFFF';
 
   const baseStyle = {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     gap: 8,
-    borderRadius: 999,
+    borderRadius: size === 'sm' ? 8 : size === 'lg' ? 12 : 10,
     paddingVertical: size === 'sm' ? 8 : size === 'lg' ? 14 : 11,
-    paddingHorizontal: size === 'sm' ? 14 : size === 'lg' ? 24 : 18,
+    paddingHorizontal: size === 'sm' ? 14 : size === 'lg' ? 22 : 18,
     ...(fullWidth && { width: '100%' as const }),
   };
 
   const variantStyles = {
     primary: { backgroundColor: theme.accent },
     secondary: {
-      backgroundColor: theme.card,
-      borderWidth: StyleSheet.hairlineWidth,
+      backgroundColor: theme.surfaceSunken || theme.card,
+      borderWidth: 1,
       borderColor: theme.cardBorder,
     },
     ghost: { backgroundColor: 'transparent' },
@@ -71,13 +75,13 @@ export function AccessibleButton({
   };
 
   const textStyles = {
-    primary: { color: '#FFFFFF' },
+    primary: { color: onAccent },
     secondary: { color: theme.text },
     ghost: { color: theme.accent },
     danger: { color: '#FFFFFF' },
   };
 
-  const textSize = size === 'sm' ? 13 : size === 'lg' ? 15 : 14;
+  const textSize = size === 'sm' ? 12 : size === 'lg' ? 14 : 13;
   const isPrimitiveLabel = typeof children === 'string' || typeof children === 'number';
 
   const a11yProps = A11Y_CONFIGS.button(
@@ -110,7 +114,7 @@ export function AccessibleButton({
         variantStyles[variant],
         style,
         isDisabled && { opacity: 0.45 },
-        pressed && !isDisabled && { opacity: 0.72 },
+        pressed && !isDisabled && { opacity: 0.84, transform: [{ scale: 0.97 }] },
       ]}
       hitSlop={12}
       {...a11yProps}
@@ -120,7 +124,13 @@ export function AccessibleButton({
         <>
           <AccessibleActivityIndicator
             size="small"
-            color={variant === 'primary' || variant === 'danger' ? '#FFFFFF' : theme.accent}
+            color={
+              variant === 'primary'
+                ? onAccent
+                : variant === 'danger'
+                ? '#FFFFFF'
+                : theme.accent
+            }
           />
           {renderLabel()}
         </>
@@ -159,7 +169,7 @@ export function AccessibleActivityIndicator({
 }
 
 /**
- * Accessible Card Component
+ * Accessible Card Component — matte hardware panel
  */
 export function AccessibleCard({
   children,
@@ -187,22 +197,17 @@ export function AccessibleCard({
   const variantStyles = {
     default: {
       backgroundColor: theme.card,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: theme.cardBorder,
     },
     elevated: {
       backgroundColor: theme.cardElevated || theme.card,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: theme.cardBorder,
-      shadowColor: '#000',
-      shadowOpacity: 0.12,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 3,
     },
     outlined: {
       backgroundColor: 'transparent',
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: theme.cardBorder,
     },
   };
@@ -210,7 +215,7 @@ export function AccessibleCard({
   const paddingStyles = {
     sm: 12,
     md: 16,
-    lg: 22,
+    lg: 20,
   };
 
   const isInteractive = Boolean(onPress || onLongPress);
@@ -245,7 +250,10 @@ export function AccessibleCard({
         }
       }}
       onLongPress={onLongPress}
-      style={({ pressed }) => [...cardBase, pressed && { opacity: 0.75 }]}
+      style={({ pressed }) => [
+        ...cardBase,
+        pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
+      ]}
       hitSlop={8}
       {...a11yProps}
       {...props}
@@ -256,7 +264,7 @@ export function AccessibleCard({
 }
 
 /**
- * Accessible Switch Component
+ * Accessible Switch Component — rectangular-pill rocker toggle
  */
 export function AccessibleSwitch({
   value,
@@ -281,17 +289,18 @@ export function AccessibleSwitch({
   useEffect(() => {
     Animated.timing(thumbAnim, {
       toValue: value ? 1 : 0,
-      duration: 160,
+      duration: 150,
       useNativeDriver: true,
     }).start();
   }, [value, thumbAnim]);
 
   const translateX = thumbAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 20],
+    outputRange: [0, 22],
   });
 
   const a11yProps = A11Y_CONFIGS.switch(accessibilityLabel || '', value, disabled);
+  const thumbBg = value ? theme.textOnAccent || '#FFFFFF' : theme.isDark === false ? '#FFFFFF' : theme.textSecondary;
 
   return (
     <Pressable
@@ -306,6 +315,7 @@ export function AccessibleSwitch({
         styles.switchTrack,
         {
           backgroundColor: value ? theme.accent : theme.switchOff || theme.cardBorder,
+          borderColor: value ? theme.accent : theme.cardBorder,
           opacity: disabled ? 0.45 : 1,
         },
         style,
@@ -314,13 +324,21 @@ export function AccessibleSwitch({
       {...a11yProps}
       {...props}
     >
-      <Animated.View style={[styles.switchThumb, { transform: [{ translateX }] }]} />
+      <Animated.View
+        style={[
+          styles.switchThumb,
+          {
+            backgroundColor: thumbBg,
+            transform: [{ translateX }],
+          },
+        ]}
+      />
     </Pressable>
   );
 }
 
 /**
- * Accessible Slider Component
+ * Accessible Slider Component — precision flat rail with rectangular-pill thumb
  * - Drag or tap anywhere on the track (PanResponder)
  * - 48dp touch target height
  * - accessibilityRole="adjustable" with increment/decrement actions
@@ -461,98 +479,132 @@ export function AccessibleSlider({
 
   const thumbLeft = Math.max(
     0,
-    Math.min(Math.max(0, trackWidth - 20), progress * trackWidth - 10)
+    Math.min(Math.max(0, trackWidth - THUMB_WIDTH), progress * trackWidth - THUMB_WIDTH / 2)
   );
   const activeTrackWidth = Math.max(0, progress * trackWidth);
+  const isLight = theme.isDark === false;
+  const railBg = theme.switchOff || theme.surfaceSunken || theme.cardBorder;
+  const thumbBg = isLight ? '#FFFFFF' : theme.text || '#FAFAF9';
+  const tickColor = isLight ? 'rgba(60, 60, 67, 0.16)' : 'rgba(255,255,255,0.14)';
 
   return (
     <View style={[styles.sliderContainer, { opacity: disabled ? 0.45 : 1 }, style]} {...props}>
-      <View
-        onLayout={(event) => {
-          const width = event.nativeEvent.layout.width;
-          trackWidthRef.current = width;
-          setTrackWidth(width);
-        }}
-        style={styles.sliderTrackWrapper}
-        accessibilityRole="adjustable"
-        accessibilityLabel={accessibilityLabel || ''}
-        accessibilityHint={accessibilityHint || `Adjust between ${minimumValue} and ${maximumValue}`}
-        accessibilityState={{ disabled }}
-        accessibilityValue={{
-          min: minimumValue,
-          max: maximumValue,
-          now: clampedValue,
-          text: displayText,
-        }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(event) => {
-          if (disabled) return;
-          if (event.nativeEvent.actionName === 'increment') adjustByStep('increment');
-          if (event.nativeEvent.actionName === 'decrement') adjustByStep('decrement');
-        }}
-        testID={props.testID ? `${props.testID}-track` : undefined}
-        {...panResponder.panHandlers}
-      >
+      <View style={styles.sliderRow}>
         <View
-          pointerEvents="none"
-          style={[
-            styles.sliderTrack,
-            {
-              width: trackWidth || '100%',
-              backgroundColor: theme.switchOff || theme.cardBorder,
-            },
-          ]}
+          onLayout={(event) => {
+            const width = event.nativeEvent.layout.width;
+            trackWidthRef.current = width;
+            setTrackWidth(width);
+          }}
+          style={styles.sliderTrackWrapper}
+          accessibilityRole="adjustable"
+          accessibilityLabel={accessibilityLabel || ''}
+          accessibilityHint={accessibilityHint || `Adjust between ${minimumValue} and ${maximumValue}`}
+          accessibilityState={{ disabled }}
+          accessibilityValue={{
+            min: minimumValue,
+            max: maximumValue,
+            now: clampedValue,
+            text: displayText,
+          }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(event) => {
+            if (disabled) return;
+            if (event.nativeEvent.actionName === 'increment') adjustByStep('increment');
+            if (event.nativeEvent.actionName === 'decrement') adjustByStep('decrement');
+          }}
+          testID={props.testID ? `${props.testID}-track` : undefined}
+          {...panResponder.panHandlers}
         >
+          {/* Precision calibration ticks */}
+          <View pointerEvents="none" style={styles.tickRow}>
+            {TICK_POSITIONS.map((pos) => (
+              <View
+                key={pos}
+                style={[
+                  styles.tickMark,
+                  {
+                    backgroundColor: tickColor,
+                    height: pos === 0 || pos === 0.5 || pos === 1 ? 12 : 8,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+
+          {/* Flat recessed hardware rail */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.sliderTrack,
+              {
+                width: trackWidth || '100%',
+                backgroundColor: railBg,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.sliderActiveTrack,
+                { width: activeTrackWidth, backgroundColor: theme.accent },
+              ]}
+            />
+          </View>
+
+          {/* Precision rectangular-pill thumb with center grip notch */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.sliderThumb,
+              {
+                left: thumbLeft,
+                backgroundColor: thumbBg,
+                borderColor: theme.accent,
+              },
+            ]}
+          >
+            <View style={[styles.thumbGrip, { backgroundColor: theme.accent }]} />
+          </View>
+        </View>
+
+        {(screenReader || showValue) && (
           <View
             style={[
-              styles.sliderActiveTrack,
-              { width: activeTrackWidth, backgroundColor: theme.accent },
+              styles.valueBadge,
+              {
+                backgroundColor: theme.surfaceSunken || theme.card,
+                borderColor: theme.cardBorder,
+              },
             ]}
-          />
-        </View>
-        <View
-          pointerEvents="none"
-          style={[
-            styles.sliderThumb,
-            {
-              left: thumbLeft,
-              borderColor: theme.accent,
-            },
-          ]}
-        />
+          >
+            <Text style={[styles.sliderValue, { color: theme.accent }]}>{displayText}</Text>
+          </View>
+        )}
       </View>
-      {(screenReader || showValue) && (
-        <Text style={[styles.sliderValue, { color: theme.textMuted }]}>{displayText}</Text>
-      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   buttonText: {
-    fontFamily: 'Ubuntu_500Medium',
-    letterSpacing: 0.1,
+    fontFamily: 'Ubuntu_700Bold',
+    letterSpacing: 0.45,
   },
   card: {
-    borderRadius: 16,
+    borderRadius: 24,
   },
   switchTrack: {
-    width: 46,
+    width: 48,
     height: 26,
-    borderRadius: 13,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
   switchThumb: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
+    width: 18,
+    height: 18,
+    borderRadius: 14,
   },
   activityIndicator: {
     alignItems: 'center',
@@ -560,14 +612,31 @@ const styles = StyleSheet.create({
   },
   sliderContainer: {
     flexDirection: 'column',
-    gap: 6,
+  },
+  sliderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   sliderTrackWrapper: {
+    flex: 1,
     height: 48,
     justifyContent: 'center',
+    position: 'relative',
+  },
+  tickRow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  tickMark: {
+    width: 1,
   },
   sliderTrack: {
-    height: 4,
+    height: 6,
     borderRadius: 2,
     overflow: 'hidden',
   },
@@ -578,22 +647,32 @@ const styles = StyleSheet.create({
   sliderThumb: {
     position: 'absolute',
     top: '50%',
-    width: 20,
-    height: 20,
-    marginTop: -10,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.14,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
+    width: THUMB_WIDTH,
+    height: 24,
+    marginTop: -12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbGrip: {
+    width: 2,
+    height: 10,
+    borderRadius: 1,
+  },
+  valueBadge: {
+    minWidth: 52,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sliderValue: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    textAlign: 'right',
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.5,
     fontVariant: ['tabular-nums'],
   },
 });

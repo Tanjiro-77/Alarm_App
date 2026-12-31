@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
 import { getShakeConfig, SHAKE_DIFFICULTY } from '../../constants/challenges';
 
 let Accelerometer = null;
@@ -22,11 +22,27 @@ try {
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const RING_SIZE = 216;
-const RING_STROKE = 14;
-const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
+const RING_CENTER = RING_SIZE / 2;
+const RING_STROKE = 10;
+const RING_RADIUS = (RING_SIZE - 34) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const TICK_COUNT = 24;
 const ENERGY_BARS = 14;
-const SHAKE_ACCENT = '#F59E0B';
+
+const DIAL_TICKS = Array.from({ length: TICK_COUNT }).map((_, i) => {
+  const angle = (i / TICK_COUNT) * Math.PI * 2 - Math.PI / 2;
+  const isMajor = i % 6 === 0;
+  const outerR = RING_SIZE / 2 - 2;
+  const innerR = outerR - (isMajor ? 9 : 5);
+  return {
+    key: i,
+    x1: RING_CENTER + Math.cos(angle) * innerR,
+    y1: RING_CENTER + Math.sin(angle) * innerR,
+    x2: RING_CENTER + Math.cos(angle) * outerR,
+    y2: RING_CENTER + Math.sin(angle) * outerR,
+    isMajor,
+  };
+});
 
 export default function ShakeChallenge({
   difficulty = 'Medium',
@@ -53,16 +69,31 @@ export default function ShakeChallenge({
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const tiltAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(0)).current;
-  const successScale = useRef(new Animated.Value(0.6)).current;
+  const successScale = useRef(new Animated.Value(0.85)).current;
+
+  const isDark = theme?.isDark !== false;
+  const cardBg = theme?.card || (isDark ? '#141417' : '#FFFFFF');
+  const sunkenBg = theme?.surfaceSunken || (isDark ? '#0C0C0E' : '#EAE5DC');
+  const borderCol = theme?.cardBorder || (isDark ? 'rgba(255,255,255,0.10)' : 'rgba(60, 60, 67, 0.10)');
+  const textCol = theme?.text || (isDark ? '#F4F4F5' : '#000000');
+  const textSecondary = theme?.textSecondary || (isDark ? '#A1A1AA' : '#52525B');
+  const textMuted = theme?.textMuted || '#71717A';
+  const textOnAccent = theme?.textOnAccent || '#FFFFFF';
+  const accent = theme?.accent || '#F59E0B';
+  const accentGradEnd = theme?.accentGradEnd || accent;
+  const accentSoft = theme?.accentSoft || `${accent}1A`;
+  const success = theme?.success || '#10B981';
+  const warning = theme?.warning || '#F59E0B';
+  const danger = theme?.danger || '#EF4444';
 
   const triggerShakeAnim = useCallback(() => {
     shakeAnim.setValue(0);
     tiltAnim.setValue(0);
     Animated.parallel([
       Animated.sequence([
-        Animated.timing(shakeAnim, { toValue: 12, duration: 35, useNativeDriver: USE_NATIVE_DRIVER }),
-        Animated.timing(shakeAnim, { toValue: -12, duration: 35, useNativeDriver: USE_NATIVE_DRIVER }),
-        Animated.timing(shakeAnim, { toValue: 6, duration: 30, useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(shakeAnim, { toValue: 10, duration: 35, useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(shakeAnim, { toValue: -10, duration: 35, useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(shakeAnim, { toValue: 5, duration: 30, useNativeDriver: USE_NATIVE_DRIVER }),
         Animated.timing(shakeAnim, { toValue: 0, duration: 30, useNativeDriver: USE_NATIVE_DRIVER }),
       ]),
       Animated.sequence([
@@ -97,7 +128,7 @@ export default function ShakeChallenge({
       setShowSuccess(true);
       Animated.spring(successScale, {
         toValue: 1,
-        friction: 5,
+        friction: 6,
         tension: 120,
         useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
@@ -140,8 +171,8 @@ export default function ShakeChallenge({
 
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1, duration: 950, easing: Easing.inOut(Easing.ease), useNativeDriver: USE_NATIVE_DRIVER }),
-        Animated.timing(pulseAnim, { toValue: 0, duration: 950, easing: Easing.inOut(Easing.ease), useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 750, easing: Easing.inOut(Easing.ease), useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(pulseAnim, { toValue: 0.25, duration: 750, easing: Easing.inOut(Easing.ease), useNativeDriver: USE_NATIVE_DRIVER }),
       ])
     );
     loop.start();
@@ -190,9 +221,10 @@ export default function ShakeChallenge({
   const litBars = Math.round(progress * ENERGY_BARS);
   const phoneRotate = tiltAnim.interpolate({
     inputRange: [-1, 1],
-    outputRange: ['-18deg', '18deg'],
+    outputRange: ['-16deg', '16deg'],
   });
 
+  const activeColor = showSuccess ? success : isShaking ? danger : accent;
   const energyStatus = showSuccess
     ? 'MAX POWER!'
     : progress >= 0.75
@@ -200,268 +232,258 @@ export default function ShakeChallenge({
     : isShaking
     ? 'KEEP SHAKING!'
     : 'READY TO SHAKE';
+  const stateChip = showSuccess ? 'DONE' : isShaking ? 'ACTIVE' : sensorAvailable ? 'LIVE' : 'MANUAL';
+  const pct = Math.round(progress * 100);
 
   return (
     <View style={styles.container}>
-      {/* Top Mission Header */}
-      <View style={styles.topBar}>
-        <View
-          style={[
-            styles.missionBadge,
-            { backgroundColor: `${SHAKE_ACCENT}24`, borderColor: `${SHAKE_ACCENT}55` },
-          ]}
-        >
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(255,255,255,0.20)', 'transparent']}
-            start={{ x: 0.1, y: 0 }}
-            end={{ x: 0.9, y: 1 }}
-            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', 'rgba(255,255,255,0.46)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.pillSpecularTop}
-          />
-          <Ionicons name="flame" size={13} color={SHAKE_ACCENT} />
-          <Text style={[styles.missionBadgeText, { color: SHAKE_ACCENT }]}>
-            SHAKE · {String(difficulty).toUpperCase()}
-          </Text>
-        </View>
-        <Text style={[styles.progressMeta, { color: theme.textSecondary }]}>
-          {shakeCount} / ~{estimatedShakes} shakes
-        </Text>
-      </View>
-
-      {/* Kinetic Energy Ring */}
-      <View style={styles.ringStage}>
-        <Animated.View
-          style={[
-            styles.ambientGlow,
-            {
-              backgroundColor: showSuccess ? '#10B981' : isShaking ? '#EF4444' : SHAKE_ACCENT,
-              opacity: pulseAnim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [isShaking ? 0.24 : 0.1, isShaking ? 0.36 : 0.18],
-              }),
-              transform: [
-                {
-                  scale: pulseAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.96, 1.08],
-                  }),
-                },
-              ],
-            },
-          ]}
+      {/* Main Telemetry Console Panel */}
+      <View style={[styles.consoleCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
+        <LinearGradient
+          colors={showSuccess ? [success, success] : [accent, accentGradEnd]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.topRail}
         />
 
-        <Animated.View
-          style={[styles.progressRing, { transform: [{ translateX: shakeAnim }] }]}
-        >
-          <View pointerEvents="none" style={styles.ringGlassDisc}>
-            <LinearGradient
-              pointerEvents="none"
-              colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'transparent']}
-              start={{ x: 0.15, y: 0 }}
-              end={{ x: 0.85, y: 1 }}
-              style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
+        {/* Console Header Strip */}
+        <View style={[styles.headerRow, { borderBottomColor: borderCol }]}>
+          <View style={styles.eyebrowGroup}>
+            <Animated.View
+              style={[
+                styles.ledDot,
+                {
+                  backgroundColor: activeColor,
+                  opacity: isShaking || showSuccess ? 1 : pulseAnim,
+                },
+              ]}
             />
-          </View>
-          <Svg width={RING_SIZE} height={RING_SIZE}>
-            <Defs>
-              <SvgGradient id="shakeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop offset="0%" stopColor={showSuccess ? '#10B981' : '#FBBF24'} />
-                <Stop offset="55%" stopColor={showSuccess ? '#06B6D4' : '#F97316'} />
-                <Stop offset="100%" stopColor={showSuccess ? '#10B981' : '#EF4444'} />
-              </SvgGradient>
-            </Defs>
-            {/* Outer subtle dashed track */}
-            <Circle
-              cx={RING_SIZE / 2}
-              cy={RING_SIZE / 2}
-              r={RING_RADIUS + 10}
-              stroke="rgba(245,158,11,0.18)"
-              strokeWidth={1.5}
-              strokeDasharray="4 8"
-              fill="none"
-            />
-            <Circle
-              cx={RING_SIZE / 2}
-              cy={RING_SIZE / 2}
-              r={RING_RADIUS}
-              stroke="rgba(255,255,255,0.08)"
-              strokeWidth={RING_STROKE}
-              fill="none"
-            />
-            <Circle
-              cx={RING_SIZE / 2}
-              cy={RING_SIZE / 2}
-              r={RING_RADIUS}
-              stroke="url(#shakeGrad)"
-              strokeWidth={RING_STROKE}
-              strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
-              strokeDashoffset={strokeDashoffset}
-              strokeLinecap="round"
-              fill="none"
-              transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
-            />
-          </Svg>
-
-          <View style={styles.ringCenter}>
-            <Animated.View style={{ transform: [{ rotate: phoneRotate }] }}>
-              <View
-                style={[
-                  styles.phoneBadge,
-                  {
-                    backgroundColor: isShaking ? 'rgba(239,68,68,0.22)' : 'rgba(245,158,11,0.18)',
-                    borderColor: isShaking ? '#EF4444' : `${SHAKE_ACCENT}72`,
-                  },
-                ]}
-              >
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={['rgba(255,255,255,0.24)', 'transparent']}
-                  start={{ x: 0.1, y: 0 }}
-                  end={{ x: 0.9, y: 1 }}
-                  style={[StyleSheet.absoluteFill, { borderRadius: 15 }]}
-                />
-                <Ionicons
-                  name={isShaking ? 'flash' : 'phone-portrait'}
-                  size={22}
-                  color={isShaking ? '#FB7185' : '#FBBF24'}
-                />
-              </View>
-            </Animated.View>
-            <Text style={[styles.progressNumber, { color: theme.text }]}>
-              {Math.round(progress * 100)}%
+            <Text style={[styles.eyebrowText, { color: textMuted }]}>
+              SHAKE · {String(difficulty).toUpperCase()}
             </Text>
-            <Text style={[styles.energyTag, { color: isShaking ? '#FB7185' : SHAKE_ACCENT }]}>
+          </View>
+
+          <View
+            style={[
+              styles.statusChip,
+              {
+                backgroundColor: showSuccess ? `${success}1C` : isShaking ? `${danger}1C` : sunkenBg,
+                borderColor: showSuccess ? `${success}55` : isShaking ? `${danger}55` : borderCol,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusChipText,
+                { color: showSuccess ? success : isShaking ? danger : textSecondary },
+              ]}
+            >
+              {stateChip}
+            </Text>
+          </View>
+        </View>
+
+        {/* Dial Gauge Stage */}
+        <View style={styles.dialSection}>
+          <Animated.View
+            style={[styles.dialWrap, { transform: [{ translateX: shakeAnim }] }]}
+          >
+            <Svg width={RING_SIZE} height={RING_SIZE}>
+              <Defs>
+                <SvgGradient id="shakeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <Stop offset="0%" stopColor={showSuccess ? success : accent} />
+                  <Stop offset="100%" stopColor={showSuccess ? success : isShaking ? danger : accentGradEnd} />
+                </SvgGradient>
+              </Defs>
+
+              {/* Horology outer calibration ticks */}
+              {DIAL_TICKS.map((tick) => (
+                <Line
+                  key={tick.key}
+                  x1={tick.x1}
+                  y1={tick.y1}
+                  x2={tick.x2}
+                  y2={tick.y2}
+                  stroke={tick.isMajor ? textSecondary : borderCol}
+                  strokeWidth={tick.isMajor ? 1.5 : 1}
+                />
+              ))}
+
+              {/* Recessed track */}
+              <Circle
+                cx={RING_CENTER}
+                cy={RING_CENTER}
+                r={RING_RADIUS}
+                stroke={sunkenBg}
+                strokeWidth={RING_STROKE}
+                fill="none"
+              />
+              {/* Crisp hairline track rim */}
+              <Circle
+                cx={RING_CENTER}
+                cy={RING_CENTER}
+                r={RING_RADIUS + RING_STROKE / 2}
+                stroke={borderCol}
+                strokeWidth={0.75}
+                fill="none"
+              />
+              {/* Active kinetic progress arc */}
+              <Circle
+                cx={RING_CENTER}
+                cy={RING_CENTER}
+                r={RING_RADIUS}
+                stroke="url(#shakeGrad)"
+                strokeWidth={RING_STROKE}
+                strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
+                strokeDashoffset={strokeDashoffset}
+                strokeLinecap="butt"
+                fill="none"
+                transform={`rotate(-90 ${RING_CENTER} ${RING_CENTER})`}
+              />
+            </Svg>
+
+            <View style={styles.ringCenter}>
+              <Animated.View style={{ transform: [{ rotate: phoneRotate }] }}>
+                <View
+                  style={[
+                    styles.sensorBadge,
+                    {
+                      backgroundColor: isShaking ? `${danger}1C` : accentSoft,
+                      borderColor: isShaking ? `${danger}66` : `${accent}55`,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={showSuccess ? 'checkmark' : isShaking ? 'flash' : 'phone-portrait'}
+                    size={18}
+                    color={activeColor}
+                  />
+                </View>
+              </Animated.View>
+
+              <View style={styles.pctRow}>
+                <Text style={[styles.progressNumber, { color: textCol }]}>
+                  {pct}
+                </Text>
+                <Text style={[styles.pctUnit, { color: textMuted }]}>%</Text>
+              </View>
+
+              <Text style={[styles.ratioReadout, { color: textSecondary }]}>
+                {shakeCount} / ~{estimatedShakes}
+              </Text>
+            </View>
+          </Animated.View>
+        </View>
+
+        {/* Precision Segmented Energy Rack */}
+        <View style={[styles.meterRack, { backgroundColor: sunkenBg, borderColor: borderCol }]}>
+          <View style={styles.meterHeader}>
+            <Text style={[styles.meterLabel, { color: textMuted }]}>KINETIC OUTPUT</Text>
+            <Text style={[styles.energyTag, { color: activeColor }]}>
               {energyStatus}
             </Text>
           </View>
-        </Animated.View>
-      </View>
 
-      {/* Segmented Neon Energy Meter */}
-      <View
-        style={[
-          styles.meterCard,
-          { backgroundColor: 'rgba(18,24,40,0.72)', borderColor: 'rgba(245,158,11,0.34)' },
-        ]}
-      >
-        <LinearGradient
-          pointerEvents="none"
-          colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'transparent']}
-          start={{ x: 0.08, y: 0 }}
-          end={{ x: 0.92, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['rgba(245,158,11,0.16)', 'transparent', 'rgba(239,68,68,0.10)']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
-        />
-        <View pointerEvents="none" style={styles.cardInnerBevel} />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.cardSpecularTop}
-        />
-        <View style={styles.meterBars}>
-          {Array.from({ length: ENERGY_BARS }).map((_, idx) => {
-            const lit = idx < litBars;
-            const ratio = idx / (ENERGY_BARS - 1);
-            const barColor = showSuccess
-              ? '#10B981'
-              : ratio < 0.4
-              ? '#FBBF24'
-              : ratio < 0.75
-              ? '#F97316'
-              : '#EF4444';
-            return (
-              <View
-                key={idx}
-                style={[
-                  styles.meterBar,
-                  {
-                    height: 10 + (idx % 3 === 0 ? 10 : idx % 2 === 0 ? 6 : 3),
-                    backgroundColor: lit ? barColor : 'rgba(255,255,255,0.12)',
-                    opacity: lit ? 1 : 0.72,
-                  },
-                ]}
-              />
-            );
-          })}
+          <View style={styles.meterBars}>
+            {Array.from({ length: ENERGY_BARS }).map((_, idx) => {
+              const lit = idx < litBars;
+              const ratio = idx / (ENERGY_BARS - 1);
+              const barColor = showSuccess
+                ? success
+                : ratio < 0.45
+                ? accent
+                : ratio < 0.78
+                ? warning
+                : danger;
+              return (
+                <View
+                  key={idx}
+                  style={[
+                    styles.meterBar,
+                    {
+                      height: 10 + Math.round(ratio * 14),
+                      backgroundColor: lit ? barColor : borderCol,
+                    },
+                  ]}
+                />
+              );
+            })}
+          </View>
+
+          <View style={[styles.meterScaleRow, { borderTopColor: borderCol }]}>
+            <Text style={[styles.scaleText, { color: textMuted }]}>0%</Text>
+            <Text style={[styles.meterHint, { color: textSecondary }]} numberOfLines={2}>
+              Grip firmly and shake side to side for ~{Math.ceil(duration / 1000)}s
+            </Text>
+            <Text style={[styles.scaleText, { color: textMuted }]}>100%</Text>
+          </View>
         </View>
-        <Text style={[styles.meterHint, { color: theme.textSecondary }]}>
-          Grip firmly and shake side to side for ~{Math.ceil(duration / 1000)}s
-        </Text>
+
+        {/* Fallback Hardware Key when sensor unavailable */}
+        {!sensorAvailable && (
+          <View style={styles.fallbackZone}>
+            <Pressable
+              onPress={handleManualShake}
+              accessibilityRole="button"
+              accessibilityLabel="Simulate shake"
+              style={({ pressed }) => [
+                styles.manualBtnWrap,
+                { transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.9 : 1 },
+              ]}
+            >
+              <LinearGradient
+                colors={[accent, accentGradEnd]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.manualBtnGrad}
+              >
+                <Ionicons name="hand-left" size={17} color={textOnAccent} />
+                <Text style={[styles.manualBtnText, { color: textOnAccent }]}>
+                  TAP TO SIMULATE SHAKE
+                </Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
+        )}
       </View>
 
-      {/* Fallback Simulation Button for Web / No Accelerometer */}
-      {!sensorAvailable && (
-        <Pressable
-          onPress={handleManualShake}
-          accessibilityRole="button"
-          accessibilityLabel="Simulate shake"
-          style={({ pressed }) => [
-            styles.manualBtnWrap,
-            { transform: [{ scale: pressed ? 0.96 : 1 }], opacity: pressed ? 0.88 : 1 },
-          ]}
-        >
-          <LinearGradient
-            colors={['#F59E0B', '#EF4444']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.manualBtnGrad}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={['rgba(255,255,255,0.28)', 'transparent']}
-              start={{ x: 0.15, y: 0 }}
-              end={{ x: 0.85, y: 0.85 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <LinearGradient
-              pointerEvents="none"
-              colors={['transparent', 'rgba(255,255,255,0.64)', 'transparent']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.btnSpecularTop}
-            />
-            <Ionicons name="hand-left" size={18} color="#FFFFFF" />
-            <Text style={styles.manualBtnText}>Tap to Simulate Shake</Text>
-          </LinearGradient>
-        </Pressable>
-      )}
-
-      {/* Celebratory Success Overlay */}
+      {/* Completion Confirmation Overlay */}
       {showSuccess && (
         <View
-          style={[styles.successOverlay, { backgroundColor: 'rgba(9,11,16,0.92)' }]}
+          style={[
+            styles.successOverlay,
+            {
+              backgroundColor: isDark ? 'rgba(12,12,14,0.96)' : 'rgba(243,240,234,0.97)',
+              borderColor: `${success}66`,
+            },
+          ]}
           accessibilityRole="alert"
         >
+          <LinearGradient
+            colors={[success, success]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.topRail}
+          />
           <Animated.View
             style={[
               styles.successBurst,
               {
-                backgroundColor: 'rgba(16,185,129,0.18)',
-                borderColor: 'rgba(16,185,129,0.55)',
+                backgroundColor: `${success}18`,
+                borderColor: success,
                 transform: [{ scale: successScale }],
               },
             ]}
           >
-            <Ionicons name="checkmark-circle" size={78} color="#10B981" />
+            <Ionicons name="checkmark" size={44} color={success} />
           </Animated.View>
-          <Text style={styles.successTitle}>Energy Charged!</Text>
-          <Text style={styles.successSub}>Shake mission complete · Alarm dismissed</Text>
+          <Text style={[styles.successEyebrow, { color: success }]}>
+            MISSION · COMPLETE
+          </Text>
+          <Text style={[styles.successTitle, { color: textCol }]}>Energy Charged!</Text>
+          <Text style={[styles.successSub, { color: textSecondary }]}>
+            Shake mission complete · Alarm dismissed
+          </Text>
         </View>
       )}
     </View>
@@ -472,85 +494,61 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     width: '100%',
-    paddingHorizontal: 4,
     justifyContent: 'center',
-    gap: 18,
+    position: 'relative',
   },
-  topBar: {
+  consoleCard: {
+    width: '100%',
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  topRail: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
   },
-  missionBadge: {
+  eyebrowGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    gap: 8,
+  },
+  ledDot: {
+    width: 7,
+    height: 7,
     borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
   },
-  pillSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 14,
-    right: 14,
-    height: 1,
-  },
-  ringGlassDisc: {
-    position: 'absolute',
-    width: RING_SIZE - 34,
-    height: RING_SIZE - 34,
-    borderRadius: (RING_SIZE - 34) / 2,
-    backgroundColor: 'rgba(18,24,40,0.60)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-    overflow: 'hidden',
-  },
-  cardInnerBevel: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 19,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.14)',
-  },
-  cardSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
-  },
-  btnSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 22,
-    right: 22,
-    height: 1.2,
-  },
-  missionBadgeText: {
+  eyebrowText: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 10.5,
+    letterSpacing: 1.5,
+  },
+  statusChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  statusChipText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
     letterSpacing: 0.9,
   },
-  progressMeta: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 12,
-    fontVariant: ['tabular-nums'],
-  },
-  ringStage: {
+  dialSection: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    paddingVertical: 18,
   },
-  ambientGlow: {
-    position: 'absolute',
-    width: RING_SIZE + 20,
-    height: RING_SIZE + 20,
-    borderRadius: (RING_SIZE + 20) / 2,
-  },
-  progressRing: {
+  dialWrap: {
     width: RING_SIZE,
     height: RING_SIZE,
     alignItems: 'center',
@@ -560,105 +558,153 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 2,
   },
-  phoneBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    borderWidth: 1,
+  sensorBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
-    overflow: 'hidden',
-    position: 'relative',
+    marginBottom: 4,
+  },
+  pctRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 2,
   },
   progressNumber: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 44,
-    letterSpacing: -1,
+    fontSize: 48,
+    letterSpacing: -2.2,
     fontVariant: ['tabular-nums'],
+    lineHeight: 52,
+  },
+  pctUnit: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 16,
+    letterSpacing: 0.4,
+  },
+  ratioReadout: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12,
+    letterSpacing: 0.8,
+    fontVariant: ['tabular-nums'],
+  },
+  meterRack: {
+    marginHorizontal: 14,
+    marginBottom: 14,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  meterHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  meterLabel: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.4,
   },
   energyTag: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 10,
     letterSpacing: 1.1,
   },
-  meterCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    gap: 12,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
-  },
   meterBars: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 24,
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    height: 36,
+    gap: 4,
   },
   meterBar: {
-    width: 11,
-    borderRadius: 4,
+    flex: 1,
+    borderRadius: 2,
+  },
+  meterScaleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+  },
+  scaleText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    fontVariant: ['tabular-nums'],
   },
   meterHint: {
+    flex: 1,
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12.5,
+    fontSize: 11.5,
     textAlign: 'center',
+    lineHeight: 16,
+  },
+  fallbackZone: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
   },
   manualBtnWrap: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+    borderRadius: 24,
     overflow: 'hidden',
   },
   manualBtnGrad: {
-    height: 52,
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    position: 'relative',
   },
   manualBtnText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 15,
-    color: '#FFFFFF',
+    fontSize: 13,
+    letterSpacing: 1.0,
   },
   successOverlay: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: 24,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     zIndex: 10,
     gap: 10,
+    paddingHorizontal: 24,
   },
   successBurst: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
+    width: 84,
+    height: 84,
+    borderRadius: 999,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 4,
+  },
+  successEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.8,
   },
   successTitle: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 22,
-    color: '#FFFFFF',
-    marginTop: 4,
+    fontSize: 24,
+    letterSpacing: -0.8,
+    textAlign: 'center',
   },
   successSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    color: 'rgba(255,255,255,0.68)',
+    textAlign: 'center',
   },
 });

@@ -31,7 +31,7 @@
       "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0B0E17"
+        "backgroundColor": "#000000"
       },
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM",
@@ -69,11 +69,11 @@
         {
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#0B0E17",
+          "backgroundColor": "#000000",
           "dark": {
             "image": "./assets/splash-icon.png",
             "resizeMode": "contain",
-            "backgroundColor": "#0B0E17"
+            "backgroundColor": "#000000"
           }
         }
       ],
@@ -81,7 +81,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#5B8DEF",
+          "color": "#0A84FF",
           "sounds": [
             "./assets/sounds/mixkit_morning_clock_alarm_1003.wav",
             "./assets/sounds/mixkit_classic_alarm_995.wav",

@@ -2,23 +2,30 @@ import React from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { LiquidGlass, isLightSurface, withAlpha } from './LiquidGlass';
+import { isLightSurface, withAlpha } from './LiquidGlass';
 import { captureException } from '../services/telemetry';
 
 const FALLBACK_THEME = {
-  bg: '#0B0E17',
-  card: '#141A29',
-  cardBorder: 'rgba(148,174,232,0.14)',
-  text: '#F1F5FC',
-  textSecondary: '#9FB0CC',
-  textMuted: '#64748E',
-  accent: '#5B8DEF',
-  accentGradEnd: '#8B7EF8',
-  danger: '#F06A7E',
+  isDark: true,
+  bg: '#000000',
+  card: '#1C1C1E',
+  cardElevated: '#2C2C2E',
+  cardBorder: 'rgba(255,255,255,0.095)',
+  surfaceSunken: '#0C0C0E',
+  text: '#FAFAF9',
+  textSecondary: '#B4B4BF',
+  textMuted: '#72727F',
+  textOnAccent: '#FFFFFF',
+  accent: '#0A84FF',
+  accentGradEnd: '#64D2FF',
+  danger: '#FF453A',
 };
 
-const toSoftDanger = (color) =>
-  withAlpha(color, 0.16, 'rgba(240,106,126,0.16)');
+const MONO_FONT = Platform.select({
+  ios: 'Menlo',
+  android: 'monospace',
+  default: 'monospace',
+});
 
 export class ErrorBoundary extends React.Component {
   state = {
@@ -80,164 +87,110 @@ export class ErrorBoundary extends React.Component {
     const isDev = typeof __DEV__ !== 'undefined' && __DEV__;
     const stackText = errorInfo?.componentStack?.trim() || error?.stack?.trim();
     const accentEnd = t.accentGradEnd || t.accent;
-
-    const retryShadowStyle =
-      Platform.OS === 'web'
-        ? {
-            boxShadow: `0px 6px 18px ${withAlpha(t.accent, isLight ? 0.28 : 0.42)}`,
-          }
-        : {
-            shadowColor: t.accent,
-            shadowOpacity: isLight ? 0.26 : 0.46,
-            shadowRadius: 14,
-            shadowOffset: { width: 0, height: 6 },
-            elevation: 6,
-          };
+    const onAccent = t.textOnAccent || (isLightSurface(t.accent) ? '#000000' : '#FFFFFF');
+    const borderCol =
+      t.cardBorder || (isLight ? 'rgba(60, 60, 67, 0.12)' : 'rgba(255,255,255,0.095)');
+    const wellBg =
+      t.surfaceSunken || (isLight ? 'rgba(118,118,128,0.12)' : '#0C0C0E');
+    const tickCol = withAlpha(t.danger, isLight ? 0.72 : 0.85);
 
     return (
       <View
         style={[styles.container, { backgroundColor: t.bg }]}
         accessibilityRole="alert"
       >
-        {/* Soft atmospheric background orbs for glass depth */}
         <View
-          pointerEvents="none"
           style={[
-            styles.bgOrbTop,
+            styles.card,
             {
-              backgroundColor: t.danger,
-              opacity: isLight ? 0.08 : 0.14,
+              backgroundColor: isLight ? '#FFFFFF' : t.card,
+              borderColor: borderCol,
             },
           ]}
-        />
-        <View
-          pointerEvents="none"
-          style={[
-            styles.bgOrbBottom,
-            {
-              backgroundColor: t.accent,
-              opacity: isLight ? 0.08 : 0.14,
-            },
-          ]}
-        />
-
-        <LiquidGlass
-          tint={t.card}
-          intensity="elevated"
-          radius={26}
-          accentColor={t.danger}
-          borderColor={
-            isLight
-              ? 'rgba(255,255,255,0.88)'
-              : withAlpha(t.danger, 0.26, t.cardBorder)
-          }
-          style={styles.cardWrap}
-          contentStyle={styles.errorCard}
         >
-          {/* Crisp top specular rim accent */}
+          {/* Top fault signal rail */}
           <LinearGradient
             pointerEvents="none"
-            colors={[
-              'transparent',
-              isLight
-                ? 'rgba(255,255,255,1)'
-                : 'rgba(255,244,248,0.68)',
-              withAlpha(t.danger, isLight ? 0.3 : 0.46),
-              isLight
-                ? 'rgba(255,255,255,1)'
-                : 'rgba(255,244,248,0.68)',
-              'transparent',
-            ]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.specularRim}
+            colors={[t.danger, '#FF7A59']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.topRail}
           />
 
-          {/* Soft overhead caustic glow */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={[
-              withAlpha(t.danger, isLight ? 0.09 : 0.14),
-              'rgba(255,255,255,0.00)',
-            ]}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={styles.cardCaustic}
-          />
+          {/* Diagnostic telemetry header */}
+          <View style={styles.headerStrip}>
+            <View style={styles.eyebrowRow}>
+              <View style={[styles.ledDot, { backgroundColor: t.danger }]} />
+              <Text style={[styles.eyebrowText, { color: t.danger }]}>
+                ERR · SYSTEM FAULT
+              </Text>
+            </View>
+            <Text style={[styles.codeTag, { color: t.textMuted }]}>01</Text>
+          </View>
 
-          {/* Frosted glass icon badge */}
+          <View style={[styles.divider, { backgroundColor: borderCol }]} />
+
+          {/* Corner-ticked error emblem */}
           <View
             style={[
-              styles.iconBadge,
+              styles.emblemFrame,
               {
-                backgroundColor: toSoftDanger(t.danger),
-                borderColor: isLight
-                  ? 'rgba(255,255,255,0.86)'
-                  : withAlpha(t.danger, 0.36, t.cardBorder),
+                backgroundColor: withAlpha(t.danger, isLight ? 0.09 : 0.14),
+                borderColor: withAlpha(t.danger, isLight ? 0.28 : 0.36),
               },
             ]}
           >
-            <LinearGradient
-              pointerEvents="none"
-              colors={[
-                isLight ? 'rgba(255,255,255,0.68)' : 'rgba(255,255,255,0.22)',
-                'rgba(255,255,255,0)',
-              ]}
-              start={{ x: 0.2, y: 0 }}
-              end={{ x: 0.8, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <Ionicons name="alert-circle-outline" size={30} color={t.danger} />
+            <View pointerEvents="none" style={[styles.tick, styles.tickTL, { borderColor: tickCol }]} />
+            <View pointerEvents="none" style={[styles.tick, styles.tickTR, { borderColor: tickCol }]} />
+            <View pointerEvents="none" style={[styles.tick, styles.tickBL, { borderColor: tickCol }]} />
+            <View pointerEvents="none" style={[styles.tick, styles.tickBR, { borderColor: tickCol }]} />
+            <Ionicons name="warning-outline" size={26} color={t.danger} />
           </View>
 
           <Text style={[styles.title, { color: t.text }]}>Something went wrong</Text>
-          <Text style={[styles.message, { color: t.textSecondary }]}>
-            {error?.message || 'An unexpected error occurred while rendering this screen.'}
-          </Text>
 
-          {/* Crisp luminous Liquid Glass pill retry button */}
+          {/* Monospace diagnostic message box */}
+          <View
+            style={[
+              styles.diagBox,
+              {
+                backgroundColor: wellBg,
+                borderColor: borderCol,
+              },
+            ]}
+          >
+            <View style={[styles.diagRail, { backgroundColor: t.danger }]} />
+            <Text style={[styles.message, { color: t.textSecondary }]}>
+              {error?.message || 'An unexpected error occurred while rendering this screen.'}
+            </Text>
+          </View>
+
+          {/* Tactile hardware retry button */}
           <Pressable
             onPress={this.handleRetry}
             accessibilityRole="button"
             accessibilityLabel="Try again"
             style={({ pressed }) => [
               styles.retryBtnOuter,
-              retryShadowStyle,
               {
-                transform: [{ scale: pressed ? 0.965 : 1 }],
-                opacity: pressed ? 0.9 : 1,
+                transform: [{ scale: pressed ? 0.97 : 1 }],
+                opacity: pressed ? 0.88 : 1,
               },
             ]}
           >
-            <View style={styles.retryBtn}>
-              <LinearGradient
+            <LinearGradient
+              colors={[t.accent, accentEnd]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.retryBtn}
+            >
+              <View
                 pointerEvents="none"
-                colors={[t.accent, accentEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
+                style={[styles.retryHighlight, { backgroundColor: 'rgba(255,255,255,0.28)' }]}
               />
-              <LinearGradient
-                pointerEvents="none"
-                colors={[
-                  'rgba(255,255,255,0.34)',
-                  'rgba(255,255,255,0.06)',
-                  'rgba(255,255,255,0)',
-                ]}
-                start={{ x: 0.2, y: 0 }}
-                end={{ x: 0.65, y: 0.95 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', 'rgba(255,255,255,0.72)', 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.retrySpecularTop}
-              />
-              <Ionicons name="refresh" size={16} color="#FFFFFF" />
-              <Text style={styles.retryBtnText}>Try Again</Text>
-            </View>
+              <Ionicons name="refresh" size={16} color={onAccent} />
+              <Text style={[styles.retryBtnText, { color: onAccent }]}>Try Again</Text>
+            </LinearGradient>
           </Pressable>
 
           {isDev && !!stackText && (
@@ -247,7 +200,11 @@ export class ErrorBoundary extends React.Component {
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.detailsToggle,
-                  { opacity: pressed ? 0.55 : 0.85 },
+                  {
+                    backgroundColor: wellBg,
+                    borderColor: borderCol,
+                    opacity: pressed ? 0.65 : 1,
+                  },
                 ]}
               >
                 <Text style={[styles.detailsToggleText, { color: t.textMuted }]}>
@@ -255,7 +212,7 @@ export class ErrorBoundary extends React.Component {
                 </Text>
                 <Ionicons
                   name={showDetails ? 'chevron-up' : 'chevron-down'}
-                  size={14}
+                  size={13}
                   color={t.textMuted}
                 />
               </Pressable>
@@ -265,10 +222,8 @@ export class ErrorBoundary extends React.Component {
                   style={[
                     styles.stackBox,
                     {
-                      backgroundColor: withAlpha(t.bg, isLight ? 0.62 : 0.52),
-                      borderColor: isLight
-                        ? 'rgba(15,23,42,0.09)'
-                        : 'rgba(218,232,255,0.14)',
+                      backgroundColor: wellBg,
+                      borderColor: borderCol,
                     },
                   ]}
                   showsVerticalScrollIndicator={false}
@@ -280,7 +235,7 @@ export class ErrorBoundary extends React.Component {
               )}
             </View>
           )}
-        </LiquidGlass>
+        </View>
       </View>
     );
   }
@@ -307,127 +262,185 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
-    overflow: 'hidden',
+    padding: 20,
   },
-  bgOrbTop: {
-    position: 'absolute',
-    top: '18%',
-    left: -60,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-  },
-  bgOrbBottom: {
-    position: 'absolute',
-    bottom: '16%',
-    right: -70,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-  },
-  cardWrap: {
+  card: {
     width: '100%',
-    maxWidth: 344,
+    maxWidth: 360,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 22,
+    paddingTop: 18,
+    paddingBottom: 24,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  errorCard: {
-    paddingHorizontal: 26,
-    paddingVertical: 30,
+  topRail: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  headerStrip: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  specularRim: {
-    position: 'absolute',
-    top: 0,
-    left: 18,
-    right: 18,
-    height: 1.5,
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  cardCaustic: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 120,
+  ledDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  iconBadge: {
-    width: 64,
-    height: 64,
+  eyebrowText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+  codeTag: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.2,
+    fontVariant: ['tabular-nums'],
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginTop: 12,
+    marginBottom: 20,
+  },
+  emblemFrame: {
+    width: 58,
+    height: 58,
     borderRadius: 20,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 18,
-    overflow: 'hidden',
+    alignSelf: 'center',
+    marginBottom: 16,
+    position: 'relative',
+  },
+  tick: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  tickTL: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  tickTR: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  tickBL: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  tickBR: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
   },
   title: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 19.5,
-    marginBottom: 8,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 20,
+    marginBottom: 12,
     textAlign: 'center',
-    letterSpacing: -0.2,
+    letterSpacing: -0.5,
+  },
+  diagBox: {
+    width: '100%',
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingLeft: 14,
+    paddingRight: 12,
+    paddingVertical: 12,
+    marginBottom: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  diagRail: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 3,
   },
   message: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13.5,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 24,
+    fontFamily: MONO_FONT,
+    fontSize: 12,
+    lineHeight: 18,
   },
   retryBtnOuter: {
-    borderRadius: 999,
+    width: '100%',
+    borderRadius: 18,
+    overflow: 'hidden',
   },
   retryBtn: {
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 30,
-    paddingVertical: 13,
-    borderRadius: 999,
-    minWidth: 168,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
-    overflow: 'hidden',
+    gap: 8,
+    borderRadius: 18,
+    position: 'relative',
   },
-  retrySpecularTop: {
+  retryHighlight: {
     position: 'absolute',
     top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
+    left: 14,
+    right: 14,
+    height: 1,
   },
   retryBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-    color: '#FFFFFF',
-    letterSpacing: 0.15,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12.5,
+    letterSpacing: 1.0,
+    textTransform: 'uppercase',
   },
   devSection: {
     width: '100%',
-    marginTop: 18,
+    marginTop: 14,
     alignItems: 'center',
   },
   detailsToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   detailsToggleText: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
   stackBox: {
     width: '100%',
-    maxHeight: 140,
-    marginTop: 8,
+    maxHeight: 144,
+    marginTop: 10,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
   stackText: {
-    fontFamily: 'Ubuntu_400Regular',
+    fontFamily: MONO_FONT,
     fontSize: 10.5,
     lineHeight: 15,
   },

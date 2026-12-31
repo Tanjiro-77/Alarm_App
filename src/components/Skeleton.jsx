@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { LiquidGlass, isLightSurface, withAlpha } from './LiquidGlass';
+import { LiquidGlass, isLightSurface } from './LiquidGlass';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -13,13 +13,12 @@ function resolveIsLight(theme) {
 }
 
 /**
- * Translucent Apple Liquid Glass skeleton placeholder with smooth diagonal
- * shimmer sweep calibrated for both dark and light themes.
+ * Apple iOS 26 Liquid Glass skeleton shimmer block.
  */
 export function Skeleton({
   width,
   height,
-  borderRadius = 8,
+  borderRadius = 12,
   theme,
   color,
   style,
@@ -35,9 +34,7 @@ export function Skeleton({
     (e) => {
       if (numericWidth !== null) return;
       const w = e?.nativeEvent?.layout?.width;
-      if (typeof w === 'number' && w > 0) {
-        setMeasuredWidth(w);
-      }
+      if (typeof w === 'number' && w > 0) setMeasuredWidth(w);
     },
     [numericWidth]
   );
@@ -57,43 +54,31 @@ export function Skeleton({
   }, [shimmer, animationDuration]);
 
   const effectiveWidth = numericWidth || measuredWidth;
-  const bandWidth = Math.max(56, Math.round(effectiveWidth * 0.62));
-
+  const bandWidth = Math.max(48, Math.round(effectiveWidth * 0.56));
   const translateX = shimmer.interpolate({
     inputRange: [0, 1],
-    outputRange: [-bandWidth * 1.1, effectiveWidth + bandWidth * 0.35],
+    outputRange: [-bandWidth * 1.15, effectiveWidth + bandWidth * 0.35],
   });
 
   const baseFill =
     color ||
-    (isLight
-      ? 'rgba(100, 116, 139, 0.12)'
-      : 'rgba(186, 210, 255, 0.10)');
-
-  const borderColor = isLight
-    ? 'rgba(255, 255, 255, 0.72)'
-    : 'rgba(220, 234, 255, 0.13)';
+    (isLight ? 'rgba(118, 118, 128, 0.14)' : 'rgba(255, 255, 255, 0.08)');
 
   const shimmerColors = isLight
     ? [
         'rgba(255,255,255,0)',
-        'rgba(255,255,255,0.48)',
+        'rgba(255,255,255,0.45)',
         'rgba(255,255,255,0.82)',
-        'rgba(255,255,255,0.48)',
+        'rgba(255,255,255,0.45)',
         'rgba(255,255,255,0)',
       ]
     : [
         'rgba(255,255,255,0)',
-        'rgba(218,234,255,0.14)',
-        'rgba(244,248,255,0.26)',
-        'rgba(218,234,255,0.14)',
+        'rgba(255,255,255,0.08)',
+        'rgba(255,255,255,0.16)',
+        'rgba(255,255,255,0.08)',
         'rgba(255,255,255,0)',
       ];
-
-  const baseOpacity = shimmer.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [0.84, 1, 0.84],
-  });
 
   return (
     <Animated.View
@@ -106,40 +91,21 @@ export function Skeleton({
           height,
           borderRadius,
           backgroundColor: baseFill,
-          borderColor,
-          opacity: baseOpacity,
         },
         style,
       ]}
     >
-      {/* Subtle top glass hairline sheen */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.topSheen,
-          {
-            backgroundColor: isLight
-              ? 'rgba(255,255,255,0.68)'
-              : 'rgba(232,242,255,0.16)',
-          },
-        ]}
-      />
-
-      {/* Sweeping translucent shimmer beam */}
       <Animated.View
         pointerEvents="none"
         style={[
           styles.shimmerBeam,
-          {
-            width: bandWidth,
-            transform: [{ translateX }],
-          },
+          { width: bandWidth, transform: [{ translateX }] },
         ]}
       >
         <LinearGradient
           colors={shimmerColors}
-          start={{ x: 0, y: 0.2 }}
-          end={{ x: 1, y: 0.8 }}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
           style={StyleSheet.absoluteFill}
         />
       </Animated.View>
@@ -147,128 +113,94 @@ export function Skeleton({
   );
 }
 
-function GlassSkeletonCard({ theme, radius = 16, style, accessibilityLabel, children }) {
+export function AlarmCardSkeleton({ theme }) {
   const isLight = resolveIsLight(theme);
-  const tint = theme?.card
-    ? withAlpha(theme.card, isLight ? 0.78 : 0.74)
-    : isLight
-      ? 'light'
-      : 'dark';
-
   return (
     <LiquidGlass
-      tint={tint}
+      tint={isLight ? '#FFFFFF' : theme?.card || '#1C1C1E'}
       intensity="subtle"
-      radius={radius}
-      borderColor={theme?.cardBorder}
-      style={style}
-      accessibilityLabel={accessibilityLabel}
-    >
-      {children}
-    </LiquidGlass>
-  );
-}
-
-/**
- * Skeleton matching AlarmCard layout
- */
-export function AlarmCardSkeleton({ theme }) {
-  return (
-    <GlassSkeletonCard
-      theme={theme}
-      radius={16}
+      radius={26}
       style={styles.alarmCard}
       accessibilityLabel="Loading alarm"
     >
       <View style={styles.skeletonRow}>
-        <Skeleton width={96} height={14} borderRadius={7} theme={theme} />
-        <Skeleton width={56} height={16} borderRadius={8} theme={theme} />
+        <Skeleton width={92} height={12} borderRadius={999} theme={theme} />
+        <Skeleton width={56} height={18} borderRadius={999} theme={theme} />
       </View>
-
       <View style={[styles.skeletonRow, styles.skeletonMainRow]}>
-        <Skeleton width={132} height={40} borderRadius={10} theme={theme} />
-        <Skeleton width={52} height={30} borderRadius={15} theme={theme} />
+        <Skeleton width={140} height={40} borderRadius={14} theme={theme} />
+        <Skeleton width={52} height={31} borderRadius={999} theme={theme} />
       </View>
-
-      <View style={[styles.skeletonRow, styles.mt8]}>
-        <Skeleton width={118} height={12} borderRadius={6} theme={theme} />
-        <Skeleton width={84} height={12} borderRadius={6} theme={theme} />
+      <View style={[styles.skeletonRow, { marginTop: 8 }]}>
+        <Skeleton width={132} height={18} borderRadius={999} theme={theme} />
+        <Skeleton width={76} height={12} borderRadius={999} theme={theme} />
       </View>
-    </GlassSkeletonCard>
+    </LiquidGlass>
   );
 }
 
-/**
- * Skeleton for list item
- */
 export function ListItemSkeleton({ theme, showAvatar = true }) {
   return (
     <View style={styles.listItem} accessibilityLabel="Loading item">
-      {showAvatar && <Skeleton width={40} height={40} borderRadius={12} theme={theme} />}
+      {showAvatar && <Skeleton width={40} height={40} borderRadius={13} theme={theme} />}
       <View style={styles.listItemContent}>
-        <Skeleton width="62%" height={15} borderRadius={7} theme={theme} />
-        <Skeleton width="40%" height={12} borderRadius={6} theme={theme} style={styles.mt4} />
+        <Skeleton width="62%" height={14} borderRadius={999} theme={theme} />
+        <Skeleton width="40%" height={11} borderRadius={999} theme={theme} style={{ marginTop: 4 }} />
       </View>
-      <Skeleton width={52} height={18} borderRadius={8} theme={theme} />
+      <Skeleton width={50} height={20} borderRadius={999} theme={theme} />
     </View>
   );
 }
 
-/**
- * Skeleton matching StatsTabScreen StatCard layout
- */
 export function StatCardSkeleton({ theme, minWidth = '46%' }) {
+  const isLight = resolveIsLight(theme);
   return (
-    <GlassSkeletonCard
-      theme={theme}
-      radius={16}
+    <LiquidGlass
+      tint={isLight ? '#FFFFFF' : theme?.card || '#1C1C1E'}
+      intensity="subtle"
+      radius={22}
       style={[styles.statCard, { minWidth }]}
       accessibilityLabel="Loading statistic"
     >
       <View style={styles.skeletonRow}>
-        <Skeleton width={64} height={12} borderRadius={6} theme={theme} />
-        <Skeleton width={16} height={16} borderRadius={8} theme={theme} />
+        <Skeleton width={72} height={11} borderRadius={999} theme={theme} />
+        <Skeleton width={20} height={20} borderRadius={10} theme={theme} />
       </View>
-      <Skeleton width={76} height={28} borderRadius={8} theme={theme} style={styles.mt4} />
-      <Skeleton width={96} height={11} borderRadius={5} theme={theme} style={styles.mt4} />
-    </GlassSkeletonCard>
+      <Skeleton width={78} height={28} borderRadius={10} theme={theme} style={{ marginTop: 6 }} />
+      <Skeleton width={96} height={11} borderRadius={999} theme={theme} style={{ marginTop: 4 }} />
+    </LiquidGlass>
   );
 }
 
-/**
- * Skeleton for focus / timer ring
- */
 export function TimerRingSkeleton({ theme }) {
+  const isLight = resolveIsLight(theme);
+  const ringBorder = isLight ? 'rgba(118,118,128,0.16)' : 'rgba(255,255,255,0.10)';
   return (
-    <GlassSkeletonCard
-      theme={theme}
-      radius={16}
+    <LiquidGlass
+      tint={isLight ? '#FFFFFF' : theme?.card || '#1C1C1E'}
+      intensity="regular"
+      radius={28}
       style={styles.timerCard}
       accessibilityLabel="Loading timer"
     >
-      <Skeleton width={110} height={14} borderRadius={7} theme={theme} />
-      <Skeleton width={228} height={228} borderRadius={114} theme={theme} style={styles.ringSkeleton} />
-      <View style={styles.skeletonActions}>
-        <Skeleton width={44} height={44} borderRadius={15} theme={theme} />
-        <Skeleton width={132} height={48} borderRadius={24} theme={theme} />
-        <Skeleton width={44} height={44} borderRadius={15} theme={theme} />
+      <Skeleton width={104} height={12} borderRadius={999} theme={theme} />
+      <View style={[styles.ringFrame, { borderColor: ringBorder }]}>
+        <Skeleton width={128} height={42} borderRadius={14} theme={theme} />
+        <Skeleton width={68} height={11} borderRadius={999} theme={theme} style={{ marginTop: 8 }} />
       </View>
-    </GlassSkeletonCard>
+      <View style={styles.skeletonActions}>
+        <Skeleton width={50} height={50} borderRadius={25} theme={theme} />
+        <Skeleton width={138} height={50} borderRadius={999} theme={theme} />
+        <Skeleton width={50} height={50} borderRadius={25} theme={theme} />
+      </View>
+    </LiquidGlass>
   );
 }
 
 const styles = StyleSheet.create({
   skeleton: {
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
     position: 'relative',
-  },
-  topSheen: {
-    position: 'absolute',
-    top: 0,
-    left: 6,
-    right: 6,
-    height: StyleSheet.hairlineWidth,
   },
   shimmerBeam: {
     position: 'absolute',
@@ -277,9 +209,9 @@ const styles = StyleSheet.create({
     left: 0,
   },
   alarmCard: {
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    marginBottom: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    marginBottom: 12,
   },
   skeletonRow: {
     flexDirection: 'row',
@@ -287,7 +219,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   skeletonMainRow: {
-    marginVertical: 8,
+    marginVertical: 10,
   },
   listItem: {
     flexDirection: 'row',
@@ -302,23 +234,27 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 6,
+    paddingVertical: 15,
+    gap: 4,
   },
   timerCard: {
     padding: 24,
     alignItems: 'center',
   },
-  ringSkeleton: {
+  ringFrame: {
+    width: 218,
+    height: 218,
+    borderRadius: 109,
+    borderWidth: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 18,
     marginBottom: 4,
   },
   skeletonActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 12,
     marginTop: 22,
   },
-  mt4: { marginTop: 4 },
-  mt8: { marginTop: 8 },
 });

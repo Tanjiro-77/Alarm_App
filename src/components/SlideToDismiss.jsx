@@ -2,17 +2,22 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { withAlpha } from './LiquidGlass';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const THUMB_WIDTH = 56;
 const TRACK_PADDING = 5;
 
+/**
+ * Authentic Apple iOS 26 Slide-to-Unlock Liquid Glass Capsule Rail.
+ */
 export default function SlideToDismiss({
   onDismiss,
   label = 'Slide to Wake Up',
   disabled = false,
-  accent = '#5B8DEF',
-  secondary = '#8B7EF8',
+  accent = '#0A84FF',
+  secondary = '#64D2FF',
+  textOnAccent = '#FFFFFF',
   testID,
 }) {
   const [trackWidth, setTrackWidth] = useState(0);
@@ -35,8 +40,8 @@ export default function SlideToDismiss({
   const resetThumb = useCallback(() => {
     Animated.spring(panX, {
       toValue: 0,
-      friction: 6,
-      tension: 75,
+      friction: 6.5,
+      tension: 82,
       useNativeDriver: USE_NATIVE_DRIVER,
     }).start();
   }, [panX]);
@@ -49,8 +54,7 @@ export default function SlideToDismiss({
         onPanResponderMove: (_, gs) => {
           const limit = maxSlideRef.current;
           if (limit <= 0 || dismissedRef.current) return;
-          const clamped = Math.max(0, Math.min(limit, gs.dx));
-          panX.setValue(clamped);
+          panX.setValue(Math.max(0, Math.min(limit, gs.dx)));
         },
         onPanResponderRelease: (_, gs) => {
           const limit = maxSlideRef.current;
@@ -58,7 +62,6 @@ export default function SlideToDismiss({
             resetThumb();
             return;
           }
-
           if (gs.dx >= limit * 0.78) {
             dismissedRef.current = true;
             Animated.timing(panX, {
@@ -82,27 +85,37 @@ export default function SlideToDismiss({
   const fadeEnd = maxSlide > 0 ? maxSlide * 0.55 : 140;
   const labelOpacity = panX.interpolate({
     inputRange: [0, fadeEnd],
-    outputRange: [1, 0.12],
+    outputRange: [1, 0.1],
     extrapolate: 'clamp',
   });
 
   const chevronShift = panX.interpolate({
     inputRange: [0, fadeEnd],
-    outputRange: [0, 12],
+    outputRange: [0, 14],
     extrapolate: 'clamp',
   });
 
-  // GPU-accelerated liquid trail using translateX (works with native driver!)
+  const trailStart = -(Math.max(1, trackWidth) - TRACK_PADDING - THUMB_WIDTH / 2);
+  const trailEnd = -(TRACK_PADDING + THUMB_WIDTH / 2);
   const trailTranslateX = panX.interpolate({
     inputRange: [0, Math.max(1, maxSlide)],
-    outputRange: [-Math.max(1, trackWidth - THUMB_WIDTH - TRACK_PADDING), 0],
+    outputRange: [trailStart, trailEnd],
     extrapolate: 'clamp',
   });
+
+  const resolvedSecondary = secondary || accent;
 
   return (
     <View
       testID={testID}
-      style={[styles.track, disabled && styles.disabled]}
+      style={[
+        styles.track,
+        {
+          borderColor: 'rgba(255,255,255,0.20)',
+          borderTopColor: 'rgba(255,255,255,0.40)',
+        },
+        disabled && styles.disabled,
+      ]}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint="Slide right or double tap to dismiss"
@@ -119,31 +132,25 @@ export default function SlideToDismiss({
         if (w > 0 && w !== trackWidth) setTrackWidth(w);
       }}
     >
-      {/* Liquid Glass body sheen & top specular hairline */}
+      {/* Translucent Liquid Glass body sheen */}
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']}
-        start={{ x: 0.1, y: 0 }}
-        end={{ x: 0.9, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
-      />
-      <View pointerEvents="none" style={styles.innerBevel} />
-      <LinearGradient
-        pointerEvents="none"
-        colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.specularTop}
-      />
-      <LinearGradient
-        pointerEvents="none"
-        colors={['transparent', 'rgba(255,255,255,0.18)', 'transparent']}
-        start={{ x: 0.05, y: 0.5 }}
-        end={{ x: 0.95, y: 0.5 }}
-        style={styles.specularBottom}
+        colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0.09)']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={StyleSheet.absoluteFill}
       />
 
-      {/* Liquid glowing wake trail following the thumb */}
+      {/* Specular top lip */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', 'rgba(255,255,255,0.5)', 'transparent']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.topLip}
+      />
+
+      {/* Active Liquid Trail */}
       {trackWidth > 0 && (
         <Animated.View
           pointerEvents="none"
@@ -156,7 +163,11 @@ export default function SlideToDismiss({
           ]}
         >
           <LinearGradient
-            colors={[`${accent}55`, `${secondary}33`, 'rgba(255,255,255,0.22)']}
+            colors={[
+              withAlpha(accent, 0.22),
+              withAlpha(accent, 0.44),
+              withAlpha(resolvedSecondary, 0.62),
+            ]}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={StyleSheet.absoluteFill}
@@ -164,48 +175,46 @@ export default function SlideToDismiss({
         </Animated.View>
       )}
 
+      {/* Label + Shimmer Chevrons */}
       <Animated.View
         pointerEvents="none"
         style={[
           styles.labelWrap,
-          {
-            opacity: labelOpacity,
-            transform: [{ translateX: chevronShift }],
-          },
+          { opacity: labelOpacity, transform: [{ translateX: chevronShift }] },
         ]}
       >
-        <Text style={styles.label}>{label}</Text>
+        <Text style={styles.label} numberOfLines={1}>
+          {label}
+        </Text>
         <View style={styles.chevrons}>
-          <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.32)" />
-          <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.58)" style={styles.chevOverlap} />
-          <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.9)" style={styles.chevOverlap} />
+          <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.34)" />
+          <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.62)" style={styles.chevOverlap} />
+          <Ionicons name="chevron-forward" size={14} color="#FFFFFF" style={styles.chevOverlap} />
         </View>
       </Animated.View>
 
+      {/* Glossy Circular Liquid Glass Handle */}
       <Animated.View
         {...panResponder.panHandlers}
         style={[
           styles.thumb,
-          {
-            width: THUMB_WIDTH,
-            transform: [{ translateX: panX }],
-          },
+          { width: THUMB_WIDTH, transform: [{ translateX: panX }] },
         ]}
       >
         <LinearGradient
-          colors={['#FFFFFF', '#EEF3FA']}
-          start={{ x: 0.1, y: 0 }}
-          end={{ x: 0.9, y: 1 }}
+          colors={[accent, resolvedSecondary]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
           style={styles.thumbFill}
         >
           <LinearGradient
             pointerEvents="none"
-            colors={['transparent', 'rgba(255,255,255,0.95)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.thumbTopRim}
+            colors={['rgba(255,255,255,0.45)', 'transparent']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 0.7 }}
+            style={styles.thumbGloss}
           />
-          <Ionicons name="arrow-forward" size={22} color="#090B10" />
+          <Ionicons name="chevron-forward" size={26} color={textOnAccent} />
         </LinearGradient>
       </Animated.View>
     </View>
@@ -215,40 +224,22 @@ export default function SlideToDismiss({
 const styles = StyleSheet.create({
   track: {
     width: '100%',
-    height: 62,
+    height: 66,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.10)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
+    backgroundColor: 'rgba(28, 28, 30, 0.76)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
     justifyContent: 'center',
     padding: TRACK_PADDING,
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#000',
-    shadowOpacity: 0.28,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
   },
-  innerBevel: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  specularTop: {
+  topLip: {
     position: 'absolute',
     top: 0,
-    left: 26,
-    right: 26,
+    left: 24,
+    right: 24,
     height: 1.2,
-  },
-  specularBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 32,
-    right: 32,
-    height: StyleSheet.hairlineWidth,
   },
   trailWrap: {
     position: 'absolute',
@@ -259,12 +250,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   disabled: {
-    opacity: 0.45,
+    opacity: 0.42,
   },
   labelWrap: {
     position: 'absolute',
-    left: 64,
-    right: 20,
+    left: 70,
+    right: 24,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -272,25 +263,27 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 13.5,
-    color: 'rgba(255, 255, 255, 0.92)',
-    letterSpacing: 0.6,
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.92)',
+    letterSpacing: 0.2,
   },
   chevrons: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   chevOverlap: {
-    marginLeft: -8,
+    marginLeft: -7,
   },
   thumb: {
-    height: 50,
-    borderRadius: 25,
+    height: 54,
+    borderRadius: 27,
     overflow: 'hidden',
-    shadowColor: '#FFFFFF',
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.42)',
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
     elevation: 6,
   },
   thumbFill: {
@@ -299,11 +292,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
-  thumbTopRim: {
+  thumbGloss: {
     position: 'absolute',
     top: 0,
-    left: 12,
-    right: 12,
-    height: 1.5,
+    left: 0,
+    right: 0,
+    height: '52%',
   },
 });

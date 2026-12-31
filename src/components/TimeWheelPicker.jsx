@@ -9,11 +9,11 @@ const VISIBLE_COUNT = 5;
 const WHEEL_HEIGHT = ITEM_HEIGHT * VISIBLE_COUNT;
 const SIDE_PADDING = ITEM_HEIGHT * Math.floor(VISIBLE_COUNT / 2);
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const TICK_INDEXES = [0, 1, 2, 3, 4];
 
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => pad2(i));
 const HOURS_12 = Array.from({ length: 12 }, (_, i) => pad2(i === 0 ? 12 : i));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => pad2(i));
-const PERIODS = ['AM', 'PM'];
 
 // Keep each wheel lean (single copy) so opening Set Alarm stays instant on Android/Expo Go.
 const HOUR_12_LOOPS = 1; // 12 items
@@ -21,7 +21,7 @@ const HOUR_24_LOOPS = 1; // 24 items
 const MINUTE_LOOPS = 1; // 60 items
 
 /**
- * Single cylindrical drum item driven entirely by UI-thread Animated interpolation.
+ * Single cylindrical drum numeral driven entirely by UI-thread Animated interpolation.
  * Keeping fontFamily and color constant eliminates any mid-scroll or post-snap flicker.
  */
 const WheelItem = React.memo(function WheelItem({
@@ -43,13 +43,13 @@ const WheelItem = React.memo(function WheelItem({
 
   const scale = scrollY.interpolate({
     inputRange,
-    outputRange: [0.76, 0.88, 1.06, 0.88, 0.76],
+    outputRange: [0.68, 0.82, 1.0, 0.82, 0.68],
     extrapolate: 'clamp',
   });
 
   const opacity = scrollY.interpolate({
     inputRange,
-    outputRange: [0.22, 0.48, 1.0, 0.48, 0.22],
+    outputRange: [0.16, 0.38, 1.0, 0.38, 0.16],
     extrapolate: 'clamp',
   });
 
@@ -83,9 +83,9 @@ const WheelItem = React.memo(function WheelItem({
 });
 
 /**
- * Alarmy-style silky looping wheel column powered by Animated.FlatList.
- * Supports infinite looping, magnetic snapping, mechanical tick haptics,
- * zero-flicker 3D drum interpolation, and seamless silent recentering.
+ * Precision drum wheel column powered by Animated.ScrollView.
+ * Supports looping, magnetic snapping, mechanical tick haptics,
+ * zero-flicker interpolation, and silent recentering.
  */
 function WheelColumn({
   baseItems,
@@ -96,7 +96,7 @@ function WheelColumn({
   onScrollActiveChange,
   theme,
   width = 92,
-  fontSize = 36,
+  fontSize = 44,
   labelPrefix,
 }) {
   const baseLen = baseItems.length;
@@ -153,7 +153,6 @@ function WheelColumn({
     });
   }, []);
 
-  // Re-center silently into the middle copy when looping drifts near either end.
   const recenterIfNeeded = useCallback(
     (vIdx) => {
       if (!isLooping) return vIdx;
@@ -171,7 +170,7 @@ function WheelColumn({
     [baseLen, isLooping, loopCount, middleCopy, scrollToVirtual, scrollY]
   );
 
-  // Sync only on external value changes (e.g., tapping a quick template chip).
+  // Sync only on external value changes (e.g., tapping a quick template or delta key).
   useEffect(() => {
     if (isInteractingRef.current) return;
     if (safeBaseIdx !== lastCommittedBaseRef.current) {
@@ -181,7 +180,6 @@ function WheelColumn({
     }
   }, [baseLen, middleCopy, safeBaseIdx, scrollToVirtual]);
 
-  // Cleanup on unmount.
   useEffect(() => {
     return () => {
       clearSettleTimer();
@@ -201,7 +199,6 @@ function WheelColumn({
       currentVirtualRef.current = rawVIdx;
       lastTickVirtualRef.current = rawVIdx;
 
-      // Guarantee dead-center magnetic snap if a slow drag stopped between items.
       if (Math.abs(y - targetOffset) > 0.5) {
         scrollToVirtual(rawVIdx, true);
       }
@@ -219,7 +216,17 @@ function WheelColumn({
         onSelect(baseIdx);
       }
     },
-    [baseLen, clearSettleTimer, data.length, isLooping, loopCount, onSelect, recenterIfNeeded, scrollToVirtual, setActive]
+    [
+      baseLen,
+      clearSettleTimer,
+      data.length,
+      isLooping,
+      loopCount,
+      onSelect,
+      recenterIfNeeded,
+      scrollToVirtual,
+      setActive,
+    ]
   );
 
   const handlePressItem = useCallback(
@@ -234,14 +241,22 @@ function WheelColumn({
         onTick?.();
         onSelect(baseIdx);
       }
-      // Recenter smoothly after animated tap glide completes.
       if (isLooping) {
         settleTimerRef.current = setTimeout(() => {
           recenterIfNeeded(vIdx);
         }, 360);
       }
     },
-    [baseLen, clearSettleTimer, isLooping, onSelect, onTick, recenterIfNeeded, scrollToVirtual, setActive]
+    [
+      baseLen,
+      clearSettleTimer,
+      isLooping,
+      onSelect,
+      onTick,
+      recenterIfNeeded,
+      scrollToVirtual,
+      setActive,
+    ]
   );
 
   const handleScrollEvent = useMemo(
@@ -338,6 +353,124 @@ function WheelColumn({
   );
 }
 
+/**
+ * Tactile rectangular hardware AM / PM rocker switch.
+ */
+function PeriodRocker({ isPM, onSelect, onTick, theme, isLight }) {
+  const accent = theme.accent;
+  const accentEnd = theme.accentGradEnd || accent;
+  const textOnAccent = theme.textOnAccent || '#FFFFFF';
+  const wellBg = isLight
+    ? theme.card || '#FFFFFF'
+    : theme.bgSecondary || theme.card;
+  const borderCol = theme.cardBorder || (isLight ? 'rgba(60, 60, 67, 0.10)' : 'rgba(255,255,255,0.10)');
+
+  const options = [
+    { label: 'AM', idx: 0, active: !isPM },
+    { label: 'PM', idx: 1, active: isPM },
+  ];
+
+  return (
+    <View
+      style={[
+        styles.rockerHousing,
+        {
+          backgroundColor: wellBg,
+          borderColor: borderCol,
+        },
+      ]}
+    >
+      {options.map((opt) => (
+        <Pressable
+          key={opt.label}
+          onPress={() => {
+            if (!opt.active) {
+              onTick?.();
+              onSelect(opt.idx);
+            }
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`Period ${opt.label}`}
+          accessibilityState={{ selected: opt.active }}
+          style={({ pressed }) => [
+            styles.rockerKey,
+            {
+              backgroundColor: opt.active ? accent : 'transparent',
+              transform: [{ scale: pressed ? 0.96 : 1 }],
+              opacity: pressed && !opt.active ? 0.72 : 1,
+            },
+          ]}
+        >
+          {opt.active && (
+            <LinearGradient
+              colors={[accent, accentEnd]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          <Text
+            style={[
+              styles.rockerText,
+              {
+                color: opt.active ? textOnAccent : theme.textMuted,
+              },
+            ]}
+          >
+            {opt.label}
+          </Text>
+          <View
+            style={[
+              styles.rockerLed,
+              {
+                backgroundColor: opt.active
+                  ? rgbaAlpha(textOnAccent, 0.82)
+                  : rgbaAlpha(theme.textMuted, 0.2),
+              },
+            ]}
+          />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Vertical edge calibration ticks aligned to the 5 visible drum rows.
+ */
+function EdgeCalibrationTicks({ side, accent, mutedColor }) {
+  const isLeft = side === 'left';
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.edgeTickRail, isLeft ? styles.edgeTickLeft : styles.edgeTickRight]}
+    >
+      {TICK_INDEXES.map((i) => {
+        const isCenter = i === 2;
+        return (
+          <View
+            key={i}
+            style={[
+              styles.edgeTickCell,
+              { alignItems: isLeft ? 'flex-start' : 'flex-end' },
+            ]}
+          >
+            <View
+              style={{
+                width: isCenter ? 8 : i === 1 || i === 3 ? 5 : 3,
+                height: isCenter ? 2 : 1,
+                borderRadius: 1,
+                backgroundColor: isCenter ? accent : mutedColor,
+                opacity: isCenter ? 0.95 : i === 1 || i === 3 ? 0.4 : 0.2,
+              }}
+            />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function TimeWheelPicker({
   hour,
   minute,
@@ -354,7 +487,6 @@ export default function TimeWheelPicker({
   const hourItems = use24Hour ? HOURS_24 : HOURS_12;
   const hourLoops = use24Hour ? HOUR_24_LOOPS : HOUR_12_LOOPS;
   const selectedHourIdx = use24Hour ? safeHour : safeHour % 12;
-  const selectedPeriodIdx = isPM ? 1 : 0;
 
   const handleHourSelect = useCallback(
     (idx) => {
@@ -384,229 +516,254 @@ export default function TimeWheelPicker({
   );
 
   const isLight =
-    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
-  const fadeColor = theme.card || (isLight ? '#FFFFFF' : '#141A29');
-  const fadeTransparent = rgbaAlpha(fadeColor, 0, 'rgba(20,26,41,0)');
+    typeof theme?.isDark === 'boolean'
+      ? !theme.isDark
+      : isLightSurface(theme?.surfaceSunken || theme?.card || theme?.bg);
+  const accent = theme.accent;
+  const housingBg = theme.surfaceSunken || (isLight ? 'rgba(118,118,128,0.12)' : '#0C0C0E');
+  const outerBorder = theme.cardBorder || (isLight ? 'rgba(60, 60, 67, 0.10)' : 'rgba(255,255,255,0.095)');
+  const fadeTransparent = rgbaAlpha(housingBg, 0, 'rgba(11,11,15,0)');
+  const colWidth = use24Hour ? 104 : 90;
 
   return (
     <View
       style={[
-        styles.drumRoot,
+        styles.drumHousing,
         {
-          backgroundColor: fadeColor,
-          borderColor: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(182,204,255,0.16)',
+          backgroundColor: housingBg,
+          borderColor: outerBorder,
         },
       ]}
     >
-      {/* Subtle Liquid Glass top sheen */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={
-          isLight
-            ? ['rgba(255,255,255,0.52)', 'rgba(255,255,255,0.0)', 'rgba(130,165,245,0.04)']
-            : ['rgba(224,236,255,0.08)', 'rgba(255,255,255,0.0)', 'rgba(164,190,255,0.04)']
-        }
-        start={{ x: 0.1, y: 0 }}
-        end={{ x: 0.9, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
-      />
-      <LinearGradient
-        pointerEvents="none"
-        colors={[
-          'transparent',
-          isLight ? 'rgba(255,255,255,0.95)' : 'rgba(232,242,255,0.34)',
-          'transparent',
-        ]}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={styles.drumSpecularTop}
-      />
-
-      {/* Unified Apple Liquid Glass Selection Lens */}
+      {/* Subtle Top Axis Header Strip */}
       <View
-        pointerEvents="none"
         style={[
-          styles.unifiedBand,
-          {
-            top: SIDE_PADDING,
-            height: ITEM_HEIGHT,
-            backgroundColor: rgbaAlpha(theme.accent, isLight ? 0.11 : 0.13),
-            borderColor: rgbaAlpha(theme.accent, isLight ? 0.3 : 0.34),
-          },
+          styles.axisStrip,
+          { borderBottomColor: outerBorder },
         ]}
       >
-        <LinearGradient
-          pointerEvents="none"
-          colors={
-            isLight
-              ? ['rgba(255,255,255,0.72)', 'rgba(255,255,255,0.12)', rgbaAlpha(theme.accent, 0.08)]
-              : ['rgba(232,242,255,0.18)', 'rgba(255,255,255,0.02)', rgbaAlpha(theme.accent, 0.12)]
-          }
-          start={{ x: 0.1, y: 0 }}
-          end={{ x: 0.9, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={[
-            'transparent',
-            isLight ? 'rgba(255,255,255,0.98)' : rgbaAlpha(theme.accent, 0.65),
-            'transparent',
-          ]}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.bandTopHighlight}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={[
-            'transparent',
-            isLight ? 'rgba(255,255,255,0.65)' : 'rgba(232,242,255,0.22)',
-            'transparent',
-          ]}
-          start={{ x: 0.05, y: 0.5 }}
-          end={{ x: 0.95, y: 0.5 }}
-          style={styles.bandBottomHighlight}
-        />
-        <View style={[styles.bandTickLeft, { backgroundColor: theme.accent }]} />
-        <View style={[styles.bandTickRight, { backgroundColor: theme.accent }]} />
-      </View>
-
-      <View style={styles.columnsRow}>
-        {/* Hours Wheel (Infinite Loop) */}
-        <WheelColumn
-          baseItems={hourItems}
-          loopCount={hourLoops}
-          selectedIndex={selectedHourIdx}
-          onSelect={handleHourSelect}
-          onTick={onTick}
-          onScrollActiveChange={onScrollActiveChange}
-          theme={theme}
-          width={92}
-          fontSize={38}
-          labelPrefix="Hour"
-        />
-
-        {/* Crisp Centered Colon */}
-        <View style={styles.colonWrap} pointerEvents="none">
-          <Text style={[styles.colon, { color: theme.accent }]}>:</Text>
+        <View style={[styles.axisCell, { width: colWidth }]}>
+          <Text style={[styles.axisLabel, { color: theme.textMuted }]}>
+            {use24Hour ? 'HR · 24' : 'HR · 12'}
+          </Text>
         </View>
-
-        {/* Minutes Wheel (Infinite Loop) */}
-        <WheelColumn
-          baseItems={MINUTES_60}
-          loopCount={MINUTE_LOOPS}
-          selectedIndex={safeMinute}
-          onSelect={handleMinuteSelect}
-          onTick={onTick}
-          onScrollActiveChange={onScrollActiveChange}
-          theme={theme}
-          width={92}
-          fontSize={38}
-          labelPrefix="Minute"
-        />
-
-        {/* AM / PM Drum Wheel (12h mode) */}
+        <View style={styles.axisColonSpacer} />
+        <View style={[styles.axisCell, { width: colWidth }]}>
+          <Text style={[styles.axisLabel, { color: theme.textMuted }]}>MIN</Text>
+        </View>
         {!use24Hour && (
-          <View style={styles.periodWrap}>
-            <View style={[styles.periodDivider, { backgroundColor: theme.cardBorder }]} />
-            <WheelColumn
-              baseItems={PERIODS}
-              loopCount={1}
-              selectedIndex={selectedPeriodIdx}
-              onSelect={handlePeriodSelect}
-              onTick={onTick}
-              onScrollActiveChange={onScrollActiveChange}
-              theme={theme}
-              width={70}
-              fontSize={22}
-              labelPrefix="Period"
-            />
+          <View style={styles.axisPeriodSpacer}>
+            <Text style={[styles.axisLabel, { color: theme.textMuted }]}>AM/PM</Text>
           </View>
         )}
       </View>
 
-      {/* Seamless Top & Bottom Cylindrical Fade Masks */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[fadeColor, rgbaAlpha(fadeColor, 0.8), fadeTransparent]}
-        locations={[0, 0.45, 1]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={[styles.edgeFade, styles.edgeFadeTop]}
-      />
-      <LinearGradient
-        pointerEvents="none"
-        colors={[fadeTransparent, rgbaAlpha(fadeColor, 0.8), fadeColor]}
-        locations={[0, 0.55, 1]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={[styles.edgeFade, styles.edgeFadeBottom]}
-      />
+      {/* Main Drum Viewport */}
+      <View style={styles.drumViewport}>
+        {/* Precision Center Selection Rail */}
+        <View
+          pointerEvents="none"
+          style={[
+            styles.selectionRail,
+            {
+              top: SIDE_PADDING,
+              height: ITEM_HEIGHT,
+              backgroundColor: rgbaAlpha(accent, isLight ? 0.08 : 0.10),
+              borderColor: rgbaAlpha(accent, isLight ? 0.44 : 0.38),
+            },
+          ]}
+        >
+          {/* Top Accent Hairline Tick */}
+          <View style={styles.railTickTopRow}>
+            <View style={[styles.railTickH, { backgroundColor: accent }]} />
+          </View>
+          {/* Bottom Accent Hairline Tick */}
+          <View style={styles.railTickBottomRow}>
+            <View style={[styles.railTickH, { backgroundColor: accent }]} />
+          </View>
+          {/* Side Index Pointers */}
+          <View style={[styles.railPointerLeft, { backgroundColor: accent }]} />
+          <View style={[styles.railPointerRight, { backgroundColor: accent }]} />
+        </View>
+
+        {/* Left & Right Housing Calibration Ticks */}
+        <EdgeCalibrationTicks side="left" accent={accent} mutedColor={theme.textMuted} />
+        <EdgeCalibrationTicks side="right" accent={accent} mutedColor={theme.textMuted} />
+
+        {/* Columns Row */}
+        <View style={styles.columnsRow}>
+          <WheelColumn
+            baseItems={hourItems}
+            loopCount={hourLoops}
+            selectedIndex={selectedHourIdx}
+            onSelect={handleHourSelect}
+            onTick={onTick}
+            onScrollActiveChange={onScrollActiveChange}
+            theme={theme}
+            width={colWidth}
+            fontSize={44}
+            labelPrefix="Hour"
+          />
+
+          {/* Crisp Precision Colon Pips */}
+          <View
+            style={styles.colonWrap}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View style={[styles.colonPip, { backgroundColor: accent }]} />
+            <View style={[styles.colonPip, { backgroundColor: accent }]} />
+          </View>
+
+          <WheelColumn
+            baseItems={MINUTES_60}
+            loopCount={MINUTE_LOOPS}
+            selectedIndex={safeMinute}
+            onSelect={handleMinuteSelect}
+            onTick={onTick}
+            onScrollActiveChange={onScrollActiveChange}
+            theme={theme}
+            width={colWidth}
+            fontSize={44}
+            labelPrefix="Minute"
+          />
+
+          {!use24Hour && (
+            <View style={styles.periodWrap}>
+              <View style={[styles.periodDivider, { backgroundColor: outerBorder }]} />
+              <PeriodRocker
+                isPM={isPM}
+                onSelect={handlePeriodSelect}
+                onTick={onTick}
+                theme={theme}
+                isLight={isLight}
+              />
+            </View>
+          )}
+        </View>
+
+        {/* Seamless Cylindrical Top & Bottom Fade Masks */}
+        <LinearGradient
+          pointerEvents="none"
+          colors={[housingBg, rgbaAlpha(housingBg, 0.86), fadeTransparent]}
+          locations={[0, 0.48, 1]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[styles.edgeFade, styles.edgeFadeTop]}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={[fadeTransparent, rgbaAlpha(housingBg, 0.86), housingBg]}
+          locations={[0, 0.52, 1]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[styles.edgeFade, styles.edgeFadeBottom]}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  drumRoot: {
+  drumHousing: {
+    width: '100%',
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  axisStrip: {
+    height: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  axisCell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  axisColonSpacer: {
+    width: 18,
+  },
+  axisPeriodSpacer: {
+    width: 75,
+    paddingLeft: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  axisLabel: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 8.5,
+    letterSpacing: 1.5,
+    opacity: 0.85,
+  },
+  drumViewport: {
     position: 'relative',
     width: '100%',
     height: WHEEL_HEIGHT,
     overflow: 'hidden',
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
   },
-  drumSpecularTop: {
+  selectionRail: {
     position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
-    zIndex: 3,
-  },
-  unifiedBand: {
-    position: 'absolute',
-    left: 10,
-    right: 10,
+    left: 16,
+    right: 16,
     borderRadius: 16,
-    borderWidth: 1,
-    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
     zIndex: 0,
   },
-  bandTopHighlight: {
+  railTickTopRow: {
+    position: 'absolute',
+    top: -1,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  railTickBottomRow: {
+    position: 'absolute',
+    bottom: -1,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  railTickH: {
+    width: 24,
+    height: 2,
+    borderRadius: 1,
+  },
+  railPointerLeft: {
+    position: 'absolute',
+    left: -1,
+    top: 15,
+    bottom: 15,
+    width: 3,
+    borderRadius: 1.5,
+  },
+  railPointerRight: {
+    position: 'absolute',
+    right: -1,
+    top: 15,
+    bottom: 15,
+    width: 3,
+    borderRadius: 1.5,
+  },
+  edgeTickRail: {
     position: 'absolute',
     top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
-  },
-  bandBottomHighlight: {
-    position: 'absolute',
     bottom: 0,
-    left: 24,
-    right: 24,
-    height: StyleSheet.hairlineWidth,
+    width: 10,
+    zIndex: 3,
   },
-  bandTickLeft: {
-    position: 'absolute',
-    left: 0,
-    top: 14,
-    bottom: 14,
-    width: 3,
-    borderTopRightRadius: 2,
-    borderBottomRightRadius: 2,
-    opacity: 0.85,
+  edgeTickLeft: {
+    left: 4,
   },
-  bandTickRight: {
-    position: 'absolute',
-    right: 0,
-    top: 14,
-    bottom: 14,
-    width: 3,
-    borderTopLeftRadius: 2,
-    borderBottomLeftRadius: 2,
-    opacity: 0.85,
+  edgeTickRight: {
+    right: 4,
+  },
+  edgeTickCell: {
+    height: ITEM_HEIGHT,
+    justifyContent: 'center',
   },
   columnsRow: {
     flexDirection: 'row',
@@ -627,7 +784,7 @@ const styles = StyleSheet.create({
   wheelText: {
     fontFamily: 'Ubuntu_700Bold',
     fontVariant: ['tabular-nums'],
-    letterSpacing: -0.8,
+    letterSpacing: -1.8,
     includeFontPadding: false,
     textAlign: 'center',
     textAlignVertical: 'center',
@@ -637,31 +794,55 @@ const styles = StyleSheet.create({
     width: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 10,
   },
-  colon: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 32,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-    opacity: 0.9,
+  colonPip: {
+    width: 5,
+    height: 5,
+    borderRadius: 1.5,
   },
   periodWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     height: WHEEL_HEIGHT,
-    marginLeft: 6,
   },
   periodDivider: {
     width: StyleSheet.hairlineWidth,
-    height: ITEM_HEIGHT * 2.4,
-    opacity: 0.5,
-    marginRight: 4,
+    height: ITEM_HEIGHT * 2.2,
+    marginHorizontal: 10,
+  },
+  rockerHousing: {
+    width: 56,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 3,
+    gap: 3,
+  },
+  rockerKey: {
+    height: 44,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+    gap: 3,
+  },
+  rockerText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12,
+    letterSpacing: 1.1,
+    includeFontPadding: false,
+  },
+  rockerLed: {
+    width: 12,
+    height: 2,
+    borderRadius: 1,
   },
   edgeFade: {
     position: 'absolute',
     left: 0,
     right: 0,
-    height: ITEM_HEIGHT * 1.9,
+    height: ITEM_HEIGHT * 1.82,
     zIndex: 2,
   },
   edgeFadeTop: {

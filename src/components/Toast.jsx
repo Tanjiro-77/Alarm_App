@@ -8,8 +8,8 @@ import {
   Text,
   View,
 } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isLightSurface, withAlpha } from './LiquidGlass';
 
@@ -20,12 +20,26 @@ let isShowing = false;
 let globalToastContainer = null;
 const toastQueue = [];
 
-const TOAST_TYPES = {
-  success: { icon: 'checkmark-circle', color: '#4CC39B' },
-  error: { icon: 'close-circle', color: '#F06A7E' },
-  warning: { icon: 'alert-circle', color: '#F0B262' },
-  info: { icon: 'information-circle', color: '#5B8DEF' },
+const DEFAULT_SIGNAL_COLORS = {
+  success: '#30D158',
+  error: '#FF453A',
+  warning: '#FF9F0A',
+  info: '#0A84FF',
 };
+
+const TOAST_ICONS = {
+  success: 'checkmark',
+  error: 'close',
+  warning: 'warning',
+  info: 'information',
+};
+
+function resolveSignalColor(type, theme) {
+  if (type === 'success') return theme?.success || DEFAULT_SIGNAL_COLORS.success;
+  if (type === 'error') return theme?.danger || DEFAULT_SIGNAL_COLORS.error;
+  if (type === 'warning') return theme?.warning || theme?.secondary || DEFAULT_SIGNAL_COLORS.warning;
+  return theme?.info || theme?.accent || DEFAULT_SIGNAL_COLORS.info;
+}
 
 function processQueue() {
   if (isShowing || toastQueue.length === 0 || !globalToastContainer) return;
@@ -49,12 +63,17 @@ export function showToast(message, type = 'info', duration = 3000, action = null
   return id;
 }
 
+/**
+ * Authentic Apple iOS 26 Floating Liquid Glass Pill Toast
+ * (modeled directly on powergrid_line_record's GridToast).
+ */
 export function ToastContainer({ theme }) {
   const insets = useSafeAreaInsets();
   const [currentToast, setCurrentToast] = useState(null);
 
-  const translateY = useRef(new Animated.Value(-36)).current;
+  const translateY = useRef(new Animated.Value(-28)).current;
   const opacity = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.88)).current;
   const hideTimerRef = useRef(null);
   const dismissingRef = useRef(false);
 
@@ -72,14 +91,20 @@ export function ToastContainer({ theme }) {
 
     Animated.parallel([
       Animated.timing(translateY, {
-        toValue: -36,
-        duration: 220,
+        toValue: -22,
+        duration: 170,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(opacity, {
         toValue: 0,
-        duration: 180,
+        duration: 160,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(scale, {
+        toValue: 0.92,
+        duration: 160,
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start(() => {
@@ -88,25 +113,33 @@ export function ToastContainer({ theme }) {
       isShowing = false;
       processQueue();
     });
-  }, [clearHideTimer, opacity, translateY]);
+  }, [clearHideTimer, opacity, scale, translateY]);
 
   const animateIn = useCallback(
     (toast) => {
       clearHideTimer();
       dismissingRef.current = false;
-      translateY.setValue(-36);
+      translateY.setValue(-28);
+      scale.setValue(0.86);
       opacity.setValue(0);
 
       Animated.parallel([
-        Animated.spring(translateY, {
-          toValue: 0,
-          friction: 7,
-          tension: 95,
-          useNativeDriver: USE_NATIVE_DRIVER,
-        }),
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 200,
+          duration: 180,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(translateY, {
+          toValue: 0,
+          tension: 96,
+          friction: 7.5,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.spring(scale, {
+          toValue: 1,
+          tension: 105,
+          friction: 7.5,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]).start(() => {
@@ -114,7 +147,7 @@ export function ToastContainer({ theme }) {
         hideTimerRef.current = setTimeout(animateOut, ms);
       });
     },
-    [animateOut, clearHideTimer, opacity, translateY]
+    [animateOut, clearHideTimer, opacity, scale, translateY]
   );
 
   useEffect(() => {
@@ -135,116 +168,115 @@ export function ToastContainer({ theme }) {
 
   if (!currentToast) return null;
 
-  const { icon, color } = TOAST_TYPES[currentToast.type] || TOAST_TYPES.info;
+  const icon = TOAST_ICONS[currentToast.type] || TOAST_ICONS.info;
+  const color = resolveSignalColor(currentToast.type, theme);
   const isLight =
     typeof theme?.isDark === 'boolean'
       ? !theme.isDark
-      : isLightSurface(theme?.cardElevated || theme?.card || '#151924');
-  const surfaceBg = isLight
-    ? 'rgba(255,255,255,0.88)'
-    : withAlpha(theme?.cardElevated || theme?.card || '#151924', 0.88, 'rgba(21,25,36,0.88)');
-  const borderCol = isLight
-    ? withAlpha(color, 0.34, 'rgba(255,255,255,0.88)')
-    : withAlpha(color, 0.42);
-  const textColor = theme?.text || (isLight ? '#0F172A' : '#FFFFFF');
+      : isLightSurface(theme?.cardElevated || theme?.card || '#1C1C1E');
+
+  const pillBg = isLight
+    ? 'rgba(255, 255, 255, 0.88)'
+    : 'rgba(28, 28, 30, 0.86)';
+  const solidBg = isLight
+    ? 'rgba(255, 255, 255, 0.96)'
+    : 'rgba(28, 28, 30, 0.94)';
+  const borderCol = withAlpha(color, isLight ? 0.30 : 0.42);
+  const textColor = theme?.text || (isLight ? '#000000' : '#FFFFFF');
+  const closeBg = isLight ? 'rgba(15,23,42,0.07)' : 'rgba(255,255,255,0.12)';
+  const closeColor = isLight ? '#63636A' : 'rgba(235,235,245,0.72)';
 
   return (
-    <Animated.View
+    <View
       pointerEvents="box-none"
-      style={[
-        styles.wrapper,
-        {
-          top: Math.max(insets.top, 12) + 8,
-          opacity,
-          transform: [{ translateY }],
-        },
-      ]}
+      style={[styles.overlay, { top: Math.max(insets.top, 10) + 10 }]}
     >
-      <Pressable
-        onPress={animateOut}
-        accessibilityRole="alert"
-        accessibilityLiveRegion="polite"
+      <Animated.View
+        pointerEvents="box-none"
         style={[
-          styles.toast,
+          styles.animatedWrap,
           {
-            backgroundColor: surfaceBg,
-            borderColor: borderCol,
-            shadowColor: isLight ? '#0F172A' : color,
-            shadowOpacity: isLight ? 0.14 : 0.32,
+            opacity,
+            transform: [{ translateY }, { scale }],
           },
         ]}
       >
-        {/* Liquid Glass body sheen */}
-        <LinearGradient
-          pointerEvents="none"
-          colors={
-            isLight
-              ? ['rgba(255,255,255,0.78)', 'rgba(244,248,255,0.22)', withAlpha(color, 0.05)]
-              : ['rgba(232,242,255,0.16)', 'rgba(156,184,240,0.03)', withAlpha(color, 0.08)]
-          }
-          start={{ x: 0.06, y: 0 }}
-          end={{ x: 0.94, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
-        />
-        <View
-          pointerEvents="none"
-          style={[
-            styles.innerBevel,
-            { borderColor: isLight ? 'rgba(255,255,255,0.78)' : 'rgba(255,255,255,0.12)' },
-          ]}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={[
-            'transparent',
-            isLight ? 'rgba(255,255,255,0.96)' : withAlpha(color, 0.72),
-            'transparent',
-          ]}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.topGlow}
-        />
-        <View
-          style={[
-            styles.iconBadge,
+        <Pressable
+          onPress={animateOut}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={({ pressed }) => [
+            styles.pill,
             {
-              backgroundColor: withAlpha(color, isLight ? 0.14 : 0.2),
-              borderColor: withAlpha(color, isLight ? 0.28 : 0.36),
+              backgroundColor: Platform.OS === 'ios' ? 'transparent' : solidBg,
+              borderColor: borderCol,
+              borderTopColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.34)',
+              shadowColor: isLight ? color : '#000000',
+              opacity: pressed ? 0.92 : 1,
             },
           ]}
         >
-          <Ionicons name={icon} size={18} color={color} />
-        </View>
-        <Text style={[styles.toastMessage, { color: textColor }]} numberOfLines={3}>
-          {currentToast.message}
-        </Text>
-        {currentToast.actionLabel && currentToast.onAction && (
-          <Pressable
-            onPress={(e) => {
-              e?.stopPropagation?.();
-              const fn = currentToast.onAction;
-              animateOut();
-              fn();
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={currentToast.actionLabel}
-            style={({ pressed }) => [
-              styles.actionBtn,
-              {
-                backgroundColor: `${color}26`,
-                borderColor: `${color}66`,
-                opacity: pressed ? 0.65 : 1,
-              },
+          {Platform.OS === 'ios' && (
+            <BlurView
+              tint={isLight ? 'systemMaterialLight' : 'systemMaterialDark'}
+              intensity={64}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          {Platform.OS === 'ios' && (
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { backgroundColor: pillBg }]}
+            />
+          )}
+
+          {/* Icon Halo + Core Badge */}
+          <View
+            style={[
+              styles.iconHalo,
+              { backgroundColor: withAlpha(color, isLight ? 0.14 : 0.22) },
             ]}
           >
-            <Text style={[styles.actionBtnText, { color }]}>
-              {currentToast.actionLabel}
-            </Text>
-          </Pressable>
-        )}
-      </Pressable>
-    </Animated.View>
+            <View style={[styles.iconCore, { backgroundColor: color }]}>
+              <Ionicons name={icon} size={13} color="#FFFFFF" />
+            </View>
+          </View>
+
+          <Text style={[styles.message, { color: textColor }]} numberOfLines={3}>
+            {currentToast.message}
+          </Text>
+
+          {currentToast.actionLabel && currentToast.onAction ? (
+            <Pressable
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                const fn = currentToast.onAction;
+                animateOut();
+                fn();
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={currentToast.actionLabel}
+              style={({ pressed }) => [
+                styles.actionPill,
+                {
+                  backgroundColor: withAlpha(color, isLight ? 0.14 : 0.24),
+                  opacity: pressed ? 0.65 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.actionText, { color }]}>
+                {currentToast.actionLabel}
+              </Text>
+            </Pressable>
+          ) : (
+            <View style={[styles.closeCircle, { backgroundColor: closeBg }]}>
+              <Ionicons name="close" size={12} color={closeColor} />
+            </View>
+          )}
+        </Pressable>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -270,68 +302,71 @@ export function useToast() {
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
+  overlay: {
     position: 'absolute',
-    left: 18,
-    right: 18,
-    alignItems: 'center',
+    left: 14,
+    right: 14,
     zIndex: 9999,
+    alignItems: 'center',
   },
-  toast: {
-    width: '100%',
-    maxWidth: 460,
+  animatedWrap: {
+    maxWidth: 400,
+    alignItems: 'center',
+  },
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOpacity: 0.28,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
-  },
-  innerBevel: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 19,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  topGlow: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
-  },
-  actionBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 10,
+    paddingLeft: 9,
+    paddingRight: 11,
+    paddingVertical: 9,
     borderRadius: 999,
-    borderWidth: 1,
-    flexShrink: 0,
-  },
-  actionBtnText: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 11.5,
-    letterSpacing: 0.6,
-  },
-  iconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
+    borderCurve: Platform.OS === 'ios' ? 'continuous' : undefined,
     borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.26,
+    shadowRadius: 18,
+    elevation: 12,
+  },
+  iconHalo: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  toastMessage: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13.5,
-    lineHeight: 19,
-    flex: 1,
+  iconCore: {
+    width: 21,
+    height: 21,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  message: {
+    flexShrink: 1,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13,
+    lineHeight: 17,
+  },
+  actionPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  actionText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11,
+  },
+  closeCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
 });

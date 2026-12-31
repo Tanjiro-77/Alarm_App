@@ -44,18 +44,43 @@ export function formatRepeatDays(repeatDays = []) {
  * Returns the next Date when this alarm should ring.
  * If skipNext is true, skips the very first upcoming occurrence and returns the one after.
  */
-export function getNextOccurrence(alarm, now = new Date()) {
+let GLOBAL_HOLIDAY_DATES = new Set();
+
+export function setGlobalHolidayDates(dates = []) {
+  GLOBAL_HOLIDAY_DATES = new Set(
+    (Array.isArray(dates) ? dates : []).map((d) => String(d).trim()).filter(Boolean)
+  );
+}
+
+export function getDateKey(date) {
+  const y = date.getFullYear();
+  const m = pad2(date.getMonth() + 1);
+  const d = pad2(date.getDate());
+  return `${y}-${m}-${d}`;
+}
+
+export function getNextOccurrence(alarm, now = new Date(), extraHolidays = null) {
   if (!alarm) return null;
   const repeat = Array.isArray(alarm.repeatDays) ? alarm.repeatDays : [];
+  const skipUntilMs = alarm.skipUntil ? Number(alarm.skipUntil) : 0;
+  const holidaySet = extraHolidays
+    ? new Set([...GLOBAL_HOLIDAY_DATES, ...extraHolidays])
+    : GLOBAL_HOLIDAY_DATES;
   let skippedFirst = false;
 
-  // Search up to 15 days forward to find the exact occurrence
-  for (let offsetDays = 0; offsetDays <= 14; offsetDays++) {
+  // Search up to 45 days forward so holiday/vacation skips still show next real ring
+  for (let offsetDays = 0; offsetDays <= 45; offsetDays++) {
     const candidate = new Date(now);
     candidate.setDate(now.getDate() + offsetDays);
     candidate.setHours(alarm.hour, alarm.minute, 0, 0);
 
     if (candidate.getTime() <= now.getTime()) {
+      continue;
+    }
+    if (skipUntilMs > 0 && candidate.getTime() <= skipUntilMs) {
+      continue;
+    }
+    if (holidaySet.size > 0 && repeat.length > 0 && holidaySet.has(getDateKey(candidate))) {
       continue;
     }
 
@@ -80,22 +105,28 @@ export function getNextOccurrence(alarm, now = new Date()) {
  * Returns upcoming occurrences (Date[]) within the next `daysAhead` days
  * so the OS scheduler can pre-schedule exact alarm dates cleanly.
  */
-export function getUpcomingOccurrences(alarm, count = 7, now = new Date()) {
+export function getUpcomingOccurrences(alarm, count = 7, now = new Date(), extraHolidays = null) {
   if (!alarm || !alarm.enabled) return [];
   const repeat = Array.isArray(alarm.repeatDays) ? alarm.repeatDays : [];
 
   if (repeat.length === 0) {
-    const next = getNextOccurrence(alarm, now);
+    const next = getNextOccurrence(alarm, now, extraHolidays);
     return next ? [next] : [];
   }
 
   const dates = [];
+  const skipUntilMs = alarm.skipUntil ? Number(alarm.skipUntil) : 0;
+  const holidaySet = extraHolidays
+    ? new Set([...GLOBAL_HOLIDAY_DATES, ...extraHolidays])
+    : GLOBAL_HOLIDAY_DATES;
   let skippedFirst = false;
-  for (let offsetDays = 0; offsetDays <= 21 && dates.length < count; offsetDays++) {
+  for (let offsetDays = 0; offsetDays <= 45 && dates.length < count; offsetDays++) {
     const candidate = new Date(now);
     candidate.setDate(now.getDate() + offsetDays);
     candidate.setHours(alarm.hour, alarm.minute, 0, 0);
     if (candidate.getTime() <= now.getTime()) continue;
+    if (skipUntilMs > 0 && candidate.getTime() <= skipUntilMs) continue;
+    if (holidaySet.size > 0 && holidaySet.has(getDateKey(candidate))) continue;
     if (!repeat.includes(candidate.getDay())) continue;
     if (alarm.skipNext && !skippedFirst) {
       skippedFirst = true;

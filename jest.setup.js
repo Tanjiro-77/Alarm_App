@@ -12,6 +12,14 @@ jest.mock('expo-linear-gradient', () => {
   };
 });
 
+jest.mock('expo-blur', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    BlurView: ({ children, ...props }) => React.createElement(View, props, children),
+  };
+});
+
 jest.mock('expo-linking', () => ({
   parse: (url) => {
     if (typeof url !== 'string') throw new Error('Invalid URL');

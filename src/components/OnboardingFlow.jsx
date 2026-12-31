@@ -16,16 +16,39 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAlarmStore } from '../context/AlarmContext';
 import { PressableScale } from './PressableScale';
 import { getSchedulerDiagnostics, requestAlarmPermissions } from '../services/alarmScheduler';
 import { useTranslation } from '../hooks/useTranslation';
+import { LiquidGlass, isLightSurface, withAlpha } from './LiquidGlass';
 
 const ONBOARDING_KEY = '@mornix_onboarding_complete_v1';
 const APP_ICON = require('../../assets/icon.png');
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+
+const FALLBACK_THEME = {
+  isDark: true,
+  bg: '#000000',
+  bgSecondary: '#141416',
+  card: '#1C1C1E',
+  cardElevated: '#2C2C2E',
+  cardBorder: 'rgba(255,255,255,0.095)',
+  surfaceSunken: '#0C0C0E',
+  text: '#FAFAF9',
+  textSecondary: '#B4B4BF',
+  textMuted: '#72727F',
+  textOnAccent: '#FFFFFF',
+  accent: '#0A84FF',
+  accentGradEnd: '#64D2FF',
+  secondary: '#FF9F0A',
+  info: '#64D2FF',
+  success: '#30D158',
+  warning: '#F5B041',
+  danger: '#FF453A',
+  switchOff: '#272730',
+};
 
 let NotificationsModule = null;
 try {
@@ -50,17 +73,19 @@ try {
 }
 
 const isPermGranted = (res) => Boolean(res?.granted || res?.status === 'granted');
+const formatIndex = (num) => String(num).padStart(2, '0');
+const getContrastInk = (color) => (isLightSurface(color) ? '#000000' : '#FFFFFF');
 
 const MISSION_PILLS = [
-  { id: 'math', i18nKey: 'missions.math', label: 'Math', icon: 'calculator-outline', color: '#3B82F6' },
-  { id: 'memory', i18nKey: 'missions.memory', label: 'Memory', icon: 'grid-outline', color: '#8B5CF6' },
-  { id: 'shake', i18nKey: 'missions.shake', label: 'Shake', icon: 'sparkles-outline', color: '#F59E0B' },
-  { id: 'typing', i18nKey: 'missions.typing', label: 'Typing', icon: 'keypad-outline', color: '#F43F5E' },
-  { id: 'steps', i18nKey: 'missions.steps', label: 'Walk Steps', icon: 'walk-outline', color: '#14B8A6' },
-  { id: 'photo', i18nKey: 'missions.photo', label: 'Photo Spot', icon: 'camera-outline', color: '#0EA5E9' },
-  { id: 'qr', i18nKey: 'missions.qr_code', label: 'QR Code', icon: 'qr-code-outline', color: '#10B981' },
-  { id: 'nfc', i18nKey: 'missions.nfc', label: 'NFC Tag', icon: 'radio-outline', color: '#06B6D4' },
-  { id: 'barcode', i18nKey: 'missions.barcode', label: 'Barcode', icon: 'barcode-outline', color: '#EC4899' },
+  { id: 'math', i18nKey: 'missions.math', label: 'Math', icon: 'calculator-outline', colorKey: 'accent', fallback: '#0A84FF' },
+  { id: 'memory', i18nKey: 'missions.memory', label: 'Memory', icon: 'grid-outline', colorKey: 'info', fallback: '#64D2FF' },
+  { id: 'shake', i18nKey: 'missions.shake', label: 'Shake', icon: 'sparkles-outline', colorKey: 'warning', fallback: '#F5B041' },
+  { id: 'typing', i18nKey: 'missions.typing', label: 'Typing', icon: 'keypad-outline', colorKey: 'danger', fallback: '#FF453A' },
+  { id: 'steps', i18nKey: 'missions.steps', label: 'Walk Steps', icon: 'walk-outline', colorKey: 'success', fallback: '#30D158' },
+  { id: 'photo', i18nKey: 'missions.photo', label: 'Photo Spot', icon: 'camera-outline', colorKey: 'info', fallback: '#64D2FF' },
+  { id: 'qr', i18nKey: 'missions.qr_code', label: 'QR Code', icon: 'qr-code-outline', colorKey: 'success', fallback: '#30D158' },
+  { id: 'nfc', i18nKey: 'missions.nfc', label: 'NFC Tag', icon: 'radio-outline', colorKey: 'secondary', fallback: '#FF9F0A' },
+  { id: 'barcode', i18nKey: 'missions.barcode', label: 'Barcode', icon: 'barcode-outline', colorKey: 'accent', fallback: '#0A84FF' },
 ];
 
 const PERMISSION_ITEMS = [
@@ -69,7 +94,7 @@ const PERMISSION_ITEMS = [
     title: 'Notifications & Alarms',
     desc: 'Required to ring reliably when locked or closed',
     icon: 'notifications',
-    color: '#6394FF',
+    colorKey: 'accent',
     badge: 'REQUIRED',
   },
   {
@@ -77,7 +102,7 @@ const PERMISSION_ITEMS = [
     title: 'Camera',
     desc: 'For QR Code, Barcode & Photo Spot missions',
     icon: 'camera',
-    color: '#F0B262',
+    colorKey: 'warning',
     badge: 'MISSIONS',
   },
   {
@@ -85,7 +110,7 @@ const PERMISSION_ITEMS = [
     title: 'Location',
     desc: 'For keyless live weather, AQI & 7-day forecast',
     icon: 'location',
-    color: '#4CC39B',
+    colorKey: 'success',
     badge: 'WEATHER',
   },
 ];
@@ -106,7 +131,7 @@ const QUICK_START_PRESETS = [
     label: 'Early Rise',
     detail: 'Math · Easy',
     icon: 'calculator-outline',
-    color: '#3B82F6',
+    colorKey: 'accent',
     category: 'Morning',
     challengeId: 'math',
     challengeDifficulty: 'Easy',
@@ -122,7 +147,7 @@ const QUICK_START_PRESETS = [
     label: 'Gym',
     detail: 'Shake · Medium',
     icon: 'barbell-outline',
-    color: '#F59E0B',
+    colorKey: 'warning',
     category: 'Fitness',
     challengeId: 'shake',
     challengeDifficulty: 'Medium',
@@ -138,7 +163,7 @@ const QUICK_START_PRESETS = [
     label: 'Workday',
     detail: 'Gentle',
     icon: 'briefcase-outline',
-    color: '#10B981',
+    colorKey: 'success',
     category: 'Work',
     challengeId: 'none',
     challengeDifficulty: null,
@@ -154,7 +179,7 @@ const QUICK_START_PRESETS = [
     label: 'Deep Study',
     detail: 'Memory · Easy',
     icon: 'book-outline',
-    color: '#8B5CF6',
+    colorKey: 'info',
     category: 'Study',
     challengeId: 'memory',
     challengeDifficulty: 'Easy',
@@ -168,11 +193,12 @@ const ONBOARDING_STEPS = [
   {
     id: 'permissions',
     eyebrow: 'QUICK SETUP',
+    code: 'SYS / INIT',
     titleKey: 'onboarding.welcomeTitle',
     subtitleKey: 'onboarding.welcomeSub',
     title: 'Welcome to Mornix',
     subtitle: 'Enable permissions so alarms, 9 wake-up missions & keyless weather work seamlessly',
-    color: '#6394FF',
+    colorKey: 'accent',
     isPermissions: true,
     useLogo: true,
   },
@@ -181,12 +207,13 @@ const ONBOARDING_STEPS = [
         {
           id: 'autostart',
           eyebrow: 'NEVER MISS AN ALARM',
+          code: 'PWR / GUARD',
           titleKey: 'onboarding.autostartTitle',
           subtitleKey: 'onboarding.autostartSub',
           title: 'Battery & Autostart Setup',
           subtitle: 'Some Android phones silence background alarms unless you allow unrestricted battery',
           illustration: 'shield-checkmark',
-          color: '#10B981',
+          colorKey: 'success',
           isAutostart: true,
         },
       ]
@@ -194,12 +221,13 @@ const ONBOARDING_STEPS = [
   {
     id: 'challenges',
     eyebrow: '9 MISSIONS + COMBOS',
+    code: 'MSN / STACK',
     titleKey: 'onboarding.missionsTitle',
     subtitleKey: 'onboarding.missionsSub',
     title: 'Unbeatable Wake-Up Missions',
     subtitle: 'Chain multiple missions together so sleeping past your alarm is impossible',
     illustration: 'flash',
-    color: '#F0B262',
+    colorKey: 'warning',
     showMissionsGrid: true,
     features: [
       { icon: 'layers-outline', text: 'Combo Chaining — stack missions back-to-back' },
@@ -210,12 +238,13 @@ const ONBOARDING_STEPS = [
   {
     id: 'sleep',
     eyebrow: 'WEATHER & WIND-DOWN',
+    code: 'ENV / SYNC',
     titleKey: 'onboarding.weatherTitle',
     subtitleKey: 'onboarding.weatherSub',
     title: 'Sleep, Weather & AQI',
     subtitle: 'Restful nights and instant morning clarity with zero API keys required',
     illustration: 'partly-sunny',
-    color: '#9A84FF',
+    colorKey: 'info',
     features: [
       { icon: 'cloud-outline', text: 'Keyless Live Weather powered by Open-Meteo' },
       { icon: 'leaf-outline', text: 'Air Quality Index (AQI) & full 7-day forecast built in' },
@@ -226,88 +255,62 @@ const ONBOARDING_STEPS = [
   {
     id: 'complete',
     eyebrow: 'READY TO LAUNCH',
+    code: 'RDY / ARM',
     titleKey: 'onboarding.readyTitle',
     subtitleKey: 'onboarding.readySub',
     title: 'Zero Ads. Forever.',
     subtitle: 'Fast, offline-first, and built for sharp mornings every single day',
     illustration: 'checkmark-circle',
-    color: '#4CC39B',
+    colorKey: 'success',
     showQuickStartPresets: true,
     features: [
       { icon: 'ban-outline', text: 'Zero Ads Forever — no popups, trackers, or logins' },
       { icon: 'shield-outline', text: 'Wake-Up Check & Sound Power-Up ready out of the box' },
       { icon: 'analytics-outline', text: 'Pomodoro focus timer & Wake-Up Score heatmaps' },
-      { icon: 'archive-outline', text: 'Full JSON offline backup & 6 Liquid Glass themes' },
+      { icon: 'archive-outline', text: 'Full JSON offline backup & 6 calibrated themes' },
     ],
     action: 'finish',
   },
 ];
 
-function LiquidGlassPanel({
+function resolveTokenColor(theme, colorKey, fallback) {
+  return theme?.[colorKey] || fallback || theme?.accent || FALLBACK_THEME.accent;
+}
+
+function InstrumentPanel({
   children,
   theme,
   accentColor,
-  radius = 22,
+  radius = 24,
   style,
   borderColor,
 }) {
-  const isDark = Boolean(theme?.isDark);
-  const sheenColors = isDark
-    ? ['rgba(220, 234, 255, 0.14)', 'rgba(156, 186, 248, 0.04)', 'rgba(8, 12, 24, 0.02)']
-    : ['rgba(255, 255, 255, 0.92)', 'rgba(248, 250, 255, 0.68)', 'rgba(232, 238, 250, 0.54)'];
-  const rimColors = isDark
-    ? ['transparent', 'rgba(230, 240, 255, 0.44)', 'transparent']
-    : ['transparent', 'rgba(255, 255, 255, 0.98)', 'transparent'];
+  const isLight = typeof theme.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme.card);
+  const bg = isLight ? '#FFFFFF' : theme.card || '#1C1C1E';
+  const border =
+    borderColor ||
+    theme.cardBorder ||
+    (isLight ? 'rgba(60, 60, 67, 0.10)' : 'rgba(255,255,255,0.14)');
 
   return (
-    <View
-      style={[
-        styles.glassPanel,
-        {
-          borderRadius: radius,
-          backgroundColor: isDark ? 'rgba(17, 23, 40, 0.80)' : 'rgba(255, 255, 255, 0.84)',
-          borderColor:
-            borderColor ||
-            (isDark ? 'rgba(186, 208, 255, 0.20)' : 'rgba(15, 23, 42, 0.09)'),
-          borderTopColor: isDark
-            ? 'rgba(226, 238, 255, 0.34)'
-            : 'rgba(255, 255, 255, 0.96)',
-        },
-        style,
-      ]}
+    <LiquidGlass
+      tint={bg}
+      intensity="regular"
+      radius={radius}
+      accentColor={accentColor}
+      borderColor={border}
+      style={[styles.panel, style]}
     >
-      <LinearGradient
-        pointerEvents="none"
-        colors={sheenColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
-      />
-      {accentColor ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.glassOrb,
-            { backgroundColor: accentColor, opacity: isDark ? 0.13 : 0.06 },
-          ]}
-        />
-      ) : null}
-      <LinearGradient
-        pointerEvents="none"
-        colors={rimColors}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={[styles.glassTopRim, { left: Math.max(16, radius * 0.8), right: Math.max(16, radius * 0.8) }]}
-      />
       {children}
-    </View>
+    </LiquidGlass>
   );
 }
 
 export default function OnboardingFlow({ onComplete, visible = true }) {
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { theme, haptic, updateSettings, addAlarm, deleteAlarm } = useAlarmStore() || {};
+  const store = useAlarmStore() || {};
+  const theme = { ...FALLBACK_THEME, ...(store.theme || {}) };
+  const { haptic, updateSettings, addAlarm, deleteAlarm } = store;
   const { t } = useTranslation();
 
   const [currentStep, setCurrentStep] = useState(0);
@@ -383,7 +386,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
   const requestSinglePermission = useCallback(
     async (key) => {
       if (Platform.OS === 'web') return false;
-      haptic('medium');
+      haptic?.('medium');
       setPendingPermKey(key);
       let granted = false;
       try {
@@ -413,7 +416,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
 
   const requestAllMissing = async () => {
     if (busy || pendingPermKey) return;
-    haptic('medium');
+    haptic?.('medium');
     setBusy(true);
     try {
       const latest = (await refreshPermissions()) || permStatus;
@@ -430,8 +433,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     }
   };
 
-  const progress = (currentStep + 1) / ONBOARDING_STEPS.length;
-  const slideOffset = Math.min(width * 0.35, 140);
+  const slideOffset = Math.min(width * 0.3, 120);
 
   const animateToStep = useCallback(
     (newStep) => {
@@ -445,24 +447,24 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
       }
 
       isAnimatingRef.current = true;
-      haptic('light');
+      haptic?.('light');
       const goingForward = newStep > currentStep;
 
       Animated.parallel([
         Animated.timing(translateX, {
           toValue: goingForward ? -slideOffset : slideOffset,
-          duration: 180,
+          duration: 165,
           easing: Easing.in(Easing.cubic),
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(opacity, {
           toValue: 0,
-          duration: 160,
+          duration: 150,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
         Animated.timing(scale, {
-          toValue: 0.94,
-          duration: 160,
+          toValue: 0.96,
+          duration: 150,
           useNativeDriver: USE_NATIVE_DRIVER,
         }),
       ]).start(() => {
@@ -472,18 +474,18 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
         Animated.parallel([
           Animated.timing(translateX, {
             toValue: 0,
-            duration: 240,
+            duration: 220,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: USE_NATIVE_DRIVER,
           }),
           Animated.timing(opacity, {
             toValue: 1,
-            duration: 220,
+            duration: 200,
             useNativeDriver: USE_NATIVE_DRIVER,
           }),
           Animated.timing(scale, {
             toValue: 1,
-            duration: 240,
+            duration: 220,
             easing: Easing.out(Easing.cubic),
             useNativeDriver: USE_NATIVE_DRIVER,
           }),
@@ -512,7 +514,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     setBusy(true);
     try {
       await AsyncStorage.setItem(ONBOARDING_KEY, 'true');
-      await updateSettings({ onboardingComplete: true });
+      await updateSettings?.({ onboardingComplete: true });
       onComplete?.();
     } finally {
       setBusy(false);
@@ -520,7 +522,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
   };
 
   const handleSkip = async () => {
-    haptic('light');
+    haptic?.('light');
     await completeOnboarding();
   };
 
@@ -578,7 +580,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     }
 
     if (step.action === 'finish') {
-      haptic('success');
+      haptic?.('success');
       await completeOnboarding();
     } else {
       nextStep();
@@ -587,10 +589,18 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
 
   if (!visible) return null;
 
-  const isDark = Boolean(theme.isDark);
+  const isLight = typeof theme.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme.bg);
   const step = ONBOARDING_STEPS[currentStep];
   const isLastStep = currentStep === ONBOARDING_STEPS.length - 1;
-  const accentEnd = theme.accentGradEnd || theme.secondary || step.color;
+  const stepColor = resolveTokenColor(theme, step.colorKey, theme.accent);
+  const accentEnd = theme.accentGradEnd || theme.secondary || stepColor;
+  const successColor = theme.success || '#30D158';
+  const wellBg = theme.surfaceSunken || (isLight ? 'rgba(118,118,128,0.12)' : '#0C0C0E');
+  const borderCol =
+    theme.cardBorder || (isLight ? 'rgba(60, 60, 67, 0.10)' : 'rgba(255,255,255,0.095)');
+  const inactiveBar =
+    theme.switchOff || (isLight ? 'rgba(60, 60, 67, 0.12)' : 'rgba(255,255,255,0.12)');
+  const tickColor = withAlpha(stepColor, isLight ? 0.72 : 0.85);
 
   const ctaLabel = showAllowAllCta
     ? `${t('onboarding.allowBtn')} (${grantedCount}/3)`
@@ -598,91 +608,103 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
     ? t('onboarding.getStarted')
     : t('onboarding.continueBtn');
 
-  const primaryGradColors =
-    step.isPermissions && allGranted
-      ? [theme.success || '#10B981', '#059669']
-      : [step.color, accentEnd];
+  const isSuccessCta = step.isPermissions && allGranted;
+  const primaryGradColors = isSuccessCta
+    ? [successColor, '#159F6B']
+    : [stepColor, stepColor === theme.accent ? accentEnd : stepColor];
+  const primaryInk = isSuccessCta
+    ? getContrastInk(successColor)
+    : stepColor === theme.accent && theme.textOnAccent
+    ? theme.textOnAccent
+    : getContrastInk(stepColor);
+
+  const slideLabel = formatIndex(currentStep + 1);
+  const totalLabel = formatIndex(ONBOARDING_STEPS.length);
 
   return (
-    <View
+    <SafeAreaView
+      edges={['top', 'bottom']}
       style={[
         styles.container,
         {
           backgroundColor: theme.bg,
-          paddingTop: Math.max(insets.top, 16) + 12,
-          paddingBottom: Math.max(insets.bottom, 16) + 12,
+          paddingTop: 10,
+          paddingBottom: 10,
         },
       ]}
     >
-      {/* Layered Liquid Glass Ambient Backlight */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[
-          `${step.color}${isDark ? '34' : '1E'}`,
-          `${accentEnd}${isDark ? '14' : '0B'}`,
-          'transparent',
-        ]}
-        start={{ x: 0.3, y: 0 }}
-        end={{ x: 0.7, y: 0.62 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.ambientAuraTop,
-          { backgroundColor: step.color, opacity: isDark ? 0.14 : 0.08 },
-        ]}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.ambientAuraSide,
-          { backgroundColor: accentEnd, opacity: isDark ? 0.10 : 0.06 },
-        ]}
-      />
+      {/* Top Launch Briefing Chrome */}
+      <View style={styles.topHeader}>
+        <View style={styles.topMetaRow}>
+          <View style={styles.indexCluster}>
+            <View style={[styles.indexDot, { backgroundColor: stepColor }]} />
+            <Text style={[styles.indexActive, { color: stepColor }]}>{slideLabel}</Text>
+            <Text style={[styles.indexDivider, { color: theme.textMuted }]}>/</Text>
+            <Text style={[styles.indexTotal, { color: theme.textMuted }]}>{totalLabel}</Text>
+            <View style={[styles.codeSep, { backgroundColor: borderCol }]} />
+            <Text style={[styles.briefingTag, { color: theme.textMuted }]}>{step.code}</Text>
+          </View>
 
-      {/* Top Glass Progress Bar */}
-      <View style={styles.progressContainer}>
-        <View
-          style={[
-            styles.progressTrack,
-            {
-              backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.08)',
-              borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.06)',
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={[step.color, accentEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={[styles.progressBar, { width: `${progress * 100}%` }]}
-          />
+          {!isLastStep && (
+            <PressableScale
+              onPress={handleSkip}
+              testID="onboarding-skip-button"
+              accessibilityRole="button"
+              accessibilityLabel={t('onboarding.skipBtn')}
+              hitSlop={10}
+              style={[
+                styles.skipButton,
+                {
+                  backgroundColor: wellBg,
+                  borderColor: borderCol,
+                },
+              ]}
+            >
+              <Text style={[styles.skipText, { color: theme.textSecondary }]}>
+                {t('onboarding.skipBtn')}
+              </Text>
+            </PressableScale>
+          )}
         </View>
-        <Text style={[styles.progressText, { color: theme.textSecondary }]}>
-          {currentStep + 1}/{ONBOARDING_STEPS.length}
-        </Text>
-        {!isLastStep && (
-          <PressableScale
-            onPress={handleSkip}
-            testID="onboarding-skip-button"
-            accessibilityRole="button"
-            accessibilityLabel={t('onboarding.skipBtn')}
-            hitSlop={10}
-            style={[
-              styles.skipButton,
-              {
-                backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.05)',
-                borderColor: isDark ? 'rgba(218,232,255,0.18)' : 'rgba(15,23,42,0.09)',
-              },
-            ]}
-          >
-            <Text style={[styles.skipText, { color: theme.textSecondary }]}>{t('onboarding.skipBtn')}</Text>
-          </PressableScale>
-        )}
+
+        {/* Sharp horizontal segmented progress bars */}
+        <View style={styles.segmentRow}>
+          {ONBOARDING_STEPS.map((s, i) => {
+            const isActive = i === currentStep;
+            const isDone = i < currentStep;
+            return (
+              <Pressable
+                key={s.id}
+                onPress={() => animateToStep(i)}
+                hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Go to step ${i + 1}`}
+                style={styles.segmentTouch}
+              >
+                <View style={[styles.segmentTrack, { backgroundColor: inactiveBar }]}>
+                  {isActive ? (
+                    <LinearGradient
+                      colors={primaryGradColors}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  ) : isDone ? (
+                    <View
+                      style={[
+                        StyleSheet.absoluteFill,
+                        { backgroundColor: withAlpha(stepColor, 0.55) },
+                      ]}
+                    />
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
-      {/* Animated Step Body */}
+      {/* Animated Briefing Body */}
       <Animated.View
         style={[
           styles.stepContainer,
@@ -696,75 +718,84 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
           contentContainerStyle={styles.scrollBody}
           showsVerticalScrollIndicator={false}
         >
-          {/* Glass Crest Halo */}
-          <View style={styles.illustrationWrapper}>
-            <Animated.View
-              style={[
-                styles.illustrationHalo,
-                {
-                  backgroundColor: `${step.color}${isDark ? '1E' : '14'}`,
-                  borderColor: `${step.color}${isDark ? '52' : '38'}`,
-                  shadowColor: step.color,
-                  transform: [{ scale }],
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['rgba(255,255,255,0.28)', 'transparent']}
-                start={{ x: 0.2, y: 0 }}
-                end={{ x: 0.8, y: 0.6 }}
-                style={[StyleSheet.absoluteFill, { borderRadius: 32 }]}
-              />
+          {/* Matte Emblem Hero Panel with geometric hairline frame & accent strip */}
+          <Animated.View
+            style={[
+              styles.heroPanel,
+              {
+                backgroundColor: isLight ? '#FFFFFF' : theme.card,
+                borderColor: borderCol,
+                transform: [{ scale }],
+              },
+            ]}
+          >
+            <LinearGradient
+              pointerEvents="none"
+              colors={primaryGradColors}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.heroTopStrip}
+            />
+
+            {/* Precision corner calibration ticks */}
+            <View pointerEvents="none" style={[styles.tick, styles.tickTL, { borderColor: tickColor }]} />
+            <View pointerEvents="none" style={[styles.tick, styles.tickTR, { borderColor: tickColor }]} />
+            <View pointerEvents="none" style={[styles.tick, styles.tickBL, { borderColor: tickColor }]} />
+            <View pointerEvents="none" style={[styles.tick, styles.tickBR, { borderColor: tickColor }]} />
+
+            <View style={styles.heroInnerRow}>
               <View
                 style={[
-                  styles.illustration,
+                  styles.emblemFrame,
                   {
                     backgroundColor: step.useLogo
-                      ? '#040713'
-                      : isDark
-                      ? `${step.color}2C`
-                      : `${step.color}1C`,
-                    borderColor: `${step.color}6A`,
+                      ? '#000000'
+                      : withAlpha(stepColor, isLight ? 0.11 : 0.15),
+                    borderColor: withAlpha(stepColor, isLight ? 0.34 : 0.44),
                   },
                 ]}
               >
                 {step.useLogo ? (
                   <Image source={APP_ICON} style={styles.logoImg} resizeMode="cover" />
                 ) : (
-                  <Ionicons name={step.illustration} size={34} color={step.color} />
+                  <Ionicons name={step.illustration} size={30} color={stepColor} />
                 )}
               </View>
-            </Animated.View>
-          </View>
 
-          <View style={styles.content}>
-            <View style={styles.headerBlock}>
-              <View
-                style={[
-                  styles.eyebrowPill,
-                  {
-                    backgroundColor: `${step.color}${isDark ? '1E' : '14'}`,
-                    borderColor: `${step.color}${isDark ? '48' : '32'}`,
-                  },
-                ]}
-              >
-                <View style={[styles.eyebrowDot, { backgroundColor: step.color }]} />
-                <Text style={[styles.eyebrowText, { color: step.color }]}>
-                  {step.eyebrow}
+              <View style={styles.heroMetaCol}>
+                <View style={styles.eyebrowRow}>
+                  <View style={[styles.eyebrowDot, { backgroundColor: stepColor }]} />
+                  <Text style={[styles.eyebrowText, { color: stepColor }]} numberOfLines={1}>
+                    {slideLabel} · {step.eyebrow}
+                  </Text>
+                </View>
+                <View style={[styles.heroRule, { backgroundColor: borderCol }]} />
+                <Text style={[styles.heroCaption, { color: theme.textMuted }]}>
+                  MORNIX BRIEFING · {step.code}
                 </Text>
               </View>
-              <Text style={[styles.title, { color: theme.text }]}>{t(step.titleKey, step.title)}</Text>
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-                {t(step.subtitleKey, step.subtitle)}
-              </Text>
             </View>
+          </Animated.View>
 
+          {/* Editorial Headline Block */}
+          <View style={styles.headerBlock}>
+            <Text style={[styles.title, { color: theme.text }]}>
+              {t(step.titleKey, step.title)}
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              {t(step.subtitleKey, step.subtitle)}
+            </Text>
+          </View>
+
+          {/* Step-Specific Instrument Modules */}
+          <View style={styles.content}>
             {step.isPermissions ? (
               <View style={styles.permList}>
                 {PERMISSION_ITEMS.map((item) => {
                   const granted = permStatus[item.key];
                   const requesting = pendingPermKey === item.key;
+                  const itemColor = resolveTokenColor(theme, item.colorKey, theme.accent);
+                  const activeCol = granted ? successColor : itemColor;
 
                   return (
                     <Pressable
@@ -774,156 +805,135 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                       accessibilityRole="button"
                       accessibilityLabel={`${item.title}: ${granted ? t('onboarding.allowedBadge') : t('onboarding.allowBtn')}`}
                       style={({ pressed }) => ({
-                        opacity: pressed && !granted ? 0.84 : 1,
+                        opacity: pressed && !granted ? 0.85 : 1,
                         transform: [{ scale: pressed && !granted ? 0.985 : 1 }],
                       })}
                     >
-                      <LiquidGlassPanel
+                      <InstrumentPanel
                         theme={theme}
-                        accentColor={granted ? theme.success : item.color}
+                        accentColor={activeCol}
+                        rail
                         radius={22}
-                        borderColor={granted ? `${theme.success}62` : `${item.color}46`}
+                        borderColor={granted ? withAlpha(successColor, 0.42) : borderCol}
                         style={styles.permCard}
                       >
                         <View
                           style={[
                             styles.permIcon,
                             {
-                              backgroundColor: granted ? `${theme.success}24` : `${item.color}22`,
-                              borderColor: granted ? `${theme.success}58` : `${item.color}4F`,
+                              backgroundColor: withAlpha(activeCol, isLight ? 0.11 : 0.15),
+                              borderColor: withAlpha(activeCol, isLight ? 0.30 : 0.38),
                             },
                           ]}
                         >
                           <Ionicons
                             name={granted ? 'checkmark' : item.icon}
-                            size={19}
-                            color={granted ? theme.success : item.color}
+                            size={18}
+                            color={activeCol}
                           />
                         </View>
 
                         <View style={styles.permBody}>
-                          <View style={styles.permTitleRow}>
-                            <Text style={[styles.permTitle, { color: theme.text }]} numberOfLines={1}>
-                              {item.title}
-                            </Text>
-                          </View>
+                          <Text style={[styles.permTitle, { color: theme.text }]} numberOfLines={1}>
+                            {item.title}
+                          </Text>
                           <Text style={[styles.permDesc, { color: theme.textSecondary }]} numberOfLines={2}>
                             {item.desc}
                           </Text>
-                          <Text style={[styles.permBadge, { color: granted ? theme.success : item.color }]}>
+                          <Text style={[styles.permBadge, { color: activeCol }]}>
                             {granted ? 'ENABLED' : item.badge}
                           </Text>
                         </View>
 
                         {requesting ? (
-                          <ActivityIndicator size="small" color={item.color} />
+                          <ActivityIndicator size="small" color={itemColor} />
                         ) : granted ? (
                           <View
                             style={[
-                              styles.statusPill,
+                              styles.statusChip,
                               {
-                                backgroundColor: `${theme.success}24`,
-                                borderColor: `${theme.success}55`,
+                                backgroundColor: withAlpha(successColor, isLight ? 0.12 : 0.16),
+                                borderColor: withAlpha(successColor, 0.42),
                               },
                             ]}
                           >
-                            <Text style={[styles.statusPillText, { color: theme.success }]}>
+                            <Text style={[styles.statusChipText, { color: successColor }]}>
                               {t('onboarding.allowedBadge')}
                             </Text>
                           </View>
                         ) : (
-                          <LinearGradient
-                            colors={[item.color, `${item.color}CC`]}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 1 }}
-                            style={styles.allowPill}
+                          <View
+                            style={[
+                              styles.allowKey,
+                              {
+                                backgroundColor: itemColor,
+                              },
+                            ]}
                           >
-                            <Text style={styles.allowPillText}>{t('onboarding.allowBtn')}</Text>
-                          </LinearGradient>
+                            <Text
+                              style={[
+                                styles.allowKeyText,
+                                { color: getContrastInk(itemColor) },
+                              ]}
+                            >
+                              {t('onboarding.allowBtn')}
+                            </Text>
+                          </View>
                         )}
-                      </LiquidGlassPanel>
+                      </InstrumentPanel>
                     </Pressable>
                   );
                 })}
               </View>
             ) : step.isAutostart ? (
               <View style={styles.detailStack}>
-                <LiquidGlassPanel
+                <InstrumentPanel
                   theme={theme}
-                  accentColor={step.color}
-                  radius={22}
-                  style={styles.featuresCard}
+                  accentColor={stepColor}
+                  radius={24}
+                  style={styles.rackCard}
                 >
                   {OEM_AUTOSTART_GUIDES.map((item, i) => (
                     <View
                       key={item.brand}
                       style={[
-                        styles.feature,
+                        styles.rackRow,
                         i < OEM_AUTOSTART_GUIDES.length - 1 && {
                           borderBottomWidth: StyleSheet.hairlineWidth,
-                          borderBottomColor: isDark
-                            ? 'rgba(200, 220, 255, 0.12)'
-                            : 'rgba(15, 23, 42, 0.08)',
+                          borderBottomColor: borderCol,
                         },
                       ]}
                     >
-                      <View
-                        style={[
-                          styles.featureIconWrap,
-                          {
-                            backgroundColor: `${step.color}${isDark ? '22' : '16'}`,
-                          },
-                        ]}
-                      >
-                        <Ionicons name={item.icon} size={16} color={step.color} />
-                      </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text
-                          style={[
-                            styles.featureText,
-                            { color: theme.text, fontFamily: 'Ubuntu_700Bold' },
-                          ]}
-                        >
+                      <Text style={[styles.rackIndex, { color: stepColor }]}>
+                        {formatIndex(i + 1)}
+                      </Text>
+                      <View style={styles.rackTextCol}>
+                        <Text style={[styles.rackTitle, { color: theme.text }]}>
                           {item.brand}
                         </Text>
-                        <Text
-                          style={[
-                            styles.featureText,
-                            { color: theme.textSecondary, fontSize: 12 },
-                          ]}
-                        >
+                        <Text style={[styles.rackSub, { color: theme.textSecondary }]}>
                           {item.tip}
                         </Text>
                       </View>
                     </View>
                   ))}
-                </LiquidGlassPanel>
+                </InstrumentPanel>
+
                 <PressableScale
                   onPress={() => {
                     haptic?.('light');
                     Linking.openSettings?.().catch?.(() => {});
                   }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    paddingVertical: 13,
-                    paddingHorizontal: 18,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: `${step.color}55`,
-                    backgroundColor: `${step.color}1E`,
-                  }}
+                  style={[
+                    styles.secondaryHardwareKey,
+                    {
+                      backgroundColor: withAlpha(stepColor, isLight ? 0.11 : 0.14),
+                      borderColor: withAlpha(stepColor, 0.42),
+                    },
+                  ]}
                 >
-                  <Ionicons name="settings-outline" size={16} color={step.color} />
-                  <Text
-                    style={{
-                      fontFamily: 'Ubuntu_700Bold',
-                      fontSize: 13.5,
-                      color: theme.text,
-                    }}
-                  >
+                  <Ionicons name="settings-outline" size={16} color={stepColor} />
+                  <Text style={[styles.secondaryHardwareKeyText, { color: theme.text }]}>
                     {t('onboarding.openBattery')}
                   </Text>
                 </PressableScale>
@@ -931,51 +941,46 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
             ) : (
               <View style={styles.detailStack}>
                 {step.showMissionsGrid && (
-                  <LiquidGlassPanel
+                  <InstrumentPanel
                     theme={theme}
-                    accentColor={step.color}
-                    radius={22}
+                    accentColor={stepColor}
+                    radius={24}
                     style={styles.missionsCard}
                   >
                     <View style={styles.missionsGrid}>
-                      {MISSION_PILLS.map((m) => (
-                        <View
-                          key={m.id}
-                          style={[
-                            styles.missionPill,
-                            {
-                              backgroundColor: isDark
-                                ? `${m.color}1C`
-                                : `${m.color}14`,
-                              borderColor: isDark
-                                ? `${m.color}4A`
-                                : `${m.color}36`,
-                            },
-                          ]}
-                        >
-                          <Ionicons name={m.icon} size={13} color={m.color} />
-                          <Text
-                            style={[styles.missionPillText, { color: theme.text }]}
-                            numberOfLines={1}
+                      {MISSION_PILLS.map((m) => {
+                        const chipColor = resolveTokenColor(theme, m.colorKey, m.fallback);
+                        return (
+                          <View
+                            key={m.id}
+                            style={[
+                              styles.missionChip,
+                              {
+                                backgroundColor: wellBg,
+                                borderColor: borderCol,
+                              },
+                            ]}
                           >
-                            {t(m.i18nKey, m.label)}
-                          </Text>
-                        </View>
-                      ))}
+                            <Ionicons name={m.icon} size={13} color={chipColor} />
+                            <Text
+                              style={[styles.missionChipText, { color: theme.text }]}
+                              numberOfLines={1}
+                            >
+                              {t(m.i18nKey, m.label)}
+                            </Text>
+                          </View>
+                        );
+                      })}
                     </View>
-                  </LiquidGlassPanel>
+                  </InstrumentPanel>
                 )}
 
                 {step.showQuickStartPresets && (
-                  <LiquidGlassPanel
+                  <InstrumentPanel
                     theme={theme}
-                    accentColor={selectedPresetId ? (theme.success || '#10B981') : step.color}
-                    radius={22}
-                    borderColor={
-                      selectedPresetId
-                        ? `${theme.success || '#10B981'}55`
-                        : undefined
-                    }
+                    accentColor={selectedPresetId ? successColor : stepColor}
+                    radius={24}
+                    borderColor={selectedPresetId ? withAlpha(successColor, 0.44) : borderCol}
                     style={styles.quickStartCard}
                   >
                     <View style={styles.quickStartHeader}>
@@ -984,12 +989,12 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                           style={[
                             styles.quickStartBadgeIcon,
                             {
-                              backgroundColor: `${step.color}${isDark ? '24' : '16'}`,
-                              borderColor: `${step.color}${isDark ? '50' : '34'}`,
+                              backgroundColor: withAlpha(stepColor, isLight ? 0.11 : 0.16),
+                              borderColor: withAlpha(stepColor, 0.34),
                             },
                           ]}
                         >
-                          <Ionicons name="alarm-outline" size={14} color={step.color} />
+                          <Ionicons name="alarm-outline" size={14} color={stepColor} />
                         </View>
                         <Text style={[styles.quickStartTitle, { color: theme.text }]}>
                           {t('onboarding.quickStartTitle')}
@@ -999,45 +1004,32 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                         <View
                           testID="onboarding-preset-confirmed"
                           style={[
-                            styles.quickStartConfirmPill,
+                            styles.quickStartConfirmChip,
                             {
-                              backgroundColor: `${theme.success || '#10B981'}24`,
-                              borderColor: `${theme.success || '#10B981'}60`,
+                              backgroundColor: withAlpha(successColor, isLight ? 0.12 : 0.16),
+                              borderColor: withAlpha(successColor, 0.45),
                             },
                           ]}
                         >
-                          <Ionicons
-                            name="checkmark-circle"
-                            size={12}
-                            color={theme.success || '#10B981'}
-                          />
-                          <Text
-                            style={[
-                              styles.quickStartConfirmText,
-                              { color: theme.success || '#10B981' },
-                            ]}
-                          >
+                          <Ionicons name="checkmark-circle" size={12} color={successColor} />
+                          <Text style={[styles.quickStartConfirmText, { color: successColor }]}>
                             Alarm Added
                           </Text>
                         </View>
                       ) : (
                         <View
                           style={[
-                            styles.quickStartOptionalPill,
+                            styles.quickStartOptionalChip,
                             {
-                              backgroundColor: isDark
-                                ? 'rgba(255,255,255,0.07)'
-                                : 'rgba(15,23,42,0.05)',
-                              borderColor: isDark
-                                ? 'rgba(200,220,255,0.16)'
-                                : 'rgba(15,23,42,0.08)',
+                              backgroundColor: wellBg,
+                              borderColor: borderCol,
                             },
                           ]}
                         >
                           <Text
                             style={[
                               styles.quickStartOptionalText,
-                              { color: theme.textSecondary },
+                              { color: theme.textMuted },
                             ]}
                           >
                             OPTIONAL
@@ -1046,12 +1038,7 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                       )}
                     </View>
 
-                    <Text
-                      style={[
-                        styles.quickStartSubtitle,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
+                    <Text style={[styles.quickStartSubtitle, { color: theme.textSecondary }]}>
                       {selectedPresetId
                         ? `Created ${
                             QUICK_START_PRESETS.find((p) => p.id === selectedPresetId)?.time || ''
@@ -1065,8 +1052,8 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                       {QUICK_START_PRESETS.map((preset) => {
                         const isSelected = selectedPresetId === preset.id;
                         const isCreating = creatingPresetId === preset.id;
-                        const successColor = theme.success || '#10B981';
-                        const activeColor = isSelected ? successColor : preset.color;
+                        const presetColor = resolveTokenColor(theme, preset.colorKey, theme.accent);
+                        const activeColor = isSelected ? successColor : presetColor;
 
                         return (
                           <Pressable
@@ -1083,21 +1070,12 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                               styles.quickStartTile,
                               {
                                 backgroundColor: isSelected
-                                  ? `${successColor}${isDark ? '1F' : '14'}`
-                                  : isDark
-                                  ? 'rgba(255, 255, 255, 0.055)'
-                                  : 'rgba(255, 255, 255, 0.78)',
+                                  ? withAlpha(successColor, isLight ? 0.10 : 0.14)
+                                  : wellBg,
                                 borderColor: isSelected
-                                  ? `${successColor}78`
-                                  : isDark
-                                  ? 'rgba(196, 218, 255, 0.16)'
-                                  : 'rgba(15, 23, 42, 0.09)',
-                                borderTopColor: isSelected
-                                  ? `${successColor}99`
-                                  : isDark
-                                  ? 'rgba(232, 242, 255, 0.28)'
-                                  : '#FFFFFF',
-                                opacity: pressed && !isSelected ? 0.82 : 1,
+                                  ? withAlpha(successColor, 0.56)
+                                  : borderCol,
+                                opacity: pressed && !isSelected ? 0.84 : 1,
                                 transform: [{ scale: pressed ? 0.97 : 1 }],
                               },
                             ]}
@@ -1107,34 +1085,26 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                                 style={[
                                   styles.quickStartIconWrap,
                                   {
-                                    backgroundColor: `${activeColor}${isDark ? '26' : '18'}`,
-                                    borderColor: `${activeColor}${isDark ? '52' : '38'}`,
+                                    backgroundColor: withAlpha(activeColor, isLight ? 0.12 : 0.18),
+                                    borderColor: withAlpha(activeColor, 0.36),
                                   },
                                 ]}
                               >
-                                <Ionicons
-                                  name={preset.icon}
-                                  size={14}
-                                  color={activeColor}
-                                />
+                                <Ionicons name={preset.icon} size={14} color={activeColor} />
                               </View>
                               {isCreating ? (
-                                <ActivityIndicator size="small" color={preset.color} />
+                                <ActivityIndicator size="small" color={presetColor} />
                               ) : isSelected ? (
                                 <View
                                   style={[
-                                    styles.quickStartCheckPill,
+                                    styles.quickStartCheckChip,
                                     {
-                                      backgroundColor: `${successColor}2A`,
-                                      borderColor: `${successColor}6E`,
+                                      backgroundColor: withAlpha(successColor, 0.18),
+                                      borderColor: withAlpha(successColor, 0.55),
                                     },
                                   ]}
                                 >
-                                  <Ionicons
-                                    name="checkmark"
-                                    size={11}
-                                    color={successColor}
-                                  />
+                                  <Ionicons name="checkmark" size={11} color={successColor} />
                                   <Text
                                     style={[
                                       styles.quickStartCheckText,
@@ -1147,49 +1117,32 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                               ) : (
                                 <View
                                   style={[
-                                    styles.quickStartAddDot,
+                                    styles.quickStartAddBox,
                                     {
-                                      backgroundColor: isDark
-                                        ? 'rgba(255,255,255,0.08)'
-                                        : 'rgba(15,23,42,0.06)',
-                                      borderColor: isDark
-                                        ? 'rgba(200,220,255,0.20)'
-                                        : 'rgba(15,23,42,0.10)',
+                                      backgroundColor: isLight ? '#FFFFFF' : theme.card,
+                                      borderColor: borderCol,
                                     },
                                   ]}
                                 >
-                                  <Ionicons
-                                    name="add"
-                                    size={12}
-                                    color={theme.textSecondary}
-                                  />
+                                  <Ionicons name="add" size={12} color={theme.textSecondary} />
                                 </View>
                               )}
                             </View>
 
                             <Text
-                              style={[
-                                styles.quickStartTime,
-                                { color: theme.text },
-                              ]}
+                              style={[styles.quickStartTime, { color: theme.text }]}
                               numberOfLines={1}
                             >
                               {preset.time}
                             </Text>
                             <Text
-                              style={[
-                                styles.quickStartLabel,
-                                { color: theme.text },
-                              ]}
+                              style={[styles.quickStartLabel, { color: theme.text }]}
                               numberOfLines={1}
                             >
                               {preset.label}
                             </Text>
                             <Text
-                              style={[
-                                styles.quickStartDetail,
-                                { color: activeColor },
-                              ]}
+                              style={[styles.quickStartDetail, { color: activeColor }]}
                               numberOfLines={1}
                             >
                               {preset.detail}
@@ -1198,25 +1151,23 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                         );
                       })}
                     </View>
-                  </LiquidGlassPanel>
+                  </InstrumentPanel>
                 )}
 
-                <LiquidGlassPanel
+                <InstrumentPanel
                   theme={theme}
-                  accentColor={step.color}
-                  radius={22}
-                  style={styles.featuresCard}
+                  accentColor={stepColor}
+                  radius={24}
+                  style={styles.rackCard}
                 >
                   {step.features.map((feature, i) => (
                     <View
                       key={feature.text}
                       style={[
-                        styles.feature,
+                        styles.rackRow,
                         i < step.features.length - 1 && {
                           borderBottomWidth: StyleSheet.hairlineWidth,
-                          borderBottomColor: isDark
-                            ? 'rgba(200, 220, 255, 0.12)'
-                            : 'rgba(15, 23, 42, 0.08)',
+                          borderBottomColor: borderCol,
                         },
                       ]}
                     >
@@ -1224,39 +1175,39 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
                         style={[
                           styles.featureIconWrap,
                           {
-                            backgroundColor: `${step.color}${isDark ? '22' : '16'}`,
-                            borderColor: `${step.color}${isDark ? '44' : '2E'}`,
+                            backgroundColor: withAlpha(stepColor, isLight ? 0.11 : 0.14),
+                            borderColor: withAlpha(stepColor, 0.30),
                           },
                         ]}
                       >
-                        <Ionicons name={feature.icon} size={15} color={step.color} />
+                        <Ionicons name={feature.icon} size={14} color={stepColor} />
                       </View>
                       <Text style={[styles.featureText, { color: theme.textSecondary }]}>
                         {feature.text}
                       </Text>
                     </View>
                   ))}
-                </LiquidGlassPanel>
+                </InstrumentPanel>
               </View>
             )}
           </View>
         </ScrollView>
       </Animated.View>
 
-      {/* Anchored Liquid Glass Footer */}
-      <View style={styles.footer}>
+      {/* Anchored Hardware Footer */}
+      <View style={[styles.footer, { borderTopColor: borderCol }]}>
         {step.isPermissions && allGranted && (
           <View
             style={[
               styles.readyBanner,
               {
-                backgroundColor: `${theme.success || '#10B981'}1F`,
-                borderColor: `${theme.success || '#10B981'}52`,
+                backgroundColor: withAlpha(successColor, isLight ? 0.11 : 0.14),
+                borderColor: withAlpha(successColor, 0.42),
               },
             ]}
           >
-            <Ionicons name="checkmark-circle" size={16} color={theme.success || '#10B981'} />
-            <Text style={[styles.readyBannerText, { color: theme.success || '#10B981' }]}>
+            <Ionicons name="checkmark-circle" size={15} color={successColor} />
+            <Text style={[styles.readyBannerText, { color: successColor }]}>
               All 3 permissions enabled — ready to continue!
             </Text>
           </View>
@@ -1272,16 +1223,10 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
               style={({ pressed }) => [
                 styles.navButtonSecondary,
                 {
-                  backgroundColor: isDark
-                    ? 'rgba(20, 27, 46, 0.80)'
-                    : 'rgba(255, 255, 255, 0.88)',
-                  borderColor: isDark
-                    ? 'rgba(196, 218, 255, 0.22)'
-                    : 'rgba(15, 23, 42, 0.10)',
-                  borderTopColor: isDark
-                    ? 'rgba(232, 242, 255, 0.36)'
-                    : '#FFFFFF',
+                  backgroundColor: isLight ? '#FFFFFF' : theme.card,
+                  borderColor: borderCol,
                   opacity: busy ? 0.5 : pressed ? 0.78 : 1,
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
                 },
               ]}
               hitSlop={10}
@@ -1302,7 +1247,6 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
             style={({ pressed }) => [
               styles.navButtonPrimary,
               {
-                shadowColor: step.isPermissions && allGranted ? (theme.success || '#10B981') : step.color,
                 opacity: busy ? 0.78 : pressed ? 0.9 : 1,
                 transform: [{ scale: pressed ? 0.975 : 1 }],
               },
@@ -1315,24 +1259,22 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
               end={{ x: 1, y: 0 }}
               style={styles.navButtonGrad}
             >
-              {/* Glossy top specular edge inside primary pill */}
-              <LinearGradient
+              <View
                 pointerEvents="none"
-                colors={['transparent', 'rgba(255,255,255,0.52)', 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.btnTopRim}
+                style={[styles.btnTopHighlight, { backgroundColor: 'rgba(255,255,255,0.28)' }]}
               />
               {busy ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={primaryInk} />
               ) : (
                 <View style={styles.navButtonInner}>
-                  <Text style={styles.navButtonTextPrimary}>{ctaLabel}</Text>
+                  <Text style={[styles.navButtonTextPrimary, { color: primaryInk }]}>
+                    {ctaLabel}
+                  </Text>
                   {!showAllowAllCta && (
                     <Ionicons
                       name={step.action === 'finish' ? 'checkmark-circle' : 'arrow-forward'}
-                      size={18}
-                      color="#FFFFFF"
+                      size={17}
+                      color={primaryInk}
                     />
                   )}
                 </View>
@@ -1356,35 +1298,8 @@ export default function OnboardingFlow({ onComplete, visible = true }) {
             <Ionicons name="arrow-forward" size={13} color={theme.textSecondary} />
           </Pressable>
         )}
-
-        <View style={styles.indicators}>
-          {ONBOARDING_STEPS.map((s, i) => (
-            <Pressable
-              key={s.id}
-              onPress={() => animateToStep(i)}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Go to step ${i + 1}`}
-            >
-              <View
-                style={[
-                  styles.indicator,
-                  {
-                    backgroundColor:
-                      i === currentStep
-                        ? step.color
-                        : isDark
-                        ? 'rgba(200, 218, 255, 0.22)'
-                        : 'rgba(15, 23, 42, 0.14)',
-                    width: i === currentStep ? 24 : 6,
-                  },
-                ]}
-              />
-            </Pressable>
-          ))}
-        </View>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -1398,180 +1313,309 @@ export async function hasCompletedOnboarding() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, overflow: 'hidden' },
-  ambientAuraTop: {
-    position: 'absolute',
-    top: -120,
-    left: -60,
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-  },
-  ambientAuraSide: {
-    position: 'absolute',
-    top: 120,
-    right: -130,
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-  },
-  progressContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 22,
+  container: { flex: 1 },
+  topHeader: {
+    paddingHorizontal: 20,
+    gap: 12,
     marginBottom: 8,
   },
-  progressTrack: {
-    flex: 1,
-    height: 4,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  progressBar: { height: '100%', borderRadius: 999 },
-  progressText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
-    opacity: 0.85,
-  },
-  skipButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  skipText: { fontFamily: 'Ubuntu_500Medium', fontSize: 11.5 },
-  stepContainer: { flex: 1, paddingHorizontal: 20 },
-  scrollBody: { flexGrow: 1, justifyContent: 'center', paddingVertical: 12 },
-  illustrationWrapper: { alignItems: 'center', marginBottom: 18 },
-  illustrationHalo: {
-    width: 98,
-    height: 98,
-    borderRadius: 32,
-    borderWidth: 1,
+  topMetaRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  illustration: {
-    width: 74,
-    height: 74,
-    borderRadius: 23,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  logoImg: { width: '100%', height: '100%' },
-  content: { gap: 18 },
-  headerBlock: { gap: 7, alignItems: 'center', paddingHorizontal: 6 },
-  eyebrowPill: {
+  indexCluster: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    marginBottom: 2,
   },
-  eyebrowDot: { width: 5.5, height: 5.5, borderRadius: 3 },
-  eyebrowText: { fontFamily: 'Ubuntu_700Bold', fontSize: 10, letterSpacing: 0.8 },
+  indexDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  indexActive: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12,
+    letterSpacing: 1.0,
+    fontVariant: ['tabular-nums'],
+  },
+  indexDivider: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+  },
+  indexTotal: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12,
+    letterSpacing: 1.0,
+    fontVariant: ['tabular-nums'],
+  },
+  codeSep: {
+    width: 1,
+    height: 11,
+    marginHorizontal: 3,
+  },
+  briefingTag: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+  },
+  skipButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  skipText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.0,
+    textTransform: 'uppercase',
+  },
+  segmentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  segmentTouch: {
+    flex: 1,
+  },
+  segmentTrack: {
+    height: 3.5,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  stepContainer: { flex: 1, paddingHorizontal: 20 },
+  scrollBody: { flexGrow: 1, justifyContent: 'center', paddingVertical: 12, gap: 16 },
+  heroPanel: {
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  heroTopStrip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2.5,
+  },
+  tick: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  tickTL: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  tickTR: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  tickBL: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  tickBR: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
+  },
+  heroInnerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  emblemFrame: {
+    width: 62,
+    height: 62,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  logoImg: { width: '100%', height: '100%' },
+  heroMetaCol: {
+    flex: 1,
+    gap: 8,
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  eyebrowDot: { width: 6, height: 6, borderRadius: 3 },
+  eyebrowText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.45,
+    textTransform: 'uppercase',
+    flex: 1,
+  },
+  heroRule: {
+    height: StyleSheet.hairlineWidth,
+  },
+  heroCaption: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.35,
+    textTransform: 'uppercase',
+  },
+  headerBlock: { gap: 6 },
   title: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 27,
-    letterSpacing: -0.65,
-    textAlign: 'center',
+    fontSize: 28,
+    lineHeight: 33,
+    letterSpacing: -0.9,
   },
   subtitle: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13.5,
     lineHeight: 20,
-    textAlign: 'center',
-    maxWidth: 320,
   },
-  glassPanel: {
-    borderWidth: 1,
+  content: { gap: 12 },
+  panel: {
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     position: 'relative',
   },
-  glassOrb: {
+  panelLeftRail: {
     position: 'absolute',
-    top: -48,
-    right: -36,
-    width: 132,
-    height: 132,
-    borderRadius: 66,
-  },
-  glassTopRim: {
-    position: 'absolute',
+    left: 0,
     top: 0,
-    height: 1.25,
-    borderRadius: 1,
+    bottom: 0,
+    width: 3,
   },
-  permList: { gap: 11 },
+  permList: { gap: 10 },
   permCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingLeft: 14,
+    paddingRight: 12,
+    paddingVertical: 13,
   },
   permIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    borderWidth: 1,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   permBody: { flex: 1, gap: 2 },
-  permTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  permTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 14.5 },
+  permTitle: { fontFamily: 'Ubuntu_700Bold', fontSize: 14, letterSpacing: -0.2 },
   permDesc: { fontFamily: 'Ubuntu_400Regular', fontSize: 12, lineHeight: 16.5 },
   permBadge: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 9.5,
-    letterSpacing: 0.65,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
     marginTop: 2,
   },
-  statusPill: {
-    paddingHorizontal: 11,
+  statusChip: {
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  statusPillText: { fontFamily: 'Ubuntu_700Bold', fontSize: 11 },
-  allowPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
+  statusChipText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
   },
-  allowPillText: { fontFamily: 'Ubuntu_700Bold', fontSize: 12, color: '#FFFFFF' },
-  detailStack: { gap: 11 },
+  allowKey: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 18,
+  },
+  allowKeyText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  detailStack: { gap: 10 },
+  rackCard: { paddingHorizontal: 14, paddingVertical: 2 },
+  rackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+  },
+  rackIndex: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11,
+    letterSpacing: 1.0,
+    fontVariant: ['tabular-nums'],
+    width: 22,
+  },
+  rackTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  rackTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13.5,
+  },
+  rackSub: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  secondaryHardwareKey: {
+    height: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  secondaryHardwareKeyText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12,
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+  },
   missionsCard: { padding: 12 },
   missionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
     gap: 7,
   },
-  missionPill: {
+  missionChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  missionPillText: { fontFamily: 'Ubuntu_500Medium', fontSize: 11.5 },
+  missionChipText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.4,
+  },
   quickStartCard: { padding: 14, gap: 10 },
   quickStartHeader: {
     flexDirection: 'row',
@@ -1588,39 +1632,43 @@ const styles = StyleSheet.create({
   quickStartBadgeIcon: {
     width: 26,
     height: 26,
-    borderRadius: 9,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickStartTitle: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 13.5,
+    fontSize: 13,
+    letterSpacing: 0.2,
     flexShrink: 1,
   },
-  quickStartOptionalPill: {
+  quickStartOptionalChip: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 3.5,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   quickStartOptionalText: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 9,
-    letterSpacing: 0.6,
+    letterSpacing: 1.0,
+    textTransform: 'uppercase',
   },
-  quickStartConfirmPill: {
+  quickStartConfirmChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8.5,
+    paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   quickStartConfirmText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 10,
+    fontSize: 9.5,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
   quickStartSubtitle: {
     fontFamily: 'Ubuntu_400Regular',
@@ -1631,12 +1679,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    rowGap: 9,
+    rowGap: 8,
   },
   quickStartTile: {
     width: '48.4%',
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 11,
     paddingVertical: 10,
     gap: 2,
@@ -1650,37 +1698,39 @@ const styles = StyleSheet.create({
   quickStartIconWrap: {
     width: 26,
     height: 26,
-    borderRadius: 9,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quickStartAddDot: {
+  quickStartAddBox: {
     width: 20,
     height: 20,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quickStartCheckPill: {
+  quickStartCheckChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    paddingHorizontal: 6.5,
+    paddingHorizontal: 6,
     paddingVertical: 2.5,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   quickStartCheckText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 9.5,
+    fontSize: 9,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   quickStartTime: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 16,
+    fontSize: 18,
     fontVariant: ['tabular-nums'],
-    letterSpacing: -0.3,
+    letterSpacing: -0.6,
   },
   quickStartLabel: {
     fontFamily: 'Ubuntu_500Medium',
@@ -1688,73 +1738,86 @@ const styles = StyleSheet.create({
   },
   quickStartDetail: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 10,
-    letterSpacing: 0.2,
+    fontSize: 9.5,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
     marginTop: 1,
   },
-  featuresCard: { paddingHorizontal: 15, paddingVertical: 2 },
-  feature: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },
   featureIconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    borderWidth: 1,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-  featureText: { fontFamily: 'Ubuntu_400Regular', fontSize: 13, lineHeight: 19, flex: 1 },
-  footer: { paddingHorizontal: 20, paddingTop: 10 },
+  featureText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12.5,
+    lineHeight: 18,
+    flex: 1,
+  },
+  footer: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   readyBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    alignSelf: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 10,
   },
-  readyBannerText: { fontFamily: 'Ubuntu_700Bold', fontSize: 12 },
+  readyBannerText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11.5,
+    letterSpacing: 0.2,
+  },
   navigation: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   navButtonSecondary: {
-    height: 54,
-    paddingHorizontal: 18,
-    borderRadius: 999,
-    borderWidth: 1,
+    height: 52,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navButtonTextSecondary: { fontFamily: 'Ubuntu_500Medium', fontSize: 14 },
+  navButtonTextSecondary: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
   navButtonPrimary: {
     flex: 1,
-    height: 54,
-    borderRadius: 999,
-    shadowOpacity: 0.42,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: Platform.OS === 'android' ? 8 : 0,
+    height: 52,
+    borderRadius: 18,
+    overflow: 'hidden',
   },
   navButtonGrad: {
     width: '100%',
     height: '100%',
-    borderRadius: 999,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
     overflow: 'hidden',
     position: 'relative',
   },
-  btnTopRim: {
+  btnTopHighlight: {
     position: 'absolute',
     top: 0,
-    left: 28,
-    right: 28,
-    height: 1.5,
+    left: 16,
+    right: 16,
+    height: 1,
   },
   navButtonInner: {
     flexDirection: 'row',
@@ -1762,24 +1825,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  navButtonTextPrimary: { fontFamily: 'Ubuntu_700Bold', fontSize: 15, color: '#FFFFFF' },
+  navButtonTextPrimary: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13,
+    letterSpacing: 1.0,
+    textTransform: 'uppercase',
+  },
   laterBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
     alignSelf: 'center',
-    marginTop: 12,
+    marginTop: 10,
     paddingVertical: 4,
     paddingHorizontal: 10,
   },
-  laterLink: { fontFamily: 'Ubuntu_500Medium', fontSize: 12.5 },
-  indicators: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 16,
+  laterLink: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
   },
-  indicator: { height: 5, borderRadius: 2.5 },
 });

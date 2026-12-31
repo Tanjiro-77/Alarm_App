@@ -2,7 +2,7 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAlarmStore } from '../context/AlarmContext';
 import { LiquidGlass, isLightSurface, withAlpha } from '../components/LiquidGlass';
@@ -20,36 +20,63 @@ const LegalThemeContext = createContext(null);
 
 function resolveLegalColors(theme) {
   const t = theme || {};
-  const isLight = typeof t.isDark === 'boolean' ? !t.isDark : isLightSurface(t.bg || '#060811');
-  const accent = t.accent || '#6394FF';
-  const accentEnd = t.accentGradEnd || t.secondary || '#9A82FF';
-  const success = t.success || '#4CC39B';
+  const isLight = typeof t.isDark === 'boolean' ? !t.isDark : isLightSurface(t.bg || '#000000');
+  const accent = t.accent || (isLight ? '#007AFF' : '#0A84FF');
+  const accentEnd = t.accentGradEnd || t.secondary || (isLight ? '#5E5CE6' : '#64D2FF');
+  const success = t.success || (isLight ? '#158F61' : '#30D158');
+  const warning = t.warning || (isLight ? '#C97B12' : '#F5B041');
+  const info = t.info || (isLight ? '#0284C7' : '#64D2FF');
+  const secondary = t.secondary || (isLight ? '#B87A14' : '#FF9F0A');
+  const bg = t.bg || (isLight ? '#F2F2F7' : '#000000');
+  const bgSecondary = t.bgSecondary || (isLight ? '#FAF8F4' : '#141416');
+  const card = t.card || (isLight ? '#FFFFFF' : '#1C1C1E');
+  const sunken = t.surfaceSunken || (isLight ? 'rgba(118,118,128,0.12)' : '#0C0C0E');
+  const border = t.cardBorder || (isLight ? 'rgba(60, 60, 67, 0.10)' : 'rgba(255,255,255,0.095)');
+  const text = t.text || (isLight ? '#000000' : '#FAFAF9');
+  const textSecondary = t.textSecondary || (isLight ? '#4A4A55' : '#B4B4BF');
+  const textMuted = t.textMuted || (isLight ? '#7A7A86' : '#72727F');
 
   return {
-    theme: t,
+    theme: {
+      ...t,
+      bg,
+      bgSecondary,
+      card,
+      surfaceSunken: sunken,
+      cardBorder: border,
+      text,
+      textSecondary,
+      textMuted,
+      accent,
+      accentGradEnd: accentEnd,
+      success,
+      warning,
+      info,
+      secondary,
+      isDark: !isLight,
+    },
     isLight,
     accent,
     accentEnd,
     success,
-    glassTint: isLight ? 'light' : t.id === 'obsidian' ? 'dark' : t.card || 'dark',
-    headerFill: isLight ? 'rgba(255,255,255,0.88)' : withAlpha(t.card || '#111728', 0.84),
-    headerBorder: isLight ? 'rgba(15,23,42,0.09)' : withAlpha(accent, 0.2, 'rgba(218,232,255,0.18)'),
-    headerRim: isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.38)',
-    pillFill: isLight ? 'rgba(15,23,42,0.045)' : 'rgba(255,255,255,0.065)',
-    pillBorder: isLight ? 'rgba(15,23,42,0.09)' : 'rgba(196,218,255,0.15)',
-    cardBorder: isLight ? 'rgba(15,23,42,0.08)' : 'rgba(186,208,255,0.16)',
-    divider: isLight ? 'rgba(15,23,42,0.07)' : 'rgba(196,218,255,0.11)',
-    subBlockFill: isLight ? 'rgba(15,23,42,0.032)' : 'rgba(255,255,255,0.038)',
-    subBlockBorder: isLight ? 'rgba(15,23,42,0.07)' : 'rgba(196,218,255,0.1)',
+    warning,
+    info,
+    secondary,
+    glassTint: isLight ? 'light' : t.id === 'obsidian' ? 'dark' : card,
+    headerBg: bgSecondary,
+    border,
+    sunken,
   };
 }
 
 function LegalScreenLayout({
   title,
   subtitle,
+  documentId,
   heroIcon,
   heroSummary,
   highlights,
+  sectionCount,
   children,
 }) {
   const insets = useSafeAreaInsets();
@@ -57,8 +84,15 @@ function LegalScreenLayout({
   const { theme } = useAlarmStore();
 
   const ctx = useMemo(() => resolveLegalColors(theme), [theme]);
-  const { isLight, accent, accentEnd, headerFill, headerBorder, headerRim, pillFill, pillBorder } =
-    ctx;
+  const {
+    theme: t,
+    isLight,
+    accent,
+    accentEnd,
+    headerBg,
+    border,
+    sunken,
+  } = ctx;
 
   const handleBack = () => {
     if (router.canGoBack?.()) {
@@ -70,124 +104,64 @@ function LegalScreenLayout({
 
   return (
     <LegalThemeContext.Provider value={ctx}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        {/* Ambient caustic light wash — zero BlurViews */}
-        <LinearGradient
-          pointerEvents="none"
-          colors={[
-            withAlpha(accent, isLight ? 0.12 : 0.2),
-            withAlpha(accentEnd, isLight ? 0.07 : 0.11),
-            'transparent',
-          ]}
-          start={{ x: 0.1, y: 0 }}
-          end={{ x: 0.9, y: 0.85 }}
-          style={styles.topCaustic}
-        />
-        <View
-          pointerEvents="none"
-          style={[
-            styles.ambientOrbLeft,
-            { backgroundColor: accent, opacity: isLight ? 0.08 : 0.13 },
-          ]}
-        />
-        <View
-          pointerEvents="none"
-          style={[
-            styles.ambientOrbRight,
-            { backgroundColor: accentEnd, opacity: isLight ? 0.06 : 0.11 },
-          ]}
-        />
-
-        {/* Floating Frosted Liquid Glass Header */}
+      <SafeAreaView edges={['top', 'bottom']} style={[styles.container, { backgroundColor: t.bg }]}>
+        {/* Crisp Sticky Editorial Header */}
         <View
           style={[
-            styles.floatingHeaderOuter,
-            { paddingTop: Math.max(insets.top, 10) + 6 },
+            styles.stickyHeader,
+            {
+              backgroundColor: headerBg,
+              borderBottomColor: border,
+              paddingTop: 8,
+            },
           ]}
         >
-          <View
-            style={[
-              styles.floatingHeaderPill,
-              {
-                backgroundColor: headerFill,
-                borderColor: headerBorder,
-              },
-              Platform.OS === 'web'
-                ? {
-                    boxShadow: `0px 8px 20px rgba(0,0,0,${isLight ? 0.08 : 0.34})`,
-                  }
-                : {
-                    shadowColor: isLight ? '#1E293B' : '#000000',
-                    shadowOpacity: isLight ? 0.09 : 0.34,
-                    shadowRadius: 16,
-                    shadowOffset: { width: 0, height: 6 },
-                    elevation: 6,
-                  },
-            ]}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={
-                isLight
-                  ? ['rgba(255,255,255,0.85)', 'rgba(255,255,255,0.2)', 'rgba(220,232,255,0.08)']
-                  : ['rgba(224,238,255,0.12)', 'rgba(180,204,255,0.03)', 'rgba(6,10,20,0.04)']
-              }
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
-            />
-            <LinearGradient
-              pointerEvents="none"
-              colors={['transparent', headerRim, 'transparent']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.headerTopRim}
-            />
-
+          <View style={styles.headerRow}>
             <Pressable
               onPress={handleBack}
               hitSlop={10}
               style={({ pressed }) => [
-                styles.headerCircleBtn,
+                styles.headerSquareBtn,
                 {
-                  backgroundColor: pillFill,
-                  borderColor: pillBorder,
-                  opacity: pressed ? 0.65 : 1,
-                  transform: [{ scale: pressed ? 0.93 : 1 }],
+                  backgroundColor: t.card,
+                  borderColor: border,
+                  opacity: pressed ? 0.72 : 1,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
                 },
               ]}
               accessibilityRole="button"
               accessibilityLabel="Go back"
             >
-              <Ionicons name="chevron-back" size={19} color={theme.text} />
+              <Ionicons name="chevron-back" size={19} color={t.text} />
             </Pressable>
 
             <View style={styles.headerCenter}>
+              <View style={styles.headerEyebrowRow}>
+                <View style={[styles.headerLed, { backgroundColor: accent }]} />
+                <Text style={[styles.headerEyebrow, { color: accent }]} numberOfLines={1}>
+                  LEGAL · {documentId}
+                </Text>
+              </View>
               <Text
-                style={[styles.headerTitle, { color: theme.text }]}
+                style={[styles.headerTitle, { color: t.text }]}
                 accessibilityRole="header"
                 numberOfLines={1}
               >
                 {title}
               </Text>
-              {subtitle ? (
-                <Text style={[styles.headerSubtitle, { color: theme.textMuted }]} numberOfLines={1}>
-                  {subtitle}
-                </Text>
-              ) : null}
             </View>
 
             <View
               style={[
-                styles.headerBadgeCircle,
+                styles.headerEmblemBtn,
                 {
-                  backgroundColor: withAlpha(accent, isLight ? 0.12 : 0.18),
-                  borderColor: withAlpha(accent, isLight ? 0.22 : 0.34),
+                  backgroundColor: withAlpha(accent, isLight ? 0.1 : 0.15),
+                  borderColor: withAlpha(accent, isLight ? 0.28 : 0.36),
                 },
               ]}
               accessible={false}
             >
-              <Ionicons name={heroIcon} size={16} color={accent} />
+              <Ionicons name={heroIcon} size={17} color={accent} />
             </View>
           </View>
         </View>
@@ -196,108 +170,159 @@ function LegalScreenLayout({
           contentContainerStyle={[
             styles.content,
             {
-              paddingTop: Math.max(insets.top, 10) + 76,
+              paddingTop: 14,
               paddingBottom: Math.max(insets.bottom, 20) + 38,
             },
           ]}
           showsVerticalScrollIndicator={false}
         >
-          {/* Hero Summary Liquid Glass Card */}
+          {/* Editorial Document Hero Card */}
           <LiquidGlass
             tint={ctx.glassTint}
             intensity="elevated"
             radius={26}
             accentColor={accent}
-            borderColor={isLight ? withAlpha(accent, 0.2) : withAlpha(accent, 0.26)}
-            contentStyle={styles.heroCardBody}
+            borderColor={border}
+            specular={false}
+            contentStyle={styles.heroOuter}
           >
             <LinearGradient
               pointerEvents="none"
-              colors={[
-                withAlpha(accent, isLight ? 0.08 : 0.14),
-                'transparent',
-                withAlpha(accentEnd, isLight ? 0.05 : 0.09),
-              ]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
+              colors={[accent, accentEnd]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.heroTopStrip}
             />
 
-            <View style={styles.heroTopRow}>
-              <View
-                style={[
-                  styles.heroIconWrap,
-                  {
-                    backgroundColor: withAlpha(accent, isLight ? 0.12 : 0.2),
-                    borderColor: withAlpha(accent, isLight ? 0.24 : 0.38),
-                  },
-                ]}
-              >
-                <Ionicons name={heroIcon} size={22} color={accent} />
+            {/* Classification Metadata Strip */}
+            <View
+              style={[
+                styles.classificationStrip,
+                { backgroundColor: sunken, borderBottomColor: border },
+              ]}
+            >
+              <View style={styles.classCell}>
+                <Text style={[styles.classLabel, { color: t.textMuted }]}>
+                  LAST UPDATED
+                </Text>
+                <Text
+                  style={[styles.classValue, { color: t.text }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {LAST_UPDATED}
+                </Text>
               </View>
-
-              <View
-                style={[
-                  styles.updatedPill,
-                  {
-                    backgroundColor: pillFill,
-                    borderColor: pillBorder,
-                  },
-                ]}
-              >
-                <Ionicons name="time-outline" size={12} color={theme.textMuted} />
-                <Text style={[styles.updatedText, { color: theme.textSecondary }]}>
-                  Updated {LAST_UPDATED}
+              <View style={[styles.classCell, { borderLeftWidth: 1, borderLeftColor: border }]}>
+                <Text style={[styles.classLabel, { color: t.textMuted }]}>
+                  DOCUMENT ID
+                </Text>
+                <Text style={[styles.classValue, { color: accent }]} numberOfLines={1}>
+                  {documentId}
                 </Text>
               </View>
             </View>
 
-            <Text style={[styles.heroTitle, { color: theme.text }]}>{title}</Text>
-            <Text style={[styles.heroSummary, { color: theme.textSecondary }]}>
-              {heroSummary}
-            </Text>
-
-            {Array.isArray(highlights) && highlights.length > 0 && (
-              <View style={styles.highlightGrid}>
-                {highlights.map((item) => (
-                  <View
-                    key={item.label}
-                    style={[
-                      styles.highlightChip,
-                      {
-                        backgroundColor: isLight
-                          ? 'rgba(255,255,255,0.68)'
-                          : 'rgba(255,255,255,0.055)',
-                        borderColor: isLight
-                          ? withAlpha(item.color || accent, 0.2)
-                          : withAlpha(item.color || accent, 0.26),
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={item.icon}
-                      size={13}
-                      color={item.color || accent}
-                    />
-                    <Text
-                      style={[styles.highlightChipText, { color: theme.text }]}
-                      numberOfLines={1}
-                    >
-                      {item.label}
+            <View style={styles.heroBody}>
+              <View style={styles.heroTitleRow}>
+                <View
+                  style={[
+                    styles.heroIconWrap,
+                    {
+                      backgroundColor: withAlpha(accent, isLight ? 0.1 : 0.15),
+                      borderColor: withAlpha(accent, isLight ? 0.28 : 0.36),
+                    },
+                  ]}
+                >
+                  <Ionicons name={heroIcon} size={20} color={accent} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={[styles.heroTitle, { color: t.text }]}>{title}</Text>
+                  {subtitle ? (
+                    <Text style={[styles.heroSubtitle, { color: t.textMuted }]} numberOfLines={1}>
+                      {subtitle}
                     </Text>
-                  </View>
-                ))}
+                  ) : null}
+                </View>
               </View>
-            )}
+
+              <Text style={[styles.heroSummary, { color: t.textSecondary }]}>
+                {heroSummary}
+              </Text>
+
+              {Array.isArray(highlights) && highlights.length > 0 && (
+                <View style={styles.highlightGrid}>
+                  {highlights.map((item) => {
+                    const chipColor = item.tone ? t[item.tone] || accent : item.color || accent;
+                    return (
+                      <View
+                        key={item.label}
+                        style={[
+                          styles.highlightChip,
+                          {
+                            backgroundColor: sunken,
+                            borderColor: withAlpha(chipColor, isLight ? 0.28 : 0.34),
+                          },
+                        ]}
+                      >
+                        <Ionicons name={item.icon} size={12.5} color={chipColor} />
+                        <Text
+                          style={[styles.highlightChipText, { color: t.text }]}
+                          numberOfLines={1}
+                        >
+                          {item.label}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
           </LiquidGlass>
+
+          {/* Document Section Counter Rule */}
+          <View style={styles.indexRuleRow}>
+            <View style={[styles.indexLed, { backgroundColor: accent }]} />
+            <Text style={[styles.indexRuleLabel, { color: t.textMuted }]}>
+              STATUTORY & PRODUCT TERMS
+            </Text>
+            <View style={[styles.indexLine, { backgroundColor: border }]} />
+            <Text style={[styles.indexRuleCount, { color: accent }]}>
+              {String(sectionCount).padStart(2, '0')} SECTIONS
+            </Text>
+          </View>
 
           {children}
 
-          <Text style={[styles.footerNote, { color: theme.textMuted }]}>
-            Mornix · Zero Ads · Offline-First
-          </Text>
+          {/* Support Footer Colophon Panel */}
+          <LiquidGlass
+            tint={ctx.glassTint}
+            intensity="regular"
+            radius={24}
+            borderColor={border}
+            specular={false}
+            contentStyle={styles.supportFooterCard}
+          >
+            <View style={styles.supportFooterTop}>
+              <View style={styles.supportFooterBadgeRow}>
+                <View style={[styles.indexLed, { backgroundColor: ctx.success }]} />
+                <Text style={[styles.supportFooterEyebrow, { color: accent }]}>
+                  DOCUMENT COLOPHON
+                </Text>
+              </View>
+              <Text style={[styles.supportFooterMeta, { color: t.textMuted }]}>
+                {documentId} · v{APP_VERSION} · {Platform.OS.toUpperCase()}
+              </Text>
+            </View>
+            <Text style={[styles.supportFooterDesc, { color: t.textSecondary }]}>
+              Mornix operates offline-first with zero ads and zero tracking SDKs. All changes to this document are published directly inside the app.
+            </Text>
+            <Text style={[styles.footerNote, { color: t.textMuted, borderTopColor: border }]}>
+              MORNIX · ZERO ADS · OFFLINE-FIRST
+            </Text>
+          </LiquidGlass>
         </ScrollView>
-      </View>
+      </SafeAreaView>
     </LegalThemeContext.Provider>
   );
 }
@@ -310,13 +335,15 @@ export function PrivacyPolicyScreen() {
     <LegalScreenLayout
       title="Privacy Policy"
       subtitle={`v${APP_VERSION} · Zero Ads · Local-First`}
+      documentId="MRX-PRIV-102"
+      sectionCount={9}
       heroIcon="shield-checkmark-outline"
       heroSummary="Mornix is built to keep your mornings private: zero ads, offline-first local storage, keyless Open-Meteo weather with optional GPS, and strictly opt-in diagnostics."
       highlights={[
-        { label: 'Zero Ads', icon: 'ban-outline', color: '#4CC39B' },
-        { label: 'Offline-First', icon: 'cloud-offline-outline', color: '#6394FF' },
-        { label: 'Keyless Weather', icon: 'partly-sunny-outline', color: '#F59E0B' },
-        { label: 'Opt-in Diagnostics', icon: 'analytics-outline', color: '#9A82FF' },
+        { label: 'Zero Ads', icon: 'ban-outline', tone: 'success' },
+        { label: 'Offline-First', icon: 'cloud-offline-outline', tone: 'accent' },
+        { label: 'Keyless Weather', icon: 'partly-sunny-outline', tone: 'warning' },
+        { label: 'Opt-in Diagnostics', icon: 'analytics-outline', tone: 'info' },
       ]}
     >
       <LegalSection number="01" title="Data We Collect">
@@ -510,13 +537,15 @@ export function TermsOfServiceScreen() {
     <LegalScreenLayout
       title="Terms of Service"
       subtitle={`v${APP_VERSION} · Clear · Ad-Free · Fair`}
+      documentId="MRX-TOS-102"
+      sectionCount={13}
       heroIcon="document-text-outline"
       heroSummary={`Simple, honest terms for using Mornix — zero ads, offline-first alarms, ${WAKE_MISSION_COUNT} wake-up missions, keyless Open-Meteo weather, and optional diagnostics.`}
       highlights={[
-        { label: 'Zero Ads', icon: 'ban-outline', color: '#4CC39B' },
-        { label: `${WAKE_MISSION_COUNT} Wake Missions`, icon: 'flash-outline', color: '#F59E0B' },
-        { label: 'Offline-First', icon: 'cloud-offline-outline', color: '#6394FF' },
-        { label: 'Opt-in Telemetry', icon: 'analytics-outline', color: '#9A82FF' },
+        { label: 'Zero Ads', icon: 'ban-outline', tone: 'success' },
+        { label: `${WAKE_MISSION_COUNT} Wake Missions`, icon: 'flash-outline', tone: 'warning' },
+        { label: 'Offline-First', icon: 'cloud-offline-outline', tone: 'accent' },
+        { label: 'Opt-in Telemetry', icon: 'analytics-outline', tone: 'info' },
       ]}
     >
       <LegalSection number="01" title="Acceptance of Terms">
@@ -671,63 +700,75 @@ function useLegalContext(propTheme) {
 
 function LegalSection({ number, title, children, theme, isLast = false }) {
   const ctx = useLegalContext(theme);
-  const { theme: t, isLight, accent, glassTint, cardBorder, divider } = ctx;
+  const { theme: t, isLight, accent, accentEnd, glassTint, border } = ctx;
 
   return (
     <LiquidGlass
       tint={glassTint}
       intensity="regular"
-      radius={22}
-      accentColor={isLast ? accent : undefined}
-      borderColor={isLast ? withAlpha(accent, isLight ? 0.22 : 0.28) : cardBorder}
-      contentStyle={styles.sectionBody}
+      radius={24}
+      borderColor={isLast ? withAlpha(accent, isLight ? 0.3 : 0.38) : border}
+      specular={false}
+      contentStyle={styles.sectionOuter}
     >
-      <View
-        style={[
-          styles.sectionHeaderRow,
-          { borderBottomColor: divider },
-        ]}
-      >
-        {number ? (
-          <View
-            style={[
-              styles.numberBadge,
-              {
-                backgroundColor: withAlpha(accent, isLight ? 0.11 : 0.16),
-                borderColor: withAlpha(accent, isLight ? 0.22 : 0.3),
-              },
-            ]}
+      {isLast && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[accent, accentEnd]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.sectionTopAccent}
+        />
+      )}
+      <View style={styles.sectionBody}>
+        <View style={[styles.sectionHeaderRow, { borderBottomColor: border }]}>
+          {number ? (
+            <View
+              style={[
+                styles.numberBadge,
+                {
+                  backgroundColor: withAlpha(accent, isLight ? 0.1 : 0.15),
+                  borderColor: withAlpha(accent, isLight ? 0.28 : 0.36),
+                },
+              ]}
+            >
+              <Text style={[styles.numberBadgeText, { color: accent }]}>{number}</Text>
+            </View>
+          ) : null}
+          <Text
+            style={[styles.sectionTitle, { color: t.text }]}
+            accessibilityRole="header"
           >
-            <Text style={[styles.numberBadgeText, { color: accent }]}>{number}</Text>
-          </View>
-        ) : null}
-        <Text
-          style={[styles.sectionTitle, { color: t.text }]}
-          accessibilityRole="header"
-        >
-          {title}
-        </Text>
-      </View>
+            {title}
+          </Text>
+          {isLast ? (
+            <View style={[styles.sectionEndLed, { backgroundColor: accent }]} />
+          ) : null}
+        </View>
 
-      <View style={styles.sectionContent}>{children}</View>
+        <View style={styles.sectionContent}>{children}</View>
+      </View>
     </LiquidGlass>
   );
 }
 
 function LegalSubBlock({ title, children, theme }) {
-  const { theme: t, subBlockFill, subBlockBorder } = useLegalContext(theme);
+  const { theme: t, sunken, border, accent } = useLegalContext(theme);
   return (
     <View
       style={[
         styles.subBlock,
         {
-          backgroundColor: subBlockFill,
-          borderColor: subBlockBorder,
+          backgroundColor: sunken,
+          borderColor: border,
+          borderLeftColor: accent,
         },
       ]}
     >
       {title ? (
-        <Text style={[styles.subBlockTitle, { color: t.text }]}>{title}</Text>
+        <Text style={[styles.subBlockTitle, { color: t.text }]}>
+          {title.toUpperCase()}
+        </Text>
       ) : null}
       {children}
     </View>
@@ -754,7 +795,7 @@ function LegalListItem({ children, theme }) {
       <View
         style={[
           styles.bullet,
-          { backgroundColor: withAlpha(accent, 0.78) },
+          { backgroundColor: accent },
         ]}
       />
       <Text style={[styles.listItemText, { color: t.textSecondary }]}>
@@ -767,7 +808,7 @@ function LegalListItem({ children, theme }) {
 function BoldText({ children, theme }) {
   const { theme: t } = useLegalContext(theme);
   return (
-    <Text style={{ fontFamily: 'Ubuntu_500Medium', color: t.text }}>
+    <Text style={{ fontFamily: 'Ubuntu_700Bold', color: t.text }}>
       {children}
     </Text>
   );
@@ -788,9 +829,9 @@ function ContactPill({ email, label, theme }) {
       style={({ pressed }) => [
         styles.contactPill,
         {
-          backgroundColor: withAlpha(accent, isLight ? 0.09 : 0.14),
-          borderColor: withAlpha(accent, isLight ? 0.24 : 0.34),
-          opacity: pressed ? 0.72 : 1,
+          backgroundColor: withAlpha(accent, isLight ? 0.08 : 0.13),
+          borderColor: withAlpha(accent, isLight ? 0.28 : 0.36),
+          opacity: pressed ? 0.78 : 1,
           transform: [{ scale: pressed ? 0.985 : 1 }],
         },
       ]}
@@ -798,13 +839,18 @@ function ContactPill({ email, label, theme }) {
       <View
         style={[
           styles.contactIconWrap,
-          { backgroundColor: withAlpha(accent, isLight ? 0.14 : 0.22) },
+          {
+            backgroundColor: withAlpha(accent, isLight ? 0.12 : 0.2),
+            borderColor: withAlpha(accent, isLight ? 0.28 : 0.36),
+          },
         ]}
       >
         <Ionicons name="mail-outline" size={17} color={accent} />
       </View>
       <View style={styles.contactTextWrap}>
-        <Text style={[styles.contactLabel, { color: t.textMuted }]}>{label}</Text>
+        <Text style={[styles.contactLabel, { color: t.textMuted }]}>
+          {label.toUpperCase()}
+        </Text>
         <Text style={[styles.contactEmail, { color: accent }]} numberOfLines={1}>
           {email}
         </Text>
@@ -818,59 +864,27 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  topCaustic: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 280,
+  flex: {
+    flex: 1,
   },
-  ambientOrbLeft: {
-    position: 'absolute',
-    top: -40,
-    left: -70,
-    width: 210,
-    height: 210,
-    borderRadius: 105,
-  },
-  ambientOrbRight: {
-    position: 'absolute',
-    top: 120,
-    right: -80,
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-  },
-  floatingHeaderOuter: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
+
+  // Crisp Sticky Editorial Header
+  stickyHeader: {
+    borderBottomWidth: 1,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
     zIndex: 20,
-    paddingHorizontal: 14,
   },
-  floatingHeaderPill: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 54,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
+    gap: 12,
   },
-  headerTopRim: {
-    position: 'absolute',
-    top: 0,
-    left: 22,
-    right: 22,
-    height: 1.2,
-  },
-  headerCircleBtn: {
+  headerSquareBtn: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
@@ -879,142 +893,221 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    gap: 1,
   },
-  headerTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15.5,
-    letterSpacing: -0.2,
-  },
-  headerSubtitle: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
-    marginTop: 1,
-  },
-  headerBadgeCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: {
-    paddingHorizontal: 16,
-    gap: 14,
-  },
-  heroCardBody: {
-    padding: 18,
-    gap: 12,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  heroIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  updatedPill: {
+  headerEyebrowRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  updatedText: {
-    fontFamily: 'Ubuntu_400Regular',
+  headerLed: {
+    width: 5.5,
+    height: 5.5,
+    borderRadius: 3,
+  },
+  headerEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.4,
+    fontVariant: ['tabular-nums'],
+  },
+  headerTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 17.5,
+    letterSpacing: -0.45,
+  },
+  headerEmblemBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  content: {
+    paddingHorizontal: 16,
+    gap: 13,
+  },
+
+  // Editorial Document Hero Card
+  heroOuter: {
+    padding: 0,
+  },
+  heroTopStrip: {
+    height: 2.5,
+    width: '100%',
+  },
+  classificationStrip: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+  },
+  classCell: {
+    flex: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 2,
+  },
+  classLabel: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 8.8,
+    letterSpacing: 1.2,
+  },
+  classValue: {
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 11.5,
+    letterSpacing: 0.3,
+    fontVariant: ['tabular-nums'],
+  },
+  heroBody: {
+    padding: 18,
+    gap: 13,
+  },
+  heroTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  heroIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   heroTitle: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 22,
-    letterSpacing: -0.35,
+    letterSpacing: -0.6,
+  },
+  heroSubtitle: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 11.5,
+    marginTop: 1,
   },
   heroSummary: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13.5,
-    lineHeight: 21,
+    fontSize: 13.75,
+    lineHeight: 22,
   },
   highlightGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 7,
     paddingTop: 2,
   },
   highlightChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 5.5,
+    paddingHorizontal: 9,
+    paddingVertical: 5.5,
     borderRadius: 999,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   highlightChipText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11.5,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 0.25,
+  },
+
+  // Index Divider Rule
+  indexRuleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+    marginBottom: -2,
+  },
+  indexLed: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  indexRuleLabel: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.4,
+  },
+  indexLine: {
+    flex: 1,
+    height: 1,
+  },
+  indexRuleCount: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 0.9,
+    fontVariant: ['tabular-nums'],
+  },
+
+  // Numbered Legal Sections
+  sectionOuter: {
+    padding: 0,
+  },
+  sectionTopAccent: {
+    height: 2,
+    width: '100%',
   },
   sectionBody: {
-    padding: 16,
-    gap: 12,
+    padding: 18,
+    gap: 13,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 11,
+    borderBottomWidth: 1,
   },
   numberBadge: {
-    minWidth: 28,
+    minWidth: 32,
     height: 24,
     paddingHorizontal: 6,
-    borderRadius: 8,
+    borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   numberBadgeText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 11,
-    letterSpacing: 0.3,
+    letterSpacing: 0.6,
+    fontVariant: ['tabular-nums'],
   },
   sectionTitle: {
     flex: 1,
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15,
-    letterSpacing: -0.2,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 15.5,
+    letterSpacing: -0.25,
+  },
+  sectionEndLed: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   sectionContent: {
-    gap: 10,
+    gap: 11,
   },
   subBlock: {
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
+    borderLeftWidth: 3,
+    padding: 13,
     gap: 8,
   },
   subBlockTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12.5,
-    letterSpacing: 0.1,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.1,
   },
   paragraph: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13.5,
-    lineHeight: 21.5,
+    fontSize: 13.75,
+    lineHeight: 22.5,
   },
   list: {
-    gap: 8,
+    gap: 9,
     paddingLeft: 2,
   },
   listItem: {
@@ -1025,30 +1118,33 @@ const styles = StyleSheet.create({
   bullet: {
     width: 5,
     height: 5,
-    borderRadius: 2.5,
+    borderRadius: 1,
     marginTop: 8.5,
     flexShrink: 0,
   },
   listItemText: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13.25,
-    lineHeight: 20.5,
+    fontSize: 13.4,
+    lineHeight: 21.2,
     flex: 1,
   },
+
+  // Contact Key
   contactPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingVertical: 11,
     paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     marginTop: 2,
   },
   contactIconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1057,18 +1153,54 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   contactLabel: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.2,
+    letterSpacing: 1.1,
   },
   contactEmail: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 13.5,
   },
-  footerNote: {
+
+  // Support Colophon Footer
+  supportFooterCard: {
+    padding: 16,
+    gap: 11,
+  },
+  supportFooterTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  supportFooterBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  supportFooterEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.3,
+  },
+  supportFooterMeta: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.2,
+    letterSpacing: 0.9,
+    fontVariant: ['tabular-nums'],
+  },
+  supportFooterDesc: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 11.5,
+    fontSize: 12.6,
+    lineHeight: 19,
+  },
+  footerNote: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.3,
     textAlign: 'center',
-    marginTop: 6,
-    opacity: 0.8,
+    paddingTop: 12,
+    marginTop: 2,
+    borderTopWidth: 1,
   },
 });

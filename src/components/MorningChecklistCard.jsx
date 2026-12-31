@@ -3,7 +3,6 @@ import {
   Animated,
   AppState,
   Easing,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,7 +12,14 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { LiquidGlass, isLightSurface, withAlpha } from './LiquidGlass';
+import {
+  GlassPress,
+  GlassSeparator,
+  IosIconTile,
+  LiquidGlass,
+  isLightSurface,
+  withAlpha,
+} from './LiquidGlass';
 import { showAlert } from './AppAlert';
 import { showToast } from './Toast';
 import { useTranslation } from '../hooks/useTranslation';
@@ -83,19 +89,28 @@ function MorningChecklistCard({ theme, haptic }) {
 
   const isLight =
     typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
-  const accent = theme?.accent || '#6394FF';
-  const accentEnd = theme?.accentGradEnd || theme?.secondary || accent;
-  const success = theme?.success || '#4CC39B';
+  const accent = theme?.accent || '#0A84FF';
+  const accentEnd = theme?.accentGradEnd || '#64D2FF';
+  const success = theme?.success || '#30D158';
+  const danger = theme?.danger || '#FF453A';
+  const textColor = theme?.text || (isLight ? '#000000' : '#FFFFFF');
+  const textSecondary =
+    theme?.textSecondary || (isLight ? '#2C2C30' : 'rgba(235,235,245,0.82)');
+  const textMuted =
+    theme?.textMuted || (isLight ? '#63636A' : 'rgba(235,235,245,0.52)');
+  const onAccent = theme?.textOnAccent || '#FFFFFF';
+  const pillSurface = isLight
+    ? 'rgba(118,118,128,0.10)'
+    : 'rgba(255,255,255,0.08)';
 
   const persistState = useCallback(async (nextState) => {
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
     } catch {
-      // Ignore storage write errors so UI stays responsive.
+      // Ignore storage write errors
     }
   }, []);
 
-  // Load persisted daily checklist and auto-reset checkmarks on a new calendar day.
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -128,7 +143,7 @@ function MorningChecklistCard({ theme, haptic }) {
           }
         }
       } catch {
-        // Ignore corrupt stored payloads and start fresh for today.
+        // Ignore corrupt payloads
       } finally {
         hasLoadedRef.current = true;
       }
@@ -139,7 +154,6 @@ function MorningChecklistCard({ theme, haptic }) {
     };
   }, [persistState]);
 
-  // Also reset automatically when returning to the app on a new calendar day.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
@@ -161,9 +175,7 @@ function MorningChecklistCard({ theme, haptic }) {
   }, [collapsed, customItems, persistState]);
 
   const allItems = useMemo(() => [...DEFAULT_HABITS, ...customItems], [customItems]);
-
   const validIdSet = useMemo(() => new Set(allItems.map((item) => item.id)), [allItems]);
-
   const completedCount = useMemo(
     () => checkedIds.filter((id) => validIdSet.has(id)).length,
     [checkedIds, validIdSet]
@@ -187,12 +199,7 @@ function MorningChecklistCard({ theme, haptic }) {
     setCollapsed((prev) => {
       const next = !prev;
       if (next) setAdding(false);
-      persistState({
-        dateKey,
-        checkedIds,
-        customItems,
-        collapsed: next,
-      });
+      persistState({ dateKey, checkedIds, customItems, collapsed: next });
       return next;
     });
   }, [checkedIds, customItems, dateKey, haptic, persistState]);
@@ -216,12 +223,7 @@ function MorningChecklistCard({ theme, haptic }) {
 
       setDateKey(today);
       setCheckedIds(nextChecked);
-      persistState({
-        dateKey: today,
-        checkedIds: nextChecked,
-        customItems,
-        collapsed,
-      });
+      persistState({ dateKey: today, checkedIds: nextChecked, customItems, collapsed });
     },
     [checkedIds, collapsed, customItems, dateKey, haptic, persistState, t, totalCount, validIdSet]
   );
@@ -248,13 +250,8 @@ function MorningChecklistCard({ theme, haptic }) {
 
   const handleAddHabit = useCallback(() => {
     const label = draft.trim().slice(0, MAX_HABIT_LENGTH);
-    if (!label) {
-      setAdding(false);
-      setDraft('');
-      return;
-    }
-    if (customItems.length >= MAX_CUSTOM_HABITS) {
-      haptic?.('warning');
+    if (!label || customItems.length >= MAX_CUSTOM_HABITS) {
+      if (customItems.length >= MAX_CUSTOM_HABITS) haptic?.('warning');
       setAdding(false);
       setDraft('');
       return;
@@ -276,12 +273,7 @@ function MorningChecklistCard({ theme, haptic }) {
     setCheckedIds(nextChecked);
     setDraft('');
     setAdding(false);
-    persistState({
-      dateKey: today,
-      checkedIds: nextChecked,
-      customItems: nextCustom,
-      collapsed,
-    });
+    persistState({ dateKey: today, checkedIds: nextChecked, customItems: nextCustom, collapsed });
   }, [checkedIds, collapsed, customItems, dateKey, draft, haptic, persistState]);
 
   const handleRemoveCustom = useCallback(
@@ -299,12 +291,7 @@ function MorningChecklistCard({ theme, haptic }) {
             haptic?.('warning');
             setCustomItems(nextCustom);
             setCheckedIds(nextChecked);
-            persistState({
-              dateKey,
-              checkedIds: nextChecked,
-              customItems: nextCustom,
-              collapsed,
-            });
+            persistState({ dateKey, checkedIds: nextChecked, customItems: nextCustom, collapsed });
             showToast(`Removed "${item.label}"`, 'info', 2000);
           },
         },
@@ -318,327 +305,245 @@ function MorningChecklistCard({ theme, haptic }) {
     outputRange: ['0%', '100%'],
   });
 
-  const glassTint = isLight
-    ? 'light'
-    : withAlpha(theme?.card || '#111728', 0.72, 'rgba(18,24,40,0.72)');
-  const glassBorder = isLight
-    ? allDone
-      ? withAlpha(success, 0.38)
-      : 'rgba(255,255,255,0.88)'
-    : allDone
-      ? withAlpha(success, 0.42)
-      : withAlpha(accent, 0.24, 'rgba(180,204,255,0.20)');
-
-  const trackBg = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.09)';
-  const rowBorder = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.07)';
-  const subtlePillBg = allDone
-    ? withAlpha(success, isLight ? 0.14 : 0.2)
-    : withAlpha(accent, isLight ? 0.12 : 0.18);
-  const subtlePillBorder = allDone
-    ? withAlpha(success, isLight ? 0.3 : 0.4)
-    : withAlpha(accent, isLight ? 0.24 : 0.34);
+  const activeColor = allDone ? success : accent;
 
   return (
     <LiquidGlass
-      tint={glassTint}
+      tint={isLight ? '#FFFFFF' : theme?.card || '#1C1C1E'}
       intensity="regular"
       radius={24}
-      accentColor={allDone ? success : accent}
-      borderColor={glassBorder}
-      style={styles.card}
-      contentStyle={styles.cardContent}
+      accentColor={activeColor}
+      style={styles.cardOuter}
     >
-      {/* Collapsible Header */}
-      <Pressable
-        onPress={handleToggleCollapse}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: !collapsed }}
-        accessibilityLabel={`Morning checklist, ${completedCount} of ${totalCount} done`}
-        style={({ pressed }) => [styles.headerRow, { opacity: pressed ? 0.78 : 1 }]}
-      >
-        <View style={styles.headerLeft}>
-          <View
-            style={[
-              styles.headerIcon,
-              {
-                backgroundColor: allDone
-                  ? withAlpha(success, isLight ? 0.14 : 0.2)
-                  : withAlpha(accent, isLight ? 0.12 : 0.18),
-                borderColor: allDone
-                  ? withAlpha(success, 0.34)
-                  : withAlpha(accent, 0.3),
-              },
-            ]}
-          >
-            <Ionicons
-              name={allDone ? 'checkmark-done' : 'sunny-outline'}
-              size={16}
-              color={allDone ? success : accent}
+      <View style={styles.cardInner}>
+        <Pressable
+          onPress={handleToggleCollapse}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !collapsed }}
+          accessibilityLabel={`Morning checklist, ${completedCount} of ${totalCount} done`}
+          style={({ pressed }) => [styles.headerRow, { opacity: pressed ? 0.78 : 1 }]}
+        >
+          <View style={styles.headerLeft}>
+            <IosIconTile
+              icon={allDone ? 'checkmark-done' : 'sunny'}
+              bg={activeColor}
+              size={34}
+              iconSize={18}
+              iconColor={onAccent}
             />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.title, { color: textColor }]} numberOfLines={1}>
+                {t('checklist.title')}
+              </Text>
+              <Text style={[styles.subtitle, { color: textMuted }]}>
+                {allDone ? 'All habits completed today' : 'Resets every morning'}
+              </Text>
+            </View>
           </View>
-          <View style={styles.headerTitles}>
-            <Text style={[styles.eyebrow, { color: allDone ? success : accent }]}>
-              MORNING HABITS
-            </Text>
-            <Text style={[styles.title, { color: theme?.text || (isLight ? '#111827' : '#F5F8FF') }]}>
-              {t('checklist.title')}
-            </Text>
-          </View>
-        </View>
 
-        <View style={styles.headerRight}>
-          <View
-            style={[
-              styles.countPill,
-              {
-                backgroundColor: subtlePillBg,
-                borderColor: subtlePillBorder,
-              },
-            ]}
-          >
-            <Text
+          <View style={styles.headerRight}>
+            <View
               style={[
-                styles.countPillText,
-                { color: allDone ? success : accent },
+                styles.countPill,
+                { backgroundColor: withAlpha(activeColor, isLight ? 0.12 : 0.20) },
               ]}
             >
-              {t('checklist.doneCount', { done: completedCount, total: totalCount })}
-            </Text>
+              <Text style={[styles.countText, { color: activeColor }]}>
+                {t('checklist.doneCount', { done: completedCount, total: totalCount })}
+              </Text>
+            </View>
+            <View style={[styles.chevronCircle, { backgroundColor: pillSurface }]}>
+              <Ionicons
+                name={collapsed ? 'chevron-down' : 'chevron-up'}
+                size={15}
+                color={textSecondary}
+              />
+            </View>
           </View>
-          <Ionicons
-            name={collapsed ? 'chevron-down' : 'chevron-up'}
-            size={17}
-            color={theme?.textMuted || (isLight ? '#64748B' : '#8A9AB8')}
-          />
+        </Pressable>
+
+        {/* Smooth Capsule Progress Track */}
+        <View style={[styles.progressTrack, { backgroundColor: pillSurface }]}>
+          <Animated.View style={[styles.progressFill, { width: progressWidth }]}>
+            <LinearGradient
+              colors={allDone ? [success, accent] : [accent, accentEnd]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
         </View>
-      </Pressable>
 
-      {/* Glowing Gradient Progress Bar (always visible) */}
-      <View style={[styles.progressTrack, { backgroundColor: trackBg }]}>
-        <Animated.View
-          style={[
-            styles.progressFillWrap,
-            {
-              width: progressWidth,
-              shadowColor: allDone ? success : accent,
-              shadowOpacity: progress > 0 ? 0.72 : 0,
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={allDone ? [success, accent] : [accent, accentEnd]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={StyleSheet.absoluteFill}
-          />
-        </Animated.View>
-      </View>
+        {!collapsed && (
+          <View style={styles.body}>
+            {allItems.length === 0 ? (
+              <Text style={[styles.emptyText, { color: textMuted }]}>
+                {t('checklist.empty')}
+              </Text>
+            ) : (
+              <View style={[styles.listGroup, { backgroundColor: isLight ? 'rgba(118,118,128,0.05)' : 'rgba(255,255,255,0.03)' }]}>
+                {allItems.map((item, idx) => {
+                  const checked = checkedIds.includes(item.id);
+                  return (
+                    <View key={item.id}>
+                      <Pressable
+                        onPress={() => handleToggleHabit(item.id)}
+                        onLongPress={item.isCustom ? () => handleRemoveCustom(item) : undefined}
+                        delayLongPress={380}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked }}
+                        accessibilityLabel={item.label}
+                        accessibilityHint={item.isCustom ? 'Long-press to remove custom habit' : undefined}
+                        style={({ pressed }) => [
+                          styles.habitRow,
+                          { opacity: pressed ? 0.72 : 1 },
+                        ]}
+                      >
+                        {/* Apple Reminders Circular Checkbox */}
+                        <View
+                          style={[
+                            styles.checkbox,
+                            checked
+                              ? { borderColor: 'transparent' }
+                              : {
+                                  borderColor: isLight
+                                    ? 'rgba(60,60,67,0.28)'
+                                    : 'rgba(235,235,245,0.32)',
+                                },
+                          ]}
+                        >
+                          {checked && (
+                            <>
+                              <LinearGradient
+                                colors={allDone ? [success, accent] : [accent, accentEnd]}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 1 }}
+                                style={StyleSheet.absoluteFill}
+                              />
+                              <Ionicons name="checkmark" size={14} color={onAccent} />
+                            </>
+                          )}
+                        </View>
 
-      {/* Expandable Habit List */}
-      {!collapsed && (
-        <View style={styles.body}>
-          {allItems.length === 0 && (
-            <Text style={[styles.habitLabel, { color: theme?.textMuted || '#7A8699', paddingVertical: 10 }]}>
-              {t('checklist.empty')}
-            </Text>
-          )}
-          {allItems.map((item, idx) => {
-            const checked = checkedIds.includes(item.id);
-            const showDivider = idx < allItems.length - 1;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => handleToggleHabit(item.id)}
-                onLongPress={item.isCustom ? () => handleRemoveCustom(item) : undefined}
-                delayLongPress={380}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked }}
-                accessibilityLabel={item.label}
-                accessibilityHint={item.isCustom ? 'Long-press to remove custom habit' : undefined}
-                style={({ pressed }) => [
-                  styles.habitRow,
-                  showDivider && {
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                    borderBottomColor: rowBorder,
-                  },
-                  {
-                    opacity: pressed ? 0.72 : 1,
-                    backgroundColor: pressed
-                      ? isLight
-                        ? 'rgba(15,23,42,0.035)'
-                        : 'rgba(255,255,255,0.04)'
-                      : 'transparent',
-                  },
-                ]}
-              >
+                        <Ionicons
+                          name={item.icon || 'sparkles-outline'}
+                          size={15}
+                          color={
+                            checked
+                              ? textMuted
+                              : item.isCustom
+                                ? theme?.secondary || accent
+                                : textSecondary
+                          }
+                          style={{ marginRight: 8 }}
+                        />
+
+                        <Text
+                          style={[
+                            styles.habitLabel,
+                            {
+                              color: checked ? textMuted : textColor,
+                              textDecorationLine: checked ? 'line-through' : 'none',
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {item.label}
+                        </Text>
+
+                        {item.isCustom && (
+                          <GlassPress
+                            onPress={(e) => {
+                              e?.stopPropagation?.();
+                              handleRemoveCustom(item);
+                            }}
+                            hitSlop={8}
+                            activeScale={0.85}
+                            accessibilityLabel={`Delete ${item.label}`}
+                            style={[
+                              styles.deleteBtn,
+                              { backgroundColor: withAlpha(danger, isLight ? 0.10 : 0.16) },
+                            ]}
+                          >
+                            <Ionicons name="trash-outline" size={13} color={danger} />
+                          </GlassPress>
+                        )}
+                      </Pressable>
+                      {idx < allItems.length - 1 && (
+                        <GlassSeparator insetLeft={44} theme={theme} />
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+
+            <View style={{ marginTop: 10 }}>
+              {adding ? (
                 <View
                   style={[
-                    styles.checkbox,
-                    checked
-                      ? {
-                          borderColor: 'transparent',
-                          shadowColor: allDone ? success : accent,
-                          shadowOpacity: 0.5,
-                          shadowRadius: 6,
-                          shadowOffset: { width: 0, height: 1 },
-                          elevation: 3,
-                        }
-                      : {
-                          borderColor: isLight
-                            ? 'rgba(15,23,42,0.22)'
-                            : 'rgba(220,234,255,0.28)',
-                          backgroundColor: isLight
-                            ? 'rgba(255,255,255,0.55)'
-                            : 'rgba(255,255,255,0.04)',
-                        },
-                  ]}
-                >
-                  {checked && (
-                    <>
-                      <LinearGradient
-                        colors={allDone ? [success, accent] : [accent, accentEnd]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={StyleSheet.absoluteFill}
-                      />
-                      <Ionicons name="checkmark" size={13} color="#FFFFFF" />
-                    </>
-                  )}
-                </View>
-
-                <Ionicons
-                  name={item.icon || 'sparkles-outline'}
-                  size={15}
-                  color={
-                    checked
-                      ? theme?.textMuted || '#7A8699'
-                      : item.isCustom
-                        ? theme?.secondary || accent
-                        : theme?.textSecondary || '#9FB0CC'
-                  }
-                  style={styles.habitIcon}
-                />
-
-                <Text
-                  style={[
-                    styles.habitLabel,
+                    styles.addInputPill,
                     {
-                      color: checked
-                        ? theme?.textMuted || '#7A8699'
-                        : theme?.text || (isLight ? '#111827' : '#F5F8FF'),
-                      textDecorationLine: checked ? 'line-through' : 'none',
+                      backgroundColor: pillSurface,
+                      borderColor: withAlpha(accent, 0.45),
                     },
                   ]}
-                  numberOfLines={1}
                 >
-                  {item.label}
-                </Text>
-
-                {item.isCustom && (
-                  <Text
+                  <Ionicons name="sparkles-outline" size={15} color={accent} />
+                  <TextInput
+                    ref={inputRef}
+                    value={draft}
+                    onChangeText={setDraft}
+                    placeholder={t('checklist.addPlaceholder')}
+                    placeholderTextColor={textMuted}
+                    maxLength={MAX_HABIT_LENGTH}
+                    returnKeyType="done"
+                    onSubmitEditing={handleAddHabit}
+                    style={[styles.addInput, { color: textColor }]}
+                  />
+                  <GlassPress
+                    onPress={handleAddHabit}
+                    hitSlop={6}
+                    activeScale={0.86}
+                    accessibilityLabel="Save habit"
                     style={[
-                      styles.customHint,
-                      { color: theme?.textMuted || '#7A8699' },
+                      styles.inlineBtn,
+                      { backgroundColor: draft.trim() ? accent : pillSurface },
                     ]}
                   >
-                    Hold
+                    <Ionicons
+                      name="checkmark"
+                      size={15}
+                      color={draft.trim() ? onAccent : textMuted}
+                    />
+                  </GlassPress>
+                  <GlassPress
+                    onPress={handleCancelAdd}
+                    hitSlop={6}
+                    activeScale={0.86}
+                    accessibilityLabel="Cancel adding habit"
+                    style={[styles.inlineBtn, { backgroundColor: pillSurface }]}
+                  >
+                    <Ionicons name="close" size={15} color={textSecondary} />
+                  </GlassPress>
+                </View>
+              ) : (
+                <GlassPress
+                  onPress={handleOpenAdd}
+                  activeScale={0.97}
+                  accessibilityLabel="Add custom morning habit"
+                  style={[styles.addTrigger, { backgroundColor: pillSurface }]}
+                >
+                  <Ionicons name="add-circle" size={17} color={accent} />
+                  <Text style={[styles.addTriggerText, { color: accent }]}>
+                    {t('checklist.addBtn')}
                   </Text>
-                )}
-              </Pressable>
-            );
-          })}
-
-          {/* Inline + Add habit control */}
-          <View style={[styles.addWrap, { borderTopColor: rowBorder }]}>
-            {adding ? (
-              <View
-                style={[
-                  styles.addInputRow,
-                  {
-                    backgroundColor: isLight
-                      ? 'rgba(255,255,255,0.78)'
-                      : 'rgba(255,255,255,0.065)',
-                    borderColor: withAlpha(accent, 0.45),
-                  },
-                ]}
-              >
-                <Ionicons name="sparkles-outline" size={14} color={accent} />
-                <TextInput
-                  ref={inputRef}
-                  value={draft}
-                  onChangeText={setDraft}
-                  placeholder={t('checklist.addPlaceholder')}
-                  placeholderTextColor={theme?.textMuted || '#7A8699'}
-                  maxLength={MAX_HABIT_LENGTH}
-                  returnKeyType="done"
-                  onSubmitEditing={handleAddHabit}
-                  style={[
-                    styles.addInput,
-                    { color: theme?.text || (isLight ? '#111827' : '#F5F8FF') },
-                  ]}
-                />
-                <Pressable
-                  onPress={handleAddHabit}
-                  hitSlop={6}
-                  accessibilityRole="button"
-                  accessibilityLabel="Save habit"
-                  style={({ pressed }) => [
-                    styles.inlineConfirmBtn,
-                    {
-                      backgroundColor: draft.trim() ? accent : trackBg,
-                      opacity: pressed ? 0.72 : 1,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="checkmark"
-                    size={14}
-                    color={draft.trim() ? '#FFFFFF' : theme?.textMuted || '#7A8699'}
-                  />
-                </Pressable>
-                <Pressable
-                  onPress={handleCancelAdd}
-                  hitSlop={6}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancel adding habit"
-                  style={({ pressed }) => [styles.inlineCancelBtn, { opacity: pressed ? 0.55 : 1 }]}
-                >
-                  <Ionicons name="close" size={15} color={theme?.textMuted || '#7A8699'} />
-                </Pressable>
-              </View>
-            ) : (
-              <Pressable
-                onPress={handleOpenAdd}
-                accessibilityRole="button"
-                accessibilityLabel="Add custom morning habit"
-                style={({ pressed }) => [
-                  styles.addTrigger,
-                  {
-                    backgroundColor: isLight
-                      ? 'rgba(15,23,42,0.035)'
-                      : 'rgba(255,255,255,0.045)',
-                    borderColor: isLight
-                      ? 'rgba(15,23,42,0.08)'
-                      : 'rgba(255,255,255,0.1)',
-                    opacity: pressed ? 0.68 : 1,
-                  },
-                ]}
-              >
-                <Ionicons name="add" size={15} color={accent} />
-                <Text style={[styles.addTriggerText, { color: accent }]}>{t('checklist.addBtn')}</Text>
-                <Text
-                  style={[
-                    styles.resetHint,
-                    { color: theme?.textMuted || '#7A8699' },
-                  ]}
-                >
-                  Resets daily
-                </Text>
-              </Pressable>
-            )}
+                </GlassPress>
+              )}
+            </View>
           </View>
-        </View>
-      )}
+        )}
+      </View>
     </LiquidGlass>
   );
 }
@@ -646,14 +551,13 @@ function MorningChecklistCard({ theme, haptic }) {
 export default React.memo(MorningChecklistCard);
 
 const styles = StyleSheet.create({
-  card: {
-    marginTop: 18,
+  cardOuter: {
+    marginTop: 16,
     marginBottom: 8,
   },
-  cardContent: {
+  cardInner: {
     paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 13,
+    paddingVertical: 15,
   },
   headerRow: {
     flexDirection: 'row',
@@ -666,147 +570,126 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
-  },
-  headerIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitles: {
-    flex: 1,
-  },
-  eyebrow: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 1.15,
-    marginBottom: 1,
+    minWidth: 0,
   },
   title: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 15.5,
-    letterSpacing: -0.2,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 16,
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 12,
+    marginTop: 1,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   countPill: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  countPillText: {
-    fontFamily: 'Ubuntu_500Medium',
+  countText: {
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
+  chevronCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   progressTrack: {
-    height: 5,
+    height: 6,
     borderRadius: 999,
     overflow: 'hidden',
     marginTop: 12,
   },
-  progressFillWrap: {
+  progressFill: {
     height: '100%',
     borderRadius: 999,
     overflow: 'hidden',
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 0 },
   },
   body: {
-    marginTop: 8,
+    marginTop: 12,
+  },
+  listGroup: {
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
+  emptyText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    paddingVertical: 8,
   },
   habitRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
   },
   checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 23,
+    height: 23,
+    borderRadius: 12,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    marginRight: 10,
-    flexShrink: 0,
-  },
-  habitIcon: {
-    marginRight: 8,
-    flexShrink: 0,
+    marginRight: 11,
   },
   habitLabel: {
     flex: 1,
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13.5,
-    letterSpacing: -0.1,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 14.5,
   },
-  customHint: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 10,
-    opacity: 0.65,
+  deleteBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginLeft: 8,
   },
-  addWrap: {
-    marginTop: 6,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
+  addInputPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 6,
+  },
+  addInput: {
+    flex: 1,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 14,
+    paddingVertical: 4,
+  },
+  inlineBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 13,
-    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'center',
+    gap: 7,
+    borderRadius: 999,
+    paddingVertical: 11,
   },
   addTriggerText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 12.5,
-    flex: 1,
-  },
-  resetHint: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 10.5,
-    opacity: 0.72,
-  },
-  addInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingLeft: 12,
-    paddingRight: 6,
-    paddingVertical: Platform.OS === 'ios' ? 7 : 4,
-    borderRadius: 13,
-    borderWidth: 1,
-  },
-  addInput: {
-    flex: 1,
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 13,
-    paddingVertical: 2,
-  },
-  inlineConfirmBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inlineCancelBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13.5,
   },
 });

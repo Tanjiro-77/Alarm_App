@@ -13,6 +13,8 @@ import { AlertContainer } from '../components/AppAlert';
 import { attachGlobalErrorHandler, initTelemetry, setTelemetryEnabled } from '../services/telemetry';
 import { useAppShortcuts } from '../hooks/useAppShortcuts';
 
+const BOOT_BG = '#000000';
+
 function RootNavigator() {
   const { theme, settings } = useAlarmStore();
   useAppShortcuts(true);
@@ -40,8 +42,8 @@ function RootNavigator() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.bg },
-          animation: 'slide_from_right',
-          animationDuration: 180,
+          animation: 'ios_from_right',
+          animationDuration: 260,
           fullScreenGestureEnabled: true,
         }}
       >
@@ -52,7 +54,7 @@ function RootNavigator() {
           options={{
             presentation: 'modal',
             animation: 'slide_from_bottom',
-            animationDuration: 200,
+            animationDuration: 280,
           }}
         />
         <Stack.Screen
@@ -60,22 +62,29 @@ function RootNavigator() {
           options={{
             presentation: 'fullScreenModal',
             animation: 'fade',
-            animationDuration: 160,
+            animationDuration: 200,
             gestureEnabled: false,
           }}
         />
         <Stack.Screen
           name="settings"
           options={{
-            animation: 'slide_from_right',
-            animationDuration: 180,
+            animation: 'ios_from_right',
+            animationDuration: 260,
+          }}
+        />
+        <Stack.Screen
+          name="widgets"
+          options={{
+            animation: 'ios_from_right',
+            animationDuration: 260,
           }}
         />
         <Stack.Screen
           name="about"
           options={{
-            animation: 'slide_from_right',
-            animationDuration: 180,
+            animation: 'ios_from_right',
+            animationDuration: 260,
           }}
         />
       </Stack>
@@ -98,20 +107,20 @@ function RootContent() {
   }, []);
 
   if (!loaded && !error) {
-    return <View style={{ flex: 1, backgroundColor: '#0B0E17' }} />;
+    return <View style={{ flex: 1, backgroundColor: BOOT_BG }} />;
   }
 
   if (!checkedOnboarding) {
-    return <View style={{ flex: 1, backgroundColor: '#0B0E17' }} />;
+    return <View style={{ flex: 1, backgroundColor: BOOT_BG }} />;
   }
 
   return (
     <SafeAreaProvider>
-      <View style={{ flex: 1, backgroundColor: '#0B0E17' }}>
+      <View style={{ flex: 1, backgroundColor: BOOT_BG }}>
         <AlarmProvider>
           {showOnboarding ? (
-            <OnboardingFlow 
-              onComplete={() => setShowOnboarding(false)} 
+            <OnboardingFlow
+              onComplete={() => setShowOnboarding(false)}
               visible={showOnboarding}
             />
           ) : (

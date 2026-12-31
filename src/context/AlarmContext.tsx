@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, useColorScheme } from 'react-native';
 import { useRouter } from 'expo-router';
 import { THEMES, Theme } from '../constants/themes';
 import {
@@ -23,14 +23,22 @@ import {
 import {
   cancelAlarmBackupNotifications,
   cancelAlarmNotifications,
+  cancelNativeAlarm,
+  cancelNativeWakeUpCheck,
   cancelSnoozeNotifications,
   cancelTimerNotification,
   cancelWakeUpCheckNotifications,
+  clearLastNotificationResponseSafely,
+  consumeNativeNeedsResync,
+  dismissPresentedAlarmNotifications,
   initializeAlarmScheduler,
   requestAlarmPermissions,
+  scheduleNativeWakeUpCheck,
   scheduleSnoozeNotification,
   scheduleTimerNotification,
   scheduleWakeUpCheckNotification,
+  setNativeVolumeButtonAction,
+  stopNativeAlarm,
   syncAllAlarms,
   syncBedtimeReminder,
   syncRoutineReminder,
@@ -38,8 +46,9 @@ import {
 import { maybeRequestStoreReview } from '../services/reviewAndShare';
 import { audioEngine } from '../services/audioEngine';
 import { DEFAULT_WORLD_CITY_IDS } from '../constants/worldCities';
-import { applySmartAlarmTime, getUpcomingOccurrences } from '../utils/time';
+import { applySmartAlarmTime, getUpcomingOccurrences, setGlobalHolidayDates } from '../utils/time';
 import { initTelemetry, setTelemetryEnabled, trackEvent } from '../services/telemetry';
+import { consumePendingNativeNap, syncWidgetsLive } from '../services/widgetSync';
 
 let Notifications: any = null;
 try {
@@ -207,10 +216,13 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     return next;
   }, []);
 
-  const theme = useMemo(
-    () => (THEMES as Record<string, Theme>)[settings.themeId] || THEMES.obsidian,
-    [settings.themeId]
-  );
+  const systemScheme = useColorScheme();
+  const theme = useMemo(() => {
+    if (settings.autoTheme) {
+      return systemScheme === 'light' ? THEMES.daylight : THEMES.obsidian;
+    }
+    return (THEMES as Record<string, Theme>)[settings.themeId] || THEMES.obsidian;
+  }, [settings.autoTheme, settings.themeId, systemScheme]);
 
   const haptic = useCallback(
     (type = 'light') => {
@@ -228,8 +240,39 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       if (isActive) {
         triggeredByNotificationRef.current.clear();
         if (resumeSyncTimer) clearTimeout(resumeSyncTimer);
-        resumeSyncTimer = setTimeout(() => {
+        resumeSyncTimer = setTimeout(async () => {
           syncAllAlarms(alarmsRef.current);
+          const pendingNapAt = await consumePendingNativeNap();
+          if (pendingNapAt > Date.now()) {
+            const d = new Date(pendingNapAt);
+            const napAlarm = {
+              id: generateId('nap'),
+              hour: d.getHours(),
+              minute: d.getMinutes(),
+              label: '20m Power Nap',
+              category: 'Nap',
+              enabled: true,
+              repeatDays: [],
+              skipNext: false,
+              soundId: settingsRef.current.defaultSound || 'morning_clock',
+              volume: 0.9,
+              crescendo: true,
+              vibrate: true,
+              sunriseGlow: true,
+              snoozeMinutes: 3,
+              snoozeOnStop: true,
+              challengeId: 'none',
+            };
+            const merged = [napAlarm, ...alarmsRef.current];
+            alarmsRef.current = merged;
+            setAlarms(merged);
+            await saveAlarms(merged);
+          }
+          syncWidgetsLive({
+            alarms: alarmsRef.current,
+            history: historyRef.current,
+            settings: settingsRef.current,
+          });
         }, 250);
       }
     });
@@ -263,6 +306,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     timersRef.current = loadedTimers;
 
     initTelemetry({ analyticsEnabled: Boolean(loadedSettings.analyticsEnabled) });
+    setGlobalHolidayDates(loadedSettings.holidayDates || []);
 
     if (rawTracker) {
       try {
@@ -278,7 +322,14 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
 
     await initializeAlarmScheduler();
     await requestAlarmPermissions();
+    await consumeNativeNeedsResync();
+    setNativeVolumeButtonAction(loadedSettings.volumeButtonAction || 'snooze');
     await syncAllAlarms(cleanedAlarms);
+    syncWidgetsLive({
+      alarms: cleanedAlarms,
+      history: loadedHistory,
+      settings: loadedSettings,
+    });
     await syncBedtimeReminder(
       loadedSettings.bedtimeReminderEnabled,
       loadedSettings.bedtimeHour,
@@ -305,6 +356,10 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     (alarmOrId: Alarm | string) => {
       const resolveAndOpen = (target: Alarm) => {
         if (!target) return;
+        // Stop overlapping follow-up notification chimes once the in-app screen takes over.
+        if (target.id) {
+          cancelAlarmBackupNotifications(target.id);
+        }
         const alreadyRinging = activeRingingRef.current?.id === target.id;
         setActiveRingingAlarm(target);
         if (!alreadyRinging) {
@@ -465,17 +520,26 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
   }, [triggerRinging, appForeground]);
 
   // Notification listeners for foreground, background tap, and cold launch from closed app
+  const handledResponseIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (Platform.OS === 'web' || !Notifications) return;
 
     const handleNotificationResponse = async (response: any) => {
       if (!response) return;
+      const responseId = response.notification?.request?.identifier;
       const actionId = response.actionIdentifier;
+      const dedupKey = `${responseId || ''}:${actionId || ''}`;
+      if (responseId && handledResponseIdsRef.current.has(dedupKey)) return;
+      if (responseId) handledResponseIdsRef.current.add(dedupKey);
+      // Clear cached last response so remounts / foregrounding never replay the same tap.
+      await clearLastNotificationResponseSafely();
+
       const data = response.notification?.request?.content?.data || {};
       if (!data.alarmId) return;
 
       if (actionId === 'SNOOZE') {
         await cancelAlarmBackupNotifications(data.alarmId);
+        await dismissPresentedAlarmNotifications(data.alarmId);
         const mins = Number(data.snoozeMinutes) || settingsRef.current.defaultSnooze || 3;
         await scheduleSnoozeNotification(
           {
@@ -510,7 +574,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         return;
       }
 
-      // Default tap: launch ringing UI so user completes wake-up mission or slides to dismiss
+      // Default tap: open ringing screen (backups are cancelled immediately by triggerRinging).
       if (data.kind === 'alarm' || data.kind === 'snooze' || data.kind === 'test-alarm') {
         triggerRinging(data.alarmId);
       }
@@ -546,10 +610,22 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
     };
   }, [triggerRinging]);
 
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const persistAlarms = useCallback(async (next) => {
+    // Update ref & state synchronously so rapid taps never read stale state.
+    alarmsRef.current = next;
     setAlarms(next);
     await saveAlarms(next);
-    await syncAllAlarms(next);
+    // Coalesce OS notification rescheduling slightly so toggle feels instant on 1st tap.
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      syncAllAlarms(alarmsRef.current);
+      syncWidgetsLive({
+        alarms: alarmsRef.current,
+        history: historyRef.current,
+        settings: settingsRef.current,
+      });
+    }, 60);
   }, []);
 
   const addAlarm = useCallback(
@@ -665,11 +741,15 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
 
   const dismissActiveAlarm = useCallback(
     async (alarm) => {
+      stopNativeAlarm();
       await audioEngine.stopAlarmSound();
       await cancelSnoozeNotifications();
+      await clearLastNotificationResponseSafely();
       setActiveSnooze(null);
       if (alarm?.id) {
+        cancelNativeAlarm(alarm.id);
         await cancelAlarmBackupNotifications(alarm.id);
+        await dismissPresentedAlarmNotifications(alarm.id);
         const count = snoozeTrackerRef.current[alarm.id] || 0;
         const entry = {
           id: generateId('log'),
@@ -683,13 +763,27 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
         historyRef.current = nextHistory;
         setHistory(nextHistory);
         await saveHistory(nextHistory);
+        syncWidgetsLive({
+          alarms: alarmsRef.current,
+          history: nextHistory,
+          settings: settingsRef.current,
+        });
         trackEvent('alarm_dismissed', { snoozed: count > 0 });
 
-        // Schedule Wake-Up Check follow-up when enabled (unless this IS the check itself)
+        // Schedule Wake-Up Check follow-up when enabled per-alarm or globally
         const exists = alarmsRef.current.find((a) => a.id === alarm.id);
-        if (exists?.wakeUpCheck && !alarm.isWakeUpCheck) {
-          await scheduleWakeUpCheckNotification(exists, exists.wakeUpCheckMinutes || 3);
+        const shouldWakeCheck =
+          !alarm.isWakeUpCheck &&
+          (exists?.wakeUpCheck || settingsRef.current.wakeUpCheckGlobal);
+        if (shouldWakeCheck) {
+          const delayMins =
+            exists?.wakeUpCheckMinutes || settingsRef.current.wakeUpCheckDelayMins || 5;
+          const nativeScheduled = scheduleNativeWakeUpCheck(exists || alarm, delayMins);
+          if (!nativeScheduled) {
+            await scheduleWakeUpCheckNotification(exists || alarm, delayMins);
+          }
         } else if (alarm.isWakeUpCheck) {
+          cancelNativeWakeUpCheck(alarm.id);
           await cancelWakeUpCheckNotifications(alarm.id);
         }
 
@@ -713,11 +807,13 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
 
   const snoozeActiveAlarm = useCallback(
     async (alarm, customMinutes) => {
+      stopNativeAlarm();
       await audioEngine.stopAlarmSound();
       if (!alarm) return;
       const mins = customMinutes || alarm.snoozeMinutes || settingsRef.current.defaultSnooze || 3;
       if (alarm.id) {
         await cancelAlarmBackupNotifications(alarm.id);
+        await dismissPresentedAlarmNotifications(alarm.id);
         updateSnoozeTracker((prev) => ({
           ...prev,
           [alarm.id]: (prev[alarm.id] || 0) + 1,
@@ -734,6 +830,7 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
 
   const cancelSnooze = useCallback(async () => {
     haptic('light');
+    stopNativeAlarm();
     await cancelSnoozeNotifications();
     setActiveSnooze(null);
   }, [haptic]);
@@ -746,6 +843,13 @@ export function AlarmProvider({ children }: AlarmProviderProps) {
       await saveSettings(next);
       if (partial.analyticsEnabled !== undefined) {
         setTelemetryEnabled(Boolean(next.analyticsEnabled));
+      }
+      if (partial.volumeButtonAction !== undefined) {
+        setNativeVolumeButtonAction(next.volumeButtonAction);
+      }
+      if (partial.holidayDates !== undefined) {
+        setGlobalHolidayDates(next.holidayDates || []);
+        await syncAllAlarms(alarmsRef.current);
       }
       if (
         partial.bedtimeReminderEnabled !== undefined ||

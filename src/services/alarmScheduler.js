@@ -1,7 +1,103 @@
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { ALARM_SOUNDS, getAlarmSound } from '../constants/sounds';
 import { applySmartAlarmTime, getUpcomingOccurrences } from '../utils/time';
+
+const NativeAlarm = Platform.OS === 'android' ? NativeModules?.MornixAlarmModule || null : null;
+
+export function hasNativeAlarmEngine() {
+  return Boolean(NativeAlarm && typeof NativeAlarm.scheduleAlarm === 'function');
+}
+
+export function stopNativeAlarm() {
+  try {
+    NativeAlarm?.stopRinging?.();
+  } catch {
+    // ignore
+  }
+}
+
+export function cancelNativeAlarm(alarmId) {
+  if (!alarmId) return;
+  try {
+    NativeAlarm?.cancelAlarm?.(String(alarmId));
+  } catch {
+    // ignore
+  }
+}
+
+export function cancelAllNativeAlarms() {
+  try {
+    NativeAlarm?.cancelAllAlarms?.();
+  } catch {
+    // ignore
+  }
+}
+
+export function setNativeVolumeButtonAction(mode = 'snooze') {
+  try {
+    NativeAlarm?.setVolumeButtonAction?.(String(mode));
+  } catch {
+    // ignore
+  }
+}
+
+export function syncNativeWidget(nextAlarmLabel = '', extra = {}) {
+  try {
+    if (
+      typeof NativeAlarm?.syncWidgetRichSnapshot === 'function' &&
+      (extra.weatherTemp || extra.weatherCondition || extra.streakLabel)
+    ) {
+      NativeAlarm.syncWidgetRichSnapshot(
+        String(nextAlarmLabel || ''),
+        String(extra.weatherTemp || ''),
+        String(extra.weatherCondition || ''),
+        String(extra.streakLabel || '')
+      );
+      return;
+    }
+    NativeAlarm?.syncWidgetSnapshot?.(String(nextAlarmLabel || ''));
+  } catch {
+    // ignore
+  }
+}
+
+export function scheduleNativeWakeUpCheck(alarm, delayMinutes = 5) {
+  if (!alarm?.id || typeof NativeAlarm?.scheduleWakeUpCheck !== 'function') return false;
+  try {
+    const soundDef = getAlarmSound(alarm.soundId || 'alert_alarm');
+    const soundRes = (soundDef?.fileName || 'mixkit_alert_alarm_1005.wav').replace(/\.[^.]+$/, '').toLowerCase();
+    NativeAlarm.scheduleWakeUpCheck(
+      String(alarm.id),
+      String(alarm.label || 'Mornix Alarm'),
+      soundRes,
+      Math.max(60, Math.round(delayMinutes * 60))
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function cancelNativeWakeUpCheck(alarmId) {
+  if (!alarmId) return;
+  try {
+    NativeAlarm?.cancelWakeUpCheck?.(String(alarmId));
+  } catch {
+    // ignore
+  }
+}
+
+export async function consumeNativeNeedsResync() {
+  try {
+    if (typeof NativeAlarm?.consumeNeedsResync === 'function') {
+      return Boolean(await NativeAlarm.consumeNeedsResync());
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
 
 let Notifications = null;
 try {
@@ -203,6 +299,7 @@ export async function requestAlarmPermissions() {
 }
 
 export async function cancelAlarmNotifications(alarmId) {
+  cancelNativeAlarm(alarmId);
   if (Platform.OS === 'web' || !Notifications) return;
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
@@ -246,6 +343,40 @@ export async function cancelAlarmBackupNotifications(alarmId) {
   }
 }
 
+export async function dismissPresentedAlarmNotifications(alarmId) {
+  if (Platform.OS === 'web' || !Notifications) return;
+  try {
+    if (typeof Notifications.getPresentedNotificationsAsync === 'function') {
+      const presented = await Notifications.getPresentedNotificationsAsync();
+      for (const notif of presented || []) {
+        const data = notif?.request?.content?.data || {};
+        if (!alarmId || data.alarmId === alarmId) {
+          if (
+            data.kind === 'alarm' ||
+            data.kind === 'snooze' ||
+            data.kind === 'test-alarm'
+          ) {
+            await Notifications.dismissNotificationAsync?.(notif.request.identifier);
+          }
+        }
+      }
+    } else if (!alarmId) {
+      await Notifications.dismissAllNotificationsAsync?.();
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function clearLastNotificationResponseSafely() {
+  if (Platform.OS === 'web' || !Notifications) return;
+  try {
+    await Notifications.clearLastNotificationResponseAsync?.();
+  } catch {
+    // ignore
+  }
+}
+
 function buildDateTrigger(date, channelId) {
   const dateType = Notifications?.SchedulableTriggerInputTypes?.DATE ?? 'date';
   if (Platform.OS === 'android') {
@@ -280,6 +411,10 @@ export async function syncAllAlarms(alarms) {
 
     let scheduledCount = 0;
     const now = new Date();
+    const useNative = hasNativeAlarmEngine();
+    if (useNative) {
+      cancelAllNativeAlarms();
+    }
 
     for (const alarm of alarms) {
       if (!alarm.enabled) continue;
@@ -292,18 +427,43 @@ export async function syncAllAlarms(alarms) {
           : true
         : soundDef.fileName || false;
 
-    const hasAnyChallenge =
-      Boolean(alarm.challengeId && alarm.challengeId !== 'none') ||
-      (Array.isArray(alarm.comboMissions) && alarm.comboMissions.length > 0);
-    for (let i = 0; i < occurrences.length; i++) {
+      const hasAnyChallenge =
+        Boolean(alarm.challengeId && alarm.challengeId !== 'none') ||
+        (Array.isArray(alarm.comboMissions) && alarm.comboMissions.length > 0);
+
+      for (let i = 0; i < occurrences.length; i++) {
         // Smart Alarm rings at a stable earlier moment inside its wake window.
         const triggerDate = applySmartAlarmTime(alarm, occurrences[i]);
+
+        // On native Android builds, schedule the real AlarmManager.setAlarmClock →
+        // MornixAlarmService foreground looping engine on the nearest occurrence so
+        // the alarm rings CONTINUOUSLY on STREAM_ALARM until Snooze or Stop.
+        if (i === 0 && useNative && alarm.soundId !== 'silent') {
+          try {
+            const rawName = (soundDef.fileName || 'mixkit_morning_clock_alarm_1003.wav')
+              .replace(/\.[^.]+$/, '')
+              .toLowerCase();
+            NativeAlarm.scheduleAlarm(
+              String(alarm.id),
+              triggerDate.getTime(),
+              String(alarm.label || 'Mornix Alarm'),
+              rawName,
+              Number(alarm.snoozeMinutes) || 5,
+              hasAnyChallenge
+            );
+            scheduledCount += 1;
+            continue;
+          } catch {
+            // Fall through to expo-notifications backup
+          }
+        }
+
         await Notifications.scheduleNotificationAsync({
           content: {
             title: `⏰ ${alarm.label || 'Mornix'}`,
             body: hasAnyChallenge
               ? 'Open Mornix to complete your wake-up mission'
-              : 'Tap to open alarm screen • Wake-up active',
+              : 'Tap "Turn Off" to silence, or tap to open alarm screen',
             sound: soundProp,
             categoryIdentifier: ALARM_CATEGORY_ID,
             priority: Notifications.AndroidNotificationPriority?.MAX ?? 'max',
@@ -322,14 +482,13 @@ export async function syncAllAlarms(alarms) {
         });
         scheduledCount += 1;
 
-        // Schedule follow-up backup rings on the nearest occurrence so closed/backgrounded
-        // alarms keep re-ringing until the user opens the app, snoozes, or turns the alarm off.
-        // Android notification channels play each sound file once, so follow-ups keep it going
-        // while keeping iOS safely under its 64 pending notification limit.
+        // Fallback (Expo Go / iOS / non-native builds): schedule a dense rolling queue
+        // of follow-up chimes on the nearest occurrence so it keeps re-ringing for minutes
+        // until the user taps Snooze or Stop (all cancelled immediately on dismiss/snooze).
         if (i === 0) {
           const backupOffsetsSec =
             Platform.OS === 'android' && alarm.soundId !== 'silent'
-              ? [15, 30, 45, 60, 90, 120, 150, 180]
+              ? [4, 8, 12, 16, 22, 28, 36, 45, 55, 65, 80, 95, 110, 125, 145, 165, 190, 215, 240, 270, 300, 360, 420, 480]
               : [35];
           for (const offsetSec of backupOffsetsSec) {
             const backupDate = new Date(triggerDate.getTime() + offsetSec * 1000);
@@ -361,6 +520,29 @@ export async function syncAllAlarms(alarms) {
       }
     }
 
+    // Update Android Home Screen Clock Widget with the nearest enabled alarm
+    if (useNative) {
+      let earliest = null;
+      for (const a of alarms) {
+        if (!a.enabled) continue;
+        const occs = getUpcomingOccurrences(a, 1, now);
+        if (!occs.length) continue;
+        const eff = applySmartAlarmTime(a, occs[0]);
+        if (!earliest || eff.getTime() < earliest.date.getTime()) {
+          earliest = { date: eff, label: a.label || 'Alarm' };
+        }
+      }
+      if (earliest) {
+        const hh = earliest.date.getHours();
+        const mm = String(earliest.date.getMinutes()).padStart(2, '0');
+        const period = hh >= 12 ? 'PM' : 'AM';
+        const h12 = hh % 12 === 0 ? 12 : hh % 12;
+        syncNativeWidget(`${h12}:${mm} ${period} · ${earliest.label}`);
+      } else {
+        syncNativeWidget('');
+      }
+    }
+
     return { scheduledCount };
   } catch {
     return { scheduledCount: 0 };
@@ -375,6 +557,28 @@ export async function scheduleSnoozeNotification(alarm, snoozeMinutes = 3) {
     const triggerDate = new Date(Date.now() + snoozeMinutes * 60 * 1000);
     const soundDef = getAlarmSound(alarm.soundId);
     const channelId = getChannelIdForSound(alarm.soundId);
+    const hasChallenge =
+      Boolean(alarm.challengeId && alarm.challengeId !== 'none') ||
+      (Array.isArray(alarm.comboMissions) && alarm.comboMissions.length > 0);
+
+    if (hasNativeAlarmEngine() && alarm.soundId !== 'silent') {
+      try {
+        const rawName = (soundDef.fileName || 'mixkit_morning_clock_alarm_1003.wav')
+          .replace(/\.[^.]+$/, '')
+          .toLowerCase();
+        NativeAlarm.scheduleAlarm(
+          `${alarm.id}_snooze_fire`,
+          triggerDate.getTime(),
+          `Snooze Ended • ${alarm.label || 'Alarm'}`,
+          rawName,
+          Number(snoozeMinutes) || 3,
+          hasChallenge
+        );
+        return `native_${alarm.id}_snooze`;
+      } catch {
+        // Fall through to notification snooze
+      }
+    }
     const soundProp = isExpoGoRuntime()
       ? alarm.soundId === 'silent'
         ? false

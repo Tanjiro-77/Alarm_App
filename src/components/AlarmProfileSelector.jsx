@@ -16,7 +16,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmStore } from '../context/AlarmContext';
 import { showAlert } from './AppAlert';
 import { loadSettings } from '../services/storage';
-import { isLightSurface, withAlpha } from './LiquidGlass';
+import {
+  GlassGrabber,
+  GlassIconButton,
+  GlassPress,
+  GlassScrollTabStrip,
+  GlassSeparator,
+  IosIconTile,
+  LiquidGlass,
+  isLightSurface,
+  withAlpha,
+} from './LiquidGlass';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -36,24 +46,26 @@ const PROFILE_ICONS = [
 ];
 
 const PROFILE_COLORS = [
-  '#5B8DEF',
-  '#60A5FA',
-  '#4CC39B',
-  '#F0B262',
-  '#8B7EF8',
-  '#F06A86',
-  '#38BDF8',
-  '#F06A7E',
-  '#7C84F7',
-  '#4CC39B',
+  '#0A84FF',
+  '#30D158',
+  '#FF9F0A',
+  '#32ADE6',
+  '#FF375F',
+  '#BF5AF2',
+  '#5E5CE6',
+  '#64D2FF',
+  '#FF453A',
+  '#8E8E93',
 ];
+
+const LEGACY_BLUE_HEXES = new Set(['#5B8DEF', '#6394FF', '#9A82FF']);
 
 const DEFAULT_PROFILES = [
   {
     id: 'all',
     name: 'All Alarms',
     icon: 'alarm-outline',
-    color: '#5B8DEF',
+    color: '#0A84FF',
     days: [],
     description: 'Every alarm',
   },
@@ -61,7 +73,7 @@ const DEFAULT_PROFILES = [
     id: 'work',
     name: 'Work Week',
     icon: 'briefcase-outline',
-    color: '#60A5FA',
+    color: '#32ADE6',
     days: [1, 2, 3, 4, 5],
     description: 'Mon–Fri alarms',
   },
@@ -69,7 +81,7 @@ const DEFAULT_PROFILES = [
     id: 'weekend',
     name: 'Weekend',
     icon: 'wine-outline',
-    color: '#4CC39B',
+    color: '#30D158',
     days: [0, 6],
     description: 'Sat–Sun alarms',
   },
@@ -77,7 +89,7 @@ const DEFAULT_PROFILES = [
     id: 'travel',
     name: 'Travel',
     icon: 'plane-outline',
-    color: '#F0B262',
+    color: '#FF9F0A',
     days: [],
     description: 'Custom schedule',
   },
@@ -85,7 +97,7 @@ const DEFAULT_PROFILES = [
     id: 'personal',
     name: 'Personal',
     icon: 'person-outline',
-    color: '#8B7EF8',
+    color: '#BF5AF2',
     days: [],
     description: 'Flexible alarms',
   },
@@ -94,9 +106,31 @@ const DEFAULT_PROFILES = [
 const formatDaysDescription = (days) =>
   days.length > 0 ? days.map((d) => WEEKDAYS[d]).join(', ') : 'Flexible schedule';
 
+const resolveProfileColor = (item, themeAccent) => {
+  if (!item?.color) return themeAccent;
+  if (item.id === 'all') return themeAccent;
+  if (LEGACY_BLUE_HEXES.has(String(item.color).toUpperCase())) return themeAccent;
+  return item.color;
+};
+
 export default function AlarmProfileSelector({ profile, onProfileChange, theme }) {
   const insets = useSafeAreaInsets();
   const { haptic, updateSettings } = useAlarmStore();
+
+  const accent = theme?.accent || '#0A84FF';
+  const accentEnd = theme?.accentGradEnd || '#64D2FF';
+  const isLight =
+    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
+  const sheetBg = isLight ? 'rgba(242, 242, 247, 0.96)' : 'rgba(24, 24, 26, 0.96)';
+  const groupBg = isLight ? '#FFFFFF' : 'rgba(44, 44, 46, 0.72)';
+  const sunkenBg = isLight ? 'rgba(118,118,128,0.10)' : 'rgba(255,255,255,0.08)';
+  const borderBase = isLight ? 'rgba(60,60,67,0.10)' : 'rgba(255,255,255,0.12)';
+  const textColor = theme?.text || (isLight ? '#000000' : '#FFFFFF');
+  const textSecondary =
+    theme?.textSecondary || (isLight ? '#2C2C30' : 'rgba(235,235,245,0.82)');
+  const textMuted =
+    theme?.textMuted || (isLight ? '#63636A' : 'rgba(235,235,245,0.52)');
+  const onAccent = theme?.textOnAccent || '#FFFFFF';
 
   const [profiles, setProfiles] = useState(DEFAULT_PROFILES);
   const [showManageModal, setShowManageModal] = useState(false);
@@ -105,7 +139,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
 
   const [customName, setCustomName] = useState('');
   const [customIcon, setCustomIcon] = useState('alarm-outline');
-  const [customColor, setCustomColor] = useState('#5B8DEF');
+  const [customColor, setCustomColor] = useState(accent);
   const [customDays, setCustomDays] = useState([]);
 
   const sheetBottomPad = Math.max(insets.bottom, 20) + 12;
@@ -129,8 +163,6 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
   }, []);
 
   const saveProfiles = async (newProfiles) => {
-    // Go through the shared context so profiles stay in sync with the rest of
-    // settings and are not clobbered by other settings updates.
     await updateSettings({ alarmProfiles: newProfiles });
     setProfiles(newProfiles);
   };
@@ -140,7 +172,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
     setEditingProfile(null);
     setCustomName('');
     setCustomIcon('alarm-outline');
-    setCustomColor('#5B8DEF');
+    setCustomColor(accent);
     setCustomDays([]);
     setShowManageModal(false);
     setShowCustomModal(true);
@@ -151,7 +183,7 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
     setEditingProfile(target);
     setCustomName(target.name || '');
     setCustomIcon(target.icon || 'alarm-outline');
-    setCustomColor(target.color || '#5B8DEF');
+    setCustomColor(resolveProfileColor(target, accent));
     setCustomDays(Array.isArray(target.days) ? target.days : []);
     setShowManageModal(false);
     setShowCustomModal(true);
@@ -174,7 +206,6 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
   const handleSaveForm = async () => {
     const trimmed = customName.trim();
     if (!trimmed) return;
-
     haptic('success');
     const description = formatDaysDescription(customDays);
 
@@ -197,7 +228,6 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
       await saveProfiles([...profiles, newProfile]);
       onProfileChange?.(newProfile);
     }
-
     closeCustomModal();
   };
 
@@ -228,387 +258,291 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
   const defaultProfiles = profiles.filter((p) => !p.id.startsWith('custom_'));
   const customProfiles = profiles.filter((p) => p.id.startsWith('custom_'));
   const currentProfile = profiles.find((p) => p.id === profile) || profiles[0];
-  const activeColor = currentProfile?.color || theme.accent;
-  const isLight =
-    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
-  const glassCardBg = isLight
-    ? 'rgba(255,255,255,0.74)'
-    : withAlpha(theme.card, 0.74, 'rgba(18,24,40,0.74)');
-  const glassSheetBg = isLight
-    ? 'rgba(255,255,255,0.94)'
-    : withAlpha(theme.bgSecondary || theme.card, 0.94, 'rgba(16,21,34,0.94)');
-  const glassBorder = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(182,204,255,0.20)';
-  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.44)';
 
   return (
     <View>
-      {/* Quick Profile Switcher */}
-      <Pressable
-        onPress={() => {
-          haptic('light');
-          setShowManageModal(true);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={`Active profile: ${currentProfile?.name || 'All Alarms'}`}
-        style={({ pressed }) => [
-          styles.quickSwitcher,
-          {
-            backgroundColor: glassCardBg,
-            borderColor: isLight ? 'rgba(255,255,255,0.88)' : withAlpha(activeColor, 0.28),
-            shadowColor: isLight ? '#0F172A' : '#000000',
-            shadowOpacity: isLight ? 0.07 : 0.26,
-            opacity: pressed ? 0.82 : 1,
-            transform: [{ scale: pressed ? 0.985 : 1 }],
-          },
-        ]}
-      >
-        <LinearGradient
-          pointerEvents="none"
-          colors={
-            isLight
-              ? ['rgba(255,255,255,0.74)', 'rgba(244,248,255,0.20)', withAlpha(activeColor, 0.04)]
-              : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', withAlpha(activeColor, 0.06)]
-          }
-          start={{ x: 0.06, y: 0 }}
-          end={{ x: 0.94, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['transparent', specularPeak, 'transparent']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.cardSpecularTop}
-        />
-        <View
-          style={[
-            styles.iconBadge,
-            {
-              width: 32,
-              height: 32,
-              borderRadius: 10,
-              backgroundColor: withAlpha(activeColor, isLight ? 0.14 : 0.2),
-              borderWidth: 1,
-              borderColor: withAlpha(activeColor, isLight ? 0.28 : 0.36),
-            },
-          ]}
-        >
-          <Ionicons
-            name={currentProfile?.icon || 'alarm-outline'}
-            size={16}
-            color={activeColor}
-          />
-        </View>
-        <Text style={[styles.quickSwitcherName, { color: theme.text }]} numberOfLines={1}>
-          {currentProfile?.name || 'All Alarms'}
-        </Text>
-        <View style={{ flex: 1 }} />
-        <View
-          style={[
-            styles.switchPill,
-            {
-              backgroundColor: isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.08)',
-              borderColor: isLight ? 'rgba(15,23,42,0.10)' : 'rgba(255,255,255,0.14)',
-            },
-          ]}
-        >
-          <Text
-            style={{
-              fontFamily: 'Ubuntu_700Bold',
-              fontSize: 9.5,
-              letterSpacing: 0.7,
-              color: theme.textSecondary,
-            }}
-          >
-            SWITCH
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={15} color={theme.textMuted} style={{ opacity: 0.7 }} />
-      </Pressable>
-
-      {/* Manage / Switch Profiles Modal */}
-      {showManageModal && (
-      <Modal
-        visible
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowManageModal(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowManageModal(false)}>
-          <Pressable
-            onPress={() => {}}
-            style={[
-              styles.modalSheet,
-              { backgroundColor: glassSheetBg, borderColor: glassBorder },
-            ]}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={
-                isLight
-                  ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.2)', 'transparent']
-                  : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
-              }
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 0.45 }}
-              style={StyleSheet.absoluteFill}
-            />
-            <LinearGradient
-              pointerEvents="none"
-              colors={['transparent', specularPeak, 'transparent']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.sheetSpecularTop}
-            />
-            <View
-              style={[
-                styles.dragHandle,
-                { backgroundColor: isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.28)' },
-              ]}
-            />
-
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Alarm Profiles</Text>
-              <Pressable
-                onPress={() => setShowManageModal(false)}
-                hitSlop={10}
-                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
-              >
-                <Ionicons name="close" size={20} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-
-            <ScrollView
-              contentContainerStyle={[styles.modalContent, { paddingBottom: sheetBottomPad }]}
-              showsVerticalScrollIndicator={false}
-            >
-              {/* Default Profiles */}
-              <View style={styles.section}>
-                <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>DEFAULT</Text>
-                {defaultProfiles.map((p) => {
-                  const isActive = profile === p.id;
-                  return (
-                    <Pressable
-                      key={p.id}
-                      onPress={() => {
-                        haptic('light');
-                        onProfileChange?.(p);
-                        setShowManageModal(false);
-                      }}
-                      style={({ pressed }) => [
-                        styles.profileOption,
-                        {
-                          backgroundColor: isActive ? theme.card : 'transparent',
-                          borderColor: isActive ? theme.cardBorder : 'transparent',
-                          opacity: pressed ? 0.65 : 1,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.iconBadge, { backgroundColor: `${p.color}1F` }]}>
-                        <Ionicons name={p.icon} size={16} color={p.color} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.profileOptionName, { color: theme.text }]}>
-                          {p.name}
-                        </Text>
-                        <Text style={[styles.profileOptionDesc, { color: theme.textMuted }]}>
-                          {p.description}
-                        </Text>
-                      </View>
-                      {isActive && <Ionicons name="checkmark" size={18} color={p.color} />}
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Custom Profiles */}
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Text style={[styles.sectionLabel, { color: theme.textMuted, marginBottom: 0 }]}>
-                    CUSTOM
-                  </Text>
-                  <Pressable
-                    onPress={openCreateModal}
-                    hitSlop={10}
-                    style={({ pressed }) => [styles.addInlineBtn, { opacity: pressed ? 0.5 : 1 }]}
-                  >
-                    <Ionicons name="add" size={16} color={theme.accent} />
-                    <Text style={[styles.addInlineText, { color: theme.accent }]}>New</Text>
-                  </Pressable>
-                </View>
-
-                {customProfiles.length === 0 ? (
-                  <Text style={[styles.emptyCustomText, { color: theme.textMuted }]}>
-                    Tap + New to create a custom schedule profile
-                  </Text>
-                ) : (
-                  customProfiles.map((p) => {
-                    const isActive = profile === p.id;
-                    return (
-                      <Pressable
-                        key={p.id}
-                        onPress={() => {
-                          haptic('light');
-                          onProfileChange?.(p);
-                          setShowManageModal(false);
-                        }}
-                        onLongPress={() => openEditModal(p)}
-                        style={({ pressed }) => [
-                          styles.profileOption,
-                          {
-                            backgroundColor: isActive ? theme.card : 'transparent',
-                            borderColor: isActive ? theme.cardBorder : 'transparent',
-                            opacity: pressed ? 0.65 : 1,
-                          },
-                        ]}
-                      >
-                        <View style={[styles.iconBadge, { backgroundColor: `${p.color}1F` }]}>
-                          <Ionicons name={p.icon} size={16} color={p.color} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.profileOptionName, { color: theme.text }]}>
-                            {p.name}
-                          </Text>
-                          <Text style={[styles.profileOptionDesc, { color: theme.textMuted }]}>
-                            {p.description}
-                          </Text>
-                        </View>
-                        {isActive && <Ionicons name="checkmark" size={18} color={p.color} />}
-                        <Pressable
-                          onPress={(e) => {
-                            e?.stopPropagation?.();
-                            openEditModal(p);
-                          }}
-                          hitSlop={10}
-                          style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7, marginLeft: 4 })}
-                        >
-                          <Ionicons name="create-outline" size={17} color={theme.textMuted} />
-                        </Pressable>
-                      </Pressable>
-                    );
-                  })
-                )}
-              </View>
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
-      )}
-
-      {/* Create / Edit Custom Profile Modal */}
-      {showCustomModal && (
-      <Modal
-        visible
-        transparent
-        animationType="slide"
-        onRequestClose={closeCustomModal}
-      >
-        <KeyboardAvoidingView
+      <View style={styles.pillBarRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.pillsScroll}
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <Pressable style={styles.modalBackdrop} onPress={closeCustomModal}>
+          <GlassScrollTabStrip
+            theme={theme}
+            accentColor={resolveProfileColor(currentProfile, accent)}
+            value={currentProfile?.id || profile}
+            onChange={(id) => {
+              const found = profiles.find((p) => p.id === id);
+              if (found) {
+                haptic('light');
+                onProfileChange?.(found);
+              }
+            }}
+            options={profiles.map((p) => ({
+              key: p.id,
+              label: p.name,
+              icon: p.icon || 'alarm-outline',
+            }))}
+          />
+        </ScrollView>
+
+        <GlassIconButton
+          icon="options-outline"
+          size={17}
+          diameter={36}
+          theme={theme}
+          color={textSecondary}
+          onPress={() => {
+            haptic('light');
+            setShowManageModal(true);
+          }}
+          accessibilityLabel={`Active profile: ${currentProfile?.name || 'All Alarms'}`}
+        />
+      </View>
+
+      {/* Manage Profiles Modal Sheet */}
+      {showManageModal && (
+        <Modal
+          visible
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowManageModal(false)}
+        >
+          <Pressable style={styles.modalBackdrop} onPress={() => setShowManageModal(false)}>
             <Pressable
               onPress={() => {}}
               style={[
                 styles.modalSheet,
-                { backgroundColor: glassSheetBg, borderColor: glassBorder },
+                {
+                  backgroundColor: sheetBg,
+                  borderColor: borderBase,
+                  borderTopColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.24)',
+                },
               ]}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={
-                  isLight
-                    ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.2)', 'transparent']
-                    : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
-                }
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 0.45 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', specularPeak, 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.sheetSpecularTop}
-              />
-              <View
-                style={[
-                  styles.dragHandle,
-                  { backgroundColor: isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.28)' },
-                ]}
-              />
+              <GlassGrabber theme={theme} />
 
               <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>
-                  {editingProfile ? 'Edit Profile' : 'New Profile'}
+                <Text style={[styles.modalTitle, { color: textColor }]}>
+                  Alarm Profiles
                 </Text>
-                <Pressable
-                  onPress={closeCustomModal}
-                  hitSlop={10}
-                  style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.7 })}
-                >
-                  <Ionicons name="close" size={20} color={theme.textSecondary} />
-                </Pressable>
+                <GlassIconButton
+                  icon="close"
+                  size={18}
+                  diameter={34}
+                  theme={theme}
+                  color={textSecondary}
+                  onPress={() => setShowManageModal(false)}
+                  accessibilityLabel="Close profiles"
+                />
               </View>
 
               <ScrollView
                 contentContainerStyle={[styles.modalContent, { paddingBottom: sheetBottomPad }]}
-                keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                <TextInput
-                  value={customName}
-                  onChangeText={setCustomName}
-                  placeholder="Profile name (e.g. Exam Week)"
-                  placeholderTextColor={theme.textMuted}
-                  returnKeyType="done"
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: theme.card,
-                      color: theme.text,
-                      borderColor: theme.cardBorder,
-                    },
-                  ]}
-                  autoFocus
-                />
+                <Text style={[styles.groupLabel, { color: textMuted }]}>Default Profiles</Text>
+                <LiquidGlass
+                  tint={groupBg}
+                  intensity="subtle"
+                  radius={22}
+                  borderColor={borderBase}
+                  style={{ marginBottom: 18 }}
+                >
+                  {defaultProfiles.map((p, idx) => {
+                    const isActive = profile === p.id;
+                    const itemColor = resolveProfileColor(p, accent);
+                    return (
+                      <View key={p.id}>
+                        <Pressable
+                          onPress={() => {
+                            haptic('light');
+                            onProfileChange?.(p);
+                            setShowManageModal(false);
+                          }}
+                          style={({ pressed }) => [styles.listRow, { opacity: pressed ? 0.65 : 1 }]}
+                        >
+                          <IosIconTile icon={p.icon} bg={itemColor} size={32} iconSize={16} />
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.rowTitle, { color: textColor }]}>{p.name}</Text>
+                            <Text style={[styles.rowSub, { color: textMuted }]}>{p.description}</Text>
+                          </View>
+                          {isActive && <Ionicons name="checkmark-circle" size={20} color={itemColor} />}
+                        </Pressable>
+                        {idx < defaultProfiles.length - 1 && (
+                          <GlassSeparator insetLeft={58} theme={theme} />
+                        )}
+                      </View>
+                    );
+                  })}
+                </LiquidGlass>
 
-                <View>
-                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ICON</Text>
+                <View style={styles.groupHeaderRow}>
+                  <Text style={[styles.groupLabel, { color: textMuted, marginBottom: 0 }]}>
+                    Custom Profiles
+                  </Text>
+                  <GlassPress
+                    onPress={openCreateModal}
+                    activeScale={0.92}
+                    style={[styles.newPill, { backgroundColor: withAlpha(accent, isLight ? 0.12 : 0.2) }]}
+                  >
+                    <Ionicons name="add" size={14} color={accent} />
+                    <Text style={[styles.newPillText, { color: accent }]}>New</Text>
+                  </GlassPress>
+                </View>
+
+                <LiquidGlass tint={groupBg} intensity="subtle" radius={22} borderColor={borderBase}>
+                  {customProfiles.length === 0 ? (
+                    <Text style={[styles.emptyText, { color: textMuted }]}>
+                      Tap + New to create a custom schedule profile
+                    </Text>
+                  ) : (
+                    customProfiles.map((p, idx) => {
+                      const isActive = profile === p.id;
+                      const itemColor = resolveProfileColor(p, accent);
+                      return (
+                        <View key={p.id}>
+                          <Pressable
+                            onPress={() => {
+                              haptic('light');
+                              onProfileChange?.(p);
+                              setShowManageModal(false);
+                            }}
+                            onLongPress={() => openEditModal(p)}
+                            style={({ pressed }) => [styles.listRow, { opacity: pressed ? 0.65 : 1 }]}
+                          >
+                            <IosIconTile icon={p.icon} bg={itemColor} size={32} iconSize={16} />
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.rowTitle, { color: textColor }]}>{p.name}</Text>
+                              <Text style={[styles.rowSub, { color: textMuted }]}>{p.description}</Text>
+                            </View>
+                            {isActive && (
+                              <Ionicons name="checkmark-circle" size={19} color={itemColor} style={{ marginRight: 6 }} />
+                            )}
+                            <GlassIconButton
+                              icon="create-outline"
+                              size={15}
+                              diameter={30}
+                              theme={theme}
+                              color={textSecondary}
+                              onPress={(e) => {
+                                e?.stopPropagation?.();
+                                openEditModal(p);
+                              }}
+                              accessibilityLabel={`Edit ${p.name}`}
+                            />
+                          </Pressable>
+                          {idx < customProfiles.length - 1 && (
+                            <GlassSeparator insetLeft={58} theme={theme} />
+                          )}
+                        </View>
+                      );
+                    })
+                  )}
+                </LiquidGlass>
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      )}
+
+      {/* Create / Edit Profile Modal */}
+      {showCustomModal && (
+        <Modal
+          visible
+          transparent
+          animationType="slide"
+          onRequestClose={closeCustomModal}
+        >
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <Pressable style={styles.modalBackdrop} onPress={closeCustomModal}>
+              <Pressable
+                onPress={() => {}}
+                style={[
+                  styles.modalSheet,
+                  {
+                    backgroundColor: sheetBg,
+                    borderColor: borderBase,
+                    borderTopColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.24)',
+                  },
+                ]}
+              >
+                <GlassGrabber theme={theme} />
+
+                <View style={styles.modalHeader}>
+                  <Text style={[styles.modalTitle, { color: textColor }]}>
+                    {editingProfile ? 'Edit Profile' : 'New Profile'}
+                  </Text>
+                  <GlassIconButton
+                    icon="close"
+                    size={18}
+                    diameter={34}
+                    theme={theme}
+                    color={textSecondary}
+                    onPress={closeCustomModal}
+                    accessibilityLabel="Close editor"
+                  />
+                </View>
+
+                <ScrollView
+                  contentContainerStyle={[styles.modalContent, { paddingBottom: sheetBottomPad }]}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                >
+                  <TextInput
+                    value={customName}
+                    onChangeText={setCustomName}
+                    placeholder="Profile name (e.g. Exam Week)"
+                    placeholderTextColor={textMuted}
+                    returnKeyType="done"
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: sunkenBg,
+                        color: textColor,
+                        borderColor: borderBase,
+                      },
+                    ]}
+                    autoFocus
+                  />
+
+                  <Text style={[styles.groupLabel, { color: textMuted, marginTop: 16 }]}>Icon</Text>
                   <View style={styles.iconGrid}>
                     {PROFILE_ICONS.map((icon) => {
                       const selected = customIcon === icon;
                       return (
-                        <Pressable
+                        <GlassPress
                           key={icon}
+                          activeScale={0.88}
                           onPress={() => {
                             haptic('light');
                             setCustomIcon(icon);
                           }}
-                          style={({ pressed }) => [
+                          style={[
                             styles.iconOption,
                             {
-                              backgroundColor: selected ? `${customColor}1F` : theme.card,
-                              borderColor: selected ? customColor : theme.cardBorder,
-                              opacity: pressed ? 0.6 : 1,
+                              backgroundColor: selected
+                                ? withAlpha(customColor, isLight ? 0.16 : 0.24)
+                                : sunkenBg,
+                              borderColor: selected ? customColor : 'transparent',
                             },
                           ]}
                         >
                           <Ionicons
                             name={icon}
                             size={19}
-                            color={selected ? customColor : theme.textSecondary}
+                            color={selected ? customColor : textSecondary}
                           />
-                        </Pressable>
+                        </GlassPress>
                       );
                     })}
                   </View>
-                </View>
 
-                <View>
-                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>COLOR</Text>
+                  <Text style={[styles.groupLabel, { color: textMuted, marginTop: 16 }]}>Color</Text>
                   <View style={styles.colorGrid}>
                     {PROFILE_COLORS.map((color) => {
                       const selected = customColor === color;
@@ -623,262 +557,209 @@ export default function AlarmProfileSelector({ profile, onProfileChange, theme }
                             styles.colorOption,
                             {
                               backgroundColor: color,
-                              opacity: selected ? 1 : 0.45,
-                              transform: [{ scale: selected ? 1.15 : 1 }],
+                              borderColor: selected ? textColor : 'transparent',
+                              opacity: selected ? 1 : 0.65,
+                              transform: [{ scale: selected ? 1.12 : 1 }],
                             },
                           ]}
                         />
                       );
                     })}
                   </View>
-                </View>
 
-                <View>
-                  <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ACTIVE DAYS</Text>
+                  <Text style={[styles.groupLabel, { color: textMuted, marginTop: 16 }]}>Active Days</Text>
                   <View style={styles.daysGrid}>
                     {WEEKDAYS.map((day, idx) => {
                       const active = customDays.includes(idx);
                       return (
-                        <Pressable
+                        <GlassPress
                           key={day}
+                          activeScale={0.88}
                           onPress={() => toggleCustomDay(idx)}
-                          style={({ pressed }) => [
-                            styles.dayOption,
-                            {
-                              backgroundColor: active ? customColor : 'transparent',
-                              borderColor: active ? customColor : theme.cardBorder,
-                              opacity: pressed ? 0.6 : 1,
-                            },
+                          style={[
+                            styles.dayBubble,
+                            { backgroundColor: active ? customColor : sunkenBg },
                           ]}
                         >
                           <Text
                             style={[
-                              styles.dayOptionText,
-                              { color: active ? '#FFFFFF' : theme.textSecondary },
+                              styles.dayText,
+                              { color: active ? '#FFFFFF' : textSecondary },
                             ]}
                           >
-                            {day}
+                            {day.slice(0, 2)}
                           </Text>
-                        </Pressable>
+                        </GlassPress>
                       );
                     })}
                   </View>
-                </View>
 
-                <View style={styles.formActions}>
-                  <Pressable
-                    onPress={handleSaveForm}
-                    disabled={!customName.trim()}
-                    style={({ pressed }) => [
-                      styles.saveBtn,
-                      {
-                        shadowColor: theme.accent,
-                        opacity: !customName.trim() ? 0.45 : pressed ? 0.88 : 1,
-                      },
-                    ]}
-                  >
-                    <LinearGradient
-                      colors={[theme.accent, theme.accentGradEnd || theme.secondary || theme.accent]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={styles.saveBtnGrad}
+                  <View style={{ marginTop: 22, gap: 10 }}>
+                    <GlassPress
+                      onPress={handleSaveForm}
+                      disabled={!customName.trim()}
+                      activeScale={0.96}
+                      style={[styles.saveBtn, { opacity: !customName.trim() ? 0.45 : 1 }]}
                     >
                       <LinearGradient
-                        pointerEvents="none"
-                        colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
-                        start={{ x: 0, y: 0.5 }}
-                        end={{ x: 1, y: 0.5 }}
-                        style={styles.btnSpecularTop}
-                      />
-                      <Text style={styles.saveBtnText}>
-                        {editingProfile ? 'Save Changes' : 'Create Profile'}
-                      </Text>
-                    </LinearGradient>
-                  </Pressable>
+                        colors={[accent, accentEnd]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.saveBtnGrad}
+                      >
+                        <Text style={[styles.saveBtnText, { color: onAccent }]}>
+                          {editingProfile ? 'Save Changes' : 'Create Profile'}
+                        </Text>
+                      </LinearGradient>
+                    </GlassPress>
 
-                  {editingProfile && (
-                    <Pressable
-                      onPress={() => handleConfirmDelete(editingProfile)}
-                      style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
-                    >
-                      <Text style={[styles.deleteBtnText, { color: theme.danger }]}>
-                        Delete Profile
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
-              </ScrollView>
+                    {editingProfile && (
+                      <GlassPress
+                        onPress={() => handleConfirmDelete(editingProfile)}
+                        activeScale={0.96}
+                        style={[
+                          styles.deleteBtn,
+                          { backgroundColor: withAlpha(theme?.danger || '#FF453A', isLight ? 0.10 : 0.16) },
+                        ]}
+                      >
+                        <Text style={[styles.deleteBtnText, { color: theme?.danger || '#FF453A' }]}>
+                          Delete Profile
+                        </Text>
+                      </GlassPress>
+                    )}
+                  </View>
+                </ScrollView>
+              </Pressable>
             </Pressable>
-          </Pressable>
-        </KeyboardAvoidingView>
-      </Modal>
+          </KeyboardAvoidingView>
+        </Modal>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  quickSwitcher: {
+  pillBarRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 20,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    gap: 8,
+    marginBottom: 14,
   },
-  cardSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 18,
-    right: 18,
-    height: 1.2,
-  },
-  switchPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  iconBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
+  pillsScroll: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
+    paddingRight: 4,
   },
-  quickSwitcherName: {
+  profilePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
+  },
+  pillLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13.5,
-  },
-  quickSwitcherDesc: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    flex: 1,
-    textAlign: 'right',
-    opacity: 0.7,
+    fontSize: 12.5,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(4,6,12,0.58)',
     justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.48)',
   },
   modalSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    maxHeight: '84%',
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    borderWidth: StyleSheet.hairlineWidth,
     borderTopWidth: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    maxHeight: '86%',
-    paddingTop: 12,
     overflow: 'hidden',
-    position: 'relative',
-  },
-  sheetSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 32,
-    right: 32,
-    height: 1.2,
-  },
-  dragHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 10,
-    opacity: 0.55,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingTop: 8,
+    paddingBottom: 14,
   },
   modalTitle: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 17,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 22,
+    letterSpacing: -0.4,
   },
   modalContent: {
     paddingHorizontal: 20,
     paddingTop: 4,
-    gap: 18,
   },
-  section: {
-    gap: 4,
-  },
-  sectionHeader: {
+  groupHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 8,
   },
-  sectionLabel: {
+  groupLabel: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-    letterSpacing: 0.8,
-    marginBottom: 6,
-    opacity: 0.7,
+    fontSize: 12.5,
+    marginLeft: 4,
+    marginBottom: 8,
   },
-  addInlineBtn: {
+  newPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
-  addInlineText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
-  },
-  emptyCustomText: {
-    fontFamily: 'Ubuntu_400Regular',
+  newPillText: {
+    fontFamily: 'Ubuntu_700Bold',
     fontSize: 12,
-    opacity: 0.7,
-    paddingVertical: 6,
   },
-  profileOption: {
+  listRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  profileOptionName: {
+  rowTitle: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
+    fontSize: 15,
   },
-  profileOptionDesc: {
+  rowSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12,
     marginTop: 1,
-    opacity: 0.75,
+  },
+  emptyText: {
+    fontFamily: 'Ubuntu_400Regular',
+    fontSize: 13,
+    textAlign: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 16,
   },
   input: {
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 15.5,
   },
   iconGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
   },
   iconOption: {
-    width: 42,
-    height: 42,
-    borderRadius: 11,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -886,65 +767,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
-    alignItems: 'center',
   },
   colorOption: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2,
   },
   daysGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 5,
+    gap: 6,
   },
-  dayOption: {
+  dayBubble: {
     flex: 1,
-    height: 36,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayOptionText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11,
-  },
-  formActions: {
-    gap: 8,
-    marginTop: 4,
+  dayText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 12,
   },
   saveBtn: {
     borderRadius: 999,
     overflow: 'hidden',
-    shadowOpacity: 0.34,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
   },
   saveBtnGrad: {
-    paddingVertical: 13,
+    paddingVertical: 15,
     alignItems: 'center',
-    position: 'relative',
-  },
-  btnSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 24,
-    right: 24,
-    height: 1.2,
+    justifyContent: 'center',
   },
   saveBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 14,
-    color: '#FFFFFF',
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 15.5,
   },
   deleteBtn: {
-    paddingVertical: 11,
+    borderRadius: 999,
+    paddingVertical: 14,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   deleteBtnText: {
-    fontFamily: 'Ubuntu_500Medium',
-    fontSize: 13,
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 14.5,
   },
 });

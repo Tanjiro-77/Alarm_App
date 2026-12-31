@@ -60,6 +60,8 @@ class AlarmAudioEngine {
     this.previewTimeout = null;
     this.sleepPlayer = null;
     this.sleepFadeTimer = null;
+    this.mixerPlayers = new Map();
+    this.mixerVolumes = {};
     this.webFallbackAudio = null;
     this.webEndedHandler = null;
     this.lastTickAt = 0;
@@ -735,9 +737,23 @@ class AlarmAudioEngine {
 
     if (durationMinutes > 0) {
       const totalMs = durationMinutes * 60 * 1000;
+      const fadeDurationMs = Math.min(60000, Math.max(5000, Math.round(totalMs * 0.2)));
+      const fadeDelayMs = Math.max(0, totalMs - fadeDurationMs);
+      const startVol = safeVolume;
+      const steps = 12;
+      const stepMs = Math.max(300, Math.round(fadeDurationMs / steps));
+
       this.sleepFadeTimer = setTimeout(() => {
-        this.stopSleepAmbience();
-      }, totalMs);
+        let step = 0;
+        this.sleepFadeTimer = setInterval(() => {
+          step += 1;
+          const remainingRatio = Math.max(0, 1 - step / steps);
+          this.setSleepAmbienceVolume(startVol * remainingRatio);
+          if (step >= steps) {
+            this.stopSleepAmbience();
+          }
+        }, stepMs);
+      }, fadeDelayMs);
     }
   }
 
@@ -754,6 +770,7 @@ class AlarmAudioEngine {
   async stopSleepAmbience() {
     if (this.sleepFadeTimer) {
       clearTimeout(this.sleepFadeTimer);
+      clearInterval(this.sleepFadeTimer);
       this.sleepFadeTimer = null;
     }
     if (this.sleepPlayer) {
@@ -765,6 +782,94 @@ class AlarmAudioEngine {
       }
       this.sleepPlayer = null;
     }
+  }
+
+  /**
+   * Interactive Multi-Track Sound Mixer (Rain, Brown Noise, Wind Chimes, Fireplace)
+   * Lets users layer multiple ambient tracks simultaneously with independent volume sliders.
+   */
+  async setMixerTrack(soundId, volume = 0) {
+    const safeVol = Math.max(0, Math.min(1, Number(volume) || 0));
+    this.mixerVolumes[soundId] = safeVol;
+
+    const existing = this.mixerPlayers.get(soundId);
+    if (safeVol <= 0.01) {
+      if (existing) {
+        try {
+          existing.pause?.();
+          existing.remove?.();
+        } catch {
+          // ignore
+        }
+        this.mixerPlayers.delete(soundId);
+      }
+      return;
+    }
+
+    if (existing) {
+      try {
+        existing.volume = safeVol;
+        if (existing.paused) existing.play?.();
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    await this.configureAudioSession();
+    const { getSleepSound } = require('../constants/sounds');
+    const soundDef = getSleepSound(soundId);
+    if (!soundDef?.asset) return;
+
+    if (ExpoAudio?.createAudioPlayer) {
+      try {
+        const uri = (await getSoundUri(soundDef)) || soundDef.asset;
+        const player = ExpoAudio.createAudioPlayer(uri);
+        player.loop = true;
+        player.volume = safeVol;
+        player.play();
+        this.mixerPlayers.set(soundId, player);
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+
+    if (Platform.OS === 'web' && typeof Audio !== 'undefined') {
+      try {
+        const uri = await getSoundUri(soundDef);
+        if (typeof uri === 'string') {
+          const audio = new Audio(uri);
+          audio.loop = true;
+          audio.volume = safeVol;
+          audio.play().catch(() => {});
+          this.mixerPlayers.set(soundId, audio);
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  async applyMixerPreset(volumes = {}) {
+    const entries = Object.entries(volumes);
+    await Promise.all(entries.map(([id, vol]) => this.setMixerTrack(id, vol)));
+  }
+
+  isMixerActive() {
+    return this.mixerPlayers.size > 0;
+  }
+
+  async stopMixer() {
+    for (const [, player] of this.mixerPlayers.entries()) {
+      try {
+        player.pause?.();
+        player.remove?.();
+      } catch {
+        // ignore
+      }
+    }
+    this.mixerPlayers.clear();
   }
 }
 

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -14,7 +13,7 @@ import { useAlarmStore } from '../context/AlarmContext';
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-function usePressScale({ scale = 0.96, duration = 100, disabled = false }) {
+function usePressScale({ scale = 0.94, duration, disabled = false }) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const mountedRef = useRef(true);
 
@@ -28,10 +27,18 @@ function usePressScale({ scale = 0.96, duration = 100, disabled = false }) {
   const animateTo = useCallback(
     (toValue) => {
       if (!mountedRef.current) return;
-      Animated.timing(scaleAnim, {
+      if (typeof duration === 'number' && duration > 0 && duration !== 100) {
+        Animated.timing(scaleAnim, {
+          toValue,
+          duration,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }).start();
+        return;
+      }
+      Animated.spring(scaleAnim, {
         toValue,
-        duration,
-        easing: Easing.out(Easing.quad),
+        tension: 280,
+        friction: 16,
         useNativeDriver: USE_NATIVE_DRIVER,
       }).start();
     },
@@ -49,10 +56,6 @@ function usePressScale({ scale = 0.96, duration = 100, disabled = false }) {
   return { scaleAnim, onPressIn, onPressOut };
 }
 
-/**
- * A Pressable wrapper that provides smooth scale animation on press.
- * Works on both native and web.
- */
 export function PressableScale({
   children,
   onPress,
@@ -62,7 +65,7 @@ export function PressableScale({
   disabled = false,
   style,
   hitSlop,
-  scale = 0.96,
+  scale = 0.94,
   duration = 100,
   ...props
 }) {
@@ -103,7 +106,7 @@ export function PressableScale({
 }
 
 /**
- * A button component with built-in press animation and haptic feedback.
+ * Apple iOS 26 Capsule Liquid Glass Button with spring press bounce.
  */
 export function AnimatedButton({
   children,
@@ -121,11 +124,12 @@ export function AnimatedButton({
   rightIcon,
   fullWidth = false,
   hapticType = 'light',
-  scale = 0.96,
+  scale = 0.94,
   ...props
 }) {
   const { theme, haptic } = useAlarmStore();
   const isDisabled = disabled || loading;
+  const onAccent = theme.textOnAccent || '#FFFFFF';
 
   const { scaleAnim, onPressIn: scaleIn, onPressOut: scaleOut } = usePressScale({
     scale,
@@ -139,16 +143,16 @@ export function AnimatedButton({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: size === 'sm' ? 10 : size === 'lg' ? 16 : 12,
-    paddingVertical: size === 'sm' ? 10 : size === 'lg' ? 15 : 12,
-    paddingHorizontal: size === 'sm' ? 14 : size === 'lg' ? 24 : 18,
+    borderRadius: 999,
+    paddingVertical: size === 'sm' ? 9 : size === 'lg' ? 15 : 12,
+    paddingHorizontal: size === 'sm' ? 16 : size === 'lg' ? 24 : 20,
     ...(fullWidth && { width: '100%' }),
   };
 
   const variantStyles = {
     primary: { backgroundColor: theme.accent },
     secondary: {
-      backgroundColor: theme.card,
+      backgroundColor: theme.surfaceSunken || theme.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.cardBorder,
     },
@@ -157,16 +161,22 @@ export function AnimatedButton({
   };
 
   const textStyles = {
-    primary: { color: '#FFFFFF' },
+    primary: { color: onAccent },
     secondary: { color: theme.text },
     ghost: { color: theme.accent },
     danger: { color: '#FFFFFF' },
   };
 
   const iconColor =
-    variant === 'primary' || variant === 'danger' ? '#FFFFFF' : theme.accent;
-  const iconSize = size === 'sm' ? 16 : size === 'lg' ? 20 : 18;
-  const textSize = size === 'sm' ? 13 : size === 'lg' ? 15 : 14;
+    variant === 'primary'
+      ? onAccent
+      : variant === 'danger'
+        ? '#FFFFFF'
+        : variant === 'secondary'
+          ? theme.text
+          : theme.accent;
+  const iconSize = size === 'sm' ? 15 : size === 'lg' ? 19 : 17;
+  const textSize = size === 'sm' ? 13 : size === 'lg' ? 15.5 : 14.5;
   const isPrimitiveLabel =
     typeof children === 'string' || typeof children === 'number';
 
@@ -207,7 +217,7 @@ export function AnimatedButton({
         style,
         {
           transform: [{ scale: scaleAnim }],
-          opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
+          opacity: isDisabled ? 0.45 : pressed ? 0.88 : 1,
         },
       ]}
       hitSlop={hitSlop}
@@ -229,9 +239,6 @@ export function AnimatedButton({
   );
 }
 
-/**
- * A card component with subtle press animation.
- */
 export function AnimatedCard({
   children,
   onPress,
@@ -241,7 +248,7 @@ export function AnimatedCard({
   disabled = false,
   style,
   hitSlop = 12,
-  scale = 0.99,
+  scale = 0.975,
   ...props
 }) {
   const { scaleAnim, onPressIn: scaleIn, onPressOut: scaleOut } = usePressScale({
@@ -285,12 +292,12 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.86,
   },
   cardPressed: {
-    opacity: 0.9,
+    opacity: 0.92,
   },
   buttonText: {
-    fontFamily: 'Ubuntu_500Medium',
+    fontFamily: 'Ubuntu_700Bold',
   },
 });

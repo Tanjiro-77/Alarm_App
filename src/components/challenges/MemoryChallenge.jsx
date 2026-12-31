@@ -9,11 +9,10 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { generateMemorySequence, MEMORY_COLORS } from '../../constants/challenges';
+import { isLightSurface, withAlpha } from '../LiquidGlass';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-const MEMORY_ACCENT = '#8B5CF6';
 
 const PHASES = {
   SHOWING: 'showing',
@@ -21,12 +20,40 @@ const PHASES = {
   SUCCESS: 'success',
 };
 
+function resolvePalette(theme) {
+  const isLight =
+    typeof theme?.isDark === 'boolean'
+      ? !theme.isDark
+      : isLightSurface(theme?.card || theme?.bg);
+  const accent = theme?.accent || '#FF5A1F';
+  return {
+    isLight,
+    accent,
+    accentSoft: theme?.accentSoft || withAlpha(accent, isLight ? 0.1 : 0.15),
+    cardBg: theme?.card || (isLight ? '#FFFFFF' : '#1C1C1E'),
+    cardElevated: theme?.cardElevated || (isLight ? '#FAF9F6' : '#1A1A22'),
+    surfaceSunken: theme?.surfaceSunken || (isLight ? '#EBE7DF' : '#0A0A0E'),
+    border:
+      theme?.cardBorder ||
+      (isLight ? 'rgba(60, 60, 67, 0.10)' : 'rgba(255,255,255,0.10)'),
+    keyEdge: isLight ? 'rgba(60, 60, 67, 0.18)' : 'rgba(255,255,255,0.18)',
+    divider: isLight ? 'rgba(60, 60, 67, 0.08)' : 'rgba(255,255,255,0.08)',
+    text: theme?.text || (isLight ? '#000000' : '#F6F4EF'),
+    textSecondary: theme?.textSecondary || (isLight ? '#52525B' : '#A1A1AA'),
+    textMuted: theme?.textMuted || '#71717A',
+    success: theme?.success || '#10B981',
+    danger: theme?.danger || '#EF4444',
+  };
+}
+
 export default function MemoryChallenge({
   difficulty = 'Medium',
   onComplete,
   theme,
   onTick,
 }) {
+  const palette = resolvePalette(theme);
+
   const [phase, setPhase] = useState(PHASES.SHOWING);
   const [sequence, setSequence] = useState([]);
   const [colorCount, setColorCount] = useState(4);
@@ -150,15 +177,13 @@ export default function MemoryChallenge({
   const totalSteps = Math.max(1, sequence.length);
   const activePlaybackColorId =
     phase === PHASES.SHOWING && showingIndex >= 0 ? sequence[showingIndex] : null;
-  const compactDots = sequence.length > 6;
+  const compactCells = sequence.length > 6;
 
   const statusColor = mistakeBanner
-    ? theme.danger || '#EF4444'
-    : phase === PHASES.INPUT
-    ? theme.success || '#10B981'
-    : phase === PHASES.SUCCESS
-    ? theme.success || '#10B981'
-    : MEMORY_ACCENT;
+    ? palette.danger
+    : phase === PHASES.INPUT || phase === PHASES.SUCCESS
+    ? palette.success
+    : palette.accent;
 
   const statusLabel = mistakeBanner
     ? 'WRONG TILE · NEW PATTERN'
@@ -168,108 +193,94 @@ export default function MemoryChallenge({
     ? 'YOUR TURN — REPEAT IT'
     : 'PERFECT SEQUENCE!';
 
+  const scoreReadout =
+    phase === PHASES.INPUT
+      ? `${Math.min(currentStep + 1, totalSteps)} / ${totalSteps}`
+      : phase === PHASES.SUCCESS
+      ? `${totalSteps} / ${totalSteps}`
+      : `${sequence.length} STEPS`;
+
   return (
     <View style={styles.container}>
-      {/* Top Mission Header */}
+      {/* Telemetry Header */}
       <View style={styles.topBar}>
         <View
           style={[
-            styles.missionBadge,
-            { backgroundColor: `${MEMORY_ACCENT}26`, borderColor: `${MEMORY_ACCENT}55` },
+            styles.modeChip,
+            {
+              backgroundColor: palette.accentSoft,
+              borderColor: withAlpha(palette.accent, 0.36),
+            },
           ]}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(255,255,255,0.20)', 'transparent']}
-            start={{ x: 0.1, y: 0 }}
-            end={{ x: 0.9, y: 1 }}
-            style={[StyleSheet.absoluteFill, { borderRadius: 999 }]}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', 'rgba(255,255,255,0.46)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.pillSpecularTop}
-          />
-          <Ionicons name="grid" size={13} color={MEMORY_ACCENT} />
-          <Text style={[styles.missionBadgeText, { color: MEMORY_ACCENT }]}>
-            MEMORY · {String(difficulty).toUpperCase()}
+          <View style={[styles.ledDot, { backgroundColor: statusColor }]} />
+          <Ionicons name="grid-outline" size={12} color={palette.accent} />
+          <Text style={[styles.modeChipText, { color: palette.accent }]}>
+            SEQ · {String(difficulty).toUpperCase()}
           </Text>
         </View>
-        <Text style={[styles.progressText, { color: theme.textSecondary }]}>
-          {phase === PHASES.INPUT
-            ? `${Math.min(currentStep + 1, totalSteps)} / ${totalSteps}`
-            : phase === PHASES.SUCCESS
-            ? `${totalSteps} / ${totalSteps}`
-            : `${sequence.length} tiles`}
-        </Text>
-      </View>
-
-      {/* Sequence Board */}
-      <View
-        style={[
-          styles.sequenceCard,
-          { backgroundColor: 'rgba(18,24,40,0.72)', borderColor: `${statusColor}5C` },
-        ]}
-      >
-        <LinearGradient
-          pointerEvents="none"
-          colors={['rgba(255,255,255,0.15)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0.01)']}
-          start={{ x: 0.08, y: 0 }}
-          end={{ x: 0.92, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={[`${statusColor}28`, `${MEMORY_ACCENT}10`, 'transparent']}
-          start={{ x: 0.15, y: 0 }}
-          end={{ x: 0.85, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
-        />
-        <View pointerEvents="none" style={styles.cardInnerBevel} />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['transparent', 'rgba(255,255,255,0.54)', 'transparent']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.cardSpecularTop}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['transparent', `${statusColor}55`, 'transparent']}
-          start={{ x: 0.05, y: 0.5 }}
-          end={{ x: 0.95, y: 0.5 }}
-          style={styles.cardSpecularBottom}
-        />
-
         <View
           style={[
-            styles.statusPill,
-            { backgroundColor: `${statusColor}22`, borderColor: `${statusColor}58` },
+            styles.scoreChip,
+            {
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            },
           ]}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', 'rgba(255,255,255,0.40)', 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.pillSpecularTop}
-          />
-          <Animated.View
-            style={[
-              styles.statusDot,
-              {
-                backgroundColor: statusColor,
-                opacity: pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
-              },
-            ]}
-          />
-          <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
+          <Text style={[styles.scoreLabel, { color: palette.textMuted }]}>STEP</Text>
+          <Text style={[styles.scoreValue, { color: palette.text }]}>
+            {scoreReadout}
+          </Text>
+        </View>
+      </View>
+
+      {/* Sequencer Readout Board */}
+      <View
+        style={[
+          styles.sequencePanel,
+          {
+            backgroundColor: palette.cardBg,
+            borderColor: mistakeBanner ? withAlpha(palette.danger, 0.6) : palette.border,
+          },
+        ]}
+      >
+        <View style={[styles.topAccentBar, { backgroundColor: statusColor }]} />
+
+        <View style={styles.statusRow}>
+          <View style={styles.statusLeft}>
+            <Animated.View
+              style={[
+                styles.statusLed,
+                {
+                  backgroundColor: statusColor,
+                  opacity: pulseAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.38, 1],
+                  }),
+                },
+              ]}
+            />
+            <Text style={[styles.statusText, { color: statusColor }]}>
+              {statusLabel}
+            </Text>
+          </View>
+          <Text style={[styles.modeTag, { color: palette.textMuted }]}>
+            {colorCount} CH
+          </Text>
         </View>
 
+        <View style={[styles.panelDivider, { backgroundColor: palette.divider }]} />
+
         <Animated.View
-          style={[styles.sequenceRow, { transform: [{ translateX: shakeAnim }] }]}
+          style={[
+            styles.sequenceWell,
+            {
+              backgroundColor: palette.surfaceSunken,
+              borderColor: palette.border,
+              transform: [{ translateX: shakeAnim }],
+            },
+          ]}
         >
           {sequence.map((colorId, idx) => {
             const colorDef = getColorById(colorId);
@@ -278,63 +289,76 @@ export default function MemoryChallenge({
             const isCurrent = phase === PHASES.INPUT && idx === currentStep;
             const isCompleted = phase === PHASES.INPUT && idx < currentStep;
 
-            let bgColor = 'rgba(255,255,255,0.05)';
-            let borderColor = theme.cardBorder;
-            let borderWidth = 1.5;
+            let bgColor = palette.cardBg;
+            let borderColor = palette.border;
+            let borderWidth = 1;
 
             if (isPlaying) {
               bgColor = colorDef.color;
               borderColor = '#FFFFFF';
-              borderWidth = 2.5;
+              borderWidth = 1.5;
             } else if (isRevealed) {
-              bgColor = `${colorDef.color}66`;
+              bgColor = withAlpha(colorDef.color, palette.isLight ? 0.25 : 0.35);
               borderColor = colorDef.color;
             } else if (phase === PHASES.INPUT) {
               if (isCompleted) {
                 bgColor = colorDef.color;
                 borderColor = colorDef.color;
               } else if (isCurrent) {
-                bgColor = 'rgba(255,255,255,0.09)';
-                borderColor = theme.accent;
-                borderWidth = 2.5;
+                bgColor = withAlpha(palette.accent, palette.isLight ? 0.14 : 0.18);
+                borderColor = palette.accent;
+                borderWidth = 1.5;
               }
             } else if (phase === PHASES.SUCCESS) {
               bgColor = colorDef.color;
-              borderColor = '#FFFFFF';
+              borderColor = palette.success;
             }
 
             return (
               <View
                 key={`${idx}-${colorId}`}
                 style={[
-                  styles.sequenceDot,
-                  compactDots && styles.sequenceDotCompact,
+                  styles.sequenceCell,
+                  compactCells && styles.sequenceCellCompact,
                   {
                     backgroundColor: bgColor,
                     borderColor,
                     borderWidth,
-                    transform: [{ scale: isPlaying ? 1.2 : isCurrent ? 1.1 : 1 }],
-                    shadowColor: isPlaying || isCompleted ? colorDef.color : 'transparent',
-                    shadowOpacity: isPlaying ? 0.9 : 0.4,
-                    shadowRadius: isPlaying ? 12 : 4,
-                    shadowOffset: { width: 0, height: 0 },
+                    transform: [{ scale: isPlaying ? 1.08 : 1 }],
                   },
                 ]}
               >
                 {isCompleted || phase === PHASES.SUCCESS ? (
-                  <Ionicons name="checkmark" size={compactDots ? 14 : 18} color="#FFFFFF" />
+                  <Ionicons
+                    name="checkmark-sharp"
+                    size={compactCells ? 13 : 16}
+                    color="#FFFFFF"
+                  />
                 ) : isCurrent ? (
-                  <Text style={styles.stepNumText}>{idx + 1}</Text>
-                ) : null}
+                  <Text style={[styles.stepNumText, { color: palette.accent }]}>
+                    {String(idx + 1).padStart(2, '0')}
+                  </Text>
+                ) : (
+                  <Text
+                    style={[
+                      styles.stepNumMuted,
+                      {
+                        color: isPlaying ? '#FFFFFF' : palette.textMuted,
+                      },
+                    ]}
+                  >
+                    {String(idx + 1).padStart(2, '0')}
+                  </Text>
+                )}
               </View>
             );
           })}
         </Animated.View>
       </View>
 
-      {/* Large Arcade Color Pads */}
+      {/* Precision LED Matrix Grid */}
       <View style={styles.colorGrid}>
-        {MEMORY_COLORS.slice(0, colorCount).map((colorDef) => {
+        {MEMORY_COLORS.slice(0, colorCount).map((colorDef, index) => {
           const isLit = activePlaybackColorId === colorDef.id;
           const isDisabled = phase !== PHASES.INPUT;
 
@@ -352,83 +376,112 @@ export default function MemoryChallenge({
                 {
                   backgroundColor: isLit
                     ? colorDef.color
-                    : `${colorDef.color}28`,
+                    : palette.cardElevated,
                   borderColor: isLit
                     ? '#FFFFFF'
                     : pressed
                     ? colorDef.color
-                    : `${colorDef.color}88`,
-                  opacity: isDisabled && !isLit ? 0.55 : 1,
-                  transform: [{ scale: isLit ? 1.04 : pressed ? 0.93 : 1 }],
-                  shadowColor: colorDef.color,
-                  shadowOpacity: isLit || pressed ? 0.75 : 0.2,
-                  shadowRadius: isLit ? 18 : 6,
-                  shadowOffset: { width: 0, height: 4 },
-                  elevation: isLit ? 10 : 3,
+                    : withAlpha(colorDef.color, palette.isLight ? 0.42 : 0.55),
+                  borderBottomColor: isLit
+                    ? colorDef.color
+                    : pressed
+                    ? colorDef.color
+                    : withAlpha(colorDef.color, palette.isLight ? 0.65 : 0.8),
+                  borderBottomWidth: pressed ? 1.5 : 3,
+                  opacity: isDisabled && !isLit ? 0.62 : 1,
+                  transform: [{ scale: isLit ? 1.02 : pressed ? 0.96 : 1 }],
                 },
               ]}
-              android_ripple={{ color: `${colorDef.color}66` }}
+              android_ripple={{ color: withAlpha(colorDef.color, 0.35) }}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={
-                  isLit
-                    ? ['rgba(255,255,255,0.48)', 'rgba(255,255,255,0.08)', 'transparent']
-                    : [`${colorDef.color}42`, 'rgba(255,255,255,0.06)', 'transparent']
-                }
-                start={{ x: 0.15, y: 0 }}
-                end={{ x: 0.85, y: 0.9 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <View pointerEvents="none" style={styles.padInnerBevel} />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', isLit ? 'rgba(255,255,255,0.82)' : 'rgba(255,255,255,0.42)', 'transparent']}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.padSpecularTop}
-              />
+              {/* Subtle top LED edge bar inside pad */}
               <View
                 style={[
-                  styles.colorOrb,
-                  {
-                    backgroundColor: isLit ? '#FFFFFF' : colorDef.color,
-                  },
-                ]}
-              />
-              <Text
-                style={[
-                  styles.colorName,
-                  { color: isLit ? '#FFFFFF' : theme.text },
+                  styles.padTopHeader,
                 ]}
               >
-                {colorDef.name}
-              </Text>
+                <Text
+                  style={[
+                    styles.padChannel,
+                    { color: isLit ? 'rgba(255,255,255,0.85)' : palette.textMuted },
+                  ]}
+                >
+                  {String(index + 1).padStart(2, '0')}
+                </Text>
+                <View
+                  style={[
+                    styles.ledBar,
+                    {
+                      backgroundColor: isLit ? '#FFFFFF' : colorDef.color,
+                      opacity: isLit ? 1 : 0.72,
+                    },
+                  ]}
+                />
+              </View>
+
+              {/* Bottom Pad Identity */}
+              <View style={styles.padBottomRow}>
+                <View
+                  style={[
+                    styles.padIndicatorDot,
+                    {
+                      backgroundColor: isLit
+                        ? '#FFFFFF'
+                        : withAlpha(colorDef.color, palette.isLight ? 0.22 : 0.26),
+                      borderColor: isLit ? '#FFFFFF' : colorDef.color,
+                    },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.colorName,
+                    { color: isLit ? '#FFFFFF' : palette.text },
+                  ]}
+                >
+                  {colorDef.name}
+                </Text>
+              </View>
             </Pressable>
           );
         })}
       </View>
 
-      {/* Celebratory Success Overlay */}
+      {/* Success Overlay */}
       {showSuccess && (
         <View
-          style={[styles.successOverlay, { backgroundColor: 'rgba(9,11,16,0.92)' }]}
+          style={[
+            styles.successOverlay,
+            {
+              backgroundColor: palette.isLight
+                ? 'rgba(243,240,234,0.96)'
+                : 'rgba(9,9,12,0.95)',
+              borderColor: withAlpha(palette.success, 0.5),
+            },
+          ]}
           accessibilityRole="alert"
         >
+          <View style={[styles.topAccentBar, { backgroundColor: palette.success }]} />
           <Animated.View
             style={[
-              styles.successBurst,
+              styles.successBadge,
               {
-                backgroundColor: `${theme.success || '#10B981'}26`,
-                borderColor: `${theme.success || '#10B981'}66`,
+                backgroundColor: withAlpha(palette.success, palette.isLight ? 0.14 : 0.18),
+                borderColor: palette.success,
                 transform: [{ scale: successScale }],
               },
             ]}
           >
-            <Ionicons name="checkmark-circle" size={78} color={theme.success || '#10B981'} />
+            <Ionicons name="checkmark-sharp" size={44} color={palette.success} />
           </Animated.View>
-          <Text style={styles.successTitle}>Sharp Memory!</Text>
-          <Text style={styles.successSub}>Sequence mastered · Alarm dismissed</Text>
+          <Text style={[styles.successEyebrow, { color: palette.success }]}>
+            SEQUENCE VERIFIED
+          </Text>
+          <Text style={[styles.successTitle, { color: palette.text }]}>
+            Sharp Memory!
+          </Text>
+          <Text style={[styles.successSub, { color: palette.textSecondary }]}>
+            Sequence mastered · Alarm dismissed
+          </Text>
         </View>
       )}
     </View>
@@ -439,188 +492,212 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     width: '100%',
-    paddingHorizontal: 4,
     justifyContent: 'center',
-    gap: 16,
+    gap: 14,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
-  missionBadge: {
+  modeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  pillSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 14,
-    right: 14,
-    height: 1,
+  ledDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
   },
-  missionBadgeText: {
+  modeChipText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 0.9,
+    fontSize: 10,
+    letterSpacing: 1.2,
   },
-  progressText: {
+  scoreChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  scoreLabel: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 12.5,
+    fontSize: 9,
+    letterSpacing: 1.1,
+  },
+  scoreValue: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 11.5,
     fontVariant: ['tabular-nums'],
   },
-  sequenceCard: {
+  sequencePanel: {
     borderRadius: 24,
-    borderWidth: 1.2,
-    paddingVertical: 20,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    gap: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingTop: 14,
+    paddingBottom: 14,
+    paddingHorizontal: 14,
+    gap: 12,
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#000',
-    shadowOpacity: 0.34,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
   },
-  cardInnerBevel: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 23,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.14)',
+  topAccentBar: {
+    width: 0,
+    height: 0,
+    opacity: 0,
+    borderWidth: 0,
   },
-  cardSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 24,
-    right: 24,
-    height: 1.2,
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  cardSpecularBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 28,
-    right: 28,
-    height: StyleSheet.hairlineWidth,
-  },
-  statusPill: {
+  statusLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
+    flex: 1,
   },
-  statusDot: {
+  statusLed: {
     width: 7,
     height: 7,
-    borderRadius: 3.5,
+    borderRadius: 999,
   },
   statusText: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 10.5,
-    letterSpacing: 1,
+    letterSpacing: 1.2,
   },
-  sequenceRow: {
+  modeTag: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    fontVariant: ['tabular-nums'],
+  },
+  panelDivider: {
+    height: StyleSheet.hairlineWidth,
+  },
+  sequenceWell: {
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
   },
-  sequenceDot: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  sequenceCell: {
+    width: 38,
+    height: 36,
+    borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sequenceDotCompact: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  sequenceCellCompact: {
+    width: 30,
+    height: 30,
+    borderRadius: 5,
   },
   stepNumText: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 13,
-    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  stepNumMuted: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    fontVariant: ['tabular-nums'],
   },
   colorGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
   },
   colorPad: {
     width: '48%',
-    height: 82,
-    borderRadius: 22,
-    borderWidth: 1.2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 10,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  padInnerBevel: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 21,
+    height: 92,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    justifyContent: 'space-between',
   },
-  padSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
+  padTopHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  colorOrb: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  padChannel: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    fontVariant: ['tabular-nums'],
+  },
+  ledBar: {
+    width: 22,
+    height: 6,
+    borderRadius: 3,
+  },
+  padBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  padIndicatorDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 3,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   colorName: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 15,
-    letterSpacing: 0.2,
+    letterSpacing: -0.2,
   },
   successOverlay: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: 24,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
-    gap: 10,
+    gap: 8,
+    overflow: 'hidden',
+    paddingHorizontal: 24,
   },
-  successBurst: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    borderWidth: 2,
+  successBadge: {
+    width: 82,
+    height: 82,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 4,
+  },
+  successEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.6,
   },
   successTitle: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 22,
-    color: '#FFFFFF',
-    marginTop: 4,
+    fontSize: 24,
+    letterSpacing: -0.6,
   },
   successSub: {
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 13,
-    color: 'rgba(255,255,255,0.68)',
+    textAlign: 'center',
   },
 });

@@ -58,6 +58,12 @@ export function parseShortcutUrl(url) {
       return { pathname: '/(tabs)/alarms', params: query };
     case 'sleep':
       return { pathname: '/(tabs)/sleep', params: query };
+    case 'stopwatch':
+      return { pathname: '/(tabs)/stopwatch', params: query };
+    case 'world':
+      return { pathname: '/(tabs)/world', params: query };
+    case 'widgets':
+      return { pathname: '/widgets', params: query };
     default:
       return null;
   }

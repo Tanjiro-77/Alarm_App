@@ -9,7 +9,7 @@ import {
   SHAKE_DIFFICULTY,
   STEPS_DIFFICULTY,
 } from '../../constants/challenges';
-import { isLightSurface, withAlpha as rgbaAlpha } from '../LiquidGlass';
+import { isLightSurface, withAlpha } from '../LiquidGlass';
 
 const DIFFICULTY_OPTIONS = {
   math: Object.keys(MATH_DIFFICULTY),
@@ -25,16 +25,16 @@ const DIFFICULTY_OPTIONS = {
 };
 
 const MISSION_META = {
-  none: { badge: 'CLASSIC', power: 0, grad: ['#64748B', '#475569'], tagline: 'Gentle slide to turn off' },
-  math: { badge: 'BRAIN', power: 2, grad: ['#3B82F6', '#6366F1'], tagline: 'Arithmetic wakes your cortex' },
-  memory: { badge: 'FOCUS', power: 2, grad: ['#8B5CF6', '#EC4899'], tagline: 'Recall the glowing sequence' },
-  shake: { badge: 'MOTION', power: 2, grad: ['#F59E0B', '#EF4444'], tagline: 'High-energy physical burst' },
-  typing: { badge: 'FOCUS', power: 2, grad: ['#F43F5E', '#EC4899'], tagline: 'Type a phrase to wake your brain' },
-  steps: { badge: 'WALK', power: 3, grad: ['#14B8A6', '#06B6D4'], tagline: 'Walk out of bed to silence' },
-  photo: { badge: 'PHOTO', power: 3, grad: ['#0EA5E9', '#3B82F6'], tagline: 'Snap your sink, desk, or window' },
-  qr_code: { badge: 'CAMERA', power: 3, grad: ['#10B981', '#06B6D4'], tagline: 'Forces you out of bed' },
-  nfc: { badge: 'TAP TAG', power: 3, grad: ['#06B6D4', '#3B82F6'], tagline: 'Instant tap across the room' },
-  barcode: { badge: 'SCAN', power: 3, grad: ['#EC4899', '#F43F5E'], tagline: 'Scan toothpaste or coffee' },
+  none: { badge: 'CLASSIC', power: 0, tagline: 'Gentle slide to turn off' },
+  math: { badge: 'BRAIN', power: 2, tagline: 'Arithmetic wakes your cortex' },
+  memory: { badge: 'FOCUS', power: 2, tagline: 'Recall the glowing sequence' },
+  shake: { badge: 'MOTION', power: 2, tagline: 'High-energy physical burst' },
+  typing: { badge: 'FOCUS', power: 2, tagline: 'Type a phrase to wake your brain' },
+  steps: { badge: 'WALK', power: 3, tagline: 'Walk out of bed to silence' },
+  photo: { badge: 'PHOTO', power: 3, tagline: 'Snap your sink, desk, or window' },
+  qr_code: { badge: 'CAMERA', power: 3, tagline: 'Forces you out of bed' },
+  nfc: { badge: 'TAP TAG', power: 3, tagline: 'Instant tap across the room' },
+  barcode: { badge: 'SCAN', power: 3, tagline: 'Scan toothpaste or coffee' },
 };
 
 const DIFFICULTY_STATS = {
@@ -65,28 +65,31 @@ const DIFFICULTY_STATS = {
   },
 };
 
-const withAlpha = (color, hexAlpha) =>
-  typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(color)
-    ? `${color}${hexAlpha}`
-    : color;
-
-function PowerBars({ count = 0, color }) {
-  return (
-    <View style={styles.powerWrap}>
-      {[1, 2, 3].map((lvl) => (
-        <View
-          key={lvl}
-          style={[
-            styles.powerBar,
-            {
-              height: 4 + lvl * 2.5,
-              backgroundColor: lvl <= count ? color : 'rgba(148,163,184,0.22)',
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
+function resolvePalette(theme) {
+  const isLight =
+    typeof theme?.isDark === 'boolean'
+      ? !theme.isDark
+      : isLightSurface(theme?.card || theme?.bg);
+  const accent = theme?.accent || '#FF5A1F';
+  return {
+    isLight,
+    accent,
+    accentGradEnd: theme?.accentGradEnd || accent,
+    accentSoft: theme?.accentSoft || withAlpha(accent, isLight ? 0.1 : 0.15),
+    textOnAccent: theme?.textOnAccent || '#FFFFFF',
+    cardBg: theme?.card || (isLight ? '#FFFFFF' : '#1C1C1E'),
+    cardElevated: theme?.cardElevated || (isLight ? '#FAF9F6' : '#1A1A22'),
+    sheetBg: theme?.bgSecondary || (isLight ? '#F2F2F7' : '#0E0E13'),
+    surfaceSunken: theme?.surfaceSunken || (isLight ? '#EBE7DF' : '#0A0A0E'),
+    border:
+      theme?.cardBorder ||
+      (isLight ? 'rgba(60, 60, 67, 0.10)' : 'rgba(255,255,255,0.10)'),
+    divider: isLight ? 'rgba(60, 60, 67, 0.08)' : 'rgba(255,255,255,0.07)',
+    text: theme?.text || (isLight ? '#000000' : '#F6F4EF'),
+    textSecondary: theme?.textSecondary || (isLight ? '#52525B' : '#A1A1AA'),
+    textMuted: theme?.textMuted || '#71717A',
+    inactiveBar: isLight ? 'rgba(60, 60, 67, 0.14)' : 'rgba(255,255,255,0.14)',
+  };
 }
 
 function getChallengeInfo(challengeId) {
@@ -104,6 +107,25 @@ function getChallengeInfo(challengeId) {
   return infos[challengeId] || '';
 }
 
+function PowerBars({ count = 0, color, inactiveColor }) {
+  return (
+    <View style={styles.powerWrap}>
+      {[1, 2, 3].map((lvl) => (
+        <View
+          key={lvl}
+          style={[
+            styles.powerBar,
+            {
+              height: 4 + lvl * 3,
+              backgroundColor: lvl <= count ? color : inactiveColor,
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
 function ChallengePickerDeck({
   activeId,
   selectedChallenge,
@@ -114,141 +136,113 @@ function ChallengePickerDeck({
   onDifficultyChange,
   theme,
 }) {
+  const palette = resolvePalette(theme);
   const activeMeta = MISSION_META[activeId] || MISSION_META.none;
   const activeStats = activeDifficulty
     ? DIFFICULTY_STATS[activeId]?.[activeDifficulty]
     : null;
-  const isLight =
-    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
-  const glassCardBg = isLight
-    ? 'rgba(255,255,255,0.74)'
-    : rgbaAlpha(theme.card, 0.74, 'rgba(18,24,40,0.74)');
-  const glassBorder = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(182,204,255,0.18)';
-  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.42)';
+  const activeColor = selectedChallenge.color || palette.accent;
 
   return (
     <View style={styles.deck}>
-      {/* Active Mission Hero Banner */}
+      {/* Active Mission Status Panel */}
       <View
         style={[
-          styles.heroBanner,
+          styles.heroPanel,
           {
-            backgroundColor: glassCardBg,
-            borderColor: isLight
-              ? rgbaAlpha(selectedChallenge.color, 0.3, 'rgba(255,255,255,0.88)')
-              : rgbaAlpha(selectedChallenge.color, 0.34),
+            backgroundColor: palette.cardBg,
+            borderColor: palette.border,
           },
         ]}
       >
         <LinearGradient
           pointerEvents="none"
-          colors={
-            isLight
-              ? ['rgba(255,255,255,0.78)', 'rgba(244,248,255,0.18)', 'transparent']
-              : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
-          }
-          start={{ x: 0.08, y: 0 }}
-          end={{ x: 0.92, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={[
-            rgbaAlpha(activeMeta.grad[0], isLight ? 0.12 : 0.2),
-            rgbaAlpha(activeMeta.grad[1], isLight ? 0.04 : 0.08),
-            'transparent',
-          ]}
+          colors={[activeColor, withAlpha(activeColor, 0.55)]}
           start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
+          end={{ x: 1, y: 0 }}
+          style={styles.topAccentStrip}
         />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['transparent', specularPeak, 'transparent']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.specularTop}
-        />
-        <LinearGradient
-          colors={activeMeta.grad}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+
+        <View
           style={[
-            styles.heroIconWrap,
-            { shadowColor: activeMeta.grad[0] },
+            styles.heroIconTile,
+            {
+              backgroundColor: withAlpha(activeColor, palette.isLight ? 0.12 : 0.16),
+              borderColor: withAlpha(activeColor, 0.36),
+            },
           ]}
         >
-          <Ionicons name={selectedChallenge.icon} size={24} color="#FFFFFF" />
-        </LinearGradient>
+          <Ionicons name={selectedChallenge.icon} size={22} color={activeColor} />
+        </View>
+
         <View style={styles.heroInfo}>
-          <View style={styles.heroTitleRow}>
-            <Text style={[styles.heroTitle, { color: theme.text }]} numberOfLines={1}>
-              {selectedChallenge.name}
+          <View style={styles.eyebrowRow}>
+            <View style={[styles.ledDot, { backgroundColor: activeColor }]} />
+            <Text style={[styles.microEyebrow, { color: activeColor }]}>
+              {activeMeta.badge}
             </Text>
-            <View
-              style={[
-                styles.heroBadge,
-                { backgroundColor: withAlpha(selectedChallenge.color, '28') },
-              ]}
-            >
-              <Text style={[styles.heroBadgeText, { color: selectedChallenge.color }]}>
-                {activeMeta.badge}
-              </Text>
-            </View>
           </View>
-          <Text style={[styles.heroSub, { color: theme.textSecondary }]} numberOfLines={1}>
+          <Text style={[styles.heroTitle, { color: palette.text }]} numberOfLines={1}>
+            {selectedChallenge.name}
+          </Text>
+          <Text
+            style={[styles.heroSub, { color: palette.textSecondary }]}
+            numberOfLines={1}
+          >
             {activeStats
               ? `${activeDifficulty} · ${activeStats.detail}`
               : activeMeta.tagline}
           </Text>
         </View>
+
         {activeMeta.power > 0 && (
           <View style={styles.heroPowerCol}>
-            <PowerBars count={activeMeta.power} color={selectedChallenge.color} />
-            <Text style={[styles.heroPowerLabel, { color: theme.textMuted }]}>
+            <PowerBars
+              count={activeMeta.power}
+              color={activeColor}
+              inactiveColor={palette.inactiveBar}
+            />
+            <Text style={[styles.heroPowerLabel, { color: palette.textMuted }]}>
               {activeMeta.power === 3 ? 'MAX' : 'MED'}
             </Text>
           </View>
         )}
       </View>
 
-      {/* Difficulty Selector directly under Hero */}
+      {/* Rectangular Difficulty Rocker */}
       {hasDifficulty && (
         <View
           style={[
-            styles.diffCard,
-            { backgroundColor: glassCardBg, borderColor: glassBorder },
+            styles.diffRack,
+            {
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            },
           ]}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={
-              isLight
-                ? ['rgba(255,255,255,0.72)', 'rgba(244,248,255,0.16)']
-                : ['rgba(224,236,255,0.12)', 'rgba(156,184,240,0.02)']
-            }
-            start={{ x: 0.08, y: 0 }}
-            end={{ x: 0.92, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['transparent', specularPeak, 'transparent']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.specularTop}
-          />
           <View style={styles.diffHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>
-              DIFFICULTY
+            <Text style={[styles.sectionEyebrow, { color: palette.textMuted }]}>
+              INTENSITY
             </Text>
             {activeStats && (
-              <Text style={[styles.diffHeaderHint, { color: selectedChallenge.color }]}>
+              <Text
+                style={[styles.diffHeaderHint, { color: activeColor }]}
+                numberOfLines={1}
+              >
                 {activeStats.detail}
               </Text>
             )}
           </View>
-          <View style={styles.difficultyRow}>
+
+          <View
+            style={[
+              styles.rockerTrack,
+              {
+                backgroundColor: palette.surfaceSunken,
+                borderColor: palette.border,
+              },
+            ]}
+          >
             {difficulties.map((diff) => {
               const isSelected = activeDifficulty === diff;
               const stat = DIFFICULTY_STATS[activeId]?.[diff]?.stat;
@@ -261,44 +255,22 @@ function ChallengePickerDeck({
                   accessibilityState={{ selected: isSelected }}
                   onPress={() => onDifficultyChange?.(diff)}
                   style={({ pressed }) => [
-                    styles.difficultyChipWrap,
+                    styles.rockerKey,
                     {
-                      borderColor: isSelected
-                        ? selectedChallenge.color
-                        : isLight
-                          ? 'rgba(15,23,42,0.09)'
-                          : 'rgba(255,255,255,0.12)',
                       backgroundColor: isSelected
-                        ? selectedChallenge.color
-                        : isLight
-                          ? 'rgba(255,255,255,0.58)'
-                          : 'rgba(255,255,255,0.045)',
-                      transform: [{ scale: pressed ? 0.96 : 1 }],
+                        ? activeColor
+                        : 'transparent',
+                      borderColor: isSelected
+                        ? withAlpha(activeColor, 0.85)
+                        : 'transparent',
+                      transform: [{ scale: pressed ? 0.97 : 1 }],
                     },
                   ]}
                 >
-                  {isSelected && (
-                    <>
-                      <LinearGradient
-                        pointerEvents="none"
-                        colors={activeMeta.grad}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={StyleSheet.absoluteFill}
-                      />
-                      <LinearGradient
-                        pointerEvents="none"
-                        colors={['transparent', 'rgba(255,255,255,0.48)', 'transparent']}
-                        start={{ x: 0, y: 0.5 }}
-                        end={{ x: 1, y: 0.5 }}
-                        style={styles.chipSpecularTop}
-                      />
-                    </>
-                  )}
                   <Text
                     style={[
-                      styles.difficultyChipText,
-                      { color: isSelected ? '#FFFFFF' : theme.text },
+                      styles.rockerTitle,
+                      { color: isSelected ? '#FFFFFF' : palette.text },
                     ]}
                   >
                     {diff}
@@ -306,11 +278,11 @@ function ChallengePickerDeck({
                   {stat && (
                     <Text
                       style={[
-                        styles.difficultyStatText,
+                        styles.rockerStat,
                         {
                           color: isSelected
-                            ? 'rgba(255,255,255,0.85)'
-                            : theme.textMuted,
+                            ? 'rgba(255,255,255,0.88)'
+                            : palette.textMuted,
                         },
                       ]}
                     >
@@ -324,142 +296,172 @@ function ChallengePickerDeck({
         </View>
       )}
 
-      {/* Info Banner for Physical Challenges */}
+      {/* Physical Mission Calibration Note */}
       {!hasDifficulty && activeId !== 'none' && (
         <View
           style={[
             styles.infoCard,
             {
-              backgroundColor: withAlpha(selectedChallenge.color, '14'),
-              borderColor: withAlpha(selectedChallenge.color, '3A'),
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
             },
           ]}
         >
+          <View style={[styles.infoRail, { backgroundColor: activeColor }]} />
           <Ionicons
-            name="information-circle"
+            name="information-circle-outline"
             size={18}
-            color={selectedChallenge.color}
+            color={activeColor}
             style={{ marginTop: 1 }}
           />
-          <Text style={[styles.infoText, { color: theme.textSecondary }]}>
+          <Text style={[styles.infoText, { color: palette.textSecondary }]}>
             {getChallengeInfo(activeId)}
           </Text>
         </View>
       )}
 
-      {/* Mission Cards */}
-      <Text style={[styles.sectionTitle, { color: theme.textMuted, marginTop: 4 }]}>
-        CHOOSE MISSION
-      </Text>
-      <View style={styles.optionList}>
-        {CHALLENGE_TYPES.map((challenge) => {
-          const isSelected = activeId === challenge.id;
-          const meta = MISSION_META[challenge.id] || MISSION_META.none;
-          return (
-            <Pressable
-              key={challenge.id}
-              testID={`challenge-option-${challenge.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={challenge.name}
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => onSelectChallenge(challenge)}
-              style={({ pressed }) => [
-                styles.challengeOption,
-                {
-                  backgroundColor: glassCardBg,
-                  borderColor: isSelected ? challenge.color : glassBorder,
-                  borderWidth: isSelected ? 1.5 : 1,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                },
-              ]}
-            >
-              <LinearGradient
-                pointerEvents="none"
-                colors={
-                  isSelected
-                    ? [rgbaAlpha(meta.grad[0], isLight ? 0.12 : 0.16), rgbaAlpha(meta.grad[1], 0.04)]
-                    : isLight
-                      ? ['rgba(255,255,255,0.68)', 'rgba(244,248,255,0.12)']
-                      : ['rgba(224,236,255,0.09)', 'rgba(156,184,240,0.015)']
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0.8 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={[
-                  'transparent',
-                  isSelected ? 'rgba(255,255,255,0.52)' : specularPeak,
-                  'transparent',
-                ]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.specularTop}
-              />
+      {/* Mission Instrument Rack */}
+      <View style={styles.rackSection}>
+        <View style={styles.rackSectionHeader}>
+          <Text style={[styles.sectionEyebrow, { color: palette.textMuted }]}>
+            {hasDifficulty ? 'SELECT MISSION' : 'SELECT MISSION'}
+          </Text>
+          <Text style={[styles.rackCountText, { color: palette.textMuted }]}>
+            {String(CHALLENGE_TYPES.length).padStart(2, '0')} MODES
+          </Text>
+        </View>
 
-              <View
-                style={[
-                  styles.optionIcon,
+        <View
+          style={[
+            styles.missionRack,
+            {
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            },
+          ]}
+        >
+          {CHALLENGE_TYPES.map((challenge, index) => {
+            const isSelected = activeId === challenge.id;
+            const meta = MISSION_META[challenge.id] || MISSION_META.none;
+            const itemColor = challenge.color || palette.accent;
+            const isLast = index === CHALLENGE_TYPES.length - 1;
+
+            return (
+              <Pressable
+                key={challenge.id}
+                testID={`challenge-option-${challenge.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={challenge.name}
+                accessibilityState={{ selected: isSelected }}
+                onPress={() => onSelectChallenge(challenge)}
+                style={({ pressed }) => [
+                  styles.rackRow,
                   {
                     backgroundColor: isSelected
-                      ? challenge.color
-                      : withAlpha(challenge.color, '1F'),
-                    borderColor: isSelected
-                      ? challenge.color
-                      : withAlpha(challenge.color, '3E'),
+                      ? withAlpha(itemColor, palette.isLight ? 0.08 : 0.12)
+                      : pressed
+                      ? palette.cardElevated
+                      : 'transparent',
+                    borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
+                    borderBottomColor: palette.divider,
                   },
                 ]}
               >
-                <Ionicons
-                  name={challenge.icon}
-                  size={20}
-                  color={isSelected ? '#FFFFFF' : challenge.color}
-                />
-              </View>
-
-              <View style={styles.optionTexts}>
-                <View style={styles.optionTitleRow}>
-                  <Text style={[styles.optionTitle, { color: theme.text }]}>
-                    {challenge.name}
-                  </Text>
-                  <View
-                    style={[
-                      styles.miniBadge,
-                      { backgroundColor: withAlpha(challenge.color, '1F') },
-                    ]}
-                  >
-                    <Text style={[styles.miniBadgeText, { color: challenge.color }]}>
-                      {meta.badge}
-                    </Text>
-                  </View>
-                </View>
-                <Text
-                  style={[styles.optionDesc, { color: theme.textSecondary }]}
-                  numberOfLines={1}
-                >
-                  {challenge.description}
-                </Text>
-              </View>
-
-              <View style={styles.optionRight}>
-                {meta.power > 0 && (
-                  <PowerBars count={meta.power} color={challenge.color} />
-                )}
+                {/* Left Armed LED Rail */}
                 <View
                   style={[
-                    styles.checkCircle,
-                    isSelected
-                      ? { backgroundColor: challenge.color, borderColor: challenge.color }
-                      : { backgroundColor: 'transparent', borderColor: theme.cardBorder },
+                    styles.rowRail,
+                    {
+                      backgroundColor: isSelected ? itemColor : 'transparent',
+                    },
+                  ]}
+                />
+
+                <Text style={[styles.rowIndex, { color: palette.textMuted }]}>
+                  {String(index + 1).padStart(2, '0')}
+                </Text>
+
+                <View
+                  style={[
+                    styles.optionIconTile,
+                    {
+                      backgroundColor: isSelected
+                        ? itemColor
+                        : withAlpha(itemColor, palette.isLight ? 0.11 : 0.15),
+                      borderColor: isSelected
+                        ? itemColor
+                        : withAlpha(itemColor, 0.34),
+                    },
                   ]}
                 >
-                  {isSelected && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                  <Ionicons
+                    name={challenge.icon}
+                    size={18}
+                    color={isSelected ? '#FFFFFF' : itemColor}
+                  />
                 </View>
-              </View>
-            </Pressable>
-          );
-        })}
+
+                <View style={styles.optionTexts}>
+                  <View style={styles.optionTitleRow}>
+                    <Text
+                      style={[styles.optionTitle, { color: palette.text }]}
+                      numberOfLines={1}
+                    >
+                      {challenge.name}
+                    </Text>
+                    <View
+                      style={[
+                        styles.miniBadge,
+                        {
+                          backgroundColor: withAlpha(
+                            itemColor,
+                            palette.isLight ? 0.1 : 0.14
+                          ),
+                          borderColor: withAlpha(itemColor, 0.32),
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.miniBadgeText, { color: itemColor }]}>
+                        {meta.badge}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text
+                    style={[styles.optionDesc, { color: palette.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {challenge.description}
+                  </Text>
+                </View>
+
+                <View style={styles.optionRight}>
+                  {meta.power > 0 && (
+                    <PowerBars
+                      count={meta.power}
+                      color={itemColor}
+                      inactiveColor={palette.inactiveBar}
+                    />
+                  )}
+                  <View
+                    style={[
+                      styles.checkSquare,
+                      isSelected
+                        ? { backgroundColor: itemColor, borderColor: itemColor }
+                        : {
+                            backgroundColor: palette.surfaceSunken,
+                            borderColor: palette.border,
+                          },
+                    ]}
+                  >
+                    {isSelected && (
+                      <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                    )}
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -478,7 +480,6 @@ export default function ChallengeSelector({
   const selectedChallenge =
     CHALLENGE_TYPES.find((c) => c.id === challengeId) || CHALLENGE_TYPES[0];
   const activeId = selectedChallenge.id;
-  const activeMeta = MISSION_META[activeId] || MISSION_META.none;
   const difficulties = DIFFICULTY_OPTIONS[activeId] || [];
   const hasDifficulty =
     Array.isArray(DIFFICULTY_OPTIONS[activeId]) && difficulties.length > 0;
@@ -517,20 +518,15 @@ export default function ChallengeSelector({
     );
   }
 
-  const isLight =
-    typeof theme?.isDark === 'boolean' ? !theme.isDark : isLightSurface(theme?.card || theme?.bg);
-  const glassCardBg = isLight
-    ? 'rgba(255,255,255,0.74)'
-    : rgbaAlpha(theme.card, 0.74, 'rgba(18,24,40,0.74)');
-  const glassSheetBg = isLight
-    ? 'rgba(255,255,255,0.94)'
-    : rgbaAlpha(theme.bgSecondary || theme.card, 0.94, 'rgba(16,21,34,0.94)');
-  const glassBorder = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(182,204,255,0.20)';
-  const specularPeak = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(232,242,255,0.44)';
+  const palette = resolvePalette(theme);
+  const triggerColor =
+    activeId === 'none'
+      ? palette.textMuted
+      : selectedChallenge.color || palette.accent;
 
   return (
     <View>
-      {/* Current Selection Display Card */}
+      {/* Trigger Card — Crisp Matte 14px Hardware Tile */}
       <Pressable
         onPress={() => setShowModal(true)}
         testID="challenge-selector-card"
@@ -541,71 +537,67 @@ export default function ChallengeSelector({
         style={({ pressed }) => [
           styles.selectorCard,
           {
-            backgroundColor: glassCardBg,
-            borderColor: isLight
-              ? rgbaAlpha(selectedChallenge.color, 0.28, 'rgba(255,255,255,0.88)')
-              : rgbaAlpha(selectedChallenge.color, 0.32),
-            opacity: pressed ? 0.85 : 1,
+            backgroundColor: palette.cardBg,
+            borderColor: palette.border,
             transform: [{ scale: pressed ? 0.985 : 1 }],
           },
         ]}
       >
-        <LinearGradient
-          pointerEvents="none"
-          colors={
-            isLight
-              ? ['rgba(255,255,255,0.74)', 'rgba(244,248,255,0.18)', 'transparent']
-              : ['rgba(224,236,255,0.13)', 'rgba(156,184,240,0.03)', 'transparent']
-          }
-          start={{ x: 0.08, y: 0 }}
-          end={{ x: 0.92, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={[rgbaAlpha(activeMeta.grad[0], isLight ? 0.1 : 0.16), 'transparent']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={['transparent', specularPeak, 'transparent']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={styles.specularTop}
+        <View
+          style={[
+            styles.selectorRail,
+            { backgroundColor: triggerColor },
+          ]}
         />
 
-        <View style={styles.selectorMain}>
-          <LinearGradient
-            colors={activeId === 'none' ? ['#334155', '#1E293B'] : activeMeta.grad}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.challengeIcon}
-          >
-            <Ionicons name={selectedChallenge.icon} size={20} color="#FFFFFF" />
-          </LinearGradient>
-          <View style={styles.selectorInfo}>
-            <Text style={[styles.selectorTitle, { color: theme.text }]} numberOfLines={1}>
-              {selectedChallenge.name}
-            </Text>
-            <Text
-              style={[styles.selectorDesc, { color: theme.textSecondary }]}
-              numberOfLines={1}
-            >
-              {selectedChallenge.description}
+        <View
+          style={[
+            styles.challengeIconTile,
+            {
+              backgroundColor: withAlpha(
+                triggerColor,
+                palette.isLight ? 0.11 : 0.16
+              ),
+              borderColor: withAlpha(triggerColor, 0.36),
+            },
+          ]}
+        >
+          <Ionicons
+            name={selectedChallenge.icon}
+            size={20}
+            color={triggerColor}
+          />
+        </View>
+
+        <View style={styles.selectorInfo}>
+          <View style={styles.eyebrowRow}>
+            <View style={[styles.ledDot, { backgroundColor: triggerColor }]} />
+            <Text style={[styles.microEyebrow, { color: palette.textMuted }]}>
+              {activeId === 'none' ? 'DISMISS MODE' : 'WAKE-UP MISSION'}
             </Text>
           </View>
+          <Text
+            style={[styles.selectorTitle, { color: palette.text }]}
+            numberOfLines={1}
+          >
+            {selectedChallenge.name}
+          </Text>
         </View>
 
         {hasDifficulty && !!activeDifficulty && (
           <View
             style={[
               styles.difficultyBadge,
-              { backgroundColor: withAlpha(selectedChallenge.color, '26') },
+              {
+                backgroundColor: withAlpha(
+                  triggerColor,
+                  palette.isLight ? 0.11 : 0.16
+                ),
+                borderColor: withAlpha(triggerColor, 0.38),
+              },
             ]}
           >
-            <Text style={[styles.difficultyText, { color: selectedChallenge.color }]}>
+            <Text style={[styles.difficultyText, { color: triggerColor }]}>
               {activeDifficulty}
             </Text>
           </View>
@@ -614,62 +606,93 @@ export default function ChallengeSelector({
         <Ionicons
           name="chevron-forward"
           size={16}
-          color={theme.textMuted}
-          style={{ opacity: 0.7 }}
+          color={palette.textMuted}
         />
       </Pressable>
 
-      {/* Challenge Picker Modal */}
+      {/* Revamped Mission Control Modal Sheet */}
       <Modal
         visible={showModal}
         animationType="slide"
         transparent
         onRequestClose={() => setShowModal(false)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowModal(false)}>
+        <Pressable
+          style={[
+            styles.modalBackdrop,
+            {
+              backgroundColor: palette.isLight
+                ? 'rgba(60, 60, 67, 0.42)'
+                : 'rgba(0,0,0,0.72)',
+            },
+          ]}
+          onPress={() => setShowModal(false)}
+        >
           <Pressable
             onPress={() => {}}
             style={[
               styles.modalSheet,
-              { backgroundColor: glassSheetBg, borderColor: glassBorder },
+              {
+                backgroundColor: palette.sheetBg,
+                borderColor: palette.border,
+              },
             ]}
           >
             <LinearGradient
               pointerEvents="none"
-              colors={
-                isLight
-                  ? ['rgba(255,255,255,0.82)', 'rgba(244,248,255,0.2)', 'transparent']
-                  : ['rgba(224,236,255,0.14)', 'rgba(156,184,240,0.03)', 'transparent']
-              }
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 0.45 }}
-              style={StyleSheet.absoluteFill}
+              colors={[palette.accent, palette.accentGradEnd]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.topAccentStrip}
             />
-            <LinearGradient
-              pointerEvents="none"
-              colors={['transparent', specularPeak, 'transparent']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.sheetSpecularTop}
-            />
+
             <View
               style={[
                 styles.dragHandle,
-                { backgroundColor: isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.28)' },
+                {
+                  backgroundColor: palette.isLight
+                    ? 'rgba(60, 60, 67, 0.20)'
+                    : 'rgba(255,255,255,0.22)',
+                },
               ]}
             />
 
-            <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Wake-Up Mission</Text>
+            <View
+              style={[
+                styles.modalHeader,
+                { borderBottomColor: palette.divider },
+              ]}
+            >
+              <View style={styles.modalHeaderText}>
+                <View style={styles.eyebrowRow}>
+                  <View
+                    style={[styles.ledDot, { backgroundColor: palette.accent }]}
+                  />
+                  <Text style={[styles.microEyebrow, { color: palette.accent }]}>
+                    MISSION CONTROL
+                  </Text>
+                </View>
+                <Text style={[styles.modalTitle, { color: palette.text }]}>
+                  Wake-Up Mission
+                </Text>
+              </View>
+
               <Pressable
                 onPress={() => setShowModal(false)}
-                hitSlop={10}
+                hitSlop={8}
                 testID="challenge-modal-close"
                 accessibilityRole="button"
                 accessibilityLabel="Close challenge picker"
-                style={({ pressed }) => ({ opacity: pressed ? 0.45 : 0.75 })}
+                style={({ pressed }) => [
+                  styles.modalCloseBtn,
+                  {
+                    backgroundColor: palette.cardBg,
+                    borderColor: palette.border,
+                    transform: [{ scale: pressed ? 0.94 : 1 }],
+                  },
+                ]}
               >
-                <Ionicons name="close" size={22} color={theme.textSecondary} />
+                <Ionicons name="close" size={18} color={palette.text} />
               </Pressable>
             </View>
 
@@ -697,96 +720,86 @@ export default function ChallengeSelector({
 
 const styles = StyleSheet.create({
   deck: {
-    gap: 12,
+    gap: 14,
   },
-  heroBanner: {
+  topAccentStrip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2.5,
+  },
+  eyebrowRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 13,
-    padding: 15,
-    borderRadius: 22,
-    borderWidth: 1,
+    gap: 6,
+  },
+  ledDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+  },
+  microEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.4,
+  },
+  heroPanel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 15,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     position: 'relative',
   },
-  specularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 20,
-    right: 20,
-    height: 1.2,
-  },
-  chipSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 12,
-    right: 12,
-    height: 1.2,
-  },
-  heroIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
+  heroIconTile: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOpacity: 0.45,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
   heroInfo: {
     flex: 1,
-    gap: 3,
-  },
-  heroTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    gap: 2,
   },
   heroTitle: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 16,
-  },
-  heroBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  heroBadgeText: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 9.5,
-    letterSpacing: 0.6,
+    fontSize: 17,
+    letterSpacing: -0.4,
   },
   heroSub: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12.5,
+    fontSize: 12,
   },
   heroPowerCol: {
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   heroPowerLabel: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 9,
-    letterSpacing: 0.5,
+    letterSpacing: 0.9,
   },
   powerWrap: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 2.5,
-    height: 13,
+    height: 14,
   },
   powerBar: {
     width: 3.5,
-    borderRadius: 2,
+    borderRadius: 1.5,
   },
-  diffCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 14,
+  diffRack: {
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 12,
     gap: 10,
-    overflow: 'hidden',
-    position: 'relative',
   },
   diffHeader: {
     flexDirection: 'row',
@@ -796,200 +809,254 @@ const styles = StyleSheet.create({
   },
   diffHeaderHint: {
     fontFamily: 'Ubuntu_500Medium',
-    fontSize: 11.5,
-  },
-  difficultyRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  difficultyChipWrap: {
-    flex: 1,
-    paddingVertical: 11,
-    paddingHorizontal: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    gap: 2,
-    overflow: 'hidden',
-  },
-  difficultyChipText: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 13.5,
-  },
-  difficultyStatText: {
-    fontFamily: 'Ubuntu_400Regular',
     fontSize: 11,
+    flexShrink: 1,
+  },
+  rockerTrack: {
+    flexDirection: 'row',
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 3,
+    gap: 3,
+  },
+  rockerKey: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  rockerTitle: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 13,
+    letterSpacing: -0.1,
+  },
+  rockerStat: {
+    fontFamily: 'Ubuntu_500Medium',
+    fontSize: 10.5,
+    fontVariant: ['tabular-nums'],
   },
   infoCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    padding: 13,
-    borderRadius: 16,
-    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  infoRail: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 3,
   },
   infoText: {
     flex: 1,
     fontFamily: 'Ubuntu_400Regular',
     fontSize: 12.5,
-    lineHeight: 18.5,
+    lineHeight: 18,
   },
-  sectionTitle: {
-    fontFamily: 'Ubuntu_700Bold',
-    fontSize: 10.5,
-    letterSpacing: 1,
+  rackSection: {
+    gap: 8,
   },
-  optionList: {
-    gap: 9,
-  },
-  challengeOption: {
+  rackSectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 13,
-    borderRadius: 18,
-    gap: 12,
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sectionEyebrow: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10.5,
+    letterSpacing: 1.5,
+  },
+  rackCountText: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 9.5,
+    letterSpacing: 1.1,
+    fontVariant: ['tabular-nums'],
+  },
+  missionRack: {
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
+  },
+  rackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingLeft: 12,
+    paddingRight: 12,
+    gap: 9,
     position: 'relative',
   },
-  optionIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    borderWidth: 1,
+  rowRail: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 3,
+  },
+  rowIndex: {
+    fontFamily: 'Ubuntu_700Bold',
+    fontSize: 10,
+    width: 17,
+    fontVariant: ['tabular-nums'],
+  },
+  optionIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   optionTexts: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   optionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
   },
   optionTitle: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 14.5,
+    fontSize: 14,
+    letterSpacing: -0.2,
+    flexShrink: 1,
   },
   miniBadge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
     paddingVertical: 1.5,
-    borderRadius: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   miniBadgeText: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 8.5,
-    letterSpacing: 0.5,
+    letterSpacing: 0.7,
   },
   optionDesc: {
     fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
+    fontSize: 11.5,
   },
   optionRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
-  checkCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
+  checkSquare: {
+    width: 20,
+    height: 20,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   selectorCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    borderRadius: 20,
-    borderWidth: 1,
+    gap: 11,
+    paddingLeft: 14,
+    paddingRight: 13,
+    paddingVertical: 12,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     position: 'relative',
   },
-  selectorMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
+  selectorRail: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 3,
   },
-  challengeIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+  challengeIconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   selectorInfo: {
     flex: 1,
+    gap: 2,
   },
   selectorTitle: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 14.5,
-  },
-  selectorDesc: {
-    fontFamily: 'Ubuntu_400Regular',
-    fontSize: 12,
-    marginTop: 2,
+    letterSpacing: -0.2,
   },
   difficultyBadge: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   difficultyText: {
     fontFamily: 'Ubuntu_700Bold',
     fontSize: 11,
+    letterSpacing: 0.3,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(4,6,12,0.58)',
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     borderTopWidth: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
     maxHeight: '88%',
     paddingTop: 12,
     overflow: 'hidden',
     position: 'relative',
   },
-  sheetSpecularTop: {
-    position: 'absolute',
-    top: 0,
-    left: 32,
-    right: 32,
-    height: 1.2,
-  },
   dragHandle: {
-    width: 38,
-    height: 4,
+    width: 36,
+    height: 3.5,
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 10,
-    opacity: 0.6,
+    marginBottom: 12,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
+  },
+  modalHeaderText: {
+    gap: 2,
   },
   modalTitle: {
     fontFamily: 'Ubuntu_700Bold',
-    fontSize: 18,
+    fontSize: 20,
+    letterSpacing: -0.6,
+  },
+  modalCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalContent: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 34,
   },
